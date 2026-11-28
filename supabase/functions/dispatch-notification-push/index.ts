@@ -14,6 +14,10 @@ function safeUrl(value: unknown): string {
   return value;
 }
 
+const MAX_SUBS = 8;
+const SEND_TIMEOUT_MS = 4000;
+const MAX_FAILS = 3;
+
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info' };
 
 Deno.serve(async (req) => {
@@ -44,7 +48,8 @@ Deno.serve(async (req) => {
     if (error) throw error;
     if (!n || !n.user_id) { console.warn('dispatch: notification not found or not targeted', notification_id); return json({ sent: 0, reason: 'no targeted notification' }); }
 
-    const { data: subs, error: subErr } = await admin.from('push_subscriptions').select('id,endpoint,p256dh,auth').eq('user_id', n.user_id);
+    // Newest subscriptions first, capped: old accounts can hold dozens of dead endpoints.
+    const { data: subs, error: subErr } = await admin.from('push_subscriptions').select('*').eq('user_id', n.user_id).order('updated_at', { ascending: false }).limit(MAX_SUBS);
     if (subErr) throw subErr;
     if (!subs?.length) { console.warn('dispatch: user has no push_subscriptions', n.user_id); return json({ sent: 0, reason: 'no subscriptions for user', user_id: n.user_id }); }
 
@@ -61,23 +66,36 @@ Deno.serve(async (req) => {
       tag: `${n.type ?? 'info'}-${n.id}`,
     });
 
-    const failures: { status?: number; body?: string }[] = [];
-    let sent = 0;
-    const expired: string[] = [];
-    for (const s of subs) {
+    const work = async () => {
+      const failures: { status?: number; body?: string }[] = [];
+      const expired: string[] = [];
+      const okIds: string[] = [];
+      const failedIds: { id: string; n: number }[] = [];
+      await Promise.all(subs.map(async (s) => {
+        try {
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { timeout: SEND_TIMEOUT_MS, TTL: 3600 });
+          okIds.push(s.id);
+        } catch (e) {
+          const code = (e as { statusCode?: number })?.statusCode;
+          const prev = Number((s as { fail_count?: number }).fail_count ?? 0);
+          if (code === 404 || code === 410 || code === 401 || code === 403 || prev + 1 >= MAX_FAILS) expired.push(s.id);
+          else failedIds.push({ id: s.id, n: prev + 1 });
+          failures.push({ status: code, body: String((e as { body?: string })?.body ?? e).slice(0, 200) });
+        }
+      }));
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload);
-        sent++;
-      } catch (e) {
-        const code = (e as { statusCode?: number })?.statusCode;
-        if (code === 404 || code === 410) expired.push(s.id);
-        console.warn('dispatch: push failed', code ?? String(e), (e as { body?: string })?.body ?? '');
-        failures.push({ status: code, body: String((e as { body?: string })?.body ?? e).slice(0, 200) });
-      }
-    }
-    if (expired.length) await admin.from('push_subscriptions').delete().in('id', expired);
-    console.log('dispatch result', JSON.stringify({ user: n.user_id, subs: subs.length, sent, failures }));
-    return json({ sent, removed: expired.length, subscriptions: subs.length, failures });
+        if (expired.length) await admin.from('push_subscriptions').delete().in('id', expired);
+        if (okIds.length) await admin.from('push_subscriptions').update({ fail_count: 0 }).in('id', okIds);
+        for (const f of failedIds) await admin.from('push_subscriptions').update({ fail_count: f.n }).eq('id', f.id);
+      } catch (e) { console.warn('dispatch: cleanup failed', String(e)); }
+      console.log('dispatch result', JSON.stringify({ user: n.user_id, subs: subs.length, sent: okIds.length, removed: expired.length, failures }));
+    };
+    // Respond right away; keep sending in the background so pg_net never times out.
+    // deno-lint-ignore no-explicit-any
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt?.waitUntil) { rt.waitUntil(work()); return json({ accepted: true, subscriptions: subs.length }, 202); }
+    await work();
+    return json({ ok: true, subscriptions: subs.length });
   } catch (e) {
     console.error(e);
     return json({ error: String(e) }, 500);
