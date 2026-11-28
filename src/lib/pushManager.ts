@@ -46,6 +46,11 @@ export async function registerPushNotifications(userId: string): Promise<'grante
           applicationServerKey: keyArray as any,
         });
 
+        // Device-level history belongs to one account only.
+        if (localStorage.getItem('quizspace_push_history_owner') !== userId) {
+          localStorage.removeItem('quizspace_push_notification_history');
+          localStorage.setItem('quizspace_push_history_owner', userId);
+        }
         const subJson = subscription.toJSON();
         if (subJson) {
           localStorage.setItem(`push_sub_${userId}`, JSON.stringify(subJson));

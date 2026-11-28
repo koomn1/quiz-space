@@ -29,7 +29,7 @@ import ProcessingCenterBanner from './components/ProcessingCenterBanner';
 import CommandPalette from './components/CommandPalette';
 import { Sparkles, Edit, Compass, Info, XCircle, Award, Volume2, Globe, Bell, AlertTriangle, ExternalLink, User, Bot, Zap, MessageCircle } from 'lucide-react';
 
-import { saveUserProfile, deleteQuiz, getUserProfileStats, getRecentCompletions, getPlatformSettings } from './lib/db';
+import { removeCurrentDevicePushSubscription, resetAdminNotificationCache, saveUserProfile, deleteQuiz, getUserProfileStats, getRecentCompletions, getPlatformSettings } from './lib/db';
 import { playNotificationSound } from './lib/sound';
 import { translations } from './lib/i18n';
 import { getApiUrl } from './lib/origin';
@@ -447,6 +447,8 @@ export default function App() {
   // Sign-out
   const handleGoogleLogout = async () => {
     try {
+      await removeCurrentDevicePushSubscription();
+      resetAdminNotificationCache();
       await supabase.auth.signOut();
       setIsGuestSandbox(false);
       clearLocalSession();

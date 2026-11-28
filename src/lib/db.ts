@@ -3217,6 +3217,36 @@ export async function savePushSubscription(userId: string, subscription: { endpo
   if (error) console.warn('Could not save push subscription:', error.message);
 }
 
+/** Detach this device's push endpoint from the signed-in account (call BEFORE signing out). */
+export async function removeCurrentDevicePushSubscription(): Promise<void> {
+  // In-app push history is stored per device: wipe it so the next account never sees it.
+  try { localStorage.removeItem('quizspace_push_notification_history'); } catch { /* ignore */ }
+  try {
+    if (!isSupabaseConfigured || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const registration = await Promise.race([
+      navigator.serviceWorker.getRegistration(),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1500)),
+    ]);
+    const sub = await registration?.pushManager?.getSubscription();
+    if (!sub) return;
+    await supabase.rpc('remove_push_subscription', { p_endpoint: sub.endpoint });
+    await sub.unsubscribe().catch(() => false);
+  } catch (error) { console.debug('Could not detach push subscription:', error); }
+}
+
+let adminCheckCache: { at: number; value: boolean } | null = null;
+/** Admin-only notification types must never show for non-admin accounts. */
+export async function isCurrentUserAdminForNotifications(): Promise<boolean> {
+  if (adminCheckCache && Date.now() - adminCheckCache.at < 60_000) return adminCheckCache.value;
+  try {
+    const { data } = await supabase.rpc('current_user_is_admin');
+    const value = data === true;
+    adminCheckCache = { at: Date.now(), value };
+    return value;
+  } catch { return false; }
+}
+export function resetAdminNotificationCache(): void { adminCheckCache = null; }
+
 export interface UserNotificationPreferences {
   emailAlerts: boolean;
   rankUpdates: boolean;

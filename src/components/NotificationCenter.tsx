@@ -1,4 +1,5 @@
 import React from 'react';
+import { isCurrentUserAdminForNotifications } from '../lib/db';
 import { Bell, CheckCheck, Loader2, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { pushNotificationsManager, PushNotificationPayload } from '../lib/pushNotifications';
@@ -74,7 +75,8 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
 
       const { data, error: queryError } = await query;
       if (queryError) throw queryError;
-      const databaseItems = (data || []) as AppNotification[];
+      const isAdminUser = await isCurrentUserAdminForNotifications();
+      const databaseItems = ((data || []) as AppNotification[]).filter((item) => isAdminUser || item.type !== 'admin_alert');
       const pushItems = pushNotificationsManager.getRecent().map(fromPush);
       const databaseIds = new Set(databaseItems.map((item) => item.id));
       setItems([...pushItems.filter((item) => !databaseIds.has(item.id)), ...databaseItems]);

@@ -46,3 +46,15 @@ BEGIN
   END;
   RETURN NEW;
 END;$$;
+
+-- 5) Detach a device's endpoint from the signed-in account on logout.
+CREATE OR REPLACE FUNCTION public.remove_push_subscription(p_endpoint TEXT)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  DELETE FROM public.push_subscriptions WHERE endpoint = p_endpoint AND user_id = auth.uid()::text;
+$$;
+REVOKE ALL ON FUNCTION public.remove_push_subscription(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.remove_push_subscription(TEXT) TO authenticated;
+
+-- 6) Clean up: admin_alert rows must belong to admins only.
+DELETE FROM public.notifications n WHERE n.type = 'admin_alert'
+  AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.uid = n.user_id AND u.is_admin = true);

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
 import { getDefaultAvatar } from '../constants/profileAssets';
 import type { Session, User } from '@supabase/supabase-js';
@@ -472,6 +473,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    await removeCurrentDevicePushSubscription();
+    resetAdminNotificationCache();
     await supabase.auth.signOut();
   };
 

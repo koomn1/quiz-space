@@ -1,4 +1,4 @@
-import { claimDailyEngagementReward } from '../lib/db';
+import { claimDailyEngagementReward, isCurrentUserAdminForNotifications } from '../lib/db';
 import React, { useState, useEffect, useCallback } from 'react';
 import { Award, Bell, BookOpenCheck, CheckCheck, ChevronLeft, GraduationCap, Loader2, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
@@ -68,7 +68,8 @@ export function NotificationDropdown({ userId, lang = 'ar', onNavigate }: { user
         .limit(20);
 
       if (!notificationResult.error && notificationResult.data) {
-        const databaseNotifications = notificationResult.data as Notification[];
+        const isAdminUser = await isCurrentUserAdminForNotifications();
+        const databaseNotifications = (notificationResult.data as Notification[]).filter((item) => isAdminUser || item.type !== 'admin_alert');
         const pushNotifications = pushNotificationsManager.getRecent().map(toAppNotification);
         const databaseIds = new Set(databaseNotifications.map((notification) => notification.id));
         setNotifications([
