@@ -1,5 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import webpush from 'npm:web-push';
+import * as webpushModule from 'npm:web-push';
+// npm:web-push is CommonJS: depending on the Deno build the API is on `default` or on the namespace itself.
+// deno-lint-ignore no-explicit-any
+const webpush: any = (webpushModule as any).default ?? webpushModule;
 
 // Called by the Postgres trigger on public.notifications (via pg_net).
 // Auth: shared secret header, not a user JWT.
