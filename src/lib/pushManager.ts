@@ -21,7 +21,8 @@ export async function registerPushNotifications(userId: string): Promise<'grante
 
     if (permission === 'granted') {
       try {
-        const vapidKey = (import.meta as any).env?.VITE_VAPID_PUBLIC_KEY || localStorage.getItem('quiz_vapid_public_key') || '';
+        // Prefer the key the server actually sends with, so build-time and secret keys can't drift.
+        const vapidKey = (await fetchServerVapidKey()) || (import.meta as any).env?.VITE_VAPID_PUBLIC_KEY || localStorage.getItem('quiz_vapid_public_key') || '';
         if (!vapidKey) {
           console.warn('Push permission granted, but VAPID public key is not configured.');
           localStorage.setItem('push_permission', permission);
@@ -67,4 +68,24 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
   const raw = atob(base64);
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+async function fetchServerVapidKey(): Promise<string> {
+  try {
+    const base = (import.meta as any).env?.VITE_SUPABASE_URL as string | undefined;
+    if (!base) return '';
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(`${base}/functions/v1/dispatch-notification-push`, {
+      method: 'GET',
+      headers: { apikey: (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '' },
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return '';
+    const data = await res.json();
+    return typeof data?.publicKey === 'string' ? data.publicKey.trim() : '';
+  } catch {
+    return '';
+  }
 }
