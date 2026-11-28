@@ -4,7 +4,7 @@
 select id, dispatch_url, length(dispatch_secret) as secret_len from public.app_push_config;
 
 -- 2) Triggers exist? Expect trg_push_dispatch_on_notification (notifications) and trg_notify_premium_request.
-select tgname, tgrelid::regclass from pg_trigger where not tgisinternal and tgname like 'trg_%notif%' or tgname like 'trg_push%';
+select tgname, tgrelid::regclass from pg_trigger where not tgisinternal and (tgname like 'trg_%notif%' or tgname like 'trg_push%');
 
 -- 3) Is pg_net installed?
 select extname from pg_extension where extname = 'pg_net';
