@@ -3198,6 +3198,14 @@ export async function sendPushEvent(payload: {
 
 export async function savePushSubscription(userId: string, subscription: { endpoint?: string; keys?: { p256dh?: string; auth?: string } }): Promise<void> {
   if (!isSupabaseConfigured || !userId || !subscription.endpoint) return;
+  // Prefer the owner-takeover RPC: a shared browser endpoint may still belong to another account.
+  const { error: rpcError } = await supabase.rpc('save_push_subscription', {
+    p_endpoint: subscription.endpoint,
+    p_p256dh: subscription.keys?.p256dh || null,
+    p_auth: subscription.keys?.auth || null,
+    p_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 500) : null,
+  });
+  if (!rpcError) return;
   const { error } = await supabase.from('push_subscriptions').upsert({
     user_id: userId,
     endpoint: subscription.endpoint,
