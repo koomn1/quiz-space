@@ -18,3 +18,9 @@ select left(endpoint, 50) as endpoint, user_id, updated_at from public.push_subs
 
 -- E) Function answers for the latest dispatches (200 + "sent":1 = delivered to the push service)
 select created, status_code, content::text from net._http_response order by created desc limit 5;
+
+-- F) After an approval: was the user notified? (replace the email)
+select n.created_at, n.type, n.title from public.notifications n join public.users u on u.uid=n.user_id
+where u.email = 'USER_EMAIL_HERE' order by n.created_at desc limit 5;
+-- G) Are the triggers installed?
+select tgname, tgrelid::regclass from pg_trigger where tgname in ('trg_notify_premium_request','trg_notify_user_activation','trg_push_dispatch_on_notification');
