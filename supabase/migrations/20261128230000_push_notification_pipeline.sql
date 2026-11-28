@@ -16,7 +16,7 @@ ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_ch
 ALTER TABLE public.notifications ADD CONSTRAINT notifications_type_check CHECK (type IN (
   'info','community','system','promotion','lesson','weekly_task','direct_message',
   'quiz','reward','subscription','admin_alert'
-));
+)) NOT VALID;
 
 -- Dispatch config: readable only by the service role / SECURITY DEFINER functions.
 CREATE TABLE IF NOT EXISTS public.app_push_config (
