@@ -9,6 +9,7 @@
 
 CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
+-- (public.notifications is required; it already exists in the app's schema.)
 ALTER TABLE public.notifications ALTER COLUMN id SET DEFAULT ('notif-' || gen_random_uuid()::text);
 ALTER TABLE public.notifications ADD COLUMN IF NOT EXISTS link TEXT;
 ALTER TABLE public.notifications DROP CONSTRAINT IF EXISTS notifications_type_check;
@@ -75,21 +76,26 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.push_emit_notification(TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
 
--- Points / coins added (includes the lucky wheel).
+-- Points / coins added (real table: reward_points_ledger; lucky wheel = event_type 'lucky_spin').
 CREATE OR REPLACE FUNCTION public.trg_notify_rewards_ledger()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_unit TEXT; v_title TEXT;
+DECLARE
+  j JSONB := to_jsonb(NEW);
+  v_points INT := COALESCE(NULLIF(j->>'points', '')::int, 0);
+  v_coins INT := COALESCE(NULLIF(j->>'coins', '')::int, 0);
+  v_type TEXT := COALESCE(j->>'event_type', '');
+  v_title TEXT;
+  v_body TEXT;
 BEGIN
-  IF COALESCE(NEW.amount, 0) <= 0 THEN RETURN NEW; END IF;
-  v_unit := CASE WHEN NEW.type = 'coins' THEN 'عملة' ELSE 'نقطة' END;
-  v_title := CASE WHEN COALESCE(NEW.description, '') LIKE '%عجلة الحظ%' THEN '🎡 فزت في عجلة الحظ!' ELSE '✨ تمت إضافة ' || v_unit || ' لحسابك' END;
-  PERFORM public.push_emit_notification(NEW.user_id::text, 'reward', v_title,
-    'حصلت على ' || NEW.amount::text || ' ' || v_unit || COALESCE(' · ' || NULLIF(NEW.description, ''), ''), '/#/rewards');
+  IF v_points <= 0 AND v_coins <= 0 THEN RETURN NEW; END IF;
+  v_title := CASE WHEN v_type = 'lucky_spin' THEN '🎡 فزت في عجلة الحظ!' ELSE '✨ تمت إضافة رصيد لحسابك' END;
+  v_body := 'حصلت على ' ||
+    CASE WHEN v_points > 0 THEN v_points::text || ' نقطة' ELSE '' END ||
+    CASE WHEN v_points > 0 AND v_coins > 0 THEN ' و ' ELSE '' END ||
+    CASE WHEN v_coins > 0 THEN v_coins::text || ' عملة' ELSE '' END;
+  PERFORM public.push_emit_notification(NEW.user_id::text, 'reward', v_title, v_body, '/#/rewards');
   RETURN NEW;
 END;$$;
-DROP TRIGGER IF EXISTS trg_notify_rewards_ledger ON public.rewards_ledger;
-CREATE TRIGGER trg_notify_rewards_ledger AFTER INSERT ON public.rewards_ledger
-  FOR EACH ROW EXECUTE FUNCTION public.trg_notify_rewards_ledger();
 
 -- Premium / package activation.
 CREATE OR REPLACE FUNCTION public.trg_notify_user_activation()
@@ -101,9 +107,6 @@ BEGIN
   END IF;
   RETURN NEW;
 END;$$;
-DROP TRIGGER IF EXISTS trg_notify_user_activation ON public.users;
-CREATE TRIGGER trg_notify_user_activation AFTER UPDATE OF is_premium, plan_name ON public.users
-  FOR EACH ROW EXECUTE FUNCTION public.trg_notify_user_activation();
 
 -- Premium requests: alert every admin on new requests, tell the user the decision.
 CREATE OR REPLACE FUNCTION public.trg_notify_premium_request()
@@ -126,9 +129,63 @@ BEGIN
   END IF;
   RETURN NEW;
 END;$$;
-DROP TRIGGER IF EXISTS trg_notify_premium_request ON public.premium_requests;
-CREATE TRIGGER trg_notify_premium_request AFTER INSERT OR UPDATE OF status ON public.premium_requests
-  FOR EACH ROW EXECUTE FUNCTION public.trg_notify_premium_request();
+
+-- Reward store orders (points purchase / cosmetics): admin alert on new order, user notice on decision.
+CREATE OR REPLACE FUNCTION public.trg_notify_reward_store_order()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE r RECORD;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.status = 'pending' THEN
+      FOR r IN SELECT uid FROM public.users WHERE is_admin = true LOOP
+        PERFORM public.push_emit_notification(r.uid, 'admin_alert', '🛒 طلب جديد في متجر المكافآت',
+          'هناك طلب جديد بانتظار المراجعة.', '/#/admin');
+      END LOOP;
+    END IF;
+  ELSIF NEW.status IS DISTINCT FROM OLD.status THEN
+    IF NEW.status = 'approved' THEN
+      PERFORM public.push_emit_notification(NEW.user_id, 'reward', '✅ تمت الموافقة على طلبك', 'تم قبول طلبك في متجر المكافآت.', '/#/rewards');
+    ELSIF NEW.status = 'rejected' THEN
+      PERFORM public.push_emit_notification(NEW.user_id, 'reward', 'تعذر قبول طلبك', 'تم رفض طلبك في متجر المكافآت.', '/#/rewards');
+    END IF;
+  END IF;
+  RETURN NEW;
+END;$$;
+
+-- Attach each trigger only if its table exists (one missing table never aborts the file).
+DO $$
+BEGIN
+  IF to_regclass('public.notifications') IS NULL THEN
+    RAISE NOTICE 'public.notifications missing: event triggers skipped';
+    RETURN;
+  END IF;
+
+  IF to_regclass('public.reward_points_ledger') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS trg_notify_rewards_ledger ON public.reward_points_ledger;
+    CREATE TRIGGER trg_notify_rewards_ledger AFTER INSERT ON public.reward_points_ledger
+      FOR EACH ROW EXECUTE FUNCTION public.trg_notify_rewards_ledger();
+  ELSE RAISE NOTICE 'skipped: reward_points_ledger missing'; END IF;
+
+  IF to_regclass('public.users') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='is_premium')
+     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='plan_name') THEN
+    DROP TRIGGER IF EXISTS trg_notify_user_activation ON public.users;
+    CREATE TRIGGER trg_notify_user_activation AFTER UPDATE OF is_premium, plan_name ON public.users
+      FOR EACH ROW EXECUTE FUNCTION public.trg_notify_user_activation();
+  ELSE RAISE NOTICE 'skipped: users.is_premium/plan_name missing'; END IF;
+
+  IF to_regclass('public.premium_requests') IS NOT NULL AND to_regclass('public.users') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS trg_notify_premium_request ON public.premium_requests;
+    CREATE TRIGGER trg_notify_premium_request AFTER INSERT OR UPDATE OF status ON public.premium_requests
+      FOR EACH ROW EXECUTE FUNCTION public.trg_notify_premium_request();
+  ELSE RAISE NOTICE 'skipped: premium_requests missing'; END IF;
+
+  IF to_regclass('public.reward_store_orders') IS NOT NULL THEN
+    DROP TRIGGER IF EXISTS trg_notify_reward_store_order ON public.reward_store_orders;
+    CREATE TRIGGER trg_notify_reward_store_order AFTER INSERT OR UPDATE OF status ON public.reward_store_orders
+      FOR EACH ROW EXECUTE FUNCTION public.trg_notify_reward_store_order();
+  ELSE RAISE NOTICE 'skipped: reward_store_orders missing'; END IF;
+END $$;
 
 -- ============ OWNER STEP (run once, after deploying the edge function) ============
 -- UPDATE public.app_push_config SET
