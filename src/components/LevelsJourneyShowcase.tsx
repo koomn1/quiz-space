@@ -1,4 +1,5 @@
 import React from 'react';
+import ArtClip from './ArtClip';
 import { DIVISIONS } from '../lib/levelingSystem';
 import { DIVISION_ART, levelPosterUrl, levelStickerUrl, levelVideoUrl } from '../lib/levelArt';
 
@@ -26,8 +27,7 @@ export default function LevelsJourneyShowcase({ lang, displayFont = '' }: { lang
 
       <div className="grid items-center gap-6 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
         <div className="relative mx-auto aspect-[4/5] w-full max-w-[320px] overflow-hidden rounded-3xl border-2 border-[#2AC3BB]/30 bg-slate-900 shadow-2xl">
-          <img src={levelPosterUrl(active)} alt="" className="absolute inset-0 h-full w-full object-cover" />
-          <video key={active} src={levelVideoUrl(active)} poster={levelPosterUrl(active)} autoPlay muted loop playsInline preload="none" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+          <ArtClip poster={levelPosterUrl(active)} video={levelVideoUrl(active)} className="absolute inset-0" />
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-14 text-white">
             <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-black backdrop-blur">
               {isAr ? `المستويات ${div.minLevel} - ${div.maxLevel}` : `Levels ${div.minLevel} - ${div.maxLevel}`}

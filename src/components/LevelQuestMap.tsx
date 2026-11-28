@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Lock, MapPin } from 'lucide-react';
 import { DIVISIONS, getUserLevelInfo, getAll100Levels } from '../lib/levelingSystem';
+import ArtClip from './ArtClip';
 import { DIVISION_ART, levelPosterUrl, levelStickerUrl, levelVideoUrl } from '../lib/levelArt';
 
 interface LevelQuestMapProps {
@@ -55,19 +56,7 @@ export default function LevelQuestMap({ userXp, lang = 'ar' }: LevelQuestMapProp
         {/* Selected station: poster, clip, rewards */}
         <aside className="order-first overflow-hidden rounded-3xl border-2 border-[#2AC3BB]/30 bg-[#FCF6EE] text-slate-900 shadow-xl dark:bg-[#072424] dark:text-[#FCF6EE] md:order-last md:sticky md:top-2 md:self-start">
           <div className="relative mx-auto aspect-[4/5] w-full max-w-[340px] overflow-hidden bg-slate-900">
-            <img src={levelPosterUrl(selected)} alt="" className="absolute inset-0 h-full w-full object-cover" />
-            <video
-              key={selected}
-              src={levelVideoUrl(selected)}
-              poster={levelPosterUrl(selected)}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              aria-hidden="true"
-              className="absolute inset-0 h-full w-full object-cover"
-            />
+            <ArtClip poster={levelPosterUrl(selected)} video={levelVideoUrl(selected)} className="absolute inset-0" />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4 pt-16 text-white">
               <span className="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-black backdrop-blur">
                 {isAr ? `المستويات ${div.minLevel} - ${div.maxLevel}` : `Levels ${div.minLevel} - ${div.maxLevel}`}

@@ -25,8 +25,15 @@ const inner = (code, id) => {
 const place = (code, id, x, y, size, rot = 0) =>
   `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${size / 72}) translate(-36 -36)">${inner(code, id)}</g>`;
 
+const THEMES = [
+  { n: 101, name: 'arcade', a: '#007472', b: '#EE8361', main: '1F3AE', extra: ['1F3B2', '1F9E9', '2B50'] },
+  { n: 102, name: 'rewards', a: '#d97706', b: '#EE8361', main: '1FA99', extra: ['1F3C6', '1F4B0', '2728'] },
+  { n: 103, name: 'create', a: '#0284c7', b: '#2AC3BB', main: '1F4DD', extra: ['270F', '1F9E0', '2728'] },
+  { n: 104, name: 'welcome', a: '#9333ea', b: '#2AC3BB', main: '1F389', extra: ['1F31F', '1F4DA', '2728'] },
+];
 fs.mkdirSync('public/levels', { recursive: true });
-for (const d of DIV) {
+fs.mkdirSync('public/art', { recursive: true });
+for (const d of [...DIV, ...THEMES]) {
   const W = 800, H = 1000;
   const dots = Array.from({ length: 26 }, (_, i) => {
     const x = (i * 197 + d.n * 53) % W, y = (i * 311 + d.n * 91) % H;
@@ -53,6 +60,6 @@ ${place(d.extra[2], d.n, 640, 700, 96, 8)}
 ${place('2728', d.n + 20, 140, 690, 90, -10)}
 <rect x="40" y="40" width="${W - 80}" height="${H - 80}" rx="34" fill="none" stroke="#FCF6EE" stroke-width="6" stroke-dasharray="2 14" stroke-linecap="round" opacity="0.8"/>
 </svg>`;
-  fs.writeFileSync(path.join('public/levels', `poster-${d.n}.svg`), svg);
+  fs.writeFileSync(d.name ? path.join('public/art', `${d.name}.svg`) : path.join('public/levels', `poster-${d.n}.svg`), svg);
 }
 console.log('posters ok');

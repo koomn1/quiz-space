@@ -1,4 +1,6 @@
 import { showAppMessage } from '../components/Toast';
+import ArtClip from '../components/ArtClip';
+import { themePosterUrl, themeVideoUrl } from '../lib/levelArt';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
@@ -214,9 +216,8 @@ export function MyQuizzes({
 
       {myQuizzes.length === 0 ? (
         <div className="uipro-clay-card text-center py-20 rounded-[32px] border-dashed border-2 border-slate-200 dark:border-slate-800 max-w-xl mx-auto flex flex-col items-center justify-center space-y-4 p-8">
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-[#007472]/15 via-[#2AC3BB]/20 to-[#EE8361]/15 border border-[#EE8361]/25 text-[#007472] dark:text-[#2AC3BB] shadow-inner">
-            <BookOpen className="w-10 h-10" />
-          </div>
+          <ArtClip poster={themePosterUrl('create')} video={themeVideoUrl('create')} className="h-44 w-36 -rotate-2 rounded-3xl border-2 border-[#2AC3BB]/40 shadow-lg" />
+
           <div className="space-y-1.5">
             <h3 className="text-lg font-black text-slate-800 dark:text-slate-100 font-display">
               {isAr ? 'لم تقم بإنشاء أي اختبار بعد' : 'You haven\'t created any quizzes yet'}

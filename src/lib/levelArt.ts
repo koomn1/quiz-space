@@ -25,3 +25,7 @@ const base = () => (typeof import.meta !== 'undefined' ? import.meta.env.BASE_UR
 export const levelPosterUrl = (division: number) => `${base()}levels/poster-${division}.svg`;
 export const levelVideoUrl = (division: number) => `${base()}levels/video/level-${division}.mp4`;
 export const levelStickerUrl = (code: string) => `${base()}whiteboard/stickers/${code}.svg`;
+
+export type ThemeArt = 'arcade' | 'rewards' | 'create' | 'welcome';
+export const themePosterUrl = (name: ThemeArt) => `${base()}art/${name}.svg`;
+export const themeVideoUrl = (name: ThemeArt) => `${base()}art/video/${name}.mp4`;

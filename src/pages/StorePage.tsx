@@ -3,6 +3,8 @@ import { ArrowLeft, Gamepad2, Store, Trophy } from 'lucide-react';
 import { getRewardsSummary } from '../lib/db';
 import { IndependentStore, type StoreRewards } from '../components/IndependentStore';
 import { ArcadeHub } from '../components/rewards/ArcadeHub';
+import ArtClip from '../components/ArtClip';
+import { themePosterUrl, themeVideoUrl } from '../lib/levelArt';
 import { QuizSpacePointsToken, QuizSpaceCoinsToken } from '../components/brand/QuizSpaceTokens';
 
 type StorePageProps = {
@@ -66,6 +68,11 @@ export default function StorePage({
                     : `Exclusive profile frames and reward points packages — welcome ${userName || ''}`)}
             </p>
           </div>
+          <ArtClip
+            poster={themePosterUrl(viewMode === 'games' ? 'arcade' : 'rewards')}
+            video={themeVideoUrl(viewMode === 'games' ? 'arcade' : 'rewards')}
+            className="hidden h-36 w-28 shrink-0 rotate-2 rounded-2xl border-2 border-white/40 shadow-xl sm:block"
+          />
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
