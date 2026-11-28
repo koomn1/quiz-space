@@ -16,6 +16,7 @@ import LogoLoop from '../components/reactbits/LogoLoop';
 import SpotlightCard from '../components/reactbits/SpotlightCard';
 import MagneticButton from '../components/reactbits/MagneticButton';
 import CircularText from '../components/reactbits/CircularText';
+import LevelsJourneyShowcase from '../components/LevelsJourneyShowcase';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -261,6 +262,8 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
           ))}
         </div>
       </section>
+
+      <LevelsJourneyShowcase lang={lang} displayFont={displayFont} />
 
       {/* ============ Gamification band with CircularText badge ============ */}
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
