@@ -1,4 +1,5 @@
 import { savePushSubscription } from './db';
+import { PUSH_DISPATCH_FUNCTION_SLUG } from './pushConfig';
 import { registerQuizSpaceServiceWorker } from './serviceWorker';
 
 export async function registerPushNotifications(userId: string): Promise<'granted' | 'denied' | 'default'> {
@@ -76,7 +77,7 @@ async function fetchServerVapidKey(): Promise<string> {
     if (!base) return '';
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 5000);
-    const res = await fetch(`${base}/functions/v1/dispatch-notification-push`, {
+    const res = await fetch(`${base}/functions/v1/${PUSH_DISPATCH_FUNCTION_SLUG}`, {
       method: 'GET',
       headers: { apikey: (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '' },
       signal: ctrl.signal,
