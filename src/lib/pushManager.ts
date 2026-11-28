@@ -1,5 +1,5 @@
 import { savePushSubscription } from './db';
-import { PUSH_DISPATCH_FUNCTION_SLUG } from './pushConfig';
+import { PUSH_DISPATCH_FUNCTION_CANDIDATES } from './pushConfig';
 import { registerQuizSpaceServiceWorker } from './serviceWorker';
 
 export async function registerPushNotifications(userId: string): Promise<'granted' | 'denied' | 'default'> {
@@ -72,21 +72,25 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 async function fetchServerVapidKey(): Promise<string> {
-  try {
-    const base = (import.meta as any).env?.VITE_SUPABASE_URL as string | undefined;
-    if (!base) return '';
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5000);
-    const res = await fetch(`${base}/functions/v1/${PUSH_DISPATCH_FUNCTION_SLUG}`, {
-      method: 'GET',
-      headers: { apikey: (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '' },
-      signal: ctrl.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return '';
-    const data = await res.json();
-    return typeof data?.publicKey === 'string' ? data.publicKey.trim() : '';
-  } catch {
-    return '';
+  const base = (import.meta as any).env?.VITE_SUPABASE_URL as string | undefined;
+  if (!base) return '';
+  for (const slug of PUSH_DISPATCH_FUNCTION_CANDIDATES) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch(`${base}/functions/v1/${slug}`, {
+        method: 'GET',
+        headers: { apikey: (import.meta as any).env?.VITE_SUPABASE_ANON_KEY || '' },
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (!res.ok) continue; // 404 etc.: try the next slug, then fall back to the build key
+      const data = await res.json();
+      const key = typeof data?.publicKey === 'string' ? data.publicKey.trim() : '';
+      if (key) return key;
+    } catch {
+      // try next slug
+    }
   }
+  return '';
 }
