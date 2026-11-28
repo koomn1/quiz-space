@@ -28,7 +28,17 @@ export async function registerPushNotifications(userId: string): Promise<'grante
           return permission;
         }
         const keyArray = urlBase64ToUint8Array(vapidKey);
-        const existingSubscription = await registration.pushManager.getSubscription();
+        let existingSubscription = await registration.pushManager.getSubscription();
+        // A subscription created with a different VAPID key can never receive our pushes.
+        const currentKey = existingSubscription?.options?.applicationServerKey;
+        if (existingSubscription && currentKey) {
+          const have = Array.from(new Uint8Array(currentKey)).join(',');
+          const want = Array.from(keyArray).join(',');
+          if (have !== want) {
+            await existingSubscription.unsubscribe().catch(() => false);
+            existingSubscription = null;
+          }
+        }
         const subscription = existingSubscription || await registration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: keyArray as any,

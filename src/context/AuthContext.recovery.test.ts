@@ -6,7 +6,7 @@ const source = readFileSync(new URL('./AuthContext.tsx', import.meta.url), 'utf8
 describe('Quiz Space password recovery auth contract', () => {
   it('uses Supabase recovery APIs with the shared safe redirect', () => {
     expect(source).toContain('resetPasswordForEmail(cleanEmail, { redirectTo })');
-    expect(source).toContain('getAuthRedirectUrl(window.location.origin, import.meta.env.BASE_URL || \'/\')');
+    expect(source).toContain("getAuthRedirectUrl(SITE_URL, '/')");
     expect(source).toContain('updateUser({ password })');
     expect(source).toContain("setPasswordRecovery(true)");
     expect(source).toContain("event === 'PASSWORD_RECOVERY'");

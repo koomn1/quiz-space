@@ -173,9 +173,10 @@ self.addEventListener('push', (event) => {
     lang: data.lang || 'ar',
     requireInteraction: Boolean(data.requireInteraction),
     data: {
-      url: data.url || DEFAULT_CLASSROOMS_URL,
+      url: data.url ? (data.url.startsWith('/') ? `${APP_PATH}${data.url}`.replace(/^\/\//,'/') : data.url) : DEFAULT_CLASSROOMS_URL,
       eventId: data.eventId || null,
     },
+    tag: data.tag || undefined,
     vibrate: [200, 100, 200],
   };
 
