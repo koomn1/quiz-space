@@ -17,6 +17,7 @@ export interface AppUser {
   customId?: string;
   isPremium?: boolean;
   planName?: string;
+  isSuspended?: boolean;
 }
 
 interface AuthContextType {
@@ -26,6 +27,7 @@ interface AuthContextType {
   loading: boolean;
   // MFA (2FA) - uses Supabase's built-in TOTP MFA, not a hand-rolled implementation.
   mfaRequired: boolean;
+  accountBlockedMessage: string | null;
   passwordRecovery: boolean;
   clearPasswordRecovery: () => void;
   signUp: (email: string, password: string, name: string) => Promise<void>;
@@ -61,12 +63,20 @@ function withAuthTimeout<T>(promise: Promise<T>, timeoutMs: number, code: string
 }
 
 const APP_USER_COLUMNS = 'uid, email, name, photo_url, custom_id, is_premium, plan_name, renewal_date';
+const ACCOUNT_SUSPENDED_MESSAGE = 'تعذر الوصول إلى هذا الحساب حالياً. تم إيقاف الحساب لمراجعة حالة الاستخدام. إذا كنت ترى أن هذا حدث بالخطأ، تواصل مع الدعم لمساعدتك.';
+
+function accountSuspendedError(): Error & { code: string } {
+  const error = new Error(ACCOUNT_SUSPENDED_MESSAGE) as Error & { code: string };
+  error.code = 'ACCOUNT_SUSPENDED';
+  return error;
+}
 
 async function fetchAppUser(authUser: User): Promise<AppUser> {
   const metaName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.user_metadata?.preferred_username || (authUser.email ? authUser.email.split('@')[0] : '') || 'طالب متميز';
   const metaPhoto = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '';
 
-  let { data } = await supabase.from('users').select(APP_USER_COLUMNS).eq('uid', authUser.id).single();
+  let { data } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
+  if (data?.is_suspended === true) throw accountSuspendedError();
 
   let resolvedName = data?.name;
   if (!resolvedName || resolvedName === 'طالب متميز') {
@@ -88,11 +98,11 @@ async function fetchAppUser(authUser: User): Promise<AppUser> {
       if (insertError) {
         console.error('Failed to create users row after sign-up for', authUser.id, insertError);
       } else {
-        const { data: freshData } = await supabase.from('users').select(APP_USER_COLUMNS).eq('uid', authUser.id).single();
+        const { data: freshData } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
         if (freshData) data = freshData;
       }
     } else {
-      const { data: freshData } = await supabase.from('users').select(APP_USER_COLUMNS).eq('uid', authUser.id).single();
+      const { data: freshData } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
       if (freshData) data = freshData;
     }
   } else if ((!data.name || data.name === 'طالب متميز') && metaName && metaName !== 'طالب متميز') {
@@ -101,7 +111,7 @@ async function fetchAppUser(authUser: User): Promise<AppUser> {
       console.error('Failed to sync name/photo from auth metadata for', authUser.id, updateError);
     } else {
       // Re-fetch to reflect the updated name/photo in the returned object.
-      const { data: freshData } = await supabase.from('users').select(APP_USER_COLUMNS).eq('uid', authUser.id).single();
+      const { data: freshData } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
       if (freshData) {
         data = freshData;
         resolvedName = freshData.name || resolvedName;
@@ -158,6 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const [mfaRequired, setMfaRequired] = useState(false);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [accountBlockedMessage, setAccountBlockedMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let syncGeneration = 0;
@@ -189,6 +200,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const resolvedUser = await withTimeout(fetchAppUser(nextUser), PROFILE_BOOTSTRAP_TIMEOUT_MS);
           if (generation === syncGeneration) setUser(resolvedUser);
         } catch (error) {
+          if (error instanceof Error && (error as Error & { code?: string }).code === 'ACCOUNT_SUSPENDED') {
+            setAccountBlockedMessage(ACCOUNT_SUSPENDED_MESSAGE);
+            await supabase.auth.signOut({ scope: 'local' });
+            setSession(null);
+            setUser(null);
+            return;
+          }
           // A profile-row/RLS failure must not make a valid Auth session look
           // like a failed login. App.tsx has its own guarded stats fallback.
           console.error('Profile bootstrap failed after authentication', error instanceof Error ? error.message : 'unknown');
@@ -256,8 +274,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.setTimeout(() => { void syncSession(nextSession); }, 0);
     });
 
+    const suspensionCheck = window.setInterval(async () => {
+      const { data: { session: activeSession } } = await supabase.auth.getSession();
+      const activeUserId = activeSession?.user?.id;
+      if (!activeUserId) return;
+      const { data: profile } = await supabase.from('users').select('is_suspended').eq('uid', activeUserId).maybeSingle();
+      if (profile?.is_suspended === true) {
+        setAccountBlockedMessage(ACCOUNT_SUSPENDED_MESSAGE);
+        await supabase.auth.signOut({ scope: 'local' });
+        setSession(null);
+        setUser(null);
+      }
+    }, 30_000);
+
     return () => {
       void listener.subscription.unsubscribe();
+      window.clearInterval(suspensionCheck);
     };
   }, []);
 
@@ -350,6 +382,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const unconfirmedError = new Error('بريدك الإلكتروني غير مؤكد. يرجى الضغط على رابط التأكيد المرسل إلى بريدك.') as Error & { code?: string };
       unconfirmedError.code = 'EMAIL_NOT_CONFIRMED';
       throw unconfirmedError;
+    }
+
+    const { data: profile } = await supabase.from('users').select('is_suspended').eq('uid', data.user.id).maybeSingle();
+    if (profile?.is_suspended === true) {
+      setAccountBlockedMessage(ACCOUNT_SUSPENDED_MESSAGE);
+      await supabase.auth.signOut({ scope: 'local' });
+      throw accountSuspendedError();
     }
 
     // Check if this session needs a second MFA factor (Supabase's native AAL system).
@@ -488,6 +527,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearPasswordRecovery,
         loading,
         mfaRequired,
+        accountBlockedMessage,
         signUp,
         signIn,
         signInWithGoogle,

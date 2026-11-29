@@ -14,7 +14,7 @@ interface AuthModalProps {
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'login' }) => {
-  const { signIn, signInWithGoogle, signUp, verifyMfaCode, passwordRecovery, clearPasswordRecovery, requestPasswordReset, updatePassword } = useAuth();
+  const { signIn, signInWithGoogle, signUp, verifyMfaCode, passwordRecovery, clearPasswordRecovery, requestPasswordReset, updatePassword, accountBlockedMessage } = useAuth();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [username, setUsername] = useState('');
@@ -58,6 +58,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
       document.body.style.overflow = 'unset';
     };
   }, [isOpen, onClose]);
+
+  useEffect(() => {
+    if (isOpen && accountBlockedMessage) setError(accountBlockedMessage);
+  }, [isOpen, accountBlockedMessage]);
 
   const handleAuth = async (event: React.FormEvent) => {
     event.preventDefault();

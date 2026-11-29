@@ -19,7 +19,7 @@ import { passwordRequirementMessage } from '../lib/passwordPolicy';
 import { validateSignUpFields } from '../lib/authFormValidation';
 
 export default function Login() {
-  const { signIn, signInWithGoogle, signUp, verifyMfaCode, mfaRequired } = useAuth();
+  const { signIn, signInWithGoogle, signUp, verifyMfaCode, mfaRequired, accountBlockedMessage } = useAuth();
 
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
@@ -40,6 +40,10 @@ export default function Login() {
     document.documentElement.lang = lang;
     localStorage.setItem('quiz_language', lang);
   }, [isAr, lang]);
+
+  useEffect(() => {
+    if (accountBlockedMessage) setError(isAr ? accountBlockedMessage : 'Unable to access this account right now. The account has been suspended for review. If you believe this is a mistake, please contact support.');
+  }, [accountBlockedMessage, isAr]);
 
   const handleToggleLang = () => {
     setLang((current) => current === 'ar' ? 'en' : 'ar');
