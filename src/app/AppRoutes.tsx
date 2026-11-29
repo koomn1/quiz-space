@@ -64,7 +64,6 @@ const LazyMyQuizzes = lazyWithRetry(() => import('../pages/MyQuizzes').then(modu
 const LazyAdminDashboard = lazyWithRetry(() => import('../pages/AdminDashboard'), 'admin-dashboard');
 const LazyAnalyticsDashboard = lazyWithRetry(() => import('../pages/AnalyticsDashboard').then(module => ({ default: module.AnalyticsDashboard })), 'analytics-dashboard');
 const LazyBillingSection = lazyWithRetry(() => import('../components/BillingSection').then(module => ({ default: module.BillingSection })), 'billing');
-const LazyInstitutionWorkspace = lazyWithRetry(() => import('../components/InstitutionWorkspace'), 'institution-workspace');
 const LazyExploreSection = lazyWithRetry(() => import('../components/ExtraFeatures').then(module => ({ default: module.ExploreSection })), 'explore');
 const LazyCategoriesSection = lazyWithRetry(() => import('../components/ExtraFeatures').then(module => ({ default: module.CategoriesSection })), 'categories');
 const LazyCommunitySection = lazyWithRetry(() => import('../components/ExtraFeatures').then(module => ({ default: module.CommunitySection })), 'community');
@@ -478,14 +477,6 @@ export default function AppRoutes(props: AppRoutesProps) {
                   isGuest={isGuestSandbox}
                   isAdmin={isAdminUser}
                   quizzes={quizzes}
-                />
-              )}
-
-              {activeTab === 'institution' && (
-                <LazyInstitutionWorkspace
-                  userId={userId}
-                  lang={lang}
-                  onOpenBilling={() => handleSetTab('billing')}
                 />
               )}
 

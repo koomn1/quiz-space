@@ -8,7 +8,7 @@ type SearchParamsLike = { get(name: string): string | null };
 
 // Pure route parsing extracted from App.tsx. Behavior is unchanged.
 
-const KNOWN_TABS = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'institution', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
+const KNOWN_TABS = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
 // Tabs that AppRoutes also renders but that are not top-level paths.
 const INTERNAL_TABS = new Set(['quiz', 'activity', 'creating', 'membership', 'overview', 'quizzes', 'solving', 'not-found']);
 
@@ -47,7 +47,7 @@ export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocat
     return 'landing';
   }
   if (pathParts[0]) {
-    const knownTabs = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'institution', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
+    const knownTabs = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
     return knownTabs.has(pathParts[0]) ? pathParts[0] : 'not-found';
   }
 
@@ -75,7 +75,7 @@ export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocat
       return 'landing';
     }
     if (parts[0]) {
-      const knownTabs = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'institution', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
+      const knownTabs = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
       return knownTabs.has(parts[0]) ? parts[0] : 'not-found';
     }
   }
@@ -145,7 +145,7 @@ export function resolveAppBasePath(pathname: string, hostname: string, viteBase:
   return base.endsWith('/') ? base : base + '/';
 }
 
-const SHARED_FRAME_TABS = new Set(['landing', 'profile', 'create', 'community', 'settings', 'my-quizzes', 'billing', 'institution']);
+const SHARED_FRAME_TABS = new Set(['landing', 'profile', 'create', 'community', 'settings', 'my-quizzes', 'billing']);
 
 /** Tabs that render inside the shared content frame (other screens use their own surface). */
 export function usesSharedFrameTab(tab: string, hasActiveQuiz: boolean): boolean {

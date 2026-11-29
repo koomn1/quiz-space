@@ -26,7 +26,6 @@ export default function IOS27FloatingTabBar({
   const secondaryTools = [
     { id: 'classrooms', label: isAr ? 'الفصول الدراسية' : 'Classrooms', desc: isAr ? 'الواجبات والتحديات الطلابية' : 'Student assignments & live tests', icon: GraduationCap, color: 'text-[#2AC3BB] bg-[#2AC3BB]/10' },
     { id: 'store', label: isAr ? 'المتجر' : 'Store', desc: isAr ? 'باقات النقاط والإطارات المميزة' : 'Points packages & premium frames', icon: ShoppingBag, color: 'text-[#EE8361] bg-[#EE8361]/10' },
-    { id: 'institution', label: isAr ? 'مساحة المؤسسة' : 'Institution Workspace', desc: isAr ? 'إدارة المدارس والجامعات' : 'Schools & Universities enterprise', icon: Building2, color: 'text-[#007472] bg-[#007472]/10 dark:text-[#2AC3BB] dark:bg-[#2AC3BB]/10' },
     { id: 'billing', label: isAr ? 'باقات الاشتراك' : 'Subscription Plans', desc: isAr ? 'ترقية الحساب والوصول غير المحدود' : 'Upgrade to Pro & VIP', icon: CreditCard, color: 'text-emerald-500 bg-emerald-500/10' },
     { id: 'support', label: isAr ? 'الدعم والمساعدة' : 'Support', desc: isAr ? 'تواصل مع فريق الدعم الفني' : 'Technical help & FAQs', icon: HelpCircle, color: 'text-[#EE8361] bg-[#EE8361]/10' },
   ];

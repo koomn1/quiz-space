@@ -80,7 +80,6 @@ export default function Sidebar({
     { id: 'create', label: isAr ? 'إنشاء اختبار' : 'Create Quiz' },
     { id: 'my-quizzes', label: isAr ? 'اختباراتي' : 'My Quizzes' },
     { id: 'classrooms', label: isAr ? 'الفصول الدراسية' : 'Classrooms' },
-    { id: 'institution', label: isAr ? 'مساحة المؤسسة' : 'Institution Workspace' },
     { id: 'analytics', label: isAr ? 'لوحة التحليلات' : 'Analytics' },
     { id: 'leaderboard', label: isAr ? 'لوحة المتصدرين' : 'Leaderboard' },
     { id: 'achievements', label: isAr ? 'سجل الإنجازات' : 'Achievements' },
@@ -122,8 +121,6 @@ export default function Sidebar({
         return <SugaryIcon name="book" size={size} className={className} />;
       case 'classrooms':
         return <SugaryIcon name="classroom" size={size} className={className} />;
-      case 'institution':
-        return <SugaryIcon name="cloud" size={size} className={className} />;
       case 'analytics':
         return <SugaryIcon name="chart" size={size} className={className} />;
       case 'leaderboard':

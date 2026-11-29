@@ -26,7 +26,6 @@ import QuizCountdownTimer from './QuizCountdownTimer';
 import EssayGradingStatus from './EssayGradingStatus';
 import { playChimeSound } from '../lib/chime';
 import { createQuizPdfBytes, downloadQuizPdfBytes, getQuizPdfFileName } from '../lib/quizPdf';
-import { getInstitutionExportBrandForQuiz } from '../lib/institutions';
 import QuestionMedia from './QuestionMedia';
 
 import { translations } from '../lib/i18n';
@@ -1184,17 +1183,9 @@ export default function QuizResolver({
     setIsGeneratingPdf(true);
     try {
       const shouldPersist = Boolean(userId && userId !== 'guest' && userId !== 'anonymous');
-      let institutionalBrand = null;
-      if (shouldPersist) {
-        try {
-          institutionalBrand = await getInstitutionExportBrandForQuiz(quiz.id);
-        } catch (brandError) {
-          console.warn('Institutional PDF branding was unavailable; using standard export.', brandError);
-        }
-      }
       const pdfBranding = {
-        institutionName: institutionalBrand?.institutionName || quiz.creatorName || 'منصة Quiz Space',
-        primaryColor: institutionalBrand?.primaryColor || null,
+        institutionName: quiz.creatorName || 'منصة Quiz Space',
+        primaryColor: null,
         studentName: userName || null,
         score: isQuizCompleted ? score : null,
       };
