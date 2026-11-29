@@ -274,7 +274,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.setTimeout(() => { void syncSession(nextSession); }, 0);
     });
 
-    const suspensionCheck = window.setInterval(async () => {
+    const runSuspensionCheck = async () => {
       const { data: { session: activeSession } } = await supabase.auth.getSession();
       const activeUserId = activeSession?.user?.id;
       if (!activeUserId) return;
@@ -285,11 +285,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(null);
         setUser(null);
       }
-    }, 30_000);
+    };
+    const suspensionCheck = window.setInterval(() => { void runSuspensionCheck(); }, 30_000);
+    // Also check the moment the user comes back to the tab/app, so a suspension bites immediately.
+    const onVisible = () => { if (document.visibilityState === 'visible') void runSuspensionCheck(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
 
     return () => {
       void listener.subscription.unsubscribe();
       window.clearInterval(suspensionCheck);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
     };
   }, []);
 
@@ -376,7 +383,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = async (email: string, password: string): Promise<{ status: 'SUCCESS' | 'MFA_REQUIRED' }> => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+    if (error) {
+      // The database bans suspended accounts, so sign-in is refused with a 'banned' error.
+      if (/banned/i.test(String(error.message || ''))) {
+        setAccountBlockedMessage(ACCOUNT_SUSPENDED_MESSAGE);
+        throw accountSuspendedError();
+      }
+      throw new Error('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
+    }
     if (!data.user.email_confirmed_at) {
       await supabase.auth.signOut({ scope: 'local' });
       const unconfirmedError = new Error('بريدك الإلكتروني غير مؤكد. يرجى الضغط على رابط التأكيد المرسل إلى بريدك.') as Error & { code?: string };
