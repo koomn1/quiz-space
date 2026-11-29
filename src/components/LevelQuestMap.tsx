@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Lock, MapPin } from 'lucide-react';
 import { DIVISIONS, getUserLevelInfo, getAll100Levels } from '../lib/levelingSystem';
 import ArtClip from './ArtClip';
-import { DIVISION_ART, levelPosterUrl, levelStickerUrl, levelVideoUrl } from '../lib/levelArt';
+import { DIVISION_ART, artBg, levelPosterUrl, levelStickerUrl, levelVideoUrl } from '../lib/levelArt';
 
 interface LevelQuestMapProps {
   userXp: number;
@@ -54,10 +54,10 @@ export default function LevelQuestMap({ userXp, lang = 'ar' }: LevelQuestMapProp
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,340px)]">
         {/* Selected station: poster, clip, rewards */}
-        <aside className="order-first overflow-hidden rounded-3xl border-2 border-[#2AC3BB]/30 bg-[#FCF6EE] text-slate-900 shadow-xl dark:bg-[#072424] dark:text-[#FCF6EE] md:order-last md:sticky md:top-2 md:self-start">
-          <div className="relative mx-auto aspect-[4/5] w-full max-w-[340px] overflow-hidden bg-slate-900">
-            <ArtClip poster={levelPosterUrl(selected)} video={levelVideoUrl(selected)} className="absolute inset-0" />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4 pt-16 text-white">
+        <aside style={{ background: artBg(`level-${selected}`) }} className="order-first overflow-hidden rounded-3xl text-white shadow-xl md:order-last md:sticky md:top-2 md:self-start">
+          <div className="relative mx-auto aspect-[4/5] w-full max-w-[340px] overflow-hidden">
+            <ArtClip poster={levelPosterUrl(selected)} video={levelVideoUrl(selected)} bg={artBg(`level-${selected}`)} className="absolute inset-0" />
+            <div className="absolute inset-x-0 bottom-0 p-4 pt-16 text-white">
               <span className="inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-black backdrop-blur">
                 {isAr ? `المستويات ${div.minLevel} - ${div.maxLevel}` : `Levels ${div.minLevel} - ${div.maxLevel}`}
               </span>
@@ -73,7 +73,7 @@ export default function LevelQuestMap({ userXp, lang = 'ar' }: LevelQuestMapProp
                 <span>{divDone ? (isAr ? 'مكتملة' : 'Completed') : divUnlocked ? (isAr ? 'أنت هنا' : 'You are here') : (isAr ? `يبدأ عند ليفل ${div.minLevel}` : `Starts at Lv.${div.minLevel}`)}</span>
                 <span>{divProgress}%</span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+              <div className="h-2 overflow-hidden rounded-full bg-white/20">
                 <div className="h-full rounded-full bg-gradient-to-r from-[#007472] to-[#2AC3BB]" style={{ width: `${divProgress}%` }} />
               </div>
             </div>
@@ -81,7 +81,7 @@ export default function LevelQuestMap({ userXp, lang = 'ar' }: LevelQuestMapProp
               <ul className="space-y-1.5">
                 {keyUnlocks.map((u) => (
                   <li key={u.level} className="flex items-start gap-2 text-xs">
-                    <span className={`mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 font-mono font-black ${userLevel >= u.level ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 text-slate-500 dark:bg-slate-800'}`}>{u.level}</span>
+                    <span className={`mt-0.5 shrink-0 rounded-md px-1.5 py-0.5 font-mono font-black ${userLevel >= u.level ? 'bg-emerald-400/25 text-emerald-100' : 'bg-white/15 text-white/70'}`}>{u.level}</span>
                     <span className="font-bold">{isAr ? u.titleAr : u.titleEn}</span>
                   </li>
                 ))}

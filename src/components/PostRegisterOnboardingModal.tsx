@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import ArtClip from './ArtClip';
-import { themePosterUrl, themeVideoUrl } from '../lib/levelArt';
+import { artBg, themePosterUrl, themeVideoUrl } from '../lib/levelArt';
 import { User, Calendar, Sparkles, Check, Crown, Zap, X, ShieldCheck } from 'lucide-react';
 import { saveUserProfile } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
@@ -85,7 +85,7 @@ export const PostRegisterOnboardingModal: React.FC<PostRegisterOnboardingModalPr
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
 
-        <ArtClip poster={themePosterUrl('welcome')} video={themeVideoUrl('welcome')} className="-mx-6 -mt-6 mb-5 h-28 md:-mx-8 md:-mt-8 md:h-32" />
+        <ArtClip poster={themePosterUrl('welcome')} video={themeVideoUrl('welcome')} bg={artBg('welcome')} fit="contain" className="-mx-6 -mt-6 mb-3 h-44 md:-mx-8 md:-mt-8 md:h-48" />
 
         {/* Top Header */}
         <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-800">

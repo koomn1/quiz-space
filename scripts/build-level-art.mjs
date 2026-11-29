@@ -1,7 +1,9 @@
-// Generates level posters (SVG, art only) from the vendored whiteboard stickers.
-// Usage: node scripts/build-level-art.mjs  -> public/levels/poster-1..10.svg
+// Generates level/theme posters (static SVG) and layered clips: STATIC flat-colour background,
+// only the characters (stickers) move. Output: public/levels, public/art (+ video/*.mp4), src/lib/artColors.ts
+// Usage: node scripts/build-level-art.mjs   (needs playwright + ffmpeg)
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const DIV = [
   { n: 1, a: '#007472', b: '#2AC3BB', main: '1F9ED', extra: ['1F3D6', '2B50', '2728'] },
@@ -14,8 +16,22 @@ const DIV = [
   { n: 8, a: '#059669', b: '#2AC3BB', main: '1F9E0', extra: ['2728', '1F4DC', '2B50'] },
   { n: 9, a: '#c026d3', b: '#22d3ee', main: '1FA90', extra: ['2604', '1F30C', '2B50'] },
   { n: 10, a: '#007472', b: '#EE8361', main: '1F3C6', extra: ['1F31F', '2728', '2B50'] },
-];
+].map((d) => ({ ...d, key: `level-${d.n}`, dir: 'public/levels', file: `poster-${d.n}.svg`, vdir: 'public/levels/video', vfile: `level-${d.n}.mp4` }));
+const THEMES = [
+  { name: 'arcade', a: '#007472', b: '#EE8361', main: '1F3AE', extra: ['1F3B2', '1F9E9', '2B50'] },
+  { name: 'rewards', a: '#d97706', b: '#EE8361', main: '1FA99', extra: ['1F3C6', '1F4B0', '2728'], bg: '#0a2c2c' },
+  { name: 'create', a: '#0284c7', b: '#2AC3BB', main: '1F4DD', extra: ['270F', '1F9E0', '2728'] },
+  { name: 'welcome', a: '#9333ea', b: '#2AC3BB', main: '1F389', extra: ['1F31F', '1F4DA', '2728'], bg: '#0f172a' },
+].map((d) => ({ ...d, key: d.name, dir: 'public/art', file: `${d.name}.svg`, vdir: 'public/art/video', vfile: `${d.name}.mp4` }));
 
+const mix = (h1, h2, t, dark = 0) => {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [r1, g1, b1] = p(h1), [r2, g2, b2] = p(h2);
+  const c = [r1 + (r2 - r1) * t, g1 + (g2 - g1) * t, b1 + (b2 - b1) * t].map((v) => Math.round(v * (1 - dark)));
+  return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+};
+
+const W = 800, H = 1000;
 const inner = (code, id) => {
   const t = fs.readFileSync(`public/whiteboard/stickers/${code}.svg`, 'utf8');
   const m = t.match(/<svg[^>]*>([\s\S]*)<\/svg>/i);
@@ -25,41 +41,71 @@ const inner = (code, id) => {
 const place = (code, id, x, y, size, rot = 0) =>
   `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${size / 72}) translate(-36 -36)">${inner(code, id)}</g>`;
 
-const THEMES = [
-  { n: 101, name: 'arcade', a: '#007472', b: '#EE8361', main: '1F3AE', extra: ['1F3B2', '1F9E9', '2B50'] },
-  { n: 102, name: 'rewards', a: '#d97706', b: '#EE8361', main: '1FA99', extra: ['1F3C6', '1F4B0', '2728'] },
-  { n: 103, name: 'create', a: '#0284c7', b: '#2AC3BB', main: '1F4DD', extra: ['270F', '1F9E0', '2728'] },
-  { n: 104, name: 'welcome', a: '#9333ea', b: '#2AC3BB', main: '1F389', extra: ['1F31F', '1F4DA', '2728'] },
+const all = [...DIV, ...THEMES];
+const colors = {};
+const chars = (d) => [
+  { code: d.main, x: 400, y: 420, size: 380, rot: -4, amp: 14, ph: 0 },
+  { code: d.extra[0], x: 150, y: 210, size: 120, rot: -14, amp: 18, ph: 1.6 },
+  { code: d.extra[1], x: 660, y: 250, size: 100, rot: 12, amp: 16, ph: 3.2 },
+  { code: d.extra[2], x: 640, y: 700, size: 96, rot: 8, amp: 14, ph: 4.4 },
+  { code: '2728', x: 140, y: 690, size: 90, rot: -10, amp: 12, ph: 5.3 },
 ];
-fs.mkdirSync('public/levels', { recursive: true });
-fs.mkdirSync('public/art', { recursive: true });
-for (const d of [...DIV, ...THEMES]) {
-  const W = 800, H = 1000;
-  const dots = Array.from({ length: 26 }, (_, i) => {
-    const x = (i * 197 + d.n * 53) % W, y = (i * 311 + d.n * 91) % H;
-    return `<circle cx="${x}" cy="${y}" r="${2 + (i % 4)}" fill="#fff" opacity="${0.15 + (i % 5) * 0.07}"/>`;
+const bgSvg = (d, bg) => {
+  const dots = Array.from({ length: 22 }, (_, i) => {
+    const x = (i * 197 + 53) % W, y = (i * 311 + 91) % H;
+    return `<circle cx="${x}" cy="${y}" r="${2 + (i % 3)}" fill="#fff" opacity="${0.1 + (i % 4) * 0.04}"/>`;
   }).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-<defs>
-<linearGradient id="g${d.n}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${d.a}"/><stop offset="1" stop-color="${d.b}"/></linearGradient>
-<radialGradient id="glow${d.n}" cx="0.5" cy="0.42" r="0.5"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-<pattern id="grid${d.n}" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="1.5"/></pattern>
-</defs>
-<rect width="${W}" height="${H}" rx="48" fill="url(#g${d.n})"/>
-<rect width="${W}" height="${H}" rx="48" fill="url(#grid${d.n})"/>
-<rect x="0" y="${H * 0.66}" width="${W}" height="${H * 0.34}" fill="#000" opacity="0.14"/>
-<path d="M0 ${H * 0.72} Q 200 ${H * 0.64} 400 ${H * 0.72} T ${W} ${H * 0.7} V ${H} H0Z" fill="#fff" opacity="0.14"/>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+<rect width="${W}" height="${H}" fill="${bg}"/>
 ${dots}
-<circle cx="400" cy="420" r="300" fill="url(#glow${d.n})"/>
-<circle cx="400" cy="420" r="232" fill="#FCF6EE" opacity="0.94" stroke="#fff" stroke-width="10" stroke-dasharray="3 22" stroke-linecap="round"/>
-<circle cx="400" cy="420" r="258" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="4" stroke-dasharray="14 18" stroke-linecap="round"/>
-${place(d.main, d.n, 400, 420, 380, -4)}
-${place(d.extra[0], d.n, 150, 210, 120, -14)}
-${place(d.extra[1], d.n, 660, 250, 100, 12)}
-${place(d.extra[2], d.n, 640, 700, 96, 8)}
-${place('2728', d.n + 20, 140, 690, 90, -10)}
-<rect x="40" y="40" width="${W - 80}" height="${H - 80}" rx="34" fill="none" stroke="#FCF6EE" stroke-width="6" stroke-dasharray="2 14" stroke-linecap="round" opacity="0.8"/>
+<circle cx="400" cy="420" r="292" fill="#fff" opacity="0.08"/>
+<circle cx="400" cy="420" r="232" fill="#FCF6EE" opacity="0.95"/>
+<circle cx="400" cy="420" r="258" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="4" stroke-dasharray="14 18" stroke-linecap="round"/>
 </svg>`;
-  fs.writeFileSync(d.name ? path.join('public/art', `${d.name}.svg`) : path.join('public/levels', `poster-${d.n}.svg`), svg);
+};
+
+const { chromium } = await import(fs.existsSync('/tmp/node_modules/playwright/index.mjs') ? '/tmp/node_modules/playwright/index.mjs' : 'playwright');
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 480, height: 600 } });
+const SC = 0.6;
+const render = async (svgInner, w, h, out, transparent) => {
+  const html = `<html><body style="margin:0;background:transparent"><svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w / SC} ${h / SC}">${svgInner}</svg></body></html>`;
+  await page.setViewportSize({ width: Math.ceil(w), height: Math.ceil(h) });
+  await page.setContent(html);
+  await page.screenshot({ path: out, omitBackground: transparent, clip: { x: 0, y: 0, width: Math.ceil(w), height: Math.ceil(h) } });
+};
+fs.mkdirSync('/tmp/layers', { recursive: true });
+
+for (const d of all) {
+  const bg = d.bg || mix(d.a, d.b, 0.45, 0.3);
+  colors[d.key] = bg;
+  fs.mkdirSync(d.dir, { recursive: true });
+  fs.mkdirSync(d.vdir, { recursive: true });
+  const cs = chars(d);
+  const id = d.key.replace(/\W/g, '');
+  const full = bgSvg(d, bg).replace('</svg>', cs.map((c, i) => place(c.code, `${id}${i}`, c.x, c.y, c.size, c.rot)).join('') + '</svg>');
+  fs.writeFileSync(path.join(d.dir, d.file), full);
+  // layers at 480x600
+  const bgInner = bgSvg(d, bg).replace(/^<svg[^>]*>/, '').replace('</svg>', '');
+  await render(bgInner, 480, 600, `/tmp/layers/${d.key}-bg.png`, false);
+  const args = ['-y', '-loglevel', 'error', '-loop', '1', '-t', '6', '-framerate', '24', '-i', `/tmp/layers/${d.key}-bg.png`];
+  let filter = '';
+  let last = '0:v';
+  for (let i = 0; i < cs.length; i++) {
+    const c = cs[i];
+    const pad = Math.round(c.size * 1.45); // canvas in svg units
+    await render(place(c.code, `${id}${i}`, pad / 2, pad / 2, c.size, c.rot), pad * SC, pad * SC, `/tmp/layers/${d.key}-c${i}.png`, true);
+    args.push('-loop', '1', '-t', '6', '-framerate', '24', '-i', `/tmp/layers/${d.key}-c${i}.png`);
+    const cx = (c.x - pad / 2) * SC, cy = (c.y - pad / 2) * SC;
+    const A = c.amp * SC, ph = c.ph.toFixed(2);
+    const out = i === cs.length - 1 ? 'vout' : `v${i + 1}`;
+    filter += `[${last}][${i + 1}:v]overlay=x='${cx.toFixed(1)}+${(A * 0.4).toFixed(1)}*sin(2*PI*t/6+${ph})':y='${cy.toFixed(1)}+${A.toFixed(1)}*sin(2*PI*t/3+${ph})':format=auto[${out}];`;
+    last = out;
+  }
+  filter += `[vout]format=yuv420p[final]`;
+  args.push('-filter_complex', filter, '-map', '[final]', '-t', '6', '-r', '24', '-c:v', 'libx264', '-crf', '30', '-preset', 'slow', '-movflags', '+faststart', '-an', path.join(d.vdir, d.vfile));
+  execFileSync('ffmpeg', args);
 }
-console.log('posters ok');
+await browser.close();
+fs.writeFileSync('src/lib/artColors.ts', `// Generated by scripts/build-level-art.mjs: the flat background colour of each poster/clip.\nexport const ART_BG: Record<string, string> = ${JSON.stringify(colors, null, 2)};\n`);
+console.log('ok', Object.keys(colors).length);

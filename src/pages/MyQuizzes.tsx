@@ -1,6 +1,6 @@
 import { showAppMessage } from '../components/Toast';
 import ArtClip from '../components/ArtClip';
-import { themePosterUrl, themeVideoUrl } from '../lib/levelArt';
+import { artBg, themePosterUrl, themeVideoUrl } from '../lib/levelArt';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
@@ -216,7 +216,7 @@ export function MyQuizzes({
 
       {myQuizzes.length === 0 ? (
         <div className="uipro-clay-card text-center py-20 rounded-[32px] border-dashed border-2 border-slate-200 dark:border-slate-800 max-w-xl mx-auto flex flex-col items-center justify-center space-y-4 p-8">
-          <ArtClip poster={themePosterUrl('create')} video={themeVideoUrl('create')} className="h-44 w-36 -rotate-2 rounded-3xl border-2 border-[#2AC3BB]/40 shadow-lg" />
+          <ArtClip poster={themePosterUrl('create')} video={themeVideoUrl('create')} bg={artBg('create')} fade className="h-48 w-40" />
 
           <div className="space-y-1.5">
             <h3 className="text-lg font-black text-slate-800 dark:text-slate-100 font-display">

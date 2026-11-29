@@ -21,6 +21,10 @@ export const DIVISION_ART: readonly DivisionArt[] = [
   { division: 10, sticker: '1F3C6', placeAr: 'قمة الأسطورة', placeEn: 'Legend Summit', ideaAr: 'الكأس الأخير: أسطورة المنصة.', ideaEn: 'The final trophy: legend of the platform.' },
 ];
 
+import { ART_BG } from './artColors';
+/** Flat background colour of a poster/clip (same colour as the video), keyed 'level-N' or a theme name. */
+export const artBg = (key: string): string => ART_BG[key] ?? '#0a2c2c';
+
 const base = () => (typeof import.meta !== 'undefined' ? import.meta.env.BASE_URL : '/');
 export const levelPosterUrl = (division: number) => `${base()}levels/poster-${division}.svg`;
 export const levelVideoUrl = (division: number) => `${base()}levels/video/level-${division}.mp4`;

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import ArtClip from '../ArtClip';
-import { themePosterUrl, themeVideoUrl } from '../../lib/levelArt';
+import { artBg, themePosterUrl, themeVideoUrl } from '../../lib/levelArt';
 import {
   claimDailyChallenge,
   claimDailyGift,
@@ -213,8 +213,8 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
       <div className="pointer-events-none absolute -right-20 top-1/2 h-72 w-72 rounded-full bg-[#2AC3BB]/15 blur-3xl" />
       <div className="pointer-events-none absolute bottom-10 left-1/3 h-64 w-64 rounded-full bg-[#EE8361]/10 blur-3xl" />
 
-      <div className="relative z-10 flex items-center gap-4 overflow-hidden rounded-2xl border border-[#2AC3BB]/25 bg-white/5 p-3">
-        <ArtClip poster={themePosterUrl('rewards')} video={themeVideoUrl('rewards')} className="h-20 w-16 shrink-0 rotate-2 rounded-xl border border-white/30 shadow-lg" />
+      <div style={{ background: artBg('rewards') }} className="relative z-10 flex items-center gap-4 overflow-hidden rounded-2xl p-3">
+        <ArtClip poster={themePosterUrl('rewards')} video={themeVideoUrl('rewards')} bg={artBg('rewards')} fade className="h-24 w-20 shrink-0" />
         <div className="min-w-0">
           <p className="text-sm font-black">{isAr ? 'اجمع النقاط والعملات' : 'Collect points and coins'}</p>
           <p className="text-xs font-semibold text-[#8BAEAD]">{isAr ? 'كل اختبار وتحدي بيقربك من الجائزة الجاية.' : 'Every quiz and challenge gets you closer to the next reward.'}</p>

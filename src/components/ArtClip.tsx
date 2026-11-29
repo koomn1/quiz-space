@@ -11,7 +11,7 @@ function canPlayClip(): boolean {
   return true;
 }
 
-export default function ArtClip({ poster, video, className = '', fit = 'cover' }: { poster: string; video?: string; className?: string; fit?: 'cover' | 'contain' }) {
+export default function ArtClip({ poster, video, className = '', fit = 'cover', bg, fade = false }: { poster: string; video?: string; className?: string; fit?: 'cover' | 'contain'; bg?: string; fade?: boolean }) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [visible, setVisible] = React.useState(false);
   React.useEffect(() => {
@@ -23,7 +23,12 @@ export default function ArtClip({ poster, video, className = '', fit = 'cover' }
   }, [video]);
   const fitClass = fit === 'cover' ? 'object-cover' : 'object-contain';
   return (
-    <div ref={ref} className={`relative overflow-hidden ${className}`} aria-hidden="true">
+    <div
+      ref={ref}
+      className={`relative overflow-hidden ${className}`}
+      style={{ background: bg, ...(fade ? { WebkitMaskImage: 'radial-gradient(closest-side, #000 72%, transparent 100%)', maskImage: 'radial-gradient(closest-side, #000 72%, transparent 100%)' } : null) }}
+      aria-hidden="true"
+    >
       <img src={poster} alt="" loading="lazy" decoding="async" className={`absolute inset-0 h-full w-full ${fitClass}`} />
       {video && visible && (
         <video key={video} src={video} poster={poster} autoPlay muted loop playsInline preload="metadata" className={`absolute inset-0 h-full w-full ${fitClass}`} />
