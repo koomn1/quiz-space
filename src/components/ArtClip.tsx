@@ -25,7 +25,7 @@ export default function ArtClip({ poster, video, className = '', fit = 'cover', 
   return (
     <div
       ref={ref}
-      className={`relative overflow-hidden ${className}`}
+      className={`${/\babsolute\b/.test(className) ? '' : 'relative'} overflow-hidden ${className}`}
       style={{ background: bg, ...(fade ? { WebkitMaskImage: 'radial-gradient(closest-side, #000 72%, transparent 100%)', maskImage: 'radial-gradient(closest-side, #000 72%, transparent 100%)' } : null) }}
       aria-hidden="true"
     >
