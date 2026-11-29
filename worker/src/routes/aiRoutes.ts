@@ -327,7 +327,7 @@ export async function lessonModelText(env: Env, prompt: string): Promise<{ text:
   const result = await generateWithProviderChain(env, [{ role: 'user', content: prompt }], {
     max_tokens: 16_000,
     temperature: 0.4,
-    timeoutMs: 110_000,
+    timeoutMs: 80_000,
     reasoning_effort: 'low',
     preferXkiro: true,
     noReasoning: true,
@@ -494,7 +494,10 @@ export async function handleAiRoutes(
       lessonRequest.sourceText = sourceText;
       lessonRequest.sourceName = lessonAttachment.name;
     }
+    meta.setAiProvider('xkiro>inception');
     const generated = await lessonModelText(env, buildLessonPrompt(lessonRequest));
+    meta.setAiProvider(generated.model.split('/')[0]);
+    meta.setAiModel(generated.model.split('/').slice(1).join('/'));
     // The client validates the structure and layout strictly; the Worker only guarantees it is JSON.
     return json({ lesson: extractJson(generated.text), model: generated.model }, 200, headers);
   }
@@ -515,10 +518,11 @@ export async function handleAiRoutes(
     const followUpMessages = followUp.boardImage
       ? [{ role: 'user', content: [{ type: 'text', text: followUpPrompt }, { type: 'image_url', image_url: { url: followUp.boardImage } }] }]
       : [{ role: 'user', content: followUpPrompt }];
+    meta.setAiProvider('xkiro>inception');
     const followUpResult = await generateWithProviderChain(env, followUpMessages, {
       max_tokens: 16_000,
       temperature: 0.4,
-      timeoutMs: 110_000,
+      timeoutMs: 80_000,
       reasoning_effort: 'low',
       preferXkiro: true,
       noReasoning: true,
