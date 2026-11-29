@@ -87,7 +87,16 @@ export default function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = React.useState(false);
   // The server-backed is_admin column is the only client-side signal used for
   // administrative UI. Database policies independently enforce every privileged write.
-  const isAdminUser = userStats?.isAdmin === true;
+  // Server-authoritative check (current_user_is_admin RPC) so the admin entry never depends on the
+  // profile payload alone; it only reveals UI, privileged writes stay enforced by database policies.
+  const [serverIsAdmin, setServerIsAdmin] = React.useState(false);
+  React.useEffect(() => {
+    let active = true;
+    if (!userId || userId.startsWith('user-')) { setServerIsAdmin(false); return; }
+    void supabase.rpc('current_user_is_admin').then(({ data }) => { if (active) setServerIsAdmin(data === true); });
+    return () => { active = false; };
+  }, [userId]);
+  const isAdminUser = userStats?.isAdmin === true || serverIsAdmin;
 
   const {
     pendingCount: pendingPaymentCount,

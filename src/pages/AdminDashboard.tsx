@@ -497,7 +497,7 @@ export default function AdminDashboard({
       {/* Main Command Workspace */}
       <div className="flex flex-col lg:flex-row gap-6">
         {/* Navigation Rail */}
-        <nav aria-label={isAr ? 'تبويبات لوحة الإدارة' : 'Admin navigation'} className="w-full lg:w-72 shrink-0 flex flex-row lg:flex-col gap-2 overflow-x-auto pb-2 lg:pb-0 scrollbar-none">
+        <nav aria-label={isAr ? 'تبويبات لوحة الإدارة' : 'Admin navigation'} className="w-full lg:w-72 shrink-0 grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-col gap-2 pb-2 lg:pb-0">
           {adminTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeAdminTab === tab.id;
@@ -507,7 +507,7 @@ export default function AdminDashboard({
                 type="button"
                 onClick={() => setActiveAdminTab(tab.id as any)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-12 items-center justify-between px-4 py-3 rounded-2xl font-bold text-xs sm:text-sm transition-all whitespace-nowrap lg:whitespace-normal cursor-pointer select-none ${
+                className={`flex min-h-12 items-center justify-between px-3 lg:px-4 py-3 rounded-2xl font-bold text-xs sm:text-sm transition-all min-w-0 lg:whitespace-normal cursor-pointer select-none ${
                   isActive
                     ? 'bg-[#007472] dark:bg-[#2AC3BB] text-white dark:text-slate-950 shadow-md shadow-[#007472]/20 font-black'
                     : 'bg-white/80 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/80 hover:border-[#007472]/40'

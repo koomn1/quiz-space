@@ -1327,6 +1327,10 @@ export async function getUserProfileStats(userId: string): Promise<UserStats> {
       if (ownProfile.data) {
         userRow = { ...userRow, ...ownProfile.data };
         userError = ownProfile.error || userError;
+      } else if (ownProfile.error) {
+        // One unreadable column must not hide the admin flag: re-read the essentials alone.
+        const essentials = await supabase.from('users').select('uid, email, phone, is_admin').eq('uid', authUser.id).maybeSingle();
+        if (essentials.data) userRow = { ...userRow, ...essentials.data };
       }
     }
 
