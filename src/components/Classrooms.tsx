@@ -1112,6 +1112,9 @@ export default function Classrooms({
     return studentExists && c.createdBy !== currentUserId;
   });
 
+  // Classes created by other teachers that RLS lets an institution owner/manager (or platform admin) see.
+  const institutionOtherClasses = classrooms.filter(c => c.createdBy !== currentUserId && !enrolledClasses.some(e => e.id === c.id) && !(isAdmin));
+
   const canManageAttendance = Boolean(activeClassroomView && activeClassroomView.createdBy === currentUserId);
   const classroomAttendanceStudents = activeClassroomView
     ? classroomStudents.filter((student) => student.classId === activeClassroomView.id || student.classCode === activeClassroomView.code)
@@ -1302,7 +1305,24 @@ export default function Classrooms({
           </button>
         ))}
 
-        {myCreatedClasses.length === 0 && enrolledClasses.length === 0 && (
+        {institutionOtherClasses.length > 0 && (
+          <h4 className="pt-2 text-xs font-bold text-slate-500">{isAr ? 'فصول المؤسسة (عرض فقط)' : 'Institution classes (view only)'}</h4>
+        )}
+        {institutionOtherClasses.map(c => (
+          <button
+            key={c.id}
+            onClick={() => { playChimeSound('click'); setActiveClassroomView(c); setActiveWorkspaceTab('overview'); }}
+            className="w-full text-left p-3.5 rounded-2xl border border-slate-800 bg-slate-900/40 transition-all flex items-center justify-between text-xs cursor-pointer"
+          >
+            <div className="min-w-0">
+              <p className="font-bold text-slate-200 truncate">{c.name}</p>
+              <p className="text-[10px] text-slate-500 truncate">{c.creatorName || ''}</p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-500 shrink-0 rtl:rotate-180" />
+          </button>
+        ))}
+
+        {myCreatedClasses.length === 0 && enrolledClasses.length === 0 && institutionOtherClasses.length === 0 && (
           <div className="text-center py-6 text-slate-600 border border-dashed border-slate-800 rounded-2xl">
             <GraduationCap className="w-8 h-8 mx-auto text-slate-800 mb-1 animate-pulse" />
             <p className="text-xs">{isAr ? 'لم تنضم لأي فصول بعد. سجّل الدخول أولاً لعرض فصولك.' : 'No enrolled classes. Sign in first to view your classrooms.'}</p>
