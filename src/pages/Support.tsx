@@ -1,6 +1,7 @@
-import React, { useRef, Suspense } from 'react';
+import React, { useRef, useState, useEffect, Suspense } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { getUserProfileStats } from '../lib/db';
 import { resolveProfileImageUrl } from '../constants/profileAssets';
 import lanyardFrontImage from '../components/lanyard/card-front.webp';
 import lanyardStrapImage from '../components/lanyard/lanyard.png';
@@ -12,11 +13,20 @@ interface SupportProps {
   lang: 'ar' | 'en';
   /** Super admin only: shows the 3D ID lanyard. */
   isAdmin?: boolean;
-  photoURL?: string;
+  userId?: string;
 }
 
-export default function Support({ lang, isAdmin = false, photoURL }: SupportProps) {
+export default function Support({ lang, isAdmin = false, userId }: SupportProps) {
   const isAr = lang === 'ar';
+  const [photoURL, setPhotoURL] = useState<string>('');
+  useEffect(() => {
+    if (!isAdmin || !userId) return;
+    let active = true;
+    getUserProfileStats(userId)
+      .then((stats: any) => { if (active) setPhotoURL(stats?.photoURL || ''); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [isAdmin, userId]);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {

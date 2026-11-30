@@ -531,7 +531,7 @@ export default function AppRoutes(props: AppRoutesProps) {
 
               {activeTab === 'support' && (
                 <React.Suspense fallback={<CosmicLoader />}>
-                  <LazySupport lang={lang} isAdmin={isAdminUser} photoURL={userStats?.photoURL} />
+                  <LazySupport lang={lang} isAdmin={isAdminUser} userId={userId} />
                 </React.Suspense>
               )}
 
