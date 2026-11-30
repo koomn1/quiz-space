@@ -6,6 +6,7 @@ import type { Session, User } from '@supabase/supabase-js';
 import { isStrongPassword, passwordRequirementMessage } from '../lib/passwordPolicy';
 import { getAuthRedirectUrl } from '../lib/authRedirect';
 import { SITE_URL, oauthReturnOrigin } from '../lib/siteUrl';
+import { requestGoogleIdToken } from '../lib/googleIdentity';
 import { Capacitor } from '@capacitor/core';
 import { ErrorCode, GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
 
@@ -479,6 +480,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.error('Native Google sign-in failed', code || 'unknown', cause instanceof Error ? cause.message : 'unknown');
         throw new Error('تعذر إكمال تسجيل الدخول بجوجل. اختر الحساب مرة أخرى أو استخدم البريد وكلمة المرور.');
       }
+    }
+
+    // Web: Google Identity Services first (consent screen shows the app name), OAuth redirect as the fallback.
+    try {
+      const gsi = await requestGoogleIdToken();
+      if (gsi) {
+        const { data, error } = await withAuthTimeout(
+          supabase.auth.signInWithIdToken({ provider: 'google', token: gsi.idToken, nonce: gsi.nonce }),
+          20_000,
+          'SUPABASE_GOOGLE_TIMEOUT',
+        );
+        if (!error && data.session) return true;
+        console.error('Google Identity Services exchange failed, using redirect flow', { status: error?.status, code: error?.code });
+      }
+    } catch (gsiError) {
+      console.error('Google Identity Services unavailable, using redirect flow', gsiError instanceof Error ? gsiError.message : 'unknown');
     }
 
     const redirectTo = getAuthRedirectUrl(oauthReturnOrigin(window.location.hostname), '/');
