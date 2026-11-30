@@ -90,10 +90,19 @@ export default function App() {
   // Server-authoritative check (current_user_is_admin RPC) so the admin entry never depends on the
   // profile payload alone; it only reveals UI, privileged writes stay enforced by database policies.
   const [serverIsAdmin, setServerIsAdmin] = React.useState(false);
+  // True while the server admin check for the current user has not answered yet, so a direct link to the
+  // admin tab waits for the answer instead of being treated as "not an admin".
+  const [adminCheckPending, setAdminCheckPending] = React.useState(false);
+  const adminNavWaitingRef = React.useRef(false);
   React.useEffect(() => {
     let active = true;
-    if (!userId || userId.startsWith('user-')) { setServerIsAdmin(false); return; }
-    void supabase.rpc('current_user_is_admin').then(({ data }) => { if (active) setServerIsAdmin(data === true); });
+    if (!userId || userId.startsWith('user-')) { setServerIsAdmin(false); setAdminCheckPending(false); return; }
+    setAdminCheckPending(true);
+    void supabase.rpc('current_user_is_admin').then(({ data }) => {
+      if (!active) return;
+      setServerIsAdmin(data === true);
+      setAdminCheckPending(false);
+    });
     return () => { active = false; };
   }, [userId]);
   const isAdminUser = userStats?.isAdmin === true || serverIsAdmin;
@@ -486,6 +495,11 @@ export default function App() {
 
     const validOverrideId = overrideProfileId && overrideProfileId.trim() !== '';
 
+    if (tab === 'admin' && adminCheckPending && !isAdminUser) {
+      adminNavWaitingRef.current = true;
+      return;
+    }
+
     // Navigation guard (guests, admin-only, paid Cosmo) lives in lib/tabAccess.ts.
     const access = decideTabAccess({
       tab,
@@ -559,6 +573,14 @@ export default function App() {
     setNavKey(prev => prev + 1);
     setSearchParams(params);
   };
+
+  // A direct link to the admin tab that arrived before the server admin check answered: resume it now.
+  React.useEffect(() => {
+    if (adminCheckPending || !adminNavWaitingRef.current) return;
+    adminNavWaitingRef.current = false;
+    handleSetTab('admin');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminCheckPending, serverIsAdmin]);
 
   useCommandPaletteShortcut(React.useCallback(() => setIsCommandPaletteOpen(true), []));
 
