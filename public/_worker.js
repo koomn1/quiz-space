@@ -107,7 +107,7 @@ export default {
     }
     if (host === CANONICAL_HOST && (request.method === 'GET' || request.method === 'HEAD')) {
       const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
-      if (Object.prototype.hasOwnProperty.call(PAGES, path) && (path !== '/' || !url.search)) {
+      if (Object.prototype.hasOwnProperty.call(PAGES, path)) {
         return renderPage(request, env, path);
       }
     }
