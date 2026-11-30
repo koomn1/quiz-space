@@ -2208,6 +2208,7 @@ export async function createPremiumRequest(requestId: string, reqData: any): Pro
     amount: reqData.amount ?? null,
     payment_method: reqData.paymentMethod || null,
     payment_screenshot: reqData.paymentScreenshot,
+    coupon_id: reqData.couponId || null,
     status: reqData.status || 'pending',
   });
   if (error) {
@@ -2456,7 +2457,17 @@ export async function updatePremiumRequest(
       p_user_id: targetUserId,
     });
     if (error) {
-      console.warn('approve_premium_request RPC failed, attempting direct table update fallback:', error.message);
+      // Only fall back to a direct table update when the RPC itself is missing
+      // (older project without the function). Business rejections - coupon over
+      // its limit, already used, request not pending - must surface to the admin,
+      // not be bypassed by a silent direct update.
+      const rpcMissing = error.code === 'PGRST202'
+        || /could not find the function|schema cache/i.test(error.message || '');
+      if (!rpcMissing) {
+        console.error('approve_premium_request RPC rejected the approval:', error.message);
+        throw new Error(error.message || 'Unable to approve the subscription request.');
+      }
+      console.warn('approve_premium_request RPC missing, attempting direct table update fallback:', error.message);
       const { error: directErr } = await supabase.from('premium_requests').update({
         status: 'approved',
         updated_at: new Date().toISOString(),

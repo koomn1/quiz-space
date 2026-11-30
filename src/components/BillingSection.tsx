@@ -614,6 +614,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
           paymentMethod: selectedMethod,
           paymentScreenshot: screenshotBase64 || 'PROMO_100_FREE',
           promoCodeUsed: promoCode ? `${promoCode} (${promoDiscount}%)` : '',
+          couponId: appliedCouponId,
           status: promoDiscount === 100 ? 'approved' : 'pending',
           createdAt: new Date().toISOString()
         });
