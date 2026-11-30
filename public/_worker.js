@@ -6,11 +6,14 @@
 // Everything else falls through to the static asset pipeline, which keeps
 // applying public/_headers.
 const CANONICAL_HOST = 'www.quiz-space.live';
+// The admin dashboard lives on its own host and is served as-is (the app lands in the admin tab there).
+const DASHBOARD_HOST = 'dashboard.quiz-space.live';
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.hostname.toLowerCase() !== CANONICAL_HOST) {
+    const host = url.hostname.toLowerCase();
+    if (host !== CANONICAL_HOST && host !== DASHBOARD_HOST) {
       return new Response(null, {
         status: 301,
         headers: {
