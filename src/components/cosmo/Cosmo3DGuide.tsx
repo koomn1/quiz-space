@@ -74,31 +74,25 @@ function CosmoProceduralMesh({
         />
       </mesh>
 
-      {/* 2. Curved Visor Face Plate: squashed sphere wrapping the front of the face,
-             same proven approach as CosmoGuideCanvas (a polar cap read as a hat). */}
-      <mesh position={[0, 0.044, 0.644]} scale={[0.78, 0.56, 0.38]}>
-        <sphereGeometry args={[1, 32, 32]} />
-        <meshStandardMaterial
-          color="#031717"
-          roughness={0.1}
-          metalness={0.8}
-        />
+      {/* 2. Visor: a smooth glossy ellipsoid on the front of the face, with a thin
+             teal halo just behind it so the edge reads as a clean glowing rim. */}
+      <mesh position={[0, 0.06, 0.78]} scale={[0.75, 0.55, 0.32]}>
+        <sphereGeometry args={[1, 64, 48]} />
+        <meshBasicMaterial color="#2AC3BB" />
+      </mesh>
+      <mesh position={[0, 0.06, 0.82]} scale={[0.7, 0.5, 0.3]}>
+        <sphereGeometry args={[1, 64, 48]} />
+        <meshStandardMaterial color="#04201f" roughness={0.18} metalness={0.5} />
       </mesh>
 
-      {/* 3. Glowing LED Visor Ring Accent */}
-      <mesh position={[0, 0.044, 0.578]} scale={[0.82, 0.6, 0.4]}>
-        <torusGeometry args={[0.98, 0.044, 16, 40]} />
-        <meshBasicMaterial color="#2AC3BB" />
+      {/* 3. Expressive Cyber Eyes, resting on the visor surface */}
+      <mesh ref={leftEyeRef} position={[-0.23, 0.1, 1.09]}>
+        <capsuleGeometry args={[0.065, 0.11, 8, 16]} />
+        <meshBasicMaterial color="#7CF2EA" />
       </mesh>
-
-      {/* 4. Expressive Cyber Eyes: on the visor surface (visor front reaches z~1.0) */}
-      <mesh ref={leftEyeRef} position={[-0.24, 0.1, 1.0]}>
-        <capsuleGeometry args={[0.07, 0.12, 8, 16]} />
-        <meshBasicMaterial color="#2AC3BB" />
-      </mesh>
-      <mesh ref={rightEyeRef} position={[0.24, 0.1, 1.0]}>
-        <capsuleGeometry args={[0.07, 0.12, 8, 16]} />
-        <meshBasicMaterial color="#2AC3BB" />
+      <mesh ref={rightEyeRef} position={[0.23, 0.1, 1.09]}>
+        <capsuleGeometry args={[0.065, 0.11, 8, 16]} />
+        <meshBasicMaterial color="#7CF2EA" />
       </mesh>
 
       {/* 5. Antenna with Glowing Energy Beacon */}
