@@ -1,13 +1,21 @@
-import React, { useRef } from 'react';
+import React, { useRef, Suspense } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { resolveProfileImageUrl } from '../constants/profileAssets';
+import lanyardFrontImage from '../components/lanyard/card-front.webp';
+import lanyardStrapImage from '../components/lanyard/lanyard.png';
 import { Shield, Zap, Star, Headphones, Sparkles, MessageSquare, ExternalLink, Mail, Phone } from 'lucide-react';
+
+const LazyLanyard = React.lazy(() => import('../components/lanyard/Lanyard'));
 
 interface SupportProps {
   lang: 'ar' | 'en';
+  /** Super admin only: shows the 3D ID lanyard. */
+  isAdmin?: boolean;
+  photoURL?: string;
 }
 
-export default function Support({ lang }: SupportProps) {
+export default function Support({ lang, isAdmin = false, photoURL }: SupportProps) {
   const isAr = lang === 'ar';
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -77,6 +85,31 @@ export default function Support({ lang }: SupportProps) {
               : 'We are here to ensure you get the best educational experience in QuizSpace. Connect with our professional team anytime.'}
           </p>
         </div>
+
+        {isAdmin && (
+          <div
+            className="pointer-events-none relative mx-auto mb-10 h-[420px] w-full max-w-md overflow-visible"
+            aria-label={isAr ? 'قلادة الهوية ثلاثية الأبعاد' : '3D Lanyard ID Card'}
+          >
+            <Suspense fallback={null}>
+              <LazyLanyard
+                frontImage={resolveProfileImageUrl(photoURL) || lanyardFrontImage}
+                backImage={`${import.meta.env.BASE_URL}brand/quizspace-card-back.webp`}
+                strapImage={lanyardStrapImage}
+                cardColor="#031717"
+                finish="glossy"
+                metal="silver"
+                size={0.44}
+                anchor="center"
+                strapLength={0.72}
+                interactive={true}
+                intro={true}
+                className="h-full w-full overflow-visible"
+                style={{ width: '100%', height: '100%' }}
+              />
+            </Suspense>
+          </div>
+        )}
 
         {/* Feature Highlights Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
