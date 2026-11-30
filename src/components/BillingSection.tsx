@@ -417,7 +417,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
   useEffect(() => {
     if (promoDiscount > 0 && promoCode) {
       const code = promoCode.trim().toUpperCase();
-      if (code === 'QUIZ50' || code === 'SUPER50' || code === 'AI55' || code === 'FREE100' || code === 'ADMAN100') {
+      if (code === 'FREE100' || code === 'ADMAN100') {
         return;
       }
       const checkCouponSuitability = async () => {
@@ -457,13 +457,6 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
 
     setIsApplyingPromo(true);
     try {
-      if (code === 'QUIZ50' || code === 'SUPER50' || code === 'AI55') {
-        setPromoDiscount(50);
-        showAppMessage(isAr ? 'تم تطبيق كود الخصم بنجاح (50% خصم)!' : 'Coupon applied! Enjoy 50% discount.');
-        setIsApplyingPromo(false);
-        return;
-      }
-
       const coupon = await getCouponByCode(code);
       if (coupon) {
         const isActive = coupon.is_active ?? coupon.isActive;
@@ -988,7 +981,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             type="text"
             value={promoCode}
             onChange={(e) => setPromoCode(e.target.value)}
-            placeholder={isAr ? 'أدخل كود الخصم (مثال: QUIZ50)' : 'Enter promo code (e.g. QUIZ50)'}
+            placeholder={isAr ? 'أدخل كود الخصم' : 'Enter promo code'}
             className="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 outline-none uppercase font-mono tracking-widest placeholder-slate-400 focus:border-primary"
           />
           <button
