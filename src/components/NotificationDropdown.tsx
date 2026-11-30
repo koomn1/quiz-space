@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import { getNotificationGroup, matchesNotificationFilter, NotificationGroup } from '../lib/notificationPresentation';
 
 import { pushNotificationsManager, PushNotificationPayload } from '../lib/pushNotifications';
+import { NotificationDetail } from './NotificationDetail';
 
 
 function parseJsonArray(value: string | null): string[] {
@@ -25,6 +26,7 @@ type Notification = {
   type: string;
   is_read: boolean;
   created_at: string;
+  link?: string | null;
   actionTab?: string;
   actionLabel?: string;
 };
@@ -40,6 +42,7 @@ export function NotificationDropdown({ userId, lang = 'ar', onNavigate }: { user
   const [loading, setLoading] = useState(false);
   const [dailyNotifications, setDailyNotifications] = useState<Notification[]>([]);
   const [filter, setFilter] = useState<NotificationGroup>('all');
+  const [detailNotification, setDetailNotification] = useState<Notification | null>(null);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
 
   const isAr = lang === 'ar';
@@ -190,7 +193,7 @@ export function NotificationDropdown({ userId, lang = 'ar', onNavigate }: { user
     }
   };
 
-  const openNotification = (notification: Notification) => {
+  const rememberNotificationOpened = (notification: Notification) => {
     void markNotificationAsRead(notification.id);
     if (notification.id.startsWith('release-')) {
       const seenKey = `quizspace_seen_features:${userId}`;
@@ -198,6 +201,17 @@ export function NotificationDropdown({ userId, lang = 'ar', onNavigate }: { user
       seen.add(notification.id);
       localStorage.setItem(seenKey, JSON.stringify([...seen]));
     }
+  };
+
+  // Tapping a notification opens its detail card (full text, date, way into the offer).
+  const openNotification = (notification: Notification) => {
+    rememberNotificationOpened(notification);
+    setDetailNotification(notification);
+  };
+
+  // The inline action button still jumps straight to the feature tab.
+  const followNotificationAction = (notification: Notification) => {
+    rememberNotificationOpened(notification);
     if (notification.actionTab && onNavigate) {
       onNavigate(notification.actionTab);
       setIsOpen(false);
@@ -312,12 +326,22 @@ export function NotificationDropdown({ userId, lang = 'ar', onNavigate }: { user
                   <p className="text-xs leading-5 text-slate-600 dark:text-slate-300">
                     {notif.body || notif.message || (isAr ? 'لا توجد تفاصيل إضافية.' : 'No additional details.')}
                   </p>
-                  {notif.actionTab && <button type="button" onClick={(event) => { event.stopPropagation(); openNotification(notif); }} className="mt-2 inline-flex min-h-9 w-fit items-center gap-1 rounded-xl bg-primary px-3 text-xs font-black text-white shadow-sm hover:brightness-110">{notif.actionLabel || (isAr ? 'فتح الآن' : 'Open now')}<ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" /></button>}
+                  {notif.actionTab && <button type="button" onClick={(event) => { event.stopPropagation(); followNotificationAction(notif); }} className="mt-2 inline-flex min-h-9 w-fit items-center gap-1 rounded-xl bg-primary px-3 text-xs font-black text-white shadow-sm hover:brightness-110">{notif.actionLabel || (isAr ? 'فتح الآن' : 'Open now')}<ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" /></button>}
                 </div>
               ))
             )}
           </div>
         </div>
+      )}
+      {detailNotification && (
+        <NotificationDetail
+          notification={detailNotification}
+          lang={lang}
+          onClose={() => setDetailNotification(null)}
+          onFollowLink={() => setIsOpen(false)}
+          actionLabel={detailNotification.actionLabel}
+          onAction={detailNotification.actionTab && onNavigate ? () => { onNavigate(detailNotification.actionTab!); setIsOpen(false); } : undefined}
+        />
       )}
     </div>
   );

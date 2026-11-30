@@ -4,6 +4,7 @@ import { Bell, CheckCheck, Loader2, RefreshCw, ShieldCheck, Trash2 } from 'lucid
 import { supabase } from '../lib/supabaseClient';
 import { pushNotificationsManager, PushNotificationPayload } from '../lib/pushNotifications';
 import SwipeRow from './SwipeRow';
+import { NotificationDetail } from './NotificationDetail';
 
 interface AppNotification {
   id: string;
@@ -13,6 +14,7 @@ interface AppNotification {
   type?: string | null;
   is_read: boolean;
   created_at: string;
+  link?: string | null;
 }
 
 interface NotificationCenterProps {
@@ -43,6 +45,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
   const [items, setItems] = React.useState<AppNotification[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(false);
+  const [detail, setDetail] = React.useState<AppNotification | null>(null);
 
   const load = React.useCallback(async () => {
     if (!userId || userId.startsWith('user-')) {
@@ -63,7 +66,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
 
       let query = supabase
         .from('notifications')
-        .select('id,title,body,type,is_read,created_at')
+        .select('id,title,body,type,is_read,created_at,link')
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -218,7 +221,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
                 >
                   <button
                     type="button"
-                    onClick={() => void markRead(item)}
+                    onClick={() => { void markRead(item); setDetail(item); }}
                     className={`flex h-full w-full items-start gap-3 rounded-2xl border p-3.5 text-start transition ${item.is_read ? 'border-slate-200 bg-white/95 opacity-80 dark:border-slate-800 dark:bg-slate-900/90' : 'border-[#2AC3BB]/40 bg-teal-50/80 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20'}`}
                   >
                     <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/20 dark:text-[#2AC3BB]"><ShieldCheck className="h-5 w-5" /></span>
@@ -236,6 +239,13 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
           </div>
         )}
       </div>
+      {detail && (
+        <NotificationDetail
+          notification={detail}
+          lang={lang}
+          onClose={() => setDetail(null)}
+        />
+      )}
     </section>
   );
 }

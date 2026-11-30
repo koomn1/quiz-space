@@ -16,6 +16,8 @@ import Sidebar from './components/Sidebar';
 import { playChimeSound } from './lib/chime';
 import ShareModal from './components/ShareModal';
 import OnboardingTour from './components/OnboardingTour';
+import { OfferPopup } from './components/OfferPopup';
+import { PublicOffer, getPublishedOffers, getSeenOfferIds, markOfferSeen, pickUnseenOffer } from './lib/offers';
 import { AuthModal } from './components/AuthModal';
 import WelcomeAuthOverlay from './components/WelcomeAuthOverlay';
 import PopupBlockedModal from './components/PopupBlockedModal';
@@ -163,6 +165,30 @@ export default function App() {
   const activeQuizId = React.useMemo(() => resolveActiveQuizId(searchParams, window.location), [searchParams]);
 
   const offerSlug = activeTab === 'offer' ? resolveOfferSlug(window.location) : null;
+
+  // One-time offer popup: the first published offer this device has not seen yet.
+  const [popupOffer, setPopupOffer] = React.useState<PublicOffer | null>(null);
+
+  React.useEffect(() => {
+    let active = true;
+    // Someone arriving through an offer link is already looking at an offer: no popup.
+    if (resolveOfferSlug(window.location)) return;
+    getPublishedOffers()
+      .then((rows) => {
+        if (!active) return;
+        const unseen = pickUnseenOffer(rows, getSeenOfferIds());
+        if (unseen) setPopupOffer(unseen);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  const handleDismissOfferPopup = React.useCallback(() => {
+    setPopupOffer((current) => {
+      if (current) markOfferSeen(current.id);
+      return null;
+    });
+  }, []);
 
   const urlProfileId = React.useMemo(() => resolveUrlProfileId(searchParams, window.location), [searchParams]);
 
@@ -776,6 +802,20 @@ export default function App() {
           normalizeUserPhoto={normalizeUserPhoto}
         />
         </AppShell>
+
+      {/* One-time offer popup: once per published offer per device */}
+        {popupOffer && (
+          <OfferPopup
+            offer={popupOffer}
+            lang={lang}
+            onClose={handleDismissOfferPopup}
+            onOpen={(slug) => {
+              markOfferSeen(popupOffer.id);
+              setPopupOffer(null);
+              handleOpenOffer(slug);
+            }}
+          />
+        )}
 
       {/* Onboarding tour guide overlay */}
       

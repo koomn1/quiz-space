@@ -166,3 +166,45 @@ export function takePendingOfferCoupon(): string | null {
     return null;
   }
 }
+
+/** localStorage key: offers whose popup this device has already seen (per device, like feature announcements). */
+export const SEEN_OFFERS_KEY = 'quizspace_seen_offers';
+
+type StorageLike = Pick<Storage, 'getItem' | 'setItem'> | null;
+
+function defaultStorage(): StorageLike {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Ids of offers already shown in the popup on this device. */
+export function getSeenOfferIds(storage: StorageLike = defaultStorage()): string[] {
+  if (!storage) return [];
+  try {
+    const parsed = JSON.parse(storage.getItem(SEEN_OFFERS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Remembers an offer as seen on this device; returns the updated list. */
+export function markOfferSeen(id: string, storage: StorageLike = defaultStorage()): string[] {
+  if (!storage) return [];
+  const seen = getSeenOfferIds(storage);
+  if (!seen.includes(id)) seen.push(id);
+  try {
+    storage.setItem(SEEN_OFFERS_KEY, JSON.stringify(seen));
+  } catch {
+    // Private mode quota errors: the popup simply shows again next open.
+  }
+  return seen;
+}
+
+/** The first published offer (list order) this device has not seen yet, or null. */
+export function pickUnseenOffer<T extends { id: string }>(offers: T[], seen: string[]): T | null {
+  return offers.find((offer) => !seen.includes(offer.id)) || null;
+}
