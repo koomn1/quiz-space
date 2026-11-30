@@ -830,7 +830,7 @@ export default function UserProfile({
             </div>
 
             {/* Action Buttons */}
-            <div className="relative z-30 flex flex-wrap items-center gap-2 pt-2 sm:pt-0">
+            <div className={`relative z-30 flex flex-wrap items-center gap-2 pt-2 sm:pt-0 ${showLanyard ? 'lg:me-[38%]' : ''}`}>
               {isOwnProfile ? (
                 <>
                   <button
