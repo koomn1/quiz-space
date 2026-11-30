@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Ticket, X } from 'lucide-react';
 import { isOfferLink, openAppLink } from '../lib/appLinks';
 
@@ -42,7 +43,10 @@ export function NotificationDetail({ notification, lang, onClose, onFollowLink, 
     onClose();
   };
 
-  return (
+  // Portal to document.body: inside a transformed/filtered ancestor (the
+  // notification center page has them) `fixed` is no longer viewport-relative
+  // and the dialog rendered below the fold, unreachable.
+  return createPortal(
     <div
       className="fixed inset-0 z-[1100] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
       dir={isAr ? 'rtl' : 'ltr'}
@@ -92,6 +96,7 @@ export function NotificationDetail({ notification, lang, onClose, onFollowLink, 
           </button>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
