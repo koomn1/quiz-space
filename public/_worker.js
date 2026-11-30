@@ -1,13 +1,96 @@
-// Canonical host enforcement (Cloudflare Pages advanced mode).
-// 301 any non-canonical host (quiz-space-app.pages.dev, apex quiz-space.live,
-// or any future alias) to https://www.quiz-space.live, preserving path and
-// query string. Browsers re-attach the #hash fragment across redirects, so
-// hash routes (/#/join/..., /?quiz=...) survive the move.
-// Everything else falls through to the static asset pipeline, which keeps
-// applying public/_headers.
+// Cloudflare Pages advanced mode.
+// 1. Canonical host enforcement: 301 any non-canonical host (quiz-space-app.pages.dev, apex quiz-space.live,
+//    or any future alias) to https://www.quiz-space.live, preserving path and query string. Browsers re-attach
+//    the #hash fragment across redirects, so hash routes (/#/join/..., /?quiz=...) survive the move.
+//    dashboard.quiz-space.live is served as-is (the admin dashboard lives there).
+// 2. Crawlable pages: "/" and the /legal/<page> routes are returned as 200 HTML with their own title,
+//    description, canonical, Open Graph tags and a static text block inside #root (React replaces it on load),
+//    so crawlers that do not run JavaScript still get real, distinct content.
+// Everything else falls through to the static asset pipeline, which keeps applying public/_headers.
 const CANONICAL_HOST = 'www.quiz-space.live';
-// The admin dashboard lives on its own host and is served as-is (the app lands in the admin tab there).
 const DASHBOARD_HOST = 'dashboard.quiz-space.live';
+const ORIGIN = `https://${CANONICAL_HOST}`;
+
+const PAGES = {
+  '/': {
+    title: 'Quiz Space | منصة الاختبارات الذكية والتعلم التفاعلي',
+    description: 'Quiz Space منصة اختبارات ذكية باللغة العربية تساعد الطلاب والمعلمين والمؤسسات على إنشاء الاختبارات من النصوص والملفات، حلها، متابعة التقدم، ومشاركة التحديات التعليمية.',
+    h1: 'تعلّم. نافس. تصدّر المدار.',
+    body: 'Quiz Space يجمع الاختبارات والتحديات والجوائز في تجربة واحدة مصممة للطلاب والمعلمين والمؤسسات. أنشئ اختبارات من النصوص والملفات بالذكاء الاصطناعي، تدرب، تابع تقدمك، وشارك التحديات مع أصدقائك. Quiz Space is an Arabic-first AI quiz maker and interactive learning platform for students, teachers and institutions.',
+  },
+  '/legal/terms': {
+    title: 'شروط استخدام Quiz Space',
+    description: 'شروط استخدام منصة Quiz Space لإنشاء الاختبارات والتعلم والمشاركة بأمان.',
+    h1: 'شروط استخدام Quiz Space',
+    body: 'Quiz Space Terms of Service: terms for creating, practicing and sharing educational quizzes on Quiz Space.',
+  },
+  '/legal/privacy': {
+    title: 'سياسة الخصوصية | Quiz Space',
+    description: 'تعرف على كيفية تعامل Quiz Space مع بيانات الحساب والاختبارات والملفات والصور.',
+    h1: 'سياسة الخصوصية',
+    body: 'Quiz Space Privacy Policy: how Quiz Space handles account, quiz, file and image data.',
+  },
+  '/legal/cookies': {
+    title: 'سياسة ملفات الارتباط | Quiz Space',
+    description: 'تعرف على استخدام ملفات الارتباط والتخزين المحلي داخل Quiz Space.',
+    h1: 'سياسة ملفات الارتباط',
+    body: 'Cookie and local storage policy: how Quiz Space uses cookies and local storage to support the product.',
+  },
+  '/legal/acceptable-use': {
+    title: 'سياسة الاستخدام المقبول | Quiz Space',
+    description: 'قواعد الاستخدام الآمن والمسؤول للمحتوى التعليمي والذكاء الاصطناعي في Quiz Space.',
+    h1: 'سياسة الاستخدام المقبول',
+    body: 'Acceptable use policy: rules for safe and responsible educational content and AI use on Quiz Space.',
+  },
+  '/legal/contact': {
+    title: 'التواصل وطلبات البيانات | Quiz Space',
+    description: 'تواصل مع فريق Quiz Space للدعم وطلبات الخصوصية والمحتوى والأمان.',
+    h1: 'التواصل وطلبات البيانات',
+    body: 'Contact Quiz Space for support, privacy, content and security requests.',
+  },
+  '/legal/portfolio': {
+    title: 'عن مشروع Quiz Space | بورتفوليو يوسف بدوي',
+    description: 'تعرف على مشروع Quiz Space ورؤيته في الجمع بين التعليم والذكاء الاصطناعي وتجارب التعلم الرقمية.',
+    h1: 'عن مشروع Quiz Space',
+    body: 'About Quiz Space: the vision of combining education, applied AI and digital learning experiences, by Youssef Badawy.',
+  },
+};
+
+const esc = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function staticBlock(page, path) {
+  const links = Object.entries(PAGES)
+    .filter(([key]) => key !== path)
+    .map(([key, value]) => `<li><a href="${ORIGIN}${key === '/' ? '/' : key}">${esc(value.h1)}</a></li>`)
+    .join('');
+  return `<div id="seo-static" style="position:absolute;left:-9999px;top:0;width:1px;height:1px;overflow:hidden"><main><h1>${esc(page.h1)}</h1><p>${esc(page.body)}</p><nav><ul>${links}</ul></nav></main></div>`;
+}
+
+async function renderPage(request, env, path) {
+  const page = PAGES[path];
+  const shellUrl = new URL(request.url);
+  shellUrl.pathname = '/index.html';
+  shellUrl.search = '';
+  const shell = await env.ASSETS.fetch(new Request(shellUrl.toString(), { method: 'GET', headers: request.headers }));
+  if (!shell.ok) return shell;
+  const canonical = path === '/' ? `${ORIGIN}/` : `${ORIGIN}${path}`;
+  const setContent = value => ({ element(el) { el.setAttribute('content', value); } });
+  const rewritten = new HTMLRewriter()
+    .on('title', { element(el) { el.setInnerContent(page.title); } })
+    .on('meta[name="description"]', setContent(page.description))
+    .on('meta[property="og:title"]', setContent(page.title))
+    .on('meta[property="og:description"]', setContent(page.description))
+    .on('meta[property="og:url"]', setContent(canonical))
+    .on('meta[name="twitter:title"]', setContent(page.title))
+    .on('meta[name="twitter:description"]', setContent(page.description))
+    .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', canonical); } })
+    .on('div#root', { element(el) { el.prepend(staticBlock(page, path), { html: true }); } })
+    .transform(shell);
+  const headers = new Headers(rewritten.headers);
+  headers.set('Content-Type', 'text/html; charset=utf-8');
+  headers.delete('Content-Length');
+  return new Response(request.method === 'HEAD' ? null : rewritten.body, { status: 200, headers });
+}
 
 export default {
   async fetch(request, env) {
@@ -21,6 +104,12 @@ export default {
           'Cache-Control': 'public, max-age=3600',
         },
       });
+    }
+    if (host === CANONICAL_HOST && (request.method === 'GET' || request.method === 'HEAD')) {
+      const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
+      if (Object.prototype.hasOwnProperty.call(PAGES, path) && (path !== '/' || !url.search)) {
+        return renderPage(request, env, path);
+      }
     }
     return env.ASSETS.fetch(request);
   },
