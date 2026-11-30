@@ -74,9 +74,10 @@ function CosmoProceduralMesh({
         />
       </mesh>
 
-      {/* 2. Curved Visor Face Plate */}
-      <mesh position={[0, 0.05, 0.65]} rotation={[-0.1, 0, 0]}>
-        <sphereGeometry args={[0.75, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.45]} />
+      {/* 2. Curved Visor Face Plate: squashed sphere wrapping the front of the face,
+             same proven approach as CosmoGuideCanvas (a polar cap read as a hat). */}
+      <mesh position={[0, 0.044, 0.644]} scale={[0.78, 0.56, 0.38]}>
+        <sphereGeometry args={[1, 32, 32]} />
         <meshStandardMaterial
           color="#031717"
           roughness={0.1}
@@ -85,17 +86,17 @@ function CosmoProceduralMesh({
       </mesh>
 
       {/* 3. Glowing LED Visor Ring Accent */}
-      <mesh position={[0, 0.05, 0.63]}>
-        <torusGeometry args={[0.62, 0.035, 16, 40]} />
+      <mesh position={[0, 0.044, 0.578]} scale={[0.82, 0.6, 0.4]}>
+        <torusGeometry args={[0.98, 0.044, 16, 40]} />
         <meshBasicMaterial color="#2AC3BB" />
       </mesh>
 
-      {/* 4. Expressive Cyber Eyes */}
-      <mesh ref={leftEyeRef} position={[-0.24, 0.1, 0.88]}>
+      {/* 4. Expressive Cyber Eyes: on the visor surface (visor front reaches z~1.0) */}
+      <mesh ref={leftEyeRef} position={[-0.24, 0.1, 1.0]}>
         <capsuleGeometry args={[0.07, 0.12, 8, 16]} />
         <meshBasicMaterial color="#2AC3BB" />
       </mesh>
-      <mesh ref={rightEyeRef} position={[0.24, 0.1, 0.88]}>
+      <mesh ref={rightEyeRef} position={[0.24, 0.1, 1.0]}>
         <capsuleGeometry args={[0.07, 0.12, 8, 16]} />
         <meshBasicMaterial color="#2AC3BB" />
       </mesh>
