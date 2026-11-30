@@ -1446,7 +1446,7 @@ export default function UserProfile({
         {/* Tab: Rewards & Arcade */}
         {activeTab === 'rewards' && isOwnProfile && (
           <div className="pt-2">
-            <RewardsSection userId={targetId} lang={lang} />
+            <RewardsSection userId={profileId || currentUserId} lang={lang} />
           </div>
         )}
       </div>
