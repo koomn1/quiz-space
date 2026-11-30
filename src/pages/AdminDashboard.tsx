@@ -23,6 +23,7 @@ import { getApiUrl } from '../lib/origin';
 import { decryptMessage } from '../lib/encryption';
 import { EssayReviewModal } from '../components/EssayReviewModal';
 import AdminSubscriptions from '../components/AdminSubscriptions';
+import AdminOffersPanel from '../components/AdminOffersPanel';
 import AdminVerificationBadgesPanel from '../components/AdminVerificationBadgesPanel';
 import OverlayPortal from '../components/OverlayPortal';
 import { showToast, showAppMessage } from '../components/Toast';
@@ -72,7 +73,7 @@ export default function AdminDashboard({
   const isAr = lang === 'ar';
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const [activeAdminTab, setActiveAdminTab] = useState<'overview' | 'users' | 'quizzes' | 'subscriptions' | 'coupons' | 'settings' | 'classrooms' | 'ai_monitoring' | 'rewards' | 'verification_badges'>(() => {
+  const [activeAdminTab, setActiveAdminTab] = useState<'overview' | 'users' | 'quizzes' | 'subscriptions' | 'coupons' | 'settings' | 'classrooms' | 'ai_monitoring' | 'rewards' | 'verification_badges' | 'offers'>(() => {
     if (typeof window !== 'undefined' && (window.location.hash.includes('subscriptions') || window.location.hash.includes('payments'))) {
       return 'subscriptions';
     }
@@ -378,6 +379,7 @@ export default function AdminDashboard({
     { id: 'quizzes', name: isAr ? 'الاختبارات' : 'Quizzes', icon: Database, badge: pendingEssayCount > 0 ? `${pendingEssayCount} مقالي` : (quizzes.length ? quizzes.length : null) },
     { id: 'subscriptions', name: isAr ? 'الاشتراكات' : 'Subscriptions', icon: Crown, badge: pendingPaymentCount > 0 ? `${pendingPaymentCount} طلب` : null, urgent: pendingPaymentCount > 0 },
     { id: 'coupons', name: isAr ? 'الكوبونات' : 'Coupons', icon: Ticket },
+    { id: 'offers', name: isAr ? 'العروض' : 'Offers', icon: Gift },
     { id: 'classrooms', name: isAr ? 'الفصول (التخفي)' : 'Classrooms (Stealth)', icon: EyeOff },
     { id: 'rewards', name: isAr ? 'النقاط والمتجر' : 'Points & Store', icon: Gift },
     { id: 'verification_badges', name: isAr ? 'علامات التوثيق' : 'Verification Badges', icon: ShieldCheck },
@@ -1216,6 +1218,10 @@ export default function AdminDashboard({
                   </div>
                 </section>
               </div>
+            )}
+
+            {activeAdminTab === 'offers' && (
+              <AdminOffersPanel lang={lang} />
             )}
 
             {activeAdminTab === 'verification_badges' && (

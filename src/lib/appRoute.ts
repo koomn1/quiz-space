@@ -8,7 +8,7 @@ type SearchParamsLike = { get(name: string): string | null };
 
 // Pure route parsing extracted from App.tsx. Behavior is unchanged.
 
-const KNOWN_TABS = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
+const KNOWN_TABS = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards', 'offers']);
 // Tabs that AppRoutes also renders but that are not top-level paths.
 const INTERNAL_TABS = new Set(['quiz', 'activity', 'creating', 'membership', 'overview', 'quizzes', 'solving', 'not-found']);
 
@@ -37,6 +37,9 @@ export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocat
   if (pathParts[0] === 'quiz' && pathParts[1]) {
     return 'quiz';
   }
+  if (pathParts[0] === 'offer' && pathParts[1]) {
+    return 'offer';
+  }
   if (pathParts[0] === 'profile' && pathParts[1]) {
     return 'profile';
   }
@@ -47,7 +50,7 @@ export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocat
     return 'landing';
   }
   if (pathParts[0]) {
-    const knownTabs = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
+    const knownTabs = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards', 'offers']);
     return knownTabs.has(pathParts[0]) ? pathParts[0] : 'not-found';
   }
 
@@ -62,6 +65,9 @@ export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocat
     if (parts[0] === 'quiz' && parts[1]) {
       return 'quiz';
     }
+    if (parts[0] === 'offer' && parts[1]) {
+      return 'offer';
+    }
     if (parts[0] === 'profile' && parts[1]) {
       return 'profile';
     }
@@ -75,7 +81,7 @@ export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocat
       return 'landing';
     }
     if (parts[0]) {
-      const knownTabs = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards']);
+      const knownTabs = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards', 'offers']);
       return knownTabs.has(parts[0]) ? parts[0] : 'not-found';
     }
   }
@@ -107,6 +113,24 @@ export function resolveActiveQuizId(searchParams: SearchParamsLike, loc: RouteLo
   const match = path.match(/^\/quiz\/([^\/]+)/) || path.match(/^\/apps\/([^\/]+)/);
   if (match) return match[1];
 
+  return null;
+}
+
+/** Slug from #/offer/<slug> (or /offer/<slug>), lower-cased; null when the route is not an offer link. */
+export function resolveOfferSlug(loc: RouteLocation): string | null {
+  const clean = (value: string) => value.replace(/^#?\/?/, '').split('?')[0].split('/');
+  const fromHash = loc.hash ? clean(loc.hash) : [];
+  const fromPath = clean(loc.pathname.replace(/^\/quiz-space/, ''));
+  for (const parts of [fromHash, fromPath]) {
+    if (parts[0] === 'offer' && parts[1]) {
+      try {
+        const slug = decodeURIComponent(parts[1]).trim().toLowerCase();
+        return /^[a-z0-9][a-z0-9-]{2,59}$/.test(slug) ? slug : null;
+      } catch {
+        return null;
+      }
+    }
+  }
   return null;
 }
 

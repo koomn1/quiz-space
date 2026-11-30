@@ -53,7 +53,7 @@ import AppShell from './app/AppShell';
 import SEO from './components/SEO';
 import { decideTabAccess } from './lib/tabAccess';
 import { useDelayedUnmount } from './hooks/useDelayedUnmount';
-import { resolveAppBasePath, resolveActiveTab, resolveActiveQuizId, resolveUrlProfileId, usesSharedFrameTab, readLocationParams } from './lib/appRoute';
+import { resolveAppBasePath, resolveActiveTab, resolveActiveQuizId, resolveUrlProfileId, resolveOfferSlug, usesSharedFrameTab, readLocationParams } from './lib/appRoute';
 
 function normalizeUserPhoto(value: unknown): string | null {
   const raw = String(value || '').trim();
@@ -152,6 +152,8 @@ export default function App() {
   const activeTab = React.useMemo(() => resolveActiveTab(searchParams, window.location), [searchParams]);
 
   const activeQuizId = React.useMemo(() => resolveActiveQuizId(searchParams, window.location), [searchParams]);
+
+  const offerSlug = activeTab === 'offer' ? resolveOfferSlug(window.location) : null;
 
   const urlProfileId = React.useMemo(() => resolveUrlProfileId(searchParams, window.location), [searchParams]);
 
@@ -545,6 +547,19 @@ export default function App() {
     }
     };
 
+  // Offers: a slug opens that offer (#/offer/<slug>); an empty slug goes back to the list.
+  const handleOpenOffer = (slug: string) => {
+    if (!slug) {
+      handleSetTab('offers', true);
+      return;
+    }
+    const basePath = getAppBasePath();
+    const params = new URLSearchParams({ tab: 'offer' });
+    window.history.pushState(null, '', `${basePath}#/offer/${slug}?${params.toString()}`);
+    setNavKey(prev => prev + 1);
+    setSearchParams(params);
+  };
+
   useCommandPaletteShortcut(React.useCallback(() => setIsCommandPaletteOpen(true), []));
 
   // Direct hash links must follow the same membership rule as sidebar clicks.
@@ -703,6 +718,8 @@ export default function App() {
           isGuestCreateRoute={isGuestCreateRoute}
           isCosmoTab={isCosmoTab}
           isNotFoundTab={isNotFoundTab}
+          offerSlug={offerSlug}
+          handleOpenOffer={handleOpenOffer}
           usesSharedFrame={usesSharedFrame}
           isLoadingQuizzes={isLoadingQuizzes}
           navKey={navKey}

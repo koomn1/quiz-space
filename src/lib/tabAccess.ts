@@ -9,7 +9,7 @@ export interface TabAccessInput {
   hasActiveMembership: boolean;
 }
 
-const GUEST_TABS = ['landing', 'explore', 'support'];
+const GUEST_TABS = ['landing', 'explore', 'support', 'offers', 'offer'];
 
 /** Pure navigation guard extracted from App.handleSetTab. Behavior is unchanged. */
 export function decideTabAccess(input: TabAccessInput): TabAccessDecision {

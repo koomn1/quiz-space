@@ -1,5 +1,6 @@
 import { showAppMessage } from './Toast';
 import React, { useState, useEffect, useRef } from 'react';
+import { takePendingOfferCoupon } from '../lib/offers';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import {
@@ -265,7 +266,6 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
   useEffect(() => {
     const id = String(currentPlanId || '').toLowerCase();
     if (id && id !== 'free' && plans.some(p => p.id === id)) setSelectedPlan(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPlanId]);
   const currentPlanLabel = currentPlanName === 'Free'
     ? (isAr ? 'الباقة المجانية' : 'Free Plan')
@@ -448,8 +448,8 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
 
   const [isApplyingPromo, setIsApplyingPromo] = useState(false);
 
-  const handleApplyPromo = async () => {
-    const code = promoCode.trim().toUpperCase();
+  const handleApplyPromo = async (codeOverride?: string) => {
+    const code = (typeof codeOverride === 'string' ? codeOverride : promoCode).trim().toUpperCase();
     if (!code) {
       showAppMessage(isAr ? 'يرجى كتابة كود الخصم أولاً.' : 'Please enter a coupon code.');
       return;
@@ -521,6 +521,15 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       setIsApplyingPromo(false);
     }
   };
+
+  // A coupon carried in from an offer link (#/offer/<slug>) is applied once, through the same path as typing the code.
+  useEffect(() => {
+    if (!userId || userId.startsWith('user-guest')) return;
+    const pendingCode = takePendingOfferCoupon();
+    if (!pendingCode) return;
+    setPromoCode(pendingCode);
+    void handleApplyPromo(pendingCode);
+  }, [userId]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -983,7 +992,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
           />
           <button
             type="button"
-            onClick={handleApplyPromo}
+            onClick={() => handleApplyPromo()}
             disabled={isApplyingPromo}
             className="px-5 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 transition-all cursor-pointer shadow-md shadow-emerald-600/20 active:scale-95 flex items-center gap-1 min-w-[90px] justify-center disabled:opacity-50"
           >

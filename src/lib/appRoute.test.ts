@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveActiveQuizId, resolveActiveTab, resolveUrlProfileId, usesSharedFrameTab, readLocationParams } from './appRoute';
+import { resolveActiveQuizId, resolveActiveTab, resolveUrlProfileId, resolveOfferSlug, usesSharedFrameTab, readLocationParams } from './appRoute';
 
 const sp = (q = '') => new URLSearchParams(q);
 
@@ -92,5 +92,20 @@ describe('shared frame and location params', () => {
 describe('saved alias', () => {
   it('maps saved to bookmarks', () => {
     expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/dashboard/saved' })).toBe('bookmarks');
+  });
+});
+
+describe('offers routes', () => {
+  it('maps the offers page and offer links', () => {
+    expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/dashboard/offers' })).toBe('offers');
+    expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/offer/ramadan-sale' })).toBe('offer');
+    expect(resolveActiveTab(sp(), { pathname: '/offer/ramadan-sale', hash: '' })).toBe('offer');
+  });
+  it('reads and validates the offer slug', () => {
+    expect(resolveOfferSlug({ pathname: '/', hash: '#/offer/Ramadan-Sale?x=1' })).toBe('ramadan-sale');
+    expect(resolveOfferSlug({ pathname: '/quiz-space/offer/abc-1', hash: '' })).toBe('abc-1');
+    expect(resolveOfferSlug({ pathname: '/', hash: '#/offer/' })).toBeNull();
+    expect(resolveOfferSlug({ pathname: '/', hash: '#/offer/bad slug!' })).toBeNull();
+    expect(resolveOfferSlug({ pathname: '/', hash: '#/dashboard/offers' })).toBeNull();
   });
 });

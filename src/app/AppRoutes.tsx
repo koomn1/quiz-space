@@ -73,6 +73,7 @@ const LazySettingsSection = lazyWithRetry(() => import('../components/ExtraFeatu
 const LazyLeaderboardSection = lazyWithRetry(() => import('../components/ExtraFeatures').then(module => ({ default: module.LeaderboardSection })), 'leaderboard');
 const LazyAIChat = lazyWithRetry(() => import('../pages/AIChat'), 'ai-chat');
 const LazyClassrooms = lazyWithRetry(() => import('../components/Classrooms'), 'classrooms');
+const LazyOffers = lazyWithRetry(() => import('../pages/Offers'), 'offers');
 const LazyStorePage = lazyWithRetry(() => import('../pages/StorePage'), 'store');
 const LazyRewardsSection = lazyWithRetry(() => import('../components/RewardsSection'), 'rewards-section');
 
@@ -92,6 +93,8 @@ export interface AppRoutesProps {
   isGuestCreateRoute: boolean;
   isCosmoTab: boolean;
   isNotFoundTab: boolean;
+  offerSlug: string | null;
+  handleOpenOffer: (slug: string) => void;
   usesSharedFrame: boolean;
   isLoadingQuizzes: boolean;
   navKey: number;
@@ -130,7 +133,7 @@ export default function AppRoutes(props: AppRoutesProps) {
   const {
     mainContainerRef, activeQuizId, activeTab, userId, userName, quizToEdit, userEmail, userPhoto, userPlanName,
     isUserPremium, isAdminUser, isGuestSandbox, isGuestCreateRoute,
-    isCosmoTab, isNotFoundTab, usesSharedFrame, isLoadingQuizzes, navKey, quizzes, completions, userStats,
+    isCosmoTab, isNotFoundTab, offerSlug, handleOpenOffer, usesSharedFrame, isLoadingQuizzes, navKey, quizzes, completions, userStats,
     urlProfileId, viewMode, lang, darkMode, colorTheme, hasActiveMembership, authIsAuthenticated, handleSetTab,
     handleStartQuiz, handleExitQuiz, handleShareQuiz, handleToggleViewMode, fetchQuizzesList, setIsQuizLocked,
     setQuizToEdit, setAuthModalMode, setIsAuthModalOpen, setLoginRedirectTab, setColorTheme, setDarkMode, setUserName, setUserPhoto, setUserCustomId,
@@ -171,6 +174,16 @@ export default function AppRoutes(props: AppRoutesProps) {
                 <LazyLegalPage
                   page={activeTab.replace(/^legal-/, '') as 'terms' | 'privacy' | 'cookies' | 'acceptable-use' | 'contact' | 'portfolio'}
                   lang={lang}
+                />
+              )}
+              {(activeTab === 'offers' || activeTab === 'offer') && (
+                <LazyOffers
+                  lang={lang}
+                  slug={activeTab === 'offer' ? offerSlug : null}
+                  isAuthenticated={authIsAuthenticated}
+                  onOpenOffer={handleOpenOffer}
+                  onRequireSignIn={() => { setAuthModalMode('login'); setIsAuthModalOpen(true); }}
+                  onGoToBilling={() => handleSetTab('billing', true)}
                 />
               )}
               {activeTab === 'store' && (
