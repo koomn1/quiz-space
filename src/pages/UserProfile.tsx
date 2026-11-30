@@ -752,7 +752,7 @@ export default function UserProfile({
               metal="silver"
               size={0.44}
               anchor={isAr ? 'left' : 'right'}
-              strapLength={0.72}
+              strapLength={1.05}
               interactive={true}
               intro={true}
               className="h-full w-full overflow-visible"
