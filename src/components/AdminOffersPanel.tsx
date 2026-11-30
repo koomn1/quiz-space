@@ -72,7 +72,7 @@ export default function AdminOffersPanel({ lang }: { lang: 'ar' | 'en' }) {
       setDraft((d) => (d ? { ...d, image_url: url } : d));
     } catch (error: any) {
       const message = error?.message === 'invalid-type'
-        ? t('نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WebP.', 'Unsupported image type. Use JPG, PNG or WebP.')
+        ? t('نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WebP أو GIF أو AVIF.', 'Unsupported image type. Use JPG, PNG, WebP, GIF or AVIF.')
         : error?.message === 'too-large'
           ? t('الصورة أكبر من 10 ميجابايت.', 'The image is larger than 10 MB.')
           : t('تعذر رفع الصورة.', 'Image upload failed.');

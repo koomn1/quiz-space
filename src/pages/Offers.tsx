@@ -33,13 +33,8 @@ export default function Offers({ lang, slug, isAuthenticated, onOpenOffer, onReq
 
   const couponCode = single?.coupon_code || null;
 
-  // Signed-in visitor on an offer link: hand the coupon to billing, which applies it.
-  useEffect(() => {
-    if (!slug || !isAuthenticated || !couponCode) return;
-    stashPendingOfferCoupon(couponCode);
-    onGoToBilling();
-  }, [slug, isAuthenticated, couponCode]);
-
+  // Signed-in visitors see the full offer page too; the CTA below hands the
+  // coupon to billing, which applies it.
   const handleClaim = () => {
     if (!couponCode) return;
     stashPendingOfferCoupon(couponCode);
@@ -72,11 +67,11 @@ export default function Offers({ lang, slug, isAuthenticated, onOpenOffer, onReq
             <Ticket className="h-6 w-6 text-[#007472]" />
             <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
               {isAuthenticated
-                ? (isAr ? 'جاري تطبيق الخصم على حسابك...' : 'Applying the discount to your account...')
+                ? (isAr ? `خصم "${title}" هيتحسب تلقائياً في صفحة الاشتراك.` : `The "${title}" discount applies automatically at checkout.`)
                 : (isAr ? `سجّل دخولك وسنفعّل خصم "${title}" تلقائياً.` : `Sign in and we will apply the "${title}" discount automatically.`)}
             </p>
             <button type="button" onClick={handleClaim} className="rounded-2xl bg-[#007472] px-6 py-3 text-sm font-black text-white shadow">
-              {isAuthenticated ? (isAr ? 'اذهب إلى الاشتراك' : 'Go to billing') : (isAr ? 'سجّل الدخول واحصل على الخصم' : 'Sign in to get the discount')}
+              {isAuthenticated ? (isAr ? 'احصل على الخصم' : 'Get the discount') : (isAr ? 'سجّل الدخول واحصل على الخصم' : 'Sign in to get the discount')}
             </button>
           </div>
         )}

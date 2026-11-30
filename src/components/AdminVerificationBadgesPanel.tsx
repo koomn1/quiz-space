@@ -21,7 +21,9 @@ export default function AdminVerificationBadgesPanel({ lang, adminId }: { lang: 
 
   const addBadge = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || !nameAr.trim() || (!imageFile && !imageUrl.trim())) return;
+    if (!name.trim()) { showToast('error', isAr ? 'اكتب اسم العلامة بالإنجليزية.' : 'Add the badge name in English.'); return; }
+    if (!nameAr.trim()) { showToast('error', isAr ? 'اكتب اسم العلامة بالعربية.' : 'Add the badge name in Arabic.'); return; }
+    if (!imageFile && !imageUrl.trim()) { showToast('error', isAr ? 'أضف صورة العلامة أو رابطها.' : 'Add the badge image or its URL.'); return; }
     setBusy(true);
     try {
       const uploadedUrl = imageFile && adminId ? await uploadVerificationBadgeImage(adminId, imageFile) : null;
@@ -46,8 +48,8 @@ export default function AdminVerificationBadgesPanel({ lang, adminId }: { lang: 
         <div><h3 className="text-lg font-black text-slate-900 dark:text-white">{isAr ? 'علامات التوثيق' : 'Verification Badges'}</h3><p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-400">{isAr ? 'أضف علامات PNG/GIF ليختار منها المستخدمون ما يظهر بجوار أسمائهم.' : 'Add PNG/GIF marks that users can choose to display beside their names.'}</p></div>
       </div>
       <form onSubmit={addBadge} className="grid gap-3 rounded-2xl border border-slate-200/90 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/60 sm:grid-cols-2">
-        <input value={name} onChange={(e) => setName(e.target.value)} required placeholder={isAr ? 'اسم العلامة بالإنجليزية' : 'Badge name'} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
-        <input value={nameAr} onChange={(e) => setNameAr(e.target.value)} required placeholder={isAr ? 'اسم العلامة بالعربية' : 'Arabic badge name'} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={isAr ? 'اسم العلامة بالإنجليزية' : 'Badge name'} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+        <input value={nameAr} onChange={(e) => setNameAr(e.target.value)} placeholder={isAr ? 'اسم العلامة بالعربية' : 'Arabic badge name'} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
         <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={isAr ? 'الوصف بالإنجليزية (اختياري)' : 'English description (optional)'} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
         <input value={descriptionAr} onChange={(e) => setDescriptionAr(e.target.value)} placeholder={isAr ? 'الوصف بالعربية (اختياري)' : 'Arabic description (optional)'} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
         <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-sky-300 bg-sky-50/70 px-3 py-2.5 text-xs font-black text-sky-700 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300"><ImagePlus className="h-4 w-4" /><span>{imageFile?.name || (isAr ? 'رفع صورة العلامة' : 'Upload badge image')}</span><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => setImageFile(e.target.files?.[0] || null)} /></label>
