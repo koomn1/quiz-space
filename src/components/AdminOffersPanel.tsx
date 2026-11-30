@@ -246,7 +246,7 @@ export default function AdminOffersPanel({ lang }: { lang: 'ar' | 'en' }) {
                 </label>
                 <label className="space-y-1 text-xs font-black text-slate-600 dark:text-slate-300">{t('اسم الرابط', 'Link name')}
                   <input dir="ltr" className={inputClass} value={draft.slug} onChange={(e) => field('slug', e.target.value.toLowerCase())} maxLength={60} />
-                  <span className="block text-[11px] font-semibold text-slate-500">/#/offer/{draft.slug}</span>
+                  <span dir="ltr" className="block text-start text-[11px] font-semibold text-slate-500">{`/#/offer/${draft.slug}`}</span>
                 </label>
               </div>
 
