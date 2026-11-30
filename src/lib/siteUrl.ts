@@ -34,3 +34,8 @@ export function dashboardHostEntryHash(hostname: string, pathname: string, hash:
   if (clean === '' || clean === 'dashboard' || clean === 'dashboard/landing') return '#/dashboard/admin';
   return null;
 }
+
+/** Origin OAuth should return to: the dashboard host stays on itself, every other host uses the canonical site. */
+export function oauthReturnOrigin(hostname: string): string {
+  return isDashboardHost(hostname) ? `https://${DASHBOARD_HOST}` : SITE_URL;
+}

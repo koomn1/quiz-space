@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dashboardHostEntryHash, isPrimaryAppHost } from './siteUrl';
+import { dashboardHostEntryHash, isPrimaryAppHost, oauthReturnOrigin } from './siteUrl';
 
 describe('dashboard host entry', () => {
   const h = 'dashboard.quiz-space.live';
@@ -18,5 +18,10 @@ describe('dashboard host entry', () => {
     expect(dashboardHostEntryHash('www.quiz-space.live', '/', '')).toBeNull();
     expect(dashboardHostEntryHash('quiz-space.live', '/', '')).toBeNull();
     expect(isPrimaryAppHost(h)).toBe(true);
+  });
+  it('returns OAuth to the dashboard host only on that host', () => {
+    expect(oauthReturnOrigin(h)).toBe('https://dashboard.quiz-space.live');
+    expect(oauthReturnOrigin('www.quiz-space.live')).toBe('https://www.quiz-space.live');
+    expect(oauthReturnOrigin('quiz-space.live')).toBe('https://www.quiz-space.live');
   });
 });
