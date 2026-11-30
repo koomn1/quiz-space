@@ -35,17 +35,19 @@ export function OfferPopup({ offer, lang, onClose, onOpen }: OfferPopupProps) {
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl dark:bg-slate-900"
+        className="relative max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl bg-white shadow-2xl dark:bg-slate-900 [scrollbar-width:thin]"
         onClick={(event) => event.stopPropagation()}
       >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={isAr ? 'إغلاق' : 'Close'}
-          className="absolute end-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/50 text-white shadow transition hover:bg-slate-900/70"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        <div className="sticky top-3 z-10 -mb-12 flex h-9 justify-end pe-3">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900/50 text-white shadow transition hover:bg-slate-900/70"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
         <OfferCard offer={{ ...offer, size: 'large' }} lang={lang} onOpen={() => onOpen(offer.slug)} />
         <div className="p-4 pt-3">
           <button
