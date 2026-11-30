@@ -12,12 +12,13 @@ import { supabase } from './lib/supabaseClient';
 import { ServiceWorkerUpdatePrompt } from './components/ServiceWorkerUpdatePrompt.tsx';
 import { NativeAppUpdatePrompt } from './components/NativeAppUpdatePrompt.tsx';
 import { AppRuntimeBoundary } from './components/AppRuntimeBoundary.tsx';
+import { dashboardHostEntryHash } from './lib/siteUrl';
 import './index.css';
 
 async function completeNativeAuthCallback(rawUrl: string) {
   try {
     const callbackUrl = new URL(rawUrl);
-    const trustedHosts = new Set(['quiz-space.live', 'www.quiz-space.live', 'quiz-space-app.pages.dev', 'quiz-space-share.pages.dev']);
+    const trustedHosts = new Set(['quiz-space.live', 'www.quiz-space.live', 'dashboard.quiz-space.live', 'quiz-space-app.pages.dev', 'quiz-space-share.pages.dev']);
     if (trustedHosts.has(callbackUrl.hostname.toLowerCase())) {
       const hashQuiz = callbackUrl.hash.match(/^#\/?quiz\/([A-Za-z0-9_-]{1,256})/i)?.[1];
       const sharedQuiz = callbackUrl.hostname.toLowerCase() === 'quiz-space-share.pages.dev'
@@ -66,6 +67,9 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+const dashboardEntryHash = dashboardHostEntryHash(window.location.hostname, window.location.pathname, window.location.hash);
+if (dashboardEntryHash) window.history.replaceState(null, '', `/${window.location.search}${dashboardEntryHash}`);
 
 const pushQuery = window.location.search.slice(1) || window.location.hash.split('?')[1] || '';
 const pushEventId = new URLSearchParams(pushQuery).get('pushEventId');
