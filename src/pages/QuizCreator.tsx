@@ -363,6 +363,19 @@ export default function QuizCreator({
     return saved !== null ? parseInt(saved, 10) : 3;
   });
 
+  // A free attempt is spent when a run starts. If the run fails, give it back so a
+  // provider error never costs the user an attempt.
+  const refundFreeUse = (kind: 'file' | 'sentence' | 'book') => {
+    if (userPlan === 'Gold' || userPlan === 'Diamond' || userPlan === 'Silver') return;
+    const key = kind === 'file' ? 'cosmo_limit_file_ocr' : kind === 'sentence' ? 'cosmo_limit_sentence_ai' : 'cosmo_limit_book_paste';
+    const current = parseInt(localStorage.getItem(key) || '0', 10) || 0;
+    const next = Math.min(3, current + 1);
+    localStorage.setItem(key, next.toString());
+    if (kind === 'file') setFileUses(next);
+    else if (kind === 'sentence') setSentenceUses(next);
+    else setBookUses(next);
+  };
+
   // Paywall overlay modal triggers
   const [showPaywallOcr, setShowPaywallOcr] = React.useState(false);
   const [showPaywallSentence, setShowPaywallSentence] = React.useState(false);
@@ -1830,6 +1843,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           : `The file was read successfully (${extractedText.length} characters), but the AI engine is busy under heavy load. We pasted its text into the “Paste PDF text” tab — come back in a moment and press generate.`;
         setPastedText(extractedText);
         setActiveMode('paste');
+        refundFreeUse('file');
         setOcrError(busyMessage);
         setPasteError(busyMessage);
         setIsProcessingOcr(false);
@@ -1854,6 +1868,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
         userFriendlyMessage = isAr ? 'المحرك الذكي مشغول حالياً بسبب الضغط العالي. أعد المحاولة بعد بضع ثوانٍ.' : 'The AI model is currently busy under heavy load. Please retry in a few seconds.';
       }
 
+      refundFreeUse('file');
       setOcrError(userFriendlyMessage);
       setIsProcessingOcr(false);
       setOcrProgress(null);
@@ -1911,6 +1926,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
       setAiTopic('');
     } catch (err: any) {
       console.error(err);
+      refundFreeUse('sentence');
       const msg = err?.message || '';
       const isAuthError = msg.includes('سجّل الدخول') || msg.includes('تسجيل الدخول') || msg.toLowerCase().includes('login') || msg.toLowerCase().includes('auth');
       const isNetworkError = msg.includes('fetch') || msg.includes('network') || msg.includes('Failed to fetch') || msg.includes('NetworkError');
@@ -1973,6 +1989,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
       setPastedText('');
     } catch (err: any) {
       console.error(err);
+      refundFreeUse('book');
       setPasteError(err.message || 'عذراً، حدث خطأ أثناء معالجة النص بالذكاء الاصطناعي.');
     } finally {
       setIsGeneratingPaste(false);
