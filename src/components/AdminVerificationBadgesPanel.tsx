@@ -32,7 +32,12 @@ export default function AdminVerificationBadgesPanel({ lang, adminId }: { lang: 
       setName(''); setNameAr(''); setDescription(''); setDescriptionAr(''); setImageFile(null); setImageUrl('');
       showToast('success', isAr ? 'تمت إضافة علامة التوثيق.' : 'Verification badge added.');
     } catch (error: any) {
-      showToast('error', error?.message || (isAr ? 'تعذر إضافة العلامة.' : 'Could not add badge.'));
+      const message = error?.message === 'invalid-type'
+        ? (isAr ? 'نوع الصورة غير مدعوم. استخدم PNG أو JPG أو WebP أو GIF.' : 'Unsupported image type. Use PNG, JPG, WebP or GIF.')
+        : error?.message === 'too-large'
+          ? (isAr ? 'الصورة أكبر من 10 ميجابايت.' : 'The image is larger than 10 MB.')
+          : (error?.message || (isAr ? 'تعذر إضافة العلامة.' : 'Could not add badge.'));
+      showToast('error', message);
     } finally { setBusy(false); }
   };
 
@@ -45,7 +50,7 @@ export default function AdminVerificationBadgesPanel({ lang, adminId }: { lang: 
     <section className="space-y-6 rounded-3xl border border-sky-200/80 bg-gradient-to-br from-sky-50/80 via-white to-violet-50/60 p-5 dark:border-sky-900/50 dark:from-slate-950 dark:via-slate-950/90 dark:to-sky-950/20 sm:p-6">
       <div className="flex items-start gap-3">
         <div className="rounded-2xl bg-sky-500/15 p-3 text-sky-600 dark:text-sky-300"><ShieldCheck className="h-6 w-6" /></div>
-        <div><h3 className="text-lg font-black text-slate-900 dark:text-white">{isAr ? 'علامات التوثيق' : 'Verification Badges'}</h3><p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-400">{isAr ? 'أضف علامات PNG/GIF ليختار منها المستخدمون ما يظهر بجوار أسمائهم.' : 'Add PNG/GIF marks that users can choose to display beside their names.'}</p></div>
+        <div><h3 className="text-lg font-black text-slate-900 dark:text-white">{isAr ? 'علامات التوثيق' : 'Verification Badges'}</h3><p className="mt-1 text-xs font-semibold text-slate-600 dark:text-slate-400">{isAr ? 'أضف علامات PNG/GIF متحركة ليختار منها المستخدمون ما يظهر بجوار أسمائهم. الحد الأقصى لحجم الصورة 10 ميجابايت.' : 'Add PNG/animated GIF marks that users can choose to display beside their names. Max image size 10 MB.'}</p></div>
       </div>
       <form onSubmit={addBadge} className="grid gap-3 rounded-2xl border border-slate-200/90 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/60 sm:grid-cols-2">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder={isAr ? 'اسم العلامة بالإنجليزية' : 'Badge name'} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-950 dark:text-white" />

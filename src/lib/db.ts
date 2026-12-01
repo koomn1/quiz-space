@@ -159,8 +159,13 @@ export async function clearAvatar(userId: string): Promise<void> {
   if (error) throw error;
 }
 
+/** Matches the avatars bucket limit (10 MB) so failures surface before upload. */
+export const VERIFICATION_BADGE_MAX_BYTES = 10 * 1024 * 1024;
+
 export async function uploadVerificationBadgeImage(adminId: string, file: File): Promise<string | null> {
-  if (!isSupabaseConfigured || !adminId || !file.type.startsWith('image/')) return null;
+  if (!isSupabaseConfigured || !adminId) return null;
+  if (!file.type.startsWith('image/')) throw new Error('invalid-type');
+  if (file.size > VERIFICATION_BADGE_MAX_BYTES) throw new Error('too-large');
   const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
   const path = `verification-badges/${adminId}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage.from('avatars').upload(path, file, {
