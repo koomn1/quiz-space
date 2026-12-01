@@ -306,6 +306,7 @@ export default function ProfileStatsView({
   const [verificationBadges, setVerificationBadges] = React.useState<VerificationBadgeData[]>([]);
   const [selectedVerificationBadgeId, setSelectedVerificationBadgeId] = React.useState<string | null>(null);
   const [isVerificationPickerOpen, setIsVerificationPickerOpen] = React.useState(false);
+  const verificationBadgeAnchorRef = React.useRef<HTMLButtonElement>(null);
 
   React.useEffect(() => {
     if (!profileData?.userId) return;
@@ -752,7 +753,7 @@ export default function ProfileStatsView({
                     if (!isOwnProfile) return currentMark;
                     return (
                       <span className="relative inline-flex items-center">
-                        <button type="button" onClick={() => setIsVerificationPickerOpen((open) => !open)} className="rounded-full transition hover:scale-110" aria-haspopup="dialog" aria-expanded={isVerificationPickerOpen} aria-label={isAr ? 'علامات التوثيق' : 'Verification marks'}>
+                        <button ref={verificationBadgeAnchorRef} type="button" onClick={() => setIsVerificationPickerOpen((open) => !open)} className="rounded-full transition hover:scale-110" aria-haspopup="dialog" aria-expanded={isVerificationPickerOpen} aria-label={isAr ? 'علامات التوثيق' : 'Verification marks'}>
                           {currentMark || <BadgeCheck className="h-6 w-6 text-sky-400" />}
                         </button>
                         {isVerificationPickerOpen && (
@@ -765,6 +766,7 @@ export default function ProfileStatsView({
                             lang={lang}
                             onSelect={(choice) => void handleVerificationBadgeSelect(choice)}
                             onClose={() => setIsVerificationPickerOpen(false)}
+                            anchorRef={verificationBadgeAnchorRef}
                           />
                         )}
                       </span>

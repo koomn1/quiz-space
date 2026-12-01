@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Check, LockKeyhole, X } from 'lucide-react';
 import { showToast } from './Toast';
 import { VerificationBadge, VerificationBadgeData } from './VerificationBadge';
@@ -7,12 +8,35 @@ import { UserBadge } from './UserBadge';
 /**
  * Telegram-Premium-style mark picker.
  *
- * Render it INSIDE a `relative` wrapper that also contains the badge button;
- * it opens as a small floating panel beside the badge (below it on narrow
- * screens) instead of a full-screen modal. The panel offers the purple check
- * plus every image badge from the catalog, and "remove".
+ * The panel is rendered through a portal into `document.body` and positioned
+ * with `fixed` coordinates computed from the badge button's on-screen rect.
+ * That keeps it above every page layer (profile cards, buttons, sticky bars)
+ * and lets us clamp it inside the viewport instead of letting it run off the
+ * left edge in RTL or sit on top of the profile action buttons.
+ *
+ * Placement rules:
+ *  - enough room under the badge: open below it, aligned to the button's
+ *    inline-start edge, clamped to the viewport with an 8px margin;
+ *  - not enough room (phone landscape / short viewports): center the panel so
+ *    it stays fully on screen and never overlaps the profile action row.
+ *
+ * Tapping outside the panel (or the badge button) or pressing Escape closes it.
  */
 export type ProfileMarkChoice = { tier: 'none' | 'premium'; badgeId: string | null };
+
+const PANEL_MAX_WIDTH = 288; // 18rem
+const EDGE_GAP = 8;
+const MIN_SPACE_BELOW = 240;
+
+type PickerPlacement = {
+  mode: 'anchored' | 'modal';
+  top: number;
+  left: number;
+  width: number;
+  maxHeight: number;
+};
+
+const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 export default function VerificationBadgePicker({
   badges,
@@ -23,6 +47,7 @@ export default function VerificationBadgePicker({
   lang,
   onSelect,
   onClose,
+  anchorRef,
 }: {
   badges: VerificationBadgeData[];
   selectedId?: string | null;
@@ -32,16 +57,64 @@ export default function VerificationBadgePicker({
   lang: 'ar' | 'en';
   onSelect?: (choice: ProfileMarkChoice) => void;
   onClose?: () => void;
+  /** The badge button the panel hangs off. */
+  anchorRef?: React.RefObject<HTMLElement | null>;
 }) {
   const isAr = lang === 'ar';
-  const rootRef = React.useRef<HTMLDivElement>(null);
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = React.useState<PickerPlacement | null>(null);
+
+  const measure = React.useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.min(PANEL_MAX_WIDTH, vw - EDGE_GAP * 2);
+    const anchor = anchorRef?.current;
+    const rect = anchor ? anchor.getBoundingClientRect() : null;
+    const spaceBelow = rect ? vh - rect.bottom - EDGE_GAP * 2 : 0;
+
+    if (!rect || spaceBelow < MIN_SPACE_BELOW) {
+      // Short viewport (phone landscape) or the badge sits near the bottom:
+      // center the panel so it stays fully on screen.
+      setPlacement({
+        mode: 'modal',
+        top: 0,
+        left: 0,
+        width,
+        maxHeight: Math.max(180, Math.min(vh - EDGE_GAP * 2, 560)),
+      });
+      return;
+    }
+
+    const left = clamp(
+      isAr ? rect.right - width : rect.left,
+      EDGE_GAP,
+      Math.max(EDGE_GAP, vw - width - EDGE_GAP)
+    );
+    setPlacement({ mode: 'anchored', top: rect.bottom + EDGE_GAP, left, width, maxHeight: spaceBelow });
+  }, [anchorRef, isAr]);
+
+  React.useLayoutEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('orientationchange', measure);
+    // capture: catch scrolling of any ancestor container too.
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('orientationchange', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
+  }, [measure]);
 
   React.useEffect(() => {
     const onPointerDown = (event: MouseEvent | TouchEvent) => {
-      // Clicks anywhere inside the wrapper (panel OR the badge button that
-      // toggles it) are not "outside".
-      const wrapper = rootRef.current?.parentElement;
-      if (wrapper && !wrapper.contains(event.target as Node)) onClose?.();
+      const target = event.target as Node | null;
+      if (!target) return;
+      // The panel lives in a portal, so check it and the badge button directly.
+      if (panelRef.current?.contains(target)) return;
+      if (anchorRef?.current?.contains(target)) return;
+      onClose?.();
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose?.();
@@ -54,7 +127,7 @@ export default function VerificationBadgePicker({
       document.removeEventListener('touchstart', onPointerDown);
       document.removeEventListener('keydown', onKeyDown);
     };
-  }, [onClose]);
+  }, [onClose, anchorRef]);
 
   const choose = (choice: ProfileMarkChoice) => {
     if (!isPremium) {
@@ -83,13 +156,26 @@ export default function VerificationBadgePicker({
     </span>
   );
 
-  return (
+  if (typeof document === 'undefined') return null;
+  // useLayoutEffect measures before paint, so this only skips the very first
+  // render pass.
+  if (!placement) return null;
+
+  const panel = (
     <div
-      ref={rootRef}
+      ref={panelRef}
       role="dialog"
       aria-label={isAr ? 'علامات التوثيق' : 'Verification marks'}
+      aria-modal={placement.mode === 'modal' ? true : undefined}
       dir={isAr ? 'rtl' : 'ltr'}
-      className="absolute start-0 top-full z-[100] mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-violet-300/50 bg-white p-3 text-start shadow-2xl dark:border-violet-400/25 dark:bg-slate-950 sm:start-full sm:top-1/2 sm:ms-3 sm:mt-0 sm:-translate-y-1/2"
+      style={{
+        position: 'fixed',
+        top: placement.mode === 'anchored' ? placement.top : undefined,
+        left: placement.mode === 'anchored' ? placement.left : undefined,
+        width: placement.width,
+        maxHeight: placement.maxHeight,
+      }}
+      className="z-[1300] overflow-y-auto overscroll-contain rounded-2xl border border-violet-300/50 bg-white p-3 text-start shadow-2xl dark:border-violet-400/25 dark:bg-slate-950"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <div>
@@ -155,4 +241,15 @@ export default function VerificationBadgePicker({
       )}
     </div>
   );
+
+  if (placement.mode === 'modal') {
+    return createPortal(
+      <div className="fixed inset-0 z-[1300] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+        {panel}
+      </div>,
+      document.body
+    );
+  }
+
+  return createPortal(panel, document.body);
 }

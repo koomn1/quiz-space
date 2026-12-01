@@ -153,6 +153,7 @@ export default function UserProfile({
   const [profileData, setProfileData] = useState<UserStats | null>(null);
   const [verificationBadges, setVerificationBadges] = useState<VerificationBadgeData[]>([]);
   const [isVerificationPickerOpen, setIsVerificationPickerOpen] = useState(false);
+  const verificationBadgeAnchorRef = useRef<HTMLButtonElement>(null);
 
   // Contract verification compatibility:
   const hasTrialSubscription = isTrialSubscription(profileData?.planName, profileData?.planId);
@@ -203,7 +204,18 @@ export default function UserProfile({
         normalizeBadgeColor(profileData.badgeColor)
       );
       setIsVerificationPickerOpen(false);
-      await loadProfile();
+      // Update the mark in place instead of re-fetching the whole profile: the
+      // full reload flashed the loading screen and replayed the entrance
+      // animation, which made every pick look like a page reload.
+      const nextBadge = choice.badgeId
+        ? verificationBadges.find((badge) => badge.id === choice.badgeId) || null
+        : null;
+      setProfileData((prev) => (prev ? {
+        ...prev,
+        verificationBadge: nextBadge,
+        badgeTier: choice.badgeId ? 'none' : choice.tier,
+        badgeColor: choice.badgeId ? prev.badgeColor : (choice.tier === 'premium' ? 'purple' : prev.badgeColor),
+      } : prev));
       showToast('success', isAr ? 'تم تحديث علامة التوثيق.' : 'Verification mark updated.');
     } catch (error: any) {
       showToast('error', error?.message || (isAr ? 'تعذر تحديث علامة التوثيق.' : 'Could not update verification mark.'));
@@ -834,7 +846,7 @@ export default function UserProfile({
                   if (!isOwnProfile) return currentMark;
                   return (
                     <span className="relative inline-flex items-center">
-                      <button type="button" onClick={() => setIsVerificationPickerOpen((open) => !open)} className="rounded-full transition hover:scale-110" aria-haspopup="dialog" aria-expanded={isVerificationPickerOpen} aria-label={isAr ? 'علامات التوثيق' : 'Verification marks'}>
+                      <button ref={verificationBadgeAnchorRef} type="button" onClick={() => setIsVerificationPickerOpen((open) => !open)} className="rounded-full transition hover:scale-110" aria-haspopup="dialog" aria-expanded={isVerificationPickerOpen} aria-label={isAr ? 'علامات التوثيق' : 'Verification marks'}>
                         {currentMark || <ShieldCheck className="h-6 w-6 text-sky-400" />}
                       </button>
                       {isVerificationPickerOpen && (
@@ -847,6 +859,7 @@ export default function UserProfile({
                           lang={lang}
                           onSelect={(choice) => void handleVerificationBadgeSelect(choice)}
                           onClose={() => setIsVerificationPickerOpen(false)}
+                          anchorRef={verificationBadgeAnchorRef}
                         />
                       )}
                     </span>
