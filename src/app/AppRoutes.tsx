@@ -114,6 +114,7 @@ export interface AppRoutesProps {
   handleShareQuiz: (id: string, title: string, desc?: string) => void;
   handleToggleViewMode: () => void;
   fetchQuizzesList: () => Promise<void>;
+  removeQuizFromCatalog: (quizId: string) => void;
   setIsQuizLocked: React.Dispatch<React.SetStateAction<boolean>>;
   setQuizToEdit: React.Dispatch<React.SetStateAction<any | null>>;
   setAuthModalMode: (mode: any) => void;
@@ -135,7 +136,7 @@ export default function AppRoutes(props: AppRoutesProps) {
     isUserPremium, isAdminUser, isGuestSandbox, isGuestCreateRoute,
     isCosmoTab, isNotFoundTab, offerSlug, handleOpenOffer, usesSharedFrame, isLoadingQuizzes, navKey, quizzes, completions, userStats,
     urlProfileId, viewMode, lang, darkMode, colorTheme, hasActiveMembership, authIsAuthenticated, handleSetTab,
-    handleStartQuiz, handleExitQuiz, handleShareQuiz, handleToggleViewMode, fetchQuizzesList, setIsQuizLocked,
+    handleStartQuiz, handleExitQuiz, handleShareQuiz, handleToggleViewMode, fetchQuizzesList, removeQuizFromCatalog, setIsQuizLocked,
     setQuizToEdit, setAuthModalMode, setIsAuthModalOpen, setLoginRedirectTab, setColorTheme, setDarkMode, setUserName, setUserPhoto, setUserCustomId,
     setIsUserPremium, setUserPlanName, normalizeUserPhoto,
   } = props;
@@ -222,8 +223,9 @@ export default function AppRoutes(props: AppRoutesProps) {
                     const preservedScrollY = window.scrollY;
                     try {
                       await deleteQuiz(quizId);
+                      removeQuizFromCatalog(quizId);
                       playNotificationSound('delete');
-                      await fetchQuizzesList();
+                      void fetchQuizzesList();
                       showToast('success', lang === 'ar' ? 'تم حذف الاختبار بنجاح.' : 'Quiz deleted successfully.');
                       window.requestAnimationFrame(() => window.scrollTo({ top: preservedScrollY, behavior: 'instant' }));
                     } catch (e) {
@@ -270,8 +272,9 @@ export default function AppRoutes(props: AppRoutesProps) {
                     const preservedScrollY = window.scrollY;
                     try {
                       await deleteQuiz(quizId);
+                      removeQuizFromCatalog(quizId);
                       playNotificationSound('delete');
-                      await fetchQuizzesList();
+                      void fetchQuizzesList();
                       window.requestAnimationFrame(() => window.scrollTo({ top: preservedScrollY, behavior: 'instant' }));
                     } catch (e) {
                       console.error(e);
@@ -562,7 +565,8 @@ export default function AppRoutes(props: AppRoutesProps) {
                       onEditQuiz={(quiz) => { setQuizToEdit(quiz); handleSetTab('create'); }}
                       onDeleteQuiz={async (quizId) => {
                         await deleteQuiz(quizId);
-                        await fetchQuizzesList();
+                        removeQuizFromCatalog(quizId);
+                        void fetchQuizzesList();
                       }}
                       currentUserId={userId}
                       currentUserEmail={userEmail}

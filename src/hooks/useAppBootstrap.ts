@@ -21,7 +21,13 @@ export function useQuizCatalog() {
     }
   }, []);
 
-  return { quizzes, isLoadingQuizzes, fetchQuizzesList };
+  // Drop a deleted quiz from the screen immediately; the background refetch
+  // (full table + profile enrichment) can take seconds.
+  const removeQuizFromCatalog = useCallback((quizId: string) => {
+    setQuizzes((prev) => prev.filter((quiz) => quiz.id !== quizId));
+  }, []);
+
+  return { quizzes, isLoadingQuizzes, fetchQuizzesList, removeQuizFromCatalog };
 }
 
 export function useAppBootstrap({ onQuizDetected, fetchQuizzesList, activeTab, activeQuizId }: {

@@ -304,7 +304,7 @@ export default function App() {
   const [showPostRegisterModal, setShowPostRegisterModal] = React.useState(false);
   const [navKey, setNavKey] = React.useState(0);
 
-  const { quizzes, isLoadingQuizzes, fetchQuizzesList } = useQuizCatalog();
+  const { quizzes, isLoadingQuizzes, fetchQuizzesList, removeQuizFromCatalog } = useQuizCatalog();
   const handleQuizDetected = React.useCallback((quizId: string) => {
     authRedirectQuizIdRef.current = quizId;
   }, []);
@@ -787,6 +787,7 @@ export default function App() {
           handleShareQuiz={handleShareQuiz}
           handleToggleViewMode={handleToggleViewMode}
           fetchQuizzesList={fetchQuizzesList}
+          removeQuizFromCatalog={removeQuizFromCatalog}
           setIsQuizLocked={setIsQuizLocked}
           setQuizToEdit={setQuizToEdit}
           setAuthModalMode={setAuthModalMode}
