@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+const ProfileLanyardCard = React.lazy(() => import('../components/ProfileLanyardCard'));
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import {
@@ -153,6 +154,7 @@ export default function UserProfile({
   const [profileData, setProfileData] = useState<UserStats | null>(null);
   const [verificationBadges, setVerificationBadges] = useState<VerificationBadgeData[]>([]);
   const [isVerificationPickerOpen, setIsVerificationPickerOpen] = useState(false);
+  const [isLanyardOpen, setIsLanyardOpen] = useState(false);
   const verificationBadgeAnchorRef = useRef<HTMLButtonElement>(null);
 
   // Contract verification compatibility:
@@ -687,6 +689,19 @@ export default function UserProfile({
 
   return (
     <div ref={containerRef} dir={isAr ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 space-y-6">
+      {isLanyardOpen && (
+        <React.Suspense fallback={null}>
+          <ProfileLanyardCard
+            photoUrl={profileData?.photoURL ? resolveProfileImageUrl(profileData.photoURL) : ''}
+            name={profileData?.name || (isAr ? 'طالب متميز' : 'Star Student')}
+            role={profileData?.planName || (isAr ? 'عضو Quiz Space' : 'Quiz Space Member')}
+            level={isAr ? `المستوى ${level}` : `Level ${level}`}
+            profileUrl={`https://www.quiz-space.live/#/profile/${profileData?.userId || ''}`}
+            lang={lang}
+            onClose={() => setIsLanyardOpen(false)}
+          />
+        </React.Suspense>
+      )}
       {/* 1. HERO & IDENTITY BANNER */}
       <div className="gsap-hero relative rounded-[32px] border border-slate-200/80 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-950 overflow-visible">
         {/* Cover Photo / Graphic */}
@@ -721,7 +736,15 @@ export default function UserProfile({
           {/* Top row: Avatar on start, action buttons on end */}
           <div className="relative z-30 flex flex-wrap items-end justify-between gap-4">
             {/* Avatar with Frame */}
-            <div className="gsap-avatar relative -mt-14 sm:-mt-20 flex h-28 w-28 sm:h-36 sm:w-36 items-center justify-center shrink-0">
+            <div
+              className={`gsap-avatar relative -mt-14 sm:-mt-20 flex h-28 w-28 sm:h-36 sm:w-36 items-center justify-center shrink-0 cursor-pointer transition-all duration-300 ${isLanyardOpen ? 'scale-50 opacity-0' : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-haspopup="dialog"
+              aria-label={isAr ? 'عرض كارت VIP' : 'Show VIP card'}
+              onClick={() => setIsLanyardOpen(true)}
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setIsLanyardOpen(true); } }}
+            >
               <div className="relative h-24 w-24 sm:h-32 sm:w-32 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl dark:border-[#031717] dark:bg-[#072424]">
                 {profileData?.photoURL ? (
                   <img
