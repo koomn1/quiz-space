@@ -2781,3 +2781,16 @@ html[dir="rtl"] .quizspace-sidebar-panel,
 @media (prefers-reduced-motion: reduce) {
   .gl2-stars, .gl2-gradient-text, .gl2-orbit__core, .gl2-orbit__ring, .gl2-orbit__sat-icon, .gl2-orbit__sat-icon--sticker img, .gl2-band__badge-text { animation: none !important; }
 }
+
+/* Media protection: no long-press save sheet / drag-out on images and videos.
+   Opt out with data-allow-download on the element or an ancestor. Text,
+   buttons and links keep normal selection and taps. */
+img:not([data-allow-download] img):not([data-allow-download]),
+video:not([data-allow-download] video):not([data-allow-download]),
+canvas:not([data-allow-download] canvas):not([data-allow-download]) {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+video::-internal-media-controls-download-button { display: none; }
+video::-webkit-media-controls-enclosure { overflow: hidden; }

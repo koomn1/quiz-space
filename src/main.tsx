@@ -14,6 +14,7 @@ import { NativeAppUpdatePrompt } from './components/NativeAppUpdatePrompt.tsx';
 import { AppRuntimeBoundary } from './components/AppRuntimeBoundary.tsx';
 import { dashboardHostEntryHash } from './lib/siteUrl';
 import './index.css';
+import { installMediaProtection } from './lib/mediaProtection';
 
 async function completeNativeAuthCallback(rawUrl: string) {
   try {
@@ -74,6 +75,8 @@ if (dashboardEntryHash) window.history.replaceState(null, '', `/${window.locatio
 const pushQuery = window.location.search.slice(1) || window.location.hash.split('?')[1] || '';
 const pushEventId = new URLSearchParams(pushQuery).get('pushEventId');
 if (pushEventId) void recordPushNotificationOpen(pushEventId);
+
+installMediaProtection();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

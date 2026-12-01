@@ -108,7 +108,7 @@ export const StoryCardModal: React.FC<StoryCardModalProps> = ({
           </div>
 
           {/* Center Identity & Score */}
-          <div className="relative z-10 my-auto flex flex-col items-center text-center space-y-4 py-4">
+          <div data-allow-download className="relative z-10 my-auto flex flex-col items-center text-center space-y-4 py-4">
             {/* User Avatar with Frame */}
             <div className="relative flex h-28 w-28 items-center justify-center">
               <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-[#2AC3BB]/40 bg-[#031717] shadow-xl">
