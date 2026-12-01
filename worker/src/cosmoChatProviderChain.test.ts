@@ -9,8 +9,8 @@ const clientSource = readFileSync(resolve(process.cwd(), 'src/services/aiWorkerC
 describe('Cosmo chat provider wiring', () => {
   it('uses Mercury 3 for text', () => {
     expect(providerSource).toContain("export const INCEPTION_MODEL = 'mercury-3'");
-    expect(providerSource).toContain("[[callInception, 'inception', INCEPTION_MODEL]]");
-    expect(workerSource).toContain('const result = await generateWithProviderChain(env, messages)');
+    expect(providerSource).toContain("[[callInception, 'inception', INCEPTION_MODEL], [callXkiro, 'xkiro', XKIRO_VISION_MODEL]]");
+    expect(workerSource).toContain('const result = await generateWithProviderChain(env, messages');
   });
 
   it('routes multimodal messages through Xkiro', () => {

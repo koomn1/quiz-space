@@ -90,6 +90,7 @@ export async function callAiWithFallback(
     temperature: options?.temperature,
     timeoutMs: VISION_MODEL_TIMEOUT_MS,
     reasoning_effort: 'low' as const,
+    preferInception: true,
     validateResponse: options?.validateResponse ?? (text => { parseJson(text); }),
   };
   let lastError: unknown;

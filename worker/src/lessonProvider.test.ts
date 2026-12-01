@@ -20,11 +20,18 @@ describe('text requests that prefer the xKiro vision model', () => {
     const r = await generateWithProviderChain(env, [{ role: 'user', content: 'hi' }], { preferXkiro: true });
     expect(r.provider).toBe('inception');
   });
-  it('keeps plain text requests on Inception', async () => {
+  it('uses xKiro first for plain text requests too', async () => {
     const fetchMock = vi.fn(async () => ok('{}'));
     vi.stubGlobal('fetch', fetchMock);
     const r = await generateWithProviderChain(env, [{ role: 'user', content: 'hi' }]);
-    expect(r.provider).toBe('inception');
+    expect(r.provider).toBe('xkiro');
+  });
+  it('keeps text-only chat and files on Inception when asked, with xKiro as fallback', async () => {
+    const fetchMock = vi.fn(async (url: string) => (url.includes('inceptionlabs') ? ok('') : ok('{"c":3}')));
+    vi.stubGlobal('fetch', fetchMock);
+    const r = await generateWithProviderChain(env, [{ role: 'user', content: 'hi' }], { preferInception: true });
+    expect(r.provider).toBe('xkiro');
+    expect(String((fetchMock.mock.calls[0] as any)[0])).toContain('inceptionlabs');
   });
 });
 

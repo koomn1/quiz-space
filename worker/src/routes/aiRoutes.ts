@@ -930,7 +930,7 @@ ${extraInstruction}`;
         meta.setAiModel(currentModel);
       }
     } else {
-      const result = await generateWithProviderChain(env, messages, { reasoning_effort });
+      const result = await generateWithProviderChain(env, messages, { reasoning_effort, preferInception: true });
       text = result.text;
       currentProvider = result.provider;
       currentModel = result.model;
@@ -974,7 +974,7 @@ ${extraInstruction}`;
       ...history,
       { role: 'user', content: await buildCosmoUserContent(body, env) },
     ];
-    const result = await generateWithProviderChain(env, messages, { timeoutMs: 60_000, reasoning_effort });
+    const result = await generateWithProviderChain(env, messages, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
     meta.setAiOperation('cosmo_chat');
     meta.setAiProvider(result.provider);
     meta.setAiModel(result.model);

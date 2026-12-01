@@ -606,7 +606,7 @@ async function callModel(
   env: DocumentExtractionEnv,
   customInstruction?: string,
 ): Promise<{ raw: string; model: string }> {
-  const result = await generateWithProviderChain(env as any, [{ role: 'user', content: buildPrompt(text, customInstruction) }], EXTRACTION_OPTIONS);
+  const result = await generateWithProviderChain(env as any, [{ role: 'user', content: buildPrompt(text, customInstruction) }], { ...EXTRACTION_OPTIONS, preferInception: true });
   return { raw: result.text, model: `${result.provider}/${result.model}` };
 }
 

@@ -8,8 +8,10 @@ export type ProviderOptions = {
   reasoning_effort?: 'low' | 'medium' | 'high';
   response_format?: { type: 'json_object' };
   validateResponse?: (text: string, provider: string, model: string) => void;
-  /** Text-only request that should use the xKiro model (same one Cosmo uses for reading images) first, then Inception. */
+  /** Kept for callers that used to opt in. xKiro (the model Cosmo uses for reading images) is now the primary for every request. */
   preferXkiro?: boolean;
+  /** Text-only chat and text-only file work: try Inception first and keep xKiro as the fallback. */
+  preferInception?: boolean;
   /** Ask the provider not to spend the token budget on reasoning (needed for long structured JSON such as lessons). */
   noReasoning?: boolean;
 };
@@ -88,7 +90,9 @@ async function callInception(env: Env, messages: ProviderMessage[], options: Pro
 }
 
 async function callXkiro(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
-  if (!env.XKIRO_API_KEY || (!isMultimodal(messages) && !options.preferXkiro)) throw new Error('xKiro is unavailable for this request');
+  if (!env.XKIRO_API_KEY) throw new Error('xKiro is unavailable for this request');
+  // On text-only requests keep hidden reasoning small so it cannot use up the whole token budget.
+  if (!isMultimodal(messages) && !options.noReasoning) options = { ...options, reasoning_effort: 'low' };
   return requestJson(XKIRO_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.XKIRO_API_KEY}` },
@@ -114,9 +118,12 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
   const multimodal = isMultimodal(messages);
   const attempts: Array<[ProviderCall, string, string]> = multimodal
     ? [[callXkiro, 'xkiro', XKIRO_VISION_MODEL]]
-    : options.preferXkiro
-      ? [[callXkiro, 'xkiro', XKIRO_VISION_MODEL], [callInception, 'inception', INCEPTION_MODEL]]
-      : [[callInception, 'inception', INCEPTION_MODEL]];
+    : options.preferInception
+      ? [[callInception, 'inception', INCEPTION_MODEL], [callXkiro, 'xkiro', XKIRO_VISION_MODEL]]
+      : [[callXkiro, 'xkiro', XKIRO_VISION_MODEL], [callInception, 'inception', INCEPTION_MODEL]];
+  // Skip providers that have no key, so a missing one is not reported as a failure.
+  const configured = attempts.filter(([, provider]) => (provider === 'xkiro' ? env.XKIRO_API_KEY : env.INCEPTION_API_KEY));
+  if (configured.length) attempts.splice(0, attempts.length, ...configured);
   let lastError: unknown;
   const failures: string[] = [];
   for (const [call, provider, model] of attempts) {

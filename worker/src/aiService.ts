@@ -15,7 +15,7 @@ export async function generateText(
   messages: ProviderMessage[],
   options: { models?: string[]; timeoutMs?: number } = {},
 ): Promise<{ text: string; model: string }> {
-  const result = await generateWithProviderChain(env, messages, { timeoutMs: options.timeoutMs });
+  const result = await generateWithProviderChain(env, messages, { timeoutMs: options.timeoutMs, preferInception: true });
   if (options.models?.length && !options.models.includes(result.model)) {
     throw new AiServiceError(`Configured model ${result.model} is not allowed for this request.`);
   }
