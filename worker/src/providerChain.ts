@@ -104,6 +104,12 @@ async function callXkiro(env: Env, messages: ProviderMessage[], options: Provide
   }, 'xkiro', XKIRO_VISION_MODEL, options.timeoutMs || 90_000);
 }
 
+export function lowerReasoning(options: ProviderOptions): ProviderOptions {
+  if (options.noReasoning) return options;
+  const current = options.reasoning_effort || THINKING_REASONING_EFFORT;
+  return { ...options, reasoning_effort: current === 'high' ? 'medium' : 'low' };
+}
+
 export async function generateWithProviderChain(env: Env, messages: ProviderMessage[], options: ProviderOptions = {}): Promise<{ text: string; provider: string; model: string }> {
   const multimodal = isMultimodal(messages);
   const attempts: Array<[ProviderCall, string, string]> = multimodal
@@ -114,14 +120,26 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
   let lastError: unknown;
   const failures: string[] = [];
   for (const [call, provider, model] of attempts) {
-    try {
-      const text = await call(env, messages, options);
-      options.validateResponse?.(text, provider, model);
-      return { text, provider, model };
-    } catch (error) {
-      lastError = error;
-      failures.push(error instanceof Error ? error.message : String(error));
-      console.warn(`${provider} failed`, error);
+    let attemptOptions = options;
+    // An empty completion is usually transient (Inception) or the whole token
+    // budget spent on hidden reasoning (xKiro finish: length). Retry the same
+    // provider once with less reasoning before giving up on it.
+    for (let tryNumber = 0; tryNumber < 2; tryNumber++) {
+      try {
+        const text = await call(env, messages, attemptOptions);
+        options.validateResponse?.(text, provider, model);
+        return { text, provider, model };
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        console.warn(`${provider} failed`, error);
+        if (tryNumber === 0 && /returned an empty response/.test(message) && !/finish: length/.test(message)) {
+          attemptOptions = lowerReasoning(options);
+          continue;
+        }
+        failures.push(message);
+        break;
+      }
     }
   }
   // With a fallback chain, say what every provider did so a failure is diagnosable.

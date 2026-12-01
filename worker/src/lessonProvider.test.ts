@@ -41,3 +41,23 @@ describe('noReasoning', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('empty completion retry', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('retries Inception once with lower reasoning after an empty reply', async () => {
+    const bodies: any[] = [];
+    let n = 0;
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => { bodies.push(JSON.parse(init.body)); return n++ === 0 ? ok('') : ok('{"a":1}'); }));
+    const r = await generateWithProviderChain({ INCEPTION_API_KEY: 'i' } as any, [{ role: 'user', content: 'hi' }]);
+    expect(r.provider).toBe('inception');
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0].reasoning_effort).toBe('high');
+    expect(bodies[1].reasoning_effort).toBe('medium');
+  });
+  it('does not retry xKiro when it ran out of tokens', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (u: string) => { urls.push(u); return u.includes('xkiro') ? new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '' } }] }), { status: 200 }) : ok('{"b":1}'); }));
+    await generateWithProviderChain({ XKIRO_API_KEY: 'x', INCEPTION_API_KEY: 'i' } as any, [{ role: 'user', content: 'hi' }], { preferXkiro: true });
+    expect(urls.filter(u => u.includes('xkiro'))).toHaveLength(1);
+  });
+});
