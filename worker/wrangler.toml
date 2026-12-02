@@ -6,6 +6,9 @@ compatibility_date = "2026-07-24"
 # Required: INCEPTION_API_KEY, XKIRO_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY,
 # ALLOWED_ORIGIN
 
+[triggers]
+crons = ["*/15 * * * *"]
+
 [[queues.producers]]
 queue = "quizspace-extraction-jobs"
 binding = "EXTRACTION_JOBS"

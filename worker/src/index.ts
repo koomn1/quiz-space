@@ -32,6 +32,7 @@ import { handleAuthRoutes } from './authRoutes';
 import { handleCosmoRoutes } from './cosmoRoutes';
 import { handleExtractionRoutes } from './extractionRoutes';
 import { handleQueueBatch } from './queueHandler';
+import { checkAiHealthAndAlert } from './aiHealthAlert';
 import {
   getUserId,
   SupabaseConfigurationError,
@@ -371,6 +372,9 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
 
 export default {
   fetch: handler,
+  async scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<void> {
+    ctx.waitUntil(checkAiHealthAndAlert(env).catch(error => console.error('AI health check failed', error)));
+  },
   async queue(
     batch: {
       messages: Array<{
