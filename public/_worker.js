@@ -2,13 +2,11 @@
 // 1. Canonical host enforcement: 301 any non-canonical host (quiz-space-app.pages.dev, apex quiz-space.live,
 //    or any future alias) to https://www.quiz-space.live, preserving path and query string. Browsers re-attach
 //    the #hash fragment across redirects, so hash routes (/#/join/..., /?quiz=...) survive the move.
-//    dashboard.quiz-space.live is served as-is (the admin dashboard lives there).
 // 2. Crawlable pages: "/" and the /legal/<page> routes are returned as 200 HTML with their own title,
 //    description, canonical, Open Graph tags and a static text block inside #root (React replaces it on load),
 //    so crawlers that do not run JavaScript still get real, distinct content.
 // Everything else falls through to the static asset pipeline, which keeps applying public/_headers.
 const CANONICAL_HOST = 'www.quiz-space.live';
-const DASHBOARD_HOST = 'dashboard.quiz-space.live';
 const ORIGIN = `https://${CANONICAL_HOST}`;
 
 const PAGES = {
@@ -96,7 +94,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const host = url.hostname.toLowerCase();
-    if (host !== CANONICAL_HOST && host !== DASHBOARD_HOST) {
+    if (host !== CANONICAL_HOST) {
       return new Response(null, {
         status: 301,
         headers: {

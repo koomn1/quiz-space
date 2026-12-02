@@ -5,7 +5,7 @@ import { getDefaultAvatar } from '../constants/profileAssets';
 import type { Session, User } from '@supabase/supabase-js';
 import { isStrongPassword, passwordRequirementMessage } from '../lib/passwordPolicy';
 import { getAuthRedirectUrl } from '../lib/authRedirect';
-import { SITE_URL, oauthReturnOrigin } from '../lib/siteUrl';
+import { SITE_URL } from '../lib/siteUrl';
 import { requestGoogleIdToken } from '../lib/googleIdentity';
 import { Capacitor } from '@capacitor/core';
 import { ErrorCode, GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
@@ -498,7 +498,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Google Identity Services unavailable, using redirect flow', gsiError instanceof Error ? gsiError.message : 'unknown');
     }
 
-    const redirectTo = getAuthRedirectUrl(oauthReturnOrigin(window.location.hostname), '/');
+    const redirectTo = getAuthRedirectUrl(SITE_URL, '/');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {

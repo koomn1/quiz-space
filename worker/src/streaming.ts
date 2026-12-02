@@ -252,7 +252,6 @@ ${customInstruction ? `Additional instructions: ${customInstruction.slice(0, 100
       .filter(value => value && !/(^|\.)github\.io(?:\/|$)/i.test(value)),
     primaryOrigin,
     'https://www.quiz-space.live',
-    'https://dashboard.quiz-space.live',
     'https://quiz-space-app.pages.dev',
   ];
   const responseHeaders: HeadersInit = {
