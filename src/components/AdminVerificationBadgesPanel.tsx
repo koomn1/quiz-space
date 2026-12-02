@@ -4,6 +4,7 @@ import { createVerificationBadge, deleteVerificationBadge, getVerificationBadges
 import { VerificationBadge } from './VerificationBadge';
 import type { VerificationBadgeData } from './VerificationBadge';
 import { showToast } from './Toast';
+import AdminBadgePackUpload from './AdminBadgePackUpload';
 
 export default function AdminVerificationBadgesPanel({ lang, adminId }: { lang: 'ar' | 'en'; adminId?: string }) {
   const isAr = lang === 'ar';
@@ -61,6 +62,7 @@ export default function AdminVerificationBadgesPanel({ lang, adminId }: { lang: 
         <input value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder={isAr ? 'أو ضع رابط الصورة' : 'Or paste image URL'} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
         <button disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 text-xs font-black text-white transition hover:bg-sky-500 disabled:cursor-wait disabled:opacity-60 sm:col-span-2">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{isAr ? 'إضافة علامة التوثيق' : 'Add verification badge'}</button>
       </form>
+      <AdminBadgePackUpload lang={lang} adminId={adminId} existingNames={badges.flatMap((badge) => [badge.name, badge.nameAr])} onAdded={(badge) => setBadges((current) => [...current, badge])} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {badges.map((badge) => <article key={badge.id} className="flex items-center gap-3 rounded-2xl border border-slate-200/90 bg-white p-3 dark:border-slate-800 dark:bg-slate-900"><VerificationBadge badge={badge} size="md" lang={lang} /><div className="min-w-0 flex-1"><p className="truncate text-xs font-black text-slate-900 dark:text-white">{isAr ? badge.nameAr : badge.name}</p><p className="truncate text-xs text-slate-500">{badge.descriptionAr || badge.description}</p></div><button type="button" onClick={() => void removeBadge(badge.id)} className="rounded-lg p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30" aria-label={isAr ? 'حذف العلامة' : 'Delete badge'}><Trash2 className="h-4 w-4" /></button></article>)}
       </div>
