@@ -696,12 +696,7 @@ export default function AIChat({
       updateAgentStep('verify', 'active');
       setMessages(prev => [...prev, { id: aiMsgId, role: 'assistant', text: fullText, timestamp: userMsg.timestamp, mode: effectiveMode, tools: liveToolsRef.current.length ? [...liveToolsRef.current] : undefined, actions: liveActionsRef.current.length ? [...liveActionsRef.current] : undefined, animateFrom: revealedCharsRef.current }]);
       const quizAction = liveActionsRef.current.find((a): a is Extract<CosmoUiAction, { type: 'generate_quiz' }> => a.type === 'generate_quiz');
-      if (quizAction) {
-        const quizAttachment = activeFileAttachmentRef.current;
-        window.setTimeout(() => {
-          void runQuizGenerationRef.current?.({ topic: quizAction.topic, amount: quizAction.amount, difficulty: quizAction.difficulty, questionTypes: 'mixed', focusMode: 'comprehensive' }, quizAction.topic, quizAttachment, quizAction.mode);
-        }, 0);
-      }
+      const quizAttachment = activeFileAttachmentRef.current;
       setLiveTools([]);
       updateAgentStep('verify', 'done', 'تمت مراجعة الرد قبل عرضه.', 'Response reviewed before display.');
 
@@ -740,6 +735,12 @@ export default function AIChat({
       setLastError(null);
       setIsQuizGenerationError(false);
       try { localStorage.removeItem(draftKey); } catch { /* ignore */ }
+      // Start the quiz only after the "started" reply is saved, so its result (or failure notice) is saved after it and keeps the right order.
+      if (quizAction) {
+        window.setTimeout(() => {
+          void runQuizGenerationRef.current?.({ topic: quizAction.topic, amount: quizAction.amount, difficulty: quizAction.difficulty, questionTypes: 'mixed', focusMode: 'comprehensive' }, quizAction.topic, quizAttachment, quizAction.mode);
+        }, 0);
+      }
     } catch (err) {
       if (streamAbortRef.current?.signal.aborted) {
         return;
