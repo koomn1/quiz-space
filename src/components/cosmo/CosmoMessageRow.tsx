@@ -21,7 +21,7 @@ import { CosmoMode } from './CosmoModes';
 import { CosmoToolChips, type CosmoToolChip, type CosmoUiAction } from './CosmoToolChips';
 
 const ASSISTANT_NAME_AR = 'كوزمو AI';
-const ACCENT = '#007472';
+const ACCENT = 'var(--color-primary)';
 
 export interface Message {
   id: string;
@@ -118,7 +118,7 @@ function MessageRowImpl({
                     e.stopPropagation();
                     onEditMessage(msg);
                   }}
-                  className="p-1 rounded-md transition-colors cursor-pointer opacity-0 group-hover:opacity-100 hover:bg-[#007472]/15"
+                  className="p-1 rounded-md transition-colors cursor-pointer opacity-0 group-hover:opacity-100 hover:bg-primary/15"
                   style={{ color: theme.MUTED }}
                   title={isAr ? 'تعديل الرسالة' : 'Edit message'}
                   aria-label={isAr ? 'تعديل الرسالة' : 'Edit message'}
@@ -135,7 +135,7 @@ function MessageRowImpl({
             src={userPhoto}
             alt={userInitial}
             fallback={userInitial}
-            className="h-8 w-8 rounded-full flex-shrink-0 border border-[#2AC3BB]/30 shadow-sm"
+            className="h-8 w-8 rounded-full flex-shrink-0 border border-secondary/30 shadow-sm"
             imageClassName="h-full w-full object-cover"
             fallbackClassName="text-sm font-semibold text-white"
           />

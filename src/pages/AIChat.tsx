@@ -84,7 +84,7 @@ import { arQuestionCount } from '../lib/arabicPlural';
 
 const ASSISTANT_NAME_AR = 'كوزمو AI';
 const ASSISTANT_NAME_EN = 'Cosmo AI';
-const ACCENT = '#007472'; // Royal Petrol
+const ACCENT = 'var(--color-primary)'; // Royal Petrol
 
 // Exported pedagogy batch size & coverage contracts
 export const COSMO_QUIZ_BATCH_SIZE = 10;
@@ -1106,7 +1106,7 @@ export default function AIChat({
               </button>
             )}
             <div className="flex items-center gap-2">
-              <div className="relative h-9 w-9 overflow-hidden rounded-[14px] border border-[#2AC3BB]/30 p-0.5" style={{ background: theme.CARD }}>
+              <div className="relative h-9 w-9 overflow-hidden rounded-[14px] border border-secondary/30 p-0.5" style={{ background: theme.CARD }}>
                 <img src={COSMO_AVATAR} alt="Cosmo AI" className="w-full h-full object-cover rounded-lg" />
               </div>
               <div>
@@ -1132,10 +1132,10 @@ export default function AIChat({
               }}
             >
               <span className="text-xs font-sans text-slate-400 font-semibold">{isAr ? 'كود المحادثة:' : 'Code:'}</span>
-              <span className="font-bold text-[#007472] dark:text-[#2AC3BB]">#{currentChatCode}</span>
+              <span className="font-bold text-primary dark:text-secondary">#{currentChatCode}</span>
               <button
                 onClick={() => copyChatCode(currentChatCode)}
-                className="p-1 rounded-md hover:bg-[#007472]/20 text-slate-400 hover:text-[#2AC3BB] transition-colors cursor-pointer"
+                className="p-1 rounded-md hover:bg-primary/20 text-slate-400 hover:text-secondary transition-colors cursor-pointer"
                 title="نسخ كود المحادثة"
                 aria-label="نسخ كود المحادثة"
               >
@@ -1216,8 +1216,8 @@ export default function AIChat({
             aria-hidden="true"
           >
             <Waves
-              lineColor={theme.IS_DARK ? '#007472' : '#2AC3BB'}
-              accentColor="#EE8361"
+              lineColor={theme.IS_DARK ? 'var(--color-primary)' : 'var(--color-secondary)'}
+              accentColor="var(--color-coral)"
               backgroundColor="transparent"
               opacity={0.7}
               speed={1.2}
@@ -1311,7 +1311,7 @@ export default function AIChat({
             className="absolute bottom-28 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full shadow-lg border text-xs font-semibold backdrop-blur-md cursor-pointer transition-colors hover:scale-105"
             style={{ background: theme.SURFACE, borderColor: theme.BORDER, color: theme.FG }}
           >
-            <ArrowDown className="w-3.5 h-3.5 text-[#2AC3BB]" />
+            <ArrowDown className="w-3.5 h-3.5 text-secondary" />
             <span>{isAr ? 'انزل لأسفل' : 'Scroll down'}</span>
           </button>
         )}
@@ -1347,7 +1347,7 @@ export default function AIChat({
                 {selectedAttachment.kind === 'image' ? (
                   <img src={selectedAttachment.data} alt="Preview" className="h-12 w-12 rounded-lg object-cover border" style={{ borderColor: theme.BORDER }} />
                 ) : (
-                  <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB]">
+                  <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-primary/15 text-primary dark:bg-secondary/15 dark:text-secondary">
                     <FileText className="w-5 h-5" />
                   </div>
                 )}
@@ -1375,12 +1375,12 @@ export default function AIChat({
                 className="relative flex w-full max-w-3xl items-center gap-2.5 mb-2 rounded-2xl border px-2.5 py-2 shadow-sm animate-in fade-in"
                 style={{ background: theme.SURFACE, borderColor: 'rgba(42,195,187,0.3)' }}
               >
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB]">
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-primary/15 text-primary dark:bg-secondary/15 dark:text-secondary">
                   <FileText className="w-4 h-4" />
                 </div>
                 <div className="flex flex-col">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-semibold text-[#007472] dark:text-[#2AC3BB]">
+                    <span className="text-xs font-semibold text-primary dark:text-secondary">
                       {isAr ? 'ملف المحادثة' : 'Chat file'}
                     </span>
                     <span className="max-w-[200px] truncate text-xs font-bold" style={{ color: theme.FG }}>
@@ -1489,8 +1489,8 @@ export default function AIChat({
         <div className="absolute inset-0 flex items-center justify-center z-40 backdrop-blur-sm" style={{ background: theme.OVERLAY_BACKDROP }}>
           <div className="rounded-3xl p-8 max-w-sm text-center space-y-4 shadow-2xl border"
             style={{ background: theme.OVERLAY_BG, border: `1px solid ${theme.BORDER}`, color: theme.FG }}>
-            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-xl shadow-[#007472]/25"
-              style={{ background: 'linear-gradient(135deg, #007472, #2AC3BB)' }}>
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-xl shadow-primary/25"
+              style={{ background: 'linear-gradient(135deg, var(--color-primary), var(--color-secondary))' }}>
               <Sparkles className="w-8 h-8 text-white" />
             </div>
             <h3 className="text-lg font-bold" style={{ color: theme.FG }}>
@@ -1501,8 +1501,8 @@ export default function AIChat({
             </p>
             <button
               onClick={() => onOpenAuthModal?.('register')}
-              className="w-full py-3.5 rounded-xl font-bold text-sm text-white shadow-lg shadow-[#007472]/30 transition-colors active:scale-95 cursor-pointer"
-              style={{ background: 'linear-gradient(135deg, #007472, #2AC3BB)' }}>
+              className="w-full py-3.5 rounded-xl font-bold text-sm text-white shadow-lg shadow-primary/30 transition-colors active:scale-95 cursor-pointer"
+              style={{ background: 'linear-gradient(135deg, var(--color-primary), var(--color-secondary))' }}>
               {isAr ? 'تسجيل الدخول / إنشاء حساب مجاني' : 'Sign in / Create Free Account'}
             </button>
           </div>

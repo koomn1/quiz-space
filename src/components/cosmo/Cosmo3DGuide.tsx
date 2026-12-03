@@ -68,7 +68,7 @@ function CosmoProceduralMesh({
       <mesh ref={headRef}>
         <sphereGeometry args={[1, 32, 32]} />
         <meshStandardMaterial
-          color="#FCF6EE"
+          color="var(--color-ivory)"
           roughness={0.25}
           metalness={0.15}
         />
@@ -78,7 +78,7 @@ function CosmoProceduralMesh({
              teal halo just behind it so the edge reads as a clean glowing rim. */}
       <mesh position={[0, 0.06, 0.78]} scale={[0.75, 0.55, 0.32]}>
         <sphereGeometry args={[1, 64, 48]} />
-        <meshBasicMaterial color="#2AC3BB" />
+        <meshBasicMaterial color="var(--color-secondary)" />
       </mesh>
       <mesh position={[0, 0.06, 0.82]} scale={[0.7, 0.5, 0.3]}>
         <sphereGeometry args={[1, 64, 48]} />
@@ -99,11 +99,11 @@ function CosmoProceduralMesh({
       <group ref={antennaRef} position={[0, 0.98, 0]}>
         <mesh position={[0, 0.22, 0]}>
           <cylinderGeometry args={[0.025, 0.04, 0.4, 16]} />
-          <meshStandardMaterial color="#007472" metalness={0.8} roughness={0.3} />
+          <meshStandardMaterial color="var(--color-primary)" metalness={0.8} roughness={0.3} />
         </mesh>
         <mesh position={[0, 0.45, 0]}>
           <sphereGeometry args={[0.1, 16, 16]} />
-          <meshBasicMaterial color="#EE8361" />
+          <meshBasicMaterial color="var(--color-coral)" />
         </mesh>
       </group>
 
@@ -111,27 +111,27 @@ function CosmoProceduralMesh({
       <group ref={leftThrusterRef} position={[-1.28, -0.2, 0]}>
         <mesh>
           <capsuleGeometry args={[0.18, 0.35, 12, 16]} />
-          <meshStandardMaterial color="#007472" roughness={0.3} metalness={0.6} />
+          <meshStandardMaterial color="var(--color-primary)" roughness={0.3} metalness={0.6} />
         </mesh>
         <mesh position={[0, -0.28, 0]}>
           <coneGeometry args={[0.12, 0.22, 16]} />
-          <meshBasicMaterial color="#2AC3BB" />
+          <meshBasicMaterial color="var(--color-secondary)" />
         </mesh>
       </group>
 
       <group ref={rightThrusterRef} position={[1.28, -0.2, 0]}>
         <mesh>
           <capsuleGeometry args={[0.18, 0.35, 12, 16]} />
-          <meshStandardMaterial color="#007472" roughness={0.3} metalness={0.6} />
+          <meshStandardMaterial color="var(--color-primary)" roughness={0.3} metalness={0.6} />
         </mesh>
         <mesh position={[0, -0.28, 0]}>
           <coneGeometry args={[0.12, 0.22, 16]} />
-          <meshBasicMaterial color="#2AC3BB" />
+          <meshBasicMaterial color="var(--color-secondary)" />
         </mesh>
       </group>
 
       {/* 7. Ambient Particle Dust around Cosmo */}
-      <ThreeSparkles count={18} scale={3} size={2} speed={0.4} color="#2AC3BB" />
+      <ThreeSparkles count={18} scale={3} size={2} speed={0.4} color="var(--color-secondary)" />
     </group>
   );
 }
@@ -206,7 +206,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
     <div
       ref={containerRef}
       onPointerMove={handlePointerMove}
-      className="relative z-20 flex flex-col sm:flex-row items-center gap-4 rounded-3xl border border-[#2AC3BB]/40 bg-gradient-to-r from-[#031717]/95 via-[#072424]/95 to-[#007472]/80 p-4 sm:p-5 shadow-2xl backdrop-blur-xl transition-all"
+      className="relative z-20 flex flex-col sm:flex-row items-center gap-4 rounded-3xl border border-secondary/40 bg-gradient-to-r from-cosmo-canvas/95 via-cosmo-surface/95 to-primary/80 p-4 sm:p-5 shadow-2xl backdrop-blur-xl transition-all"
     >
       {/* 3D Canvas Container */}
       <div className="relative h-28 w-28 sm:h-32 sm:w-32 shrink-0 overflow-visible cursor-grab active:cursor-grabbing">
@@ -218,8 +218,8 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
         >
           <ambientLight intensity={1.2} />
           <directionalLight position={[3, 4, 2]} intensity={2.2} color="#FFFFFF" />
-          <pointLight position={[-2, -2, -1]} intensity={1.5} color="#2AC3BB" />
-          <pointLight position={[2, -1, 1]} intensity={1.2} color="#EE8361" />
+          <pointLight position={[-2, -2, -1]} intensity={1.5} color="var(--color-secondary)" />
+          <pointLight position={[2, -1, 1]} intensity={1.2} color="var(--color-coral)" />
           <CosmoProceduralMesh isCelebrating={isCelebrating} pointerPos={pointer} />
         </Canvas>
         <div className="absolute -bottom-1 inset-x-0 mx-auto w-14 h-2 rounded-full bg-black/40 blur-xs" />
@@ -228,8 +228,8 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
       {/* Guide Speech & Action Message */}
       <div className="flex-1 text-center sm:text-start space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#2AC3BB]/20 px-2.5 py-0.5 text-xs font-black text-[#2AC3BB]">
-            <span className="h-2 w-2 rounded-full bg-[#2AC3BB] animate-ping" />
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-secondary/20 px-2.5 py-0.5 text-xs font-black text-secondary">
+            <span className="h-2 w-2 rounded-full bg-secondary animate-ping" />
             <span>كوزمو مرشد الألعاب 3D</span>
           </div>
           <button
@@ -242,7 +242,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
           </button>
         </div>
 
-        <p className="text-sm font-bold leading-snug text-[#FCF6EE]">
+        <p className="text-sm font-bold leading-snug text-ivory">
           {isDailyClaimed
             ? 'أحسنت يا بطل! فتحت هدية اليوم، يلا نلعب مصفوفة الكلمات ونجمع نقاط أكثر؟ 🚀'
             : 'فيه حاجة جديدة النهاردة، نروح نشوفها مع بعض؟ 🎁'}
@@ -251,7 +251,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
           <button
             onClick={handleActionClick}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#2AC3BB] to-[#007472] px-4 py-2 text-xs font-black text-[#031717] shadow-lg shadow-[#2AC3BB]/25 transition hover:brightness-110 active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-secondary to-primary px-4 py-2 text-xs font-black text-cosmo-canvas shadow-lg shadow-secondary/25 transition hover:brightness-110 active:scale-95 cursor-pointer"
           >
             <span>{actionText}</span>
             <ArrowLeft className="h-4 w-4" />

@@ -7,8 +7,8 @@ import { FormattedText } from './CosmoMarkdown';
 import { CosmoTypewriter } from './CosmoTypewriter';
 
 const ASSISTANT_NAME_AR = 'كوزمو AI';
-const ACCENT = '#007472';
-const ACCENT_CYAN = '#2AC3BB';
+const ACCENT = 'var(--color-primary)';
+const ACCENT_CYAN = 'var(--color-secondary)';
 
 export type AgentStepStatus = 'pending' | 'active' | 'done' | 'error';
 
@@ -31,7 +31,7 @@ export function StreamingRow({ text, theme, onReveal }: { text: string; theme: C
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold mb-2 flex items-center gap-2" style={{ color: theme.FG }}>
           <span>{ASSISTANT_NAME_AR}</span>
-          <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB] border border-[#2AC3BB]/30 animate-pulse">
+          <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-primary/15 text-primary dark:bg-secondary/15 dark:text-secondary border border-secondary/30 animate-pulse">
             جاري الكتابة...
           </span>
         </p>

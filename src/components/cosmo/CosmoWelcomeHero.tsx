@@ -9,7 +9,7 @@ export const STARTERS = [
     icon: BookOpen,
     title: 'اشرحلي درس أو مفهوم معقد',
     sub: 'تبسيط النظريات والقوانين بأمثلة عملية',
-    color: '#2AC3BB',
+    color: 'var(--color-secondary)',
     bg: 'rgba(42,195,187,0.09)',
     border: 'rgba(42,195,187,0.24)',
   },
@@ -25,7 +25,7 @@ export const STARTERS = [
     icon: FileText,
     title: 'دوّر لي في اختباراتي',
     sub: 'ابحث بين اختباراتك وافتح أي واحد بضغطة',
-    color: '#EE8361',
+    color: 'var(--color-coral)',
     bg: 'rgba(238,131,97,0.09)',
     border: 'rgba(238,131,97,0.24)',
   },
@@ -59,9 +59,9 @@ export function CosmoWelcomeHero({
     <div className="flex min-h-full px-4 py-6 sm:px-8 sm:py-10" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="m-auto w-full max-w-3xl">
         <div className="mx-auto max-w-2xl text-center">
-          <div className="relative mx-auto mb-4 h-14 w-14 overflow-hidden rounded-[22px] border border-[#2AC3BB]/40 bg-[#072424] p-1 shadow-[0_16px_40px_rgba(0,116,114,0.22)]">
+          <div className="relative mx-auto mb-4 h-14 w-14 overflow-hidden rounded-[22px] border border-secondary/40 bg-cosmo-surface p-1 shadow-[0_16px_40px_rgba(0,116,114,0.22)]">
             <img src={COSMO_AVATAR} alt="Cosmo AI" className="h-full w-full rounded-[17px] object-cover" />
-            <span className="absolute bottom-1 right-1 h-3 w-3 rounded-full border-2 border-[#072424] bg-emerald-400" aria-label={isAr ? 'متصل' : 'Online'} />
+            <span className="absolute bottom-1 right-1 h-3 w-3 rounded-full border-2 border-cosmo-surface bg-emerald-400" aria-label={isAr ? 'متصل' : 'Online'} />
           </div>
           <h1 className="mx-auto max-w-xl text-balance text-3xl font-black leading-[1.35] tracking-tight sm:text-4xl sm:leading-[1.3]" style={{ color: theme.FG }}>
             {isAr ? (
@@ -94,7 +94,7 @@ export function CosmoWelcomeHero({
               type="button"
               strength={0.12}
               onClick={() => onSelectStarter(title)}
-              className="group flex min-h-[88px] w-full items-center gap-3 rounded-2xl border p-4 text-right transition-colors duration-200 hover:border-[#2AC3BB]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AC3BB] focus-visible:ring-offset-2"
+              className="group flex min-h-[88px] w-full items-center gap-3 rounded-2xl border p-4 text-right transition-colors duration-200 hover:border-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2"
               style={{ background: theme.CARD, borderColor: theme.BORDER, color: theme.FG }}
               aria-label={title}
             >
