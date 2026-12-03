@@ -34,6 +34,8 @@ type PickerPlacement = {
   left: number;
   width: number;
   maxHeight: number;
+  offX: number;
+  vw: number;
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -66,14 +68,18 @@ export default function VerificationBadgePicker({
 
   const measure = React.useCallback(() => {
     if (typeof window === 'undefined') return;
-    const vw = window.innerWidth;
+    // On phones the page can be panned sideways (visual viewport offset from the layout viewport);
+    // fixed coordinates must follow the part of the page the user can actually see.
+    const vv = window.visualViewport;
+    const offX = vv ? Math.max(0, vv.offsetLeft) : 0;
+    const vw = Math.min(window.innerWidth, vv ? vv.width : window.innerWidth, document.documentElement.clientWidth || window.innerWidth);
     const vh = window.innerHeight;
     const width = Math.min(PANEL_MAX_WIDTH, vw - EDGE_GAP * 2);
     const anchor = anchorRef?.current;
     const rect = anchor ? anchor.getBoundingClientRect() : null;
     const spaceBelow = rect ? vh - rect.bottom - EDGE_GAP * 2 : 0;
 
-    if (!rect || spaceBelow < MIN_SPACE_BELOW) {
+    if (!rect || spaceBelow < MIN_SPACE_BELOW || vw < 520) {
       // Short viewport (phone landscape) or the badge sits near the bottom:
       // center the panel so it stays fully on screen.
       setPlacement({
@@ -82,16 +88,18 @@ export default function VerificationBadgePicker({
         left: 0,
         width,
         maxHeight: Math.max(180, Math.min(vh - EDGE_GAP * 2, 560)),
+        offX,
+        vw,
       });
       return;
     }
 
     const left = clamp(
       isAr ? rect.right - width : rect.left,
-      EDGE_GAP,
-      Math.max(EDGE_GAP, vw - width - EDGE_GAP)
+      offX + EDGE_GAP,
+      Math.max(offX + EDGE_GAP, offX + vw - width - EDGE_GAP)
     );
-    setPlacement({ mode: 'anchored', top: rect.bottom + EDGE_GAP, left, width, maxHeight: spaceBelow });
+    setPlacement({ mode: 'anchored', top: rect.bottom + EDGE_GAP, left, width, maxHeight: spaceBelow, offX, vw });
   }, [anchorRef, isAr]);
 
   React.useLayoutEffect(() => {
@@ -100,7 +108,11 @@ export default function VerificationBadgePicker({
     window.addEventListener('orientationchange', measure);
     // capture: catch scrolling of any ancestor container too.
     window.addEventListener('scroll', measure, true);
+    window.visualViewport?.addEventListener('resize', measure);
+    window.visualViewport?.addEventListener('scroll', measure);
     return () => {
+      window.visualViewport?.removeEventListener('resize', measure);
+      window.visualViewport?.removeEventListener('scroll', measure);
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
       window.removeEventListener('scroll', measure, true);
@@ -244,7 +256,7 @@ export default function VerificationBadgePicker({
 
   if (placement.mode === 'modal') {
     return createPortal(
-      <div className="fixed inset-0 z-[1300] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="fixed inset-y-0 z-[1300] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" style={{ left: placement.offX, width: placement.vw }}>
         {panel}
       </div>,
       document.body
