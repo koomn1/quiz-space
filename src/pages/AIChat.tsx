@@ -255,6 +255,8 @@ export default function AIChat({
   const theme = useCosmoPalette(darkMode);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  const [composerHeight, setComposerHeight] = useState(0);
   const revealedCharsRef = useRef(0);
   const handleReveal = useCallback((length: number) => { revealedCharsRef.current = length; }, []);
   const stickToBottomRef = useRef(true);
@@ -488,6 +490,24 @@ export default function AIChat({
 
   const scrollToBottom = useCallback(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, []);
+
+  // Keep the last message clear of the composer: pad the scroll area by however
+  // much the composer sits over it, plus a 16px breathing gap.
+  useEffect(() => {
+    const composer = composerRef.current;
+    const scroller = scrollAreaRef.current;
+    if (!composer || !scroller) return;
+    const measure = () => {
+      const overlap = Math.round(scroller.getBoundingClientRect().bottom - composer.getBoundingClientRect().top);
+      setComposerHeight(Math.max(0, overlap));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(composer);
+    ro.observe(scroller);
+    window.addEventListener('resize', measure);
+    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
 
   useEffect(() => {
@@ -1227,6 +1247,7 @@ export default function AIChat({
           ref={scrollAreaRef}
           onScroll={handleScroll}
           className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-smooth"
+          style={{ paddingBottom: composerHeight + 16 }}
           dir={isAr ? 'rtl' : 'ltr'}
         >
           {/* React Bits Reactive Waves Thinking Background */}
@@ -1357,7 +1378,7 @@ export default function AIChat({
         )}
 
         {/* ─── Floating Composer Pill ─── */}
-        <div className="mt-auto shrink-0 px-3 pb-[calc(0.65rem+env(safe-area-inset-bottom))] pt-2 sm:px-6 lg:pb-5">
+        <div ref={composerRef} className="mt-auto shrink-0 px-3 pb-[calc(0.65rem+env(safe-area-inset-bottom))] pt-2 sm:px-6 lg:pb-5">
           <div className="me-auto ms-0 max-w-3xl min-w-0">
             {/* Attachment preview chip */}
             {selectedAttachment && (
