@@ -24,7 +24,7 @@ export interface AgentStep {
 }
 
 /* ─── Streaming response row ───────── */
-export function StreamingRow({ text, theme }: { text: string; theme: CosmoPalette }) {
+export function StreamingRow({ text, theme, onReveal }: { text: string; theme: CosmoPalette; onReveal?: (length: number) => void }) {
   return (
     <div className="flex items-start gap-4 max-w-3xl">
       <AssistantAvatar />
@@ -36,7 +36,7 @@ export function StreamingRow({ text, theme }: { text: string; theme: CosmoPalett
           </span>
         </p>
         <div className="min-w-0 px-0.5 sm:px-1" style={{ background: 'transparent' }}>
-          <CosmoTypewriter fullText={text} theme={theme} isStreaming={true} />
+          <CosmoTypewriter fullText={text} theme={theme} isStreaming={true} onReveal={onReveal} />
         </div>
       </div>
     </div>

@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 
 const source = readFileSync(resolve(process.cwd(), 'src/pages/AIChat.tsx'), 'utf8');
 
-describe('Cosmo does not generate quizzes', () => {
-  it('answers quiz-creation asks with a pointer to the generate button, before any chat request', () => {
-    expect(source).toContain('isQuizCreationRequest(trimmed)');
-    expect(source).toContain("actions: [{ type: 'navigate', page: 'create' }]");
+describe('Cosmo quiz generation uses the generate-button pipeline', () => {
+  it('runs the shared useQuizGenerator for files and topics', () => {
+    expect(source).toContain("from '../hooks/useQuizGenerator'");
+    expect(source).toContain("type: 'file_direct'");
+    expect(source).toContain("type: 'topic'");
   });
-
-  it('no longer opens the in-chat quiz studio from the composer', () => {
-    expect(source).not.toContain("=== '/quiz'");
-    expect(source).not.toContain('requestedFileQuiz');
+  it('starts generation from the generate_quiz tool action, not from a redirect', () => {
+    expect(source).toContain("a.type === 'generate_quiz'");
+    expect(source).not.toContain('isQuizCreationRequest');
   });
 });

@@ -80,7 +80,7 @@ export default function AppShell(props: AppShellProps) {
       )}
       <ProcessingCenterBanner
         lang={lang}
-        enabled={Boolean(authIsAuthenticated && userId && !userId.startsWith('user-guest'))}
+        enabled={Boolean(authIsAuthenticated && userId && !userId.startsWith('user-guest')) && !isCosmoTab}
         onOpenCreator={() => handleSetTab('create')}
       />
       {showAppHeader && !isQuizLocked && (

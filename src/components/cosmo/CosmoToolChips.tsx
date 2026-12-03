@@ -6,7 +6,8 @@ export interface CosmoToolChip { name: string; status: 'running' | 'done' | 'err
 export type CosmoUiAction =
   | { type: 'navigate'; page: string }
   | { type: 'quiz'; id: string }
-  | { type: 'whiteboard'; topic: string };
+  | { type: 'whiteboard'; topic: string }
+  | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' };
 
 const RUNNING_LABELS_AR: Record<string, string> = {
   search_my_quizzes: 'أبحث في اختباراتك...',
@@ -16,6 +17,7 @@ const RUNNING_LABELS_AR: Record<string, string> = {
   open_page: 'أفتح الصفحة...',
   open_quiz: 'أفتح الاختبار...',
   explain_on_whiteboard: 'أجهّز السبورة...',
+  generate_quiz: 'أبدأ توليد الاختبار...',
 };
 
 export function actionLabel(action: CosmoUiAction, isAr: boolean): string {
@@ -39,7 +41,7 @@ export function CosmoToolChips({
 }) {
   if (!chips?.length && !actions?.length) return null;
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2" dir={isAr ? 'rtl' : 'ltr'} aria-live="polite">
+    <div className="mb-5 flex flex-wrap items-center gap-2" dir={isAr ? 'rtl' : 'ltr'} aria-live="polite">
       {chips?.map((chip, i) => {
         const tone = chip.status === 'error' ? '#EF4444' : chip.status === 'done' ? '#10B981' : '#2AC3BB';
         return (
@@ -53,7 +55,7 @@ export function CosmoToolChips({
           </span>
         );
       })}
-      {actions?.map((action, i) => (
+      {actions?.filter(action => action.type !== 'generate_quiz').map((action, i) => (
         <button
           key={`a-${i}`}
           type="button"

@@ -25,6 +25,20 @@ function rememberJobDismissed(jobId: string): void {
   } catch {}
 }
 
+// Raw upload names (screenshots, camera files, timestamps) look broken in the
+// toast, so show a friendly label for those and a clean name for real documents.
+function friendlyFileName(raw: string | null | undefined, ar: boolean): string {
+  const name = (raw || '').trim();
+  const fallback = ar ? 'ملف مرفوع' : 'Uploaded document';
+  if (!name) return fallback;
+  const base = name.replace(/\.[a-z0-9]{2,5}$/i, '');
+  const isImage = /\.(png|jpe?g|webp|heic|gif)$/i.test(name);
+  const isGeneric = /^(cloud-browser|screenshot|screen[-_ ]?shot|image|img|photo|scan|whatsapp|dsc|pxl|source-document)/i.test(base) || /\d{6,}/.test(base);
+  if (isImage && isGeneric) return ar ? 'صورة مرفوعة' : 'Uploaded image';
+  if (isGeneric) return fallback;
+  return base.length > 38 ? `${base.slice(0, 36)}…` : base;
+}
+
 const statusText = (status: ExtractionJob['status'], ar: boolean) => ({
   pending: ar ? 'في الانتظار' : 'Queued',
   processing: ar ? 'جاري المعالجة' : 'Processing',
@@ -53,7 +67,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
       // a live task. Keeping it in the banner makes finished quizzes look as
       // if they are still running and makes Cancel show a misleading error.
       const stalePendingBefore = Date.now() - 30 * 60 * 1000;
-      const staleErrorBefore = Date.now() - 2 * 60 * 60 * 1000;
+      const staleErrorBefore = Date.now() - 15 * 60 * 1000;
 
       const activeJobs = result.filter((job) => {
         if (!job?.id) return false;
@@ -64,11 +78,12 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
         const isValidDate = Number.isFinite(updatedAt);
 
         if (['pending', 'processing'].includes(job.status)) {
-          return !isValidDate || updatedAt >= stalePendingBefore;
+          return isValidDate && updatedAt >= stalePendingBefore;
         }
 
-        // Keep errored or paused tasks only if recent and not dismissed
-        return !isValidDate || updatedAt >= staleErrorBefore;
+        // A failed or paused task is shown only for a short while after it
+        // happened. Older ones are leftovers the user no longer cares about.
+        return isValidDate && updatedAt >= staleErrorBefore;
       });
 
       setJobs(activeJobs);
@@ -180,18 +195,23 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <strong className="truncate text-sm font-black text-slate-900 dark:text-white">
-                {ar ? 'مهمتك محفوظة وتعمل بالخلفية' : 'Your task is saved and running'}
+                {job.status === 'error'
+                  ? (ar ? 'تعذّر إكمال الملف' : 'Could not finish your file')
+                  : job.status === 'paused'
+                    ? (ar ? 'المعالجة متوقفة' : 'Processing paused')
+                    : (ar ? 'جاري تجهيز ملفك' : 'Preparing your file')}
               </strong>
-              <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-black ${
-                job.status === 'error'
-                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200'
-                  : 'bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-200'
-              }`}>
+              {job.status !== 'error' && (
+              <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-xs font-black text-violet-800 dark:bg-violet-500/15 dark:text-violet-200">
                 {statusText(job.status, ar)}
               </span>
+              )}
             </div>
-            <p className="mt-1 truncate text-xs font-bold text-slate-600 dark:text-slate-300">
-              {job.sourceFileName || (ar ? 'ملف مرفوع' : 'Uploaded document')} · {percentage}%
+            <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
+              <bdi dir="auto" className="min-w-0 truncate">{friendlyFileName(job.sourceFileName, ar)}</bdi>
+              {job.status !== 'error' && percentage > 0 && (
+                <span dir="ltr" className="shrink-0 tabular-nums">{Math.round(percentage)}%</span>
+              )}
             </p>
             <div
               className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"

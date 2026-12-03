@@ -8,14 +8,21 @@ export interface CosmoTypewriterProps {
   isStreaming?: boolean;
   speedMs?: number;
   onDrainComplete?: () => void;
+  /** Characters already shown before this component mounted (continues a stream without restarting). */
+  startAt?: number;
+  onReveal?: (length: number) => void;
 }
 
-export function useTypewriterBuffer(targetText: string, speedMs: number = 14): string {
+const prefersReducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export function useTypewriterBuffer(targetText: string, speedMs: number = 14, startAt?: number, onReveal?: (length: number) => void): string {
   // If targetText is empty, start empty; otherwise start with first char for instant reactivity
-  const [displayedText, setDisplayedText] = useState(() => targetText ? targetText.slice(0, 1) : '');
+  const [displayedText, setDisplayedText] = useState(() => prefersReducedMotion() ? targetText : targetText ? targetText.slice(0, Math.max(1, Math.min(startAt ?? 1, targetText.length))) : '');
   const displayedLengthRef = useRef(displayedText.length);
   const targetTextRef = useRef(targetText);
   targetTextRef.current = targetText;
+  const onRevealRef = useRef(onReveal);
+  onRevealRef.current = onReveal;
 
   useEffect(() => {
     let lastTime = performance.now();
@@ -29,13 +36,15 @@ export function useTypewriterBuffer(targetText: string, speedMs: number = 14): s
         const delta = now - lastTime;
         const lag = targetLen - currentLen;
         // Adaptive catch-up: if chunks arrive fast, consume more characters per frame
-        const charsToAdvance = lag > 120 ? 6 : lag > 50 ? 3 : lag > 20 ? 2 : 1;
+        // One character per tick normally; only speed up when far behind so long replies still finish.
+        const charsToAdvance = lag > 600 ? 5 : lag > 300 ? 3 : lag > 120 ? 2 : 1;
         const effectiveInterval = Math.max(4, speedMs / charsToAdvance);
 
         if (delta >= effectiveInterval) {
           const nextLen = Math.min(targetLen, currentLen + charsToAdvance);
           displayedLengthRef.current = nextLen;
           setDisplayedText(targetTextRef.current.slice(0, nextLen));
+          onRevealRef.current?.(nextLen);
           lastTime = now;
         }
         rafId = requestAnimationFrame(tick);
@@ -57,8 +66,10 @@ export function CosmoTypewriter({
   theme,
   isStreaming = true,
   speedMs = 14,
+  startAt,
+  onReveal,
 }: CosmoTypewriterProps) {
-  const displayedText = useTypewriterBuffer(fullText, speedMs);
+  const displayedText = useTypewriterBuffer(fullText, speedMs, startAt, onReveal);
 
   return (
     <div className="relative">

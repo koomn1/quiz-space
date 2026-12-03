@@ -2,7 +2,7 @@ import React from 'react';
 import { BookOpen, BrainCircuit, FileText, GraduationCap, ArrowUpLeft } from 'lucide-react';
 import { COSMO_AVATAR } from './CosmoAvatar';
 import { CosmoPalette } from './CosmoPalette';
-import { MagneticButton, SplitText } from '../reactbits';
+import { MagneticButton } from '../reactbits';
 
 export const STARTERS = [
   {
@@ -50,7 +50,7 @@ export function CosmoWelcomeHero({
   isAr: boolean;
   onSelectStarter: (title: string) => void;
 }) {
-  const greeting = isAr ? `إزاي أساعدك يا ${userName || 'صديقي'}؟` : `How can I help, ${userName || 'Scholar'}?`;
+  const firstName = (userName || '').trim().split(/\s+/)[0] || '';
   const description = isAr
     ? 'اسأل كوزمو بشكل طبيعي. ارفع ملفًا، اطلب شرحًا، لخّص نصًا، أو ابحث في اختباراتك.'
     : 'Ask naturally. Upload a file, request an explanation, summarize text, or search your quizzes.';
@@ -64,8 +64,12 @@ export function CosmoWelcomeHero({
             <span className="absolute bottom-1 right-1 h-3 w-3 rounded-full border-2 border-[#072424] bg-emerald-400" aria-label={isAr ? 'متصل' : 'Online'} />
           </div>
           <p className="mb-3 text-xs font-bold tracking-[0.2em] text-[#2AC3BB]">QUIZSPACE · COSMO AI</p>
-          <h1 className="text-3xl font-black tracking-tight sm:text-5xl" style={{ color: theme.FG }}>
-            <SplitText text={greeting} splitType="words" stagger={0.045} duration={0.5} />
+          <h1 className="mx-auto max-w-xl text-balance text-3xl font-black leading-[1.35] tracking-tight sm:text-5xl sm:leading-[1.3]" style={{ color: theme.FG }}>
+            {isAr ? (
+              <>إزاي أساعدك{firstName ? <> يا <bdi dir="auto">{firstName}</bdi></> : ''}؟</>
+            ) : (
+              <>How can I help{firstName ? <>, <bdi>{firstName}</bdi></> : ''}?</>
+            )}
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-7" style={{ color: theme.MUTED }}>
             {description}

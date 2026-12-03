@@ -15,6 +15,7 @@ import ProfileAvatar from '../ProfileAvatar';
 import { CosmoPalette } from './CosmoPalette';
 import { AssistantAvatar } from './CosmoAvatar';
 import { FormattedText } from './CosmoMarkdown';
+import { CosmoTypewriter } from './CosmoTypewriter';
 import { QuizShowcaseCard, CreatedQuizMeta } from './CosmoQuizShowcase';
 import { CosmoMode } from './CosmoModes';
 import { CosmoToolChips, type CosmoToolChip, type CosmoUiAction } from './CosmoToolChips';
@@ -34,9 +35,11 @@ export interface Message {
   mode?: CosmoMode;
   tools?: CosmoToolChip[];
   actions?: CosmoUiAction[];
+  /** Set on a reply that just finished streaming: keep typing from this many characters instead of jumping to the end. */
+  animateFrom?: number;
 }
 
-export function MessageRow({
+function MessageRowImpl({
   msg,
   index,
   copiedMsgId,
@@ -159,7 +162,11 @@ export function MessageRow({
             </div>
             <div className="min-w-0 px-0.5 sm:px-1">
               <CosmoToolChips chips={msg.tools} actions={msg.actions} onAction={onAction} theme={theme} isAr={isAr} />
-              <FormattedText text={msg.text} fg={theme.FG} theme={theme} />
+              {msg.animateFrom !== undefined ? (
+                <CosmoTypewriter fullText={msg.text} theme={theme} isStreaming={false} startAt={msg.animateFrom} />
+              ) : (
+                <FormattedText text={msg.text} fg={theme.FG} theme={theme} />
+              )}
 
               {/* If message generated a Quiz, render the Interactive Quiz Showcase */}
               {msg.createdQuiz && (
@@ -225,4 +232,5 @@ export function MessageRow({
   );
 }
 
+export const MessageRow = React.memo(MessageRowImpl);
 export default MessageRow;
