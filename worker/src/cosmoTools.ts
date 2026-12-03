@@ -24,6 +24,7 @@ export type CosmoAction =
 export interface CosmoToolCall { name: string; args: Record<string, unknown> }
 export interface CosmoToolOutcome { ok: boolean; result: string; action?: CosmoAction; label: string }
 
+const PAGE_AR: Record<string, string> = { explore: 'استكشف', 'my-quizzes': 'اختباراتي', create: 'إنشاء اختبار', leaderboard: 'المتصدرين', achievements: 'الإنجازات', bookmarks: 'المحفوظات', classrooms: 'الفصول', profile: 'الملف الشخصي', settings: 'الإعدادات', community: 'المجتمع', rewards: 'المكافآت', store: 'المتجر', notifications: 'الإشعارات', analytics: 'التحليلات', categories: 'التصنيفات' };
 const TOOL_NAMES = ['search_my_quizzes', 'search_public_quizzes', 'web_search', 'summarize_text', 'open_page', 'open_quiz', 'explain_on_whiteboard'] as const;
 
 export const COSMO_TOOL_INSTRUCTION = `
@@ -100,7 +101,7 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
     if (name === 'open_page') {
       const page = str(args.page, 30);
       if (!page || !(COSMO_PAGES as readonly string[]).includes(page)) return fail('صفحة غير معروفة', 'الصفحة غير مدعومة.');
-      return { ok: true, label: `فتحت صفحة ${page}`, result: `تم فتح صفحة ${page}.`, action: { type: 'navigate', page: page as CosmoPage } };
+      return { ok: true, label: `فتحت ${PAGE_AR[page] ?? page}`, result: `تم فتح صفحة ${page}.`, action: { type: 'navigate', page: page as CosmoPage } };
     }
     if (name === 'web_search') {
       const query = str(args.query, 300);
