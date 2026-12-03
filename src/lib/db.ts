@@ -1758,6 +1758,7 @@ export interface AIMessageRow {
   mode?: string;
   conversationId?: string | null;
   serverSequence?: number | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 export interface AIChatConversation {
@@ -1855,7 +1856,7 @@ export async function getAIChatHistory(userId: string, conversationId?: string, 
   if (!userId || !isSupabaseConfigured) return [];
   let query = supabase
     .from('cosmo_messages')
-    .select('id, role, text, had_image, created_at, client_message_id, status, mode, conversation_id, server_sequence')
+    .select('id, role, text, had_image, created_at, client_message_id, status, mode, conversation_id, server_sequence, metadata')
     .eq('user_id', userId);
   query = conversationId ? query.eq('conversation_id', conversationId) : query.is('conversation_id', null);
   const { data, error } = await query.order('created_at', { ascending: true }).limit(limit);
@@ -1874,6 +1875,7 @@ export async function getAIChatHistory(userId: string, conversationId?: string, 
     mode: row.mode || 'instant',
     conversationId: row.conversation_id,
     serverSequence: row.server_sequence == null ? null : Number(row.server_sequence),
+    metadata: row.metadata && typeof row.metadata === 'object' ? row.metadata : null,
   }));
 }
 

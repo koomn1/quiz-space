@@ -149,6 +149,7 @@ type LocalChatMessage = {
   attachmentName?: string;
   createdAt: string;
   createdQuizId?: string;
+  createdQuiz?: CreatedQuizMeta;
 };
 
 const localChatKey = (userId?: string | null) => `spacequiz-cosmo-${userId || 'guest'}`;
@@ -424,6 +425,7 @@ export default function AIChat({
         text: message.text,
         hadImage: message.hadImage,
         createdAt: message.createdAt,
+        createdQuiz: (message.metadata?.createdQuiz as CreatedQuizMeta | undefined) || undefined,
       }));
       const history = [...mergedById.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
       setMessages(history.map(m => ({
@@ -431,7 +433,8 @@ export default function AIChat({
         role: m.role === 'cosmo' ? 'assistant' : 'user',
         text: m.text,
         attachmentName: m.attachmentName,
-        timestamp: new Date(m.createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+        timestamp: new Date(m.createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+        createdQuiz: m.createdQuiz,
       })));
 
       try {
@@ -816,8 +819,17 @@ export default function AIChat({
 
   // Quiz generation from chat runs the same pipeline as the generate button (useQuizGenerator):
   // extraction jobs for files, batched generation for topics, then the same save.
+  const persistQuizOutcome = async (convId: string | null, clientId: string, text: string, metadata: Record<string, unknown>) => {
+    if (isIncognito || !userId || !convId) return;
+    try {
+      await saveAIChatMessage(userId, 'cosmo', text, false, convId, { clientMessageId: clientId, metadata });
+    } catch (e) {
+      console.error('Cosmo quiz result save failed:', e);
+    }
+  };
   const runQuizGeneration = async (cfg: PendingQuizConfig, instruction: string, attachment: ChatAttachment | null, mode: 'generate' | 'extract' = 'generate') => {
     if (isGeneratingQuiz) return;
+    const quizConvId = activeConversationId;
     setPendingQuiz(cfg);
     setPendingQuizInstruction(instruction);
     setIsGeneratingQuiz(true);
@@ -887,15 +899,19 @@ export default function AIChat({
         difficulty: cfg.difficulty,
         questions: questions.map(q => ({ text: q.text, options: q.options || [], correctIndex: q.correctIndex, explanation: q.explanation || '' })),
       };
+      const createdMsgId = `${Date.now()}-created`;
+      const createdText = isAr
+        ? `تم إنشاء الاختبار **${saved.title}** (${arQuestionCount(questions.length)}). تقدر تبدأه الآن أو تعاين الأسئلة بالأسفل.`
+        : `The quiz **${saved.title}** is ready (${questions.length} questions). Start it now or preview the questions below.`;
       setMessages(prev => [...prev, {
-        id: `${Date.now()}-created`,
+        id: createdMsgId,
         role: 'assistant',
-        text: isAr
-          ? `تم إنشاء الاختبار **${saved.title}** (${arQuestionCount(questions.length)}). تقدر تبدأه الآن أو تعاين الأسئلة بالأسفل.`
-          : `The quiz **${saved.title}** is ready (${questions.length} questions). Start it now or preview the questions below.`,
+        text: createdText,
         timestamp: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
         createdQuiz: quizShowcase,
       }]);
+      // Keep the finished card in the conversation so it is still there after a reload.
+      void persistQuizOutcome(quizConvId, createdMsgId, createdText, { createdQuiz: quizShowcase });
       setPendingQuiz(null);
       setPendingQuizInstruction('');
       setPendingQuizAttachment(null);
@@ -907,6 +923,9 @@ export default function AIChat({
         ? `تعذر إنشاء الاختبار${detail ? `: ${detail}` : ''}. اضغط إعادة المحاولة.`
         : `Could not create the quiz${detail ? `: ${detail}` : ''}. Tap retry.`);
       setIsQuizGenerationError(true);
+      void persistQuizOutcome(quizConvId, `${Date.now()}-quizfail`, isAr
+        ? `تعذر إنشاء الاختبار${detail ? `: ${detail}` : ''}. لم يُخصم من محاولاتك شيء، اطلب الاختبار مرة أخرى.`
+        : `Could not create the quiz${detail ? `: ${detail}` : ''}. Nothing was deducted from your attempts, please ask again.`, { quizFailed: true });
     } finally {
       setActivityState('breathing');
       setIsGeneratingQuiz(false);
