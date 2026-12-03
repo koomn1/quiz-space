@@ -1897,13 +1897,21 @@ export async function saveAIChatMessage(
     mode: options?.mode || 'instant',
     metadata: options?.metadata || {},
   };
-  const query = options?.clientMessageId
-    ? supabase.from('cosmo_messages').upsert(payload, { onConflict: 'user_id,conversation_id,client_message_id' })
-    : supabase.from('cosmo_messages').insert(payload);
-  const { data, error } = await query
-    .select('id, role, text, had_image, created_at, client_message_id, status, mode, conversation_id, server_sequence')
-    .maybeSingle();
+  // The unique index on (user_id, conversation_id, client_message_id) is partial (WHERE client_message_id IS NOT NULL),
+  // and PostgREST cannot use a partial index as an ON CONFLICT target (42P10), so an upsert always failed.
+  // Plain insert instead; a retry of the same client message hits the index (23505) and reads the stored row back.
+  const columns = 'id, role, text, had_image, created_at, client_message_id, status, mode, conversation_id, server_sequence';
+  let { data, error } = await supabase.from('cosmo_messages').insert(payload).select(columns).maybeSingle();
+  if (error && (error as { code?: string }).code === '23505' && options?.clientMessageId) {
+    let existing = supabase.from('cosmo_messages').select(columns)
+      .eq('user_id', userId).eq('client_message_id', options.clientMessageId);
+    existing = conversationId ? existing.eq('conversation_id', conversationId) : existing.is('conversation_id', null);
+    const reread = await existing.maybeSingle();
+    data = reread.data;
+    error = reread.error;
+  }
   if (error) {
+    console.error('Cosmo message save failed:', (error as { code?: string }).code, error.message);
     throw new Error('تعذر حفظ رسالة المحادثة حالياً.');
   }
   if (!data) return null;
