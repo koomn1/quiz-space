@@ -918,14 +918,14 @@ export default function AIChat({
       pendingQuizAttachmentRef.current = null;
     } catch (error) {
       console.error('Cosmo quiz generation failed', error);
-      const detail = error instanceof Error ? error.message.trim().slice(0, 240) : '';
-      setLastError(isAr
-        ? `تعذر إنشاء الاختبار${detail ? `: ${detail}` : ''}. اضغط إعادة المحاولة.`
-        : `Could not create the quiz${detail ? `: ${detail}` : ''}. Tap retry.`);
+      const failText = isAr
+        ? 'تعذر إنشاء الاختبار هذه المرة بسبب مشكلة مؤقتة في خدمة التوليد. لم يُخصم من محاولاتك شيء. اضغط إعادة المحاولة أو اطلب الاختبار مرة أخرى.'
+        : 'Could not create the quiz this time because of a temporary generation problem. Nothing was deducted from your attempts. Tap retry or ask again.';
+      const failId = `${Date.now()}-quizfail`;
+      setLastError(failText);
       setIsQuizGenerationError(true);
-      void persistQuizOutcome(quizConvId, `${Date.now()}-quizfail`, isAr
-        ? `تعذر إنشاء الاختبار${detail ? `: ${detail}` : ''}. لم يُخصم من محاولاتك شيء، اطلب الاختبار مرة أخرى.`
-        : `Could not create the quiz${detail ? `: ${detail}` : ''}. Nothing was deducted from your attempts, please ask again.`, { quizFailed: true });
+      setMessages(prev => [...prev, { id: failId, role: 'assistant', text: failText, timestamp: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }]);
+      void persistQuizOutcome(quizConvId, failId, failText, { quizFailed: true });
     } finally {
       setActivityState('breathing');
       setIsGeneratingQuiz(false);
