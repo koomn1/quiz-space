@@ -1761,11 +1761,15 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
       // the material is explanatory. Do not present those few items as the
       // complete quiz; switch to content generation and keep automatic count
       // (0) so the model covers the whole document.
+      // A photo or screenshot is one page: a handful of questions from it is a complete result, never a failure.
+      const isImageUpload = inferredMimeType.startsWith('image/');
       const lowCoverageLiteralResult = activeExtractionMode === 'literal'
+        && !isImageUpload
         && uploadedFile.size >= 30_000
         && extractedQuestionCount > 0
         && extractedQuestionCount < 10;
       const lowCoverageGeneratedResult = activeExtractionMode === 'generate'
+        && !isImageUpload
         && uploadedFile.size >= 30_000
         && extractedQuestionCount < 10;
       if ((!hasUsableQuestions || lowCoverageLiteralResult || lowCoverageGeneratedResult) && activeExtractionMode === 'literal') {
