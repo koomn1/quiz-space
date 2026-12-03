@@ -281,6 +281,14 @@ export default function AIChat({
   const [liveTools, setLiveTools] = useState<CosmoToolChip[]>([]);
   const liveToolsRef = useRef<CosmoToolChip[]>([]);
   const liveActionsRef = useRef<CosmoUiAction[]>([]);
+  // Keep the newest message above the keyboard on phones: the visual viewport shrinks when it opens.
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!vv) return;
+    const onResize = () => { chatEndRef.current?.scrollIntoView({ block: 'end' }); };
+    vv.addEventListener('resize', onResize);
+    return () => vv.removeEventListener('resize', onResize);
+  }, []);
   const handleCosmoAction = useCallback((action: CosmoUiAction) => {
     if (action.type === 'quiz') { onOpenGeneratedQuiz?.(action.id); return; }
     if (action.type === 'whiteboard') {
@@ -1350,8 +1358,8 @@ export default function AIChat({
 
               {/* Error state */}
               {lastError && !isAnalyzing && (
-                <div className="flex flex-col items-center gap-2 py-4 px-3">
-                  <p className="text-sm text-center max-w-md font-medium text-rose-400">{lastError}</p>
+                <div role="alert" className="mx-auto flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/[0.07] px-4 py-4">
+                  <p className="text-center text-sm font-semibold leading-6 text-rose-400">{lastError}</p>
                   <button
                     onClick={isQuizGenerationError ? confirmQuizGeneration : retryLastMessage}
                     className="flex min-h-11 w-full max-w-xs items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold text-white shadow-md cursor-pointer"
