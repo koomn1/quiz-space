@@ -1496,7 +1496,7 @@ export default function AIChat({
                   autoReasoning: (level) => `التفكير التلقائي: ${level}`,
                   reasoningTitle: 'مستوى التفكير يحدده اشتراكك الحالي',
                 } : undefined}
-                placeholder={isAr ? `اسأل ${ASSISTANT_NAME_AR} أي سؤال دراسي، أو اطلب تلخيص ملف، أو ابحث في اختباراتك...` : `Ask ${ASSISTANT_NAME_EN} anything, request a summary, or create a quiz...`}
+                placeholder={isAr ? `اسأل ${ASSISTANT_NAME_AR} أي سؤال دراسي، أو اطلب تلخيص ملف، أو ابحث في اختباراتك...` : `Ask ${ASSISTANT_NAME_EN} anything, request a summary, or search your quizzes...`}
                 sources={[
                   { key: 'files', name: isAr ? 'ملفات وصور' : 'Photos & files', description: isAr ? 'ارفع من جهازك' : 'Upload from this device', icon: Paperclip, attach: true },
                   { key: 'web', name: isAr ? 'بحث في الويب' : 'Web search', description: isAr ? 'نتائج مباشرة' : 'Live results', icon: Globe },
