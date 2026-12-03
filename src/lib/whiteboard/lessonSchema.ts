@@ -259,11 +259,22 @@ export function validateLesson(input: unknown): ValidationResult {
       if (type === 'sticker') {
         const rawName = typeof rawNode.name === 'string' ? rawNode.name : '';
         const name = resolveStickerName(rawName);
-        if (!name) { warnings.push(`${nw}: unknown sticker "${rawName.slice(0, 60)}" dropped.`); return; }
-        node.name = name;
+        // Models often put an icon name (plant, heart, cell...) in a sticker node; draw it as that icon instead of dropping the visual.
+        const asIcon = name ? null : resolveIconName(rawName);
+        if (!name && !asIcon) { warnings.push(`${nw}: unknown sticker "${rawName.slice(0, 60)}" dropped.`); return; }
         if (!finite(rawNode.w) || !finite(rawNode.h) || rawNode.w <= 0 || rawNode.h <= 0) { errors.push(`${nw}: w and h must be positive numbers.`); return; }
-        node.w = clamp(rawNode.w, 24, Math.min(400, CANVAS_WIDTH - node.x));
-        node.h = clamp(rawNode.h, 24, Math.min(400, CANVAS_HEIGHT - node.y));
+        if (asIcon) {
+          warnings.push(`${nw}: sticker "${rawName.slice(0, 60)}" drawn as the "${asIcon}" icon.`);
+          node.type = 'icon';
+          node.name = asIcon;
+          node.labels = [];
+          node.w = clamp(rawNode.w, 24, CANVAS_WIDTH - node.x);
+          node.h = clamp(rawNode.h, 24, CANVAS_HEIGHT - node.y);
+        } else {
+          node.name = name as string;
+          node.w = clamp(rawNode.w, 24, Math.min(400, CANVAS_WIDTH - node.x));
+          node.h = clamp(rawNode.h, 24, Math.min(400, CANVAS_HEIGHT - node.y));
+        }
       }
       if (type === 'text' || type === 'rectangle' || type === 'ellipse') {
         const text = cleanBoardText(rawNode.text, LIMITS.maxTextLength);

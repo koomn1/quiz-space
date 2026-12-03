@@ -53,11 +53,20 @@ function recordTombstone(id: string, storage: Pick<Storage, 'getItem' | 'setItem
 export function validateAiLesson(raw: unknown, model?: string): ValidationResult {
   const obj = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   // Every draft gets a fresh id: the player keys on it, and two drafts with the model's canned id would show a stale board.
-  const checked = validateLesson({
-    ...obj,
+  const wrap = (o: Record<string, unknown>) => ({
+    ...o,
     id: `ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     metadata: { source: 'ai', status: 'draft', createdAt: new Date().toISOString(), model },
   });
+  let checked = validateLesson(wrap(obj));
+  // One malformed step (missing narration or nodes) should not throw away a 3-minute generation: keep the good steps when at least 3 survive.
+  if (!checked.ok && Array.isArray(obj.steps) && obj.steps.length >= 4) {
+    const good = obj.steps.filter(st => validateLesson(wrap({ ...obj, steps: [st] })).ok);
+    if (good.length >= 3 && good.length < obj.steps.length) {
+      const pruned = validateLesson(wrap({ ...obj, steps: good }));
+      if (pruned.ok) checked = { ...pruned, warnings: [...pruned.warnings, `${obj.steps.length - good.length} malformed step(s) removed.`] };
+    }
+  }
   if (!checked.ok || !checked.lesson) return checked;
   // Layout: repair what can be repaired, reject lessons that would still overlap or clip.
   const layout = layoutLesson(checked.lesson);

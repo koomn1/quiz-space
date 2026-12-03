@@ -97,3 +97,30 @@ describe('branch steps (learner questions)', () => {
     expect(r.warnings.some(w => w.includes('fresh board'))).toBe(true);
   });
 });
+
+describe('AI lesson repair', () => {
+  const step = (id: string, nodes: unknown, narration: unknown = 'شرح') => ({ id, title: 't', narration, nodes });
+  const text = { id: 'n1', type: 'text', x: 640, y: 120, text: 'عنوان', fontSize: 40, color: 'primary', align: 'center' };
+  const base = (steps: unknown[]) => ({ schema_version: 1, id: 'x', title: 'درس', lang: 'ar', steps });
+
+  it('draws a sticker that carries an icon name as that icon', () => {
+    const r = validateAiLesson(base([step('s1', [text, { id: 'n2', type: 'sticker', x: 500, y: 280, w: 200, h: 200, name: 'plant' }])]));
+    expect(r.ok).toBe(true);
+    const icon = r.lesson!.steps[0].nodes.find(n => n.id === 'n2');
+    expect(icon?.type).toBe('icon');
+    expect(icon?.name).toBe('plant');
+  });
+
+  it('keeps the good steps when one of four or more is malformed', () => {
+    const good = (i: number) => step(`s${i}`, [text]);
+    const r = validateAiLesson(base([good(1), step('s2', 'oops'), good(3), good(4), good(5)]));
+    expect(r.ok).toBe(true);
+    expect(r.lesson!.steps).toHaveLength(4);
+    expect(r.warnings.join(' ')).toContain('malformed');
+  });
+
+  it('still rejects a lesson with too few good steps', () => {
+    const r = validateAiLesson(base([step('s1', [text]), step('s2', 'oops'), step('s3', 'oops'), step('s4', [text])]));
+    expect(r.ok).toBe(false);
+  });
+});
