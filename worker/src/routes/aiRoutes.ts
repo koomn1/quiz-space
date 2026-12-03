@@ -524,7 +524,7 @@ export async function handleAiRoutes(
       streamRequest.sourceText = sourceText;
       streamRequest.sourceName = streamAttachment.name;
     }
-    meta.setAiProvider('xkiro');
+    meta.setAiProvider('inception>xkiro');
     const prompt = buildLessonPrompt(streamRequest);
     const encoder = new TextEncoder();
     const body$ = new ReadableStream({
@@ -538,7 +538,20 @@ export async function handleAiRoutes(
           for (const step of ev.steps) { stepCount += 1; send('step', step); }
         };
         try {
-          const served = await streamProviderText(env, [{ role: 'user', content: prompt }], { max_tokens: 16_000, temperature: 0.4, timeoutMs: 150_000, noReasoning: true }, onDelta);
+          // Inception is the provider that reliably returns lesson JSON (xKiro often comes back empty), so it goes first.
+          // The second provider is tried only while nothing has been shown yet, so steps are never duplicated.
+          let served: { provider: string; model: string } | null = null;
+          let lastError: unknown;
+          for (const provider of ['inception', 'xkiro'] as const) {
+            try {
+              served = await streamProviderText(env, [{ role: 'user', content: prompt }], { max_tokens: 16_000, temperature: 0.4, timeoutMs: 120_000, noReasoning: true }, onDelta, provider);
+              break;
+            } catch (error) {
+              lastError = error;
+              if (stepCount > 0) break;
+            }
+          }
+          if (!served) throw lastError instanceof Error ? lastError : new Error('stream failed');
           if (!stepCount) throw new Error('stream produced no steps');
           send('done', { model: `${served.provider}/${served.model}`, steps: stepCount });
         } catch (error) {
