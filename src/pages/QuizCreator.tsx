@@ -677,6 +677,7 @@ export default function QuizCreator({
   const extractedAttachmentRef = React.useRef<AiChatAttachment | null>(null);
   // Keep the latest verified/partially verified state if a later recovery request fails.
   const lastSolvedQuestionsRef = React.useRef<Question[]>([]);
+  const previewOpenedRef = React.useRef(false);
   const extractedDraftActiveRef = React.useRef(false);
   const extractedDraftMetaRef = React.useRef<{ fileName: string; fileType: 'image' | 'pdf' | 'document' } | null>(null);
   const [ocrBatches, setOcrBatches] = React.useState<{
@@ -1379,9 +1380,14 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
         percentage: 100,
         message: `اكتمل حل «${effectiveTitle}» بعد الاستخراج. جاري حفظ الاختبار بعد التحقق من كل الإجابات...`,
       });
+      previewOpenedRef.current = false;
       const saved = await handlePublishQuiz(solvedQuestions, { title: effectiveTitle, description: effectiveDescription }, { keepCreatorOpen: true });
-      if (!saved) throw new Error('تعذر حفظ الاختبار بعد اكتمال التحقق من الإجابات.');
-      clearExtractedQuizDraft(draftOwnerId);
+      // Opening the review preview is the normal outcome here: answers were verified and the user confirms the save.
+      // Only a real failure to reach the preview or the save may show the "verification failed" notice.
+      const openedPreview = previewOpenedRef.current;
+      previewOpenedRef.current = false;
+      if (!saved && !openedPreview) throw new Error('تعذر حفظ الاختبار بعد اكتمال التحقق من الإجابات.');
+      if (saved) clearExtractedQuizDraft(draftOwnerId);
       setQuestions(solvedQuestions);
       setVerifiedQuestionsCount(solvedQuestions.length);
       setManualSolveOnlyNotice(null);
@@ -2228,6 +2234,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
 
       if (!options?.skipPreview) {
         setPreviewDraft({ title: effectiveTitle.trim(), description: effectiveDescription.trim(), questions: sanitizedQuestions as Question[] });
+        previewOpenedRef.current = true;
         setIsSaving(false);
         return false;
       }
