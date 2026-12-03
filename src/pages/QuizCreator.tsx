@@ -133,6 +133,42 @@ interface ExtractionPart {
   imageBase64?: string;
 }
 
+// Scanned PDFs have no readable text layer. Render the first pages into one tall JPEG so the worker can read it
+// like a phone photo (the image reader works; the worker's direct PDF reader does not return text for scans).
+const renderPdfPagesToImageFile = async (file: File, maxPages = 4): Promise<File | null> => {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({ data }).promise;
+  try {
+    const canvases: HTMLCanvasElement[] = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, maxPages); i++) {
+      const page = await pdf.getPage(i);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2, 1300 / base.width) });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width);
+      canvas.height = Math.round(viewport.height);
+      const context = canvas.getContext('2d');
+      if (!context) return null;
+      await page.render({ canvasContext: context, viewport }).promise;
+      canvases.push(canvas);
+    }
+    if (!canvases.length) return null;
+    const out = document.createElement('canvas');
+    out.width = Math.max(...canvases.map(c => c.width));
+    out.height = canvases.reduce((sum, c) => sum + c.height, 0);
+    const outContext = out.getContext('2d');
+    if (!outContext) return null;
+    outContext.fillStyle = '#fff';
+    outContext.fillRect(0, 0, out.width, out.height);
+    let y = 0;
+    for (const c of canvases) { outContext.drawImage(c, 0, y); y += c.height; }
+    const blob: Blob | null = await new Promise(resolve => out.toBlob(resolve, 'image/jpeg', 0.85));
+    return blob ? new File([blob], `${file.name.replace(/\.pdf$/i, '')}-pages.jpg`, { type: 'image/jpeg' }) : null;
+  } finally {
+    await pdf.destroy?.();
+  }
+};
+
 // Extracts either text or renders to canvas if it's a scanned page containing images
 const extractHybridPagesFromPdf = async (
   file: File,
@@ -1814,6 +1850,28 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
             category: 'عام',
             persist: false,
           });
+        } else if (uploadedFile && (uploadedFile.type === 'application/pdf' || uploadedFile.name.toLowerCase().endsWith('.pdf'))
+          && (await renderPdfPagesToImageFile(uploadedFile).then(async image => {
+            if (!image) return false;
+            setOcrProgress(prev => prev ? { ...prev, percentage: 55, message: isAr ? 'الملف مصوّر؛ جاري قراءة صفحاته كصور...' : 'Scanned file: reading its pages as images...' } : prev);
+            fallbackResult = await generateAndSaveQuiz({
+              type: 'file_direct',
+              fileUri: '',
+              fileUploadName: image.name,
+              sourceFile: image,
+              mimeType: 'image/jpeg',
+              totalPages: 1,
+              extractionMode: 'generate',
+              customInstruction: fallbackInstruction || 'Generate questions only from the source document, preserve its language, and do not invent information.',
+              totalQuestions: pdfCount,
+              userId,
+              creatorName,
+              category: 'عام',
+              persist: false,
+            });
+            return true;
+          }))) {
+          // fallbackResult was produced from the rendered pages.
         } else {
           // Never turn a filename into a fake topic. If the source could not
           // be read locally, the worker/vision path must be retried with the
