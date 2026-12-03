@@ -307,6 +307,12 @@ export interface WhiteboardPlayerProps {
 
 export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPlayerProps) {
   const [lesson, setLesson] = useState(initialLesson);
+  // A draft that is still streaming in grows by appended steps under the same id; pick the new ones up without restarting the player.
+  useEffect(() => {
+    setLesson(l => (initialLesson.id === l.id && initialLesson.metadata.status === 'draft' && initialLesson.steps.length > l.steps.length
+      ? { ...l, steps: [...l.steps, ...initialLesson.steps.slice(l.steps.length)] }
+      : l));
+  }, [initialLesson]);
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
