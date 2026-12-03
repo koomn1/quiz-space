@@ -180,6 +180,55 @@ const renderPdfPagesToImageFiles = async (file: File, isAr: boolean): Promise<Fi
   }
 };
 
+// PDFs with a good text layer can still carry figures (a labelled heart diagram, a chart with data). The text reader
+// never sees those, so find the pages that really paint images and render them for the image reader.
+const FIGURE_PAGES_MAX = 8;
+const renderPdfFigurePagesToImageFiles = async (file: File): Promise<File[]> => {
+  const data = new Uint8Array(await file.arrayBuffer());
+  const pdf = await pdfjsLib.getDocument({ data }).promise;
+  try {
+    const ops = (pdfjsLib as any).OPS || {};
+    const imageOps = new Set([ops.paintImageXObject, ops.paintInlineImageXObject, ops.paintJpegXObject, ops.paintImageMaskXObject].filter(Boolean));
+    const figurePages: number[] = [];
+    for (let i = 1; i <= Math.min(pdf.numPages, 40) && figurePages.length < FIGURE_PAGES_MAX; i++) {
+      const page = await pdf.getPage(i);
+      const list = await page.getOperatorList();
+      if (list.fnArray.some((fn: number) => imageOps.has(fn))) figurePages.push(i);
+    }
+    const files: File[] = [];
+    for (let at = 0; at < figurePages.length; at += 4) {
+      const canvases: HTMLCanvasElement[] = [];
+      for (const pageNumber of figurePages.slice(at, at + 4)) {
+        const page = await pdf.getPage(pageNumber);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(2, 1300 / base.width) });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const context = canvas.getContext('2d');
+        if (!context) continue;
+        await page.render({ canvasContext: context, viewport }).promise;
+        canvases.push(canvas);
+      }
+      if (!canvases.length) continue;
+      const out = document.createElement('canvas');
+      out.width = Math.max(...canvases.map(c => c.width));
+      out.height = canvases.reduce((sum, c) => sum + c.height, 0);
+      const outContext = out.getContext('2d');
+      if (!outContext) continue;
+      outContext.fillStyle = '#fff';
+      outContext.fillRect(0, 0, out.width, out.height);
+      let y = 0;
+      for (const c of canvases) { outContext.drawImage(c, 0, y); y += c.height; }
+      const blob: Blob | null = await new Promise(resolve => out.toBlob(resolve, 'image/jpeg', 0.85));
+      if (blob) files.push(new File([blob], `${file.name.replace(/\.pdf$/i, '')}-figures-${files.length + 1}.jpg`, { type: 'image/jpeg' }));
+    }
+    return files;
+  } finally {
+    await pdf.destroy?.();
+  }
+};
+
 // Extracts either text or renders to canvas if it's a scanned page containing images
 const extractHybridPagesFromPdf = async (
   file: File,
@@ -1801,6 +1850,37 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
 
       if (lowCoverageGeneratedResult) {
         throw new Error('The document generation returned too few usable questions; retrying with the full extracted text.');
+      }
+
+      // Figures and labelled drawings inside a text PDF: read those pages as images and add their questions.
+      if (/\.pdf$/i.test(uploadedFile.name) || uploadedFile.type === 'application/pdf') {
+        try {
+          const figureFiles = await renderPdfFigurePagesToImageFiles(uploadedFile);
+          for (let index = 0; index < figureFiles.length; index++) {
+            setOcrProgress(prev => prev ? { ...prev, message: isAr ? `جاري قراءة الرسومات والصور داخل الملف (${index + 1} من ${figureFiles.length})...` : `Reading figures and images in the file (${index + 1} of ${figureFiles.length})...` } : prev);
+            const figurePart = await generateAndSaveQuiz({
+              type: 'file_direct',
+              fileUri: '',
+              fileUploadName: figureFiles[index].name,
+              sourceFile: figureFiles[index],
+              mimeType: 'image/jpeg',
+              totalPages: 1,
+              extractionMode: 'generate',
+              customInstruction: `${effectiveInstruction || ''}\nاعتمد فقط على الرسومات والصور والمخططات والجداول المصوّرة وما عليها من أسماء وبيانات في هذه الصفحات. لا تكرر أسئلة من النص العادي للصفحة.`,
+              totalQuestions: 4,
+              userId,
+              creatorName,
+              category: 'عام',
+              persist: false,
+            });
+            if (Array.isArray(figurePart?.quiz?.questions) && figurePart.quiz.questions.length > 0 && Array.isArray(result?.quiz?.questions)) {
+              result.quiz.questions = [...result.quiz.questions, ...figurePart.quiz.questions];
+            }
+          }
+        } catch (figureError) {
+          // The figures are an extra. The text questions are already complete, so never fail the quiz for them.
+          console.warn('Figure reading skipped:', figureError);
+        }
       }
 
       // Step 3: Extraction is complete; now solve and verify answers as a separate phase.
