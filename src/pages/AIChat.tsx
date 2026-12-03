@@ -424,7 +424,10 @@ export default function AIChat({
       remoteHistory.forEach(message => mergedById.set(message.clientMessageId || message.id, {
         id: message.clientMessageId || message.id,
         role: message.role,
-        text: message.text,
+        // Older saved failure notices carry raw provider text; show only the clear Arabic notice for those.
+        text: message.metadata?.quizFailed && /Failed to|Detail logs|AI service/i.test(message.text)
+          ? 'تعذر إنشاء الاختبار هذه المرة بسبب مشكلة مؤقتة في خدمة التوليد. لم يُخصم من محاولاتك شيء. اضغط إعادة المحاولة أو اطلب الاختبار مرة أخرى.'
+          : message.text,
         hadImage: message.hadImage,
         createdAt: message.createdAt,
         createdQuiz: (message.metadata?.createdQuiz as CreatedQuizMeta | undefined) || undefined,
