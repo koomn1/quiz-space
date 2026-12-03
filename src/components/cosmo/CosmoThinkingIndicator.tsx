@@ -35,7 +35,7 @@ export function StreamingRow({ text, theme }: { text: string; theme: CosmoPalett
             جاري الكتابة...
           </span>
         </p>
-        <div className="p-5 rounded-2xl border shadow-sm" style={{ background: theme.SURFACE, borderColor: theme.BORDER }}>
+        <div className="min-w-0 px-0.5 sm:px-1" style={{ background: 'transparent' }}>
           <CosmoTypewriter fullText={text} theme={theme} isStreaming={true} />
         </div>
       </div>

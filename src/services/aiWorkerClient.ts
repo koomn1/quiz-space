@@ -445,10 +445,15 @@ export async function searchCosmoWeb(query: string): Promise<{ query: string; re
 // stream ends. Falls back to a clear error if the connection itself fails
 // before any token arrives (model-level fallback already happened
 // server-side by then).
+export type CosmoStreamEvent =
+  | { kind: 'tool'; name: string; status: 'running' | 'done' | 'error'; label?: string }
+  | { kind: 'action'; action: { type: 'navigate'; page: string } | { type: 'quiz'; id: string } | { type: 'whiteboard'; topic: string } };
+
 export async function askAIStream(
   prompt: string,
   options: { systemInstruction?: string; history?: AiChatMessage[]; image?: { data: string; mimeType: string }; attachment?: AiChatAttachment; currentPage?: string; siteStatus?: string; effort?: string; signal?: AbortSignal },
   onChunk: (deltaText: string, fullTextSoFar: string) => void,
+  onCosmoEvent?: (event: CosmoStreamEvent) => void,
 ): Promise<{ text: string }> {
   // Multimodal requests must use the regular Worker route. Streaming providers
   // often accept the SSE connection before validating a PDF/file part, which
@@ -481,6 +486,8 @@ export async function askAIStream(
     if (dataStr === '[DONE]') return;
     try {
       const parsed = JSON.parse(dataStr);
+      if (parsed?.cosmo_tool) { onCosmoEvent?.({ kind: 'tool', ...parsed.cosmo_tool }); return; }
+      if (parsed?.cosmo_action) { onCosmoEvent?.({ kind: 'action', action: parsed.cosmo_action }); return; }
       const delta: string = parsed.choices?.[0]?.delta?.content || '';
       if (delta) {
         fullText += delta;

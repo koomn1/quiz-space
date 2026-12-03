@@ -451,6 +451,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                   defaultAvatar={AVATAR_PRESETS[0].url}
                   onUpgradeClick={() => handleSetTab('billing')}
                   onOpenGeneratedQuiz={(quizId) => handleStartQuiz(quizId)}
+                  onNavigate={(tab) => handleSetTab(tab)}
                   onOpenAuthModal={(mode) => {
                     setAuthModalMode(mode);
                     setIsAuthModalOpen(true);

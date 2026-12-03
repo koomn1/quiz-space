@@ -23,8 +23,8 @@ export const STARTERS = [
   },
   {
     icon: FileText,
-    title: 'استخرج كل الأسئلة من ملف',
-    sub: 'أرفق الملف واطلب استخراج الأسئلة حرفيًا',
+    title: 'دوّر لي في اختباراتي',
+    sub: 'ابحث بين اختباراتك وافتح أي واحد بضغطة',
     color: '#EE8361',
     bg: 'rgba(238,131,97,0.09)',
     border: 'rgba(238,131,97,0.24)',
@@ -52,8 +52,8 @@ export function CosmoWelcomeHero({
 }) {
   const greeting = isAr ? `إزاي أساعدك يا ${userName || 'صديقي'}؟` : `How can I help, ${userName || 'Scholar'}?`;
   const description = isAr
-    ? 'اسأل كوزمو بشكل طبيعي. ارفع ملفًا، اطلب شرحًا، أو حوّل مادتك إلى اختبار.'
-    : 'Ask naturally. Upload a file, request an explanation, or turn your study material into a quiz.';
+    ? 'اسأل كوزمو بشكل طبيعي. ارفع ملفًا، اطلب شرحًا، لخّص نصًا، أو ابحث في اختباراتك.'
+    : 'Ask naturally. Upload a file, request an explanation, summarize text, or search your quizzes.';
 
   return (
     <div className="flex min-h-full items-center px-4 py-8 sm:px-8 sm:py-12" dir={isAr ? 'rtl' : 'ltr'}>
@@ -79,7 +79,7 @@ export function CosmoWelcomeHero({
               {isAr ? 'تحليل الملفات' : 'File analysis'}
             </span>
             <span className="rounded-full border px-3 py-1.5" style={{ borderColor: theme.BORDER_SOFT, background: theme.HOVER_SOFT }}>
-              {isAr ? 'إنشاء اختبارات' : 'Quiz creation'}
+              {isAr ? 'بحث وأدوات ذكية' : 'Smart tools'}
             </span>
           </div>
         </div>

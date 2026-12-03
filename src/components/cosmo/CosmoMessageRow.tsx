@@ -17,6 +17,7 @@ import { AssistantAvatar } from './CosmoAvatar';
 import { FormattedText } from './CosmoMarkdown';
 import { QuizShowcaseCard, CreatedQuizMeta } from './CosmoQuizShowcase';
 import { CosmoMode } from './CosmoModes';
+import { CosmoToolChips, type CosmoToolChip, type CosmoUiAction } from './CosmoToolChips';
 
 const ASSISTANT_NAME_AR = 'كوزمو AI';
 const ACCENT = '#007472';
@@ -31,6 +32,8 @@ export interface Message {
   timestamp: string;
   createdQuiz?: CreatedQuizMeta;
   mode?: CosmoMode;
+  tools?: CosmoToolChip[];
+  actions?: CosmoUiAction[];
 }
 
 export function MessageRow({
@@ -41,6 +44,7 @@ export function MessageRow({
   onStartQuiz,
   onRegenerate,
   onEditMessage,
+  onAction,
   userPhoto,
   userInitial,
   theme,
@@ -53,6 +57,7 @@ export function MessageRow({
   onStartQuiz?: (quizId: string) => void;
   onRegenerate?: (msg: Message) => void;
   onEditMessage?: (msg: Message) => void;
+  onAction?: (action: CosmoUiAction) => void;
   userPhoto?: string;
   userInitial: string;
   theme: CosmoPalette;
@@ -71,10 +76,12 @@ export function MessageRow({
       {msg.role === 'user' ? (
         <div className="group flex items-end justify-end gap-3 max-w-2xl ml-auto">
           <div
-            className="px-4 py-3 rounded-2xl rounded-br-sm text-[15px] leading-7 shadow-sm border max-w-full"
+            className="px-4 py-2.5 rounded-[22px] rounded-br-md text-[15px] leading-7 border max-w-[88%] sm:max-w-full"
             style={{
-              background: theme.USER_BUBBLE_BG,
-              borderColor: theme.USER_BUBBLE_BORDER,
+              background: theme.IS_DARK
+                ? 'linear-gradient(135deg, rgba(0,116,114,0.34), rgba(42,195,187,0.16))'
+                : 'linear-gradient(135deg, rgba(0,116,114,0.10), rgba(42,195,187,0.07))',
+              borderColor: theme.IS_DARK ? 'rgba(42,195,187,0.28)' : 'rgba(0,116,114,0.18)',
               color: theme.FG,
             }}
           >
@@ -131,7 +138,7 @@ export function MessageRow({
           />
         </div>
       ) : (
-        <div className="flex items-start gap-3.5 max-w-3xl">
+        <div className="flex items-start gap-3 sm:gap-3.5 max-w-3xl">
           <AssistantAvatar />
           <div className="flex-1 min-w-0">
             <div className="mb-2 flex items-center gap-2">
@@ -150,13 +157,8 @@ export function MessageRow({
                 {isAr ? 'مساعد دراسي' : 'Study assistant'}
               </span>
             </div>
-            <div
-              className="p-5 rounded-2xl border shadow-sm"
-              style={{
-                background: theme.SURFACE,
-                borderColor: theme.BORDER,
-              }}
-            >
+            <div className="min-w-0 px-0.5 sm:px-1">
+              <CosmoToolChips chips={msg.tools} actions={msg.actions} onAction={onAction} theme={theme} isAr={isAr} />
               <FormattedText text={msg.text} fg={theme.FG} theme={theme} />
 
               {/* If message generated a Quiz, render the Interactive Quiz Showcase */}

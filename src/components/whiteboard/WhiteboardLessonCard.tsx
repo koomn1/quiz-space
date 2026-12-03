@@ -15,7 +15,11 @@ export function WhiteboardLessonCard({ lang, isPremium, planName }: { lang: 'ar'
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<WhiteboardLesson[]>(() => { try { return loadSavedLessons(); } catch { return []; } });
   const [selectedId, setSelectedId] = useState(SAMPLE_LESSONS[0].id);
-  const [topic, setTopic] = useState('');
+  const [topic, setTopic] = useState(() => {
+    // Cosmo can hand over a topic to explain; read it once.
+    try { const t = sessionStorage.getItem('quizspace-whiteboard-topic'); if (t) { sessionStorage.removeItem('quizspace-whiteboard-topic'); return t.slice(0, 200); } } catch { /* ignore */ }
+    return '';
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<WhiteboardLesson | null>(null);

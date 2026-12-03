@@ -22,6 +22,7 @@ import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLess
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
+import { COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1049,38 +1050,69 @@ ${extraInstruction}`;
     const reasoning_effort = await getAccountReasoningEffort(request, env, userId);
     const accountContext = await getCosmoAccountContext(request, env, userId);
     const messages: any[] = [
-      { role: 'system', content: buildCosmoSystemInstruction(body.systemInstruction, accountContext, body) },
+      { role: 'system', content: buildCosmoSystemInstruction(body.systemInstruction, accountContext, body) + COSMO_TOOL_INSTRUCTION },
       ...history,
       { role: 'user', content: await buildCosmoUserContent(body, env) },
     ];
-    const result = await generateWithProviderChain(env, messages, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
     meta.setAiOperation('cosmo_chat');
-    meta.setAiProvider(result.provider);
-    meta.setAiModel(result.model);
-    if (userId !== 'guest') {
-      await logAiPerformance(env, authHeader, {
-        user_id: userId,
-        operation: 'cosmo_chat',
-        provider: result.provider,
-        model: result.model,
-        status: 'success',
-        latency_ms: Date.now() - startTime,
-      });
-    }
+    const isGuest = userId === 'guest' || userId === 'placeholder-user';
     const encoder = new TextEncoder();
-    const payload = `data: ${JSON.stringify({ choices: [{ delta: { content: result.text } }] })}\n\ndata: [DONE]\n\n`;
-    return new Response(
-      new ReadableStream({
-        start(controller) {
-          controller.enqueue(encoder.encode(payload));
+    const stream = new ReadableStream({
+      async start(controller) {
+        const send = (payload: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+        try {
+          const work = [...messages];
+          let result = await generateWithProviderChain(env, work, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
+          let rounds = 0;
+          const used: string[] = [];
+          for (;;) {
+            const call = parseToolCall(result.text);
+            if (!call) break;
+            if (rounds >= COSMO_MAX_TOOL_ROUNDS) {
+              work.push({ role: 'assistant', content: result.text }, { role: 'user', content: 'وصلت للحد الأقصى من الأدوات. أجب الآن مباشرة بما لديك بدون نداء أدوات.' });
+              result = await generateWithProviderChain(env, work, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
+              if (parseToolCall(result.text)) result = { ...result, text: 'تعذر إكمال الطلب بالأدوات المتاحة. حاول صياغته بشكل آخر.' };
+              break;
+            }
+            rounds += 1;
+            send({ cosmo_tool: { name: call.name, status: 'running' } });
+            const outcome = await runCosmoTool(call, { env, request, userId: String(userId), isGuest });
+            used.push(call.name);
+            send({ cosmo_tool: { name: call.name, status: outcome.ok ? 'done' : 'error', label: outcome.label } });
+            if (outcome.action) send({ cosmo_action: outcome.action });
+            work.push(
+              { role: 'assistant', content: result.text },
+              { role: 'user', content: `<tool_result name="${call.name}" ok="${outcome.ok}">\n${outcome.result}\n</tool_result>\nأجب المستخدم الآن بلغته معتمدًا على النتيجة، أو نادِ أداة أخرى إن لزم.` },
+            );
+            result = await generateWithProviderChain(env, work, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
+          }
+          meta.setAiProvider(result.provider);
+          meta.setAiModel(result.model);
+          if (userId !== 'guest') {
+            await logAiPerformance(env, authHeader, {
+              user_id: userId,
+              operation: 'cosmo_chat',
+              provider: result.provider,
+              model: result.model,
+              status: 'success',
+              latency_ms: Date.now() - startTime,
+            });
+          }
+          send({ choices: [{ delta: { content: result.text } }] });
+          controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+        } catch (error) {
+          console.warn('cosmo stream failed', error);
+          // No usable answer: close without text so the app falls back to the regular chat route.
+          send({ error: 'stream_failed' });
+        } finally {
           controller.close();
-        },
-      }),
-      {
-        status: 200,
-        headers: { ...headers, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
+        }
       },
-    );
+    });
+    return new Response(stream, {
+      status: 200,
+      headers: { ...headers, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
+    });
   }
 
   return null;
