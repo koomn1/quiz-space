@@ -133,37 +133,48 @@ interface ExtractionPart {
   imageBase64?: string;
 }
 
-// Scanned PDFs have no readable text layer. Render the first pages into one tall JPEG so the worker can read it
-// like a phone photo (the image reader works; the worker's direct PDF reader does not return text for scans).
-const renderPdfPagesToImageFile = async (file: File, maxPages = 4): Promise<File | null> => {
+// Scanned PDFs have no readable text layer. Render their pages into tall JPEG batches (4 pages each) so the worker
+// can read every batch like a phone photo. Files longer than the limit are rejected with a clear message.
+const SCANNED_PDF_MAX_PAGES = 20;
+const SCANNED_PDF_BATCH_PAGES = 4;
+const renderPdfPagesToImageFiles = async (file: File, isAr: boolean): Promise<File[]> => {
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjsLib.getDocument({ data }).promise;
   try {
-    const canvases: HTMLCanvasElement[] = [];
-    for (let i = 1; i <= Math.min(pdf.numPages, maxPages); i++) {
-      const page = await pdf.getPage(i);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: Math.min(2, 1300 / base.width) });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      const context = canvas.getContext('2d');
-      if (!context) return null;
-      await page.render({ canvasContext: context, viewport }).promise;
-      canvases.push(canvas);
+    if (pdf.numPages > SCANNED_PDF_MAX_PAGES) {
+      throw new Error(isAr
+        ? `هذا الملف المصوّر فيه ${pdf.numPages} صفحة، والحد الأقصى ${SCANNED_PDF_MAX_PAGES} صفحة للملف المصوّر. قسّمه إلى ملفات أصغر وارفعها واحدًا واحدًا. لم يتم إنشاء أي أسئلة ولم تُخصم محاولة.`
+        : `This scanned file has ${pdf.numPages} pages; the limit for scanned files is ${SCANNED_PDF_MAX_PAGES}. Split it into smaller files. No questions were created and no attempt was used.`);
     }
-    if (!canvases.length) return null;
-    const out = document.createElement('canvas');
-    out.width = Math.max(...canvases.map(c => c.width));
-    out.height = canvases.reduce((sum, c) => sum + c.height, 0);
-    const outContext = out.getContext('2d');
-    if (!outContext) return null;
-    outContext.fillStyle = '#fff';
-    outContext.fillRect(0, 0, out.width, out.height);
-    let y = 0;
-    for (const c of canvases) { outContext.drawImage(c, 0, y); y += c.height; }
-    const blob: Blob | null = await new Promise(resolve => out.toBlob(resolve, 'image/jpeg', 0.85));
-    return blob ? new File([blob], `${file.name.replace(/\.pdf$/i, '')}-pages.jpg`, { type: 'image/jpeg' }) : null;
+    const files: File[] = [];
+    for (let first = 1; first <= pdf.numPages; first += SCANNED_PDF_BATCH_PAGES) {
+      const canvases: HTMLCanvasElement[] = [];
+      for (let i = first; i <= Math.min(pdf.numPages, first + SCANNED_PDF_BATCH_PAGES - 1); i++) {
+        const page = await pdf.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(2, 1300 / base.width) });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const context = canvas.getContext('2d');
+        if (!context) continue;
+        await page.render({ canvasContext: context, viewport }).promise;
+        canvases.push(canvas);
+      }
+      if (!canvases.length) continue;
+      const out = document.createElement('canvas');
+      out.width = Math.max(...canvases.map(c => c.width));
+      out.height = canvases.reduce((sum, c) => sum + c.height, 0);
+      const outContext = out.getContext('2d');
+      if (!outContext) continue;
+      outContext.fillStyle = '#fff';
+      outContext.fillRect(0, 0, out.width, out.height);
+      let y = 0;
+      for (const c of canvases) { outContext.drawImage(c, 0, y); y += c.height; }
+      const blob: Blob | null = await new Promise(resolve => out.toBlob(resolve, 'image/jpeg', 0.85));
+      if (blob) files.push(new File([blob], `${file.name.replace(/\.pdf$/i, '')}-pages-${files.length + 1}.jpg`, { type: 'image/jpeg' }));
+    }
+    return files;
   } finally {
     await pdf.destroy?.();
   }
@@ -1851,25 +1862,33 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
             persist: false,
           });
         } else if (uploadedFile && (uploadedFile.type === 'application/pdf' || uploadedFile.name.toLowerCase().endsWith('.pdf'))
-          && (await renderPdfPagesToImageFile(uploadedFile).then(async image => {
-            if (!image) return false;
-            setOcrProgress(prev => prev ? { ...prev, percentage: 55, message: isAr ? 'الملف مصوّر؛ جاري قراءة صفحاته كصور...' : 'Scanned file: reading its pages as images...' } : prev);
-            fallbackResult = await generateAndSaveQuiz({
-              type: 'file_direct',
-              fileUri: '',
-              fileUploadName: image.name,
-              sourceFile: image,
-              mimeType: 'image/jpeg',
-              totalPages: 1,
-              extractionMode: 'generate',
-              customInstruction: fallbackInstruction || 'Generate questions only from the source document, preserve its language, and do not invent information.',
-              totalQuestions: pdfCount,
-              userId,
-              creatorName,
-              category: 'عام',
-              persist: false,
-            });
-            return true;
+          && (await renderPdfPagesToImageFiles(uploadedFile, isAr).then(async images => {
+            if (!images.length) return false;
+            let merged: any = null;
+            const perBatch = pdfCount > 0 ? Math.max(1, Math.ceil(pdfCount / images.length)) : 0;
+            for (let index = 0; index < images.length; index++) {
+              setOcrProgress(prev => prev ? { ...prev, percentage: 50 + Math.round((index / images.length) * 45), message: isAr ? `الملف مصوّر؛ جاري قراءة الجزء ${index + 1} من ${images.length}...` : `Scanned file: reading part ${index + 1} of ${images.length}...` } : prev);
+              const part = await generateAndSaveQuiz({
+                type: 'file_direct',
+                fileUri: '',
+                fileUploadName: images[index].name,
+                sourceFile: images[index],
+                mimeType: 'image/jpeg',
+                totalPages: 1,
+                extractionMode: 'generate',
+                customInstruction: fallbackInstruction || 'Generate questions only from the source document, preserve its language, and do not invent information.',
+                totalQuestions: perBatch,
+                userId,
+                creatorName,
+                category: 'عام',
+                persist: false,
+              });
+              if (!merged) merged = part;
+              else if (Array.isArray(part?.quiz?.questions)) merged.quiz.questions = [...merged.quiz.questions, ...part.quiz.questions];
+            }
+            if (pdfCount > 0 && merged?.quiz?.questions) merged.quiz.questions = merged.quiz.questions.slice(0, pdfCount);
+            fallbackResult = merged;
+            return Boolean(merged);
           }))) {
           // fallbackResult was produced from the rendered pages.
         } else {
