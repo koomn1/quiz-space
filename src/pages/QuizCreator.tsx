@@ -1689,6 +1689,39 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
     if (!uploadedFile) return;
     const activeExtractionMode = modeOverride || extractionMode;
     if (isGenerating) return;
+      const appendFigureQuestions = async (target: any, baseInstruction: string) => {
+    // Figures and labelled drawings inside a text PDF: read those pages as images and add their questions.
+      if (target && (/\.pdf$/i.test(uploadedFile.name) || uploadedFile.type === 'application/pdf')) {
+        try {
+          const figureFiles = await renderPdfFigurePagesToImageFiles(uploadedFile);
+          for (let index = 0; index < figureFiles.length; index++) {
+            setOcrProgress(prev => prev ? { ...prev, message: isAr ? `جاري قراءة الرسومات والصور داخل الملف (${index + 1} من ${figureFiles.length})...` : `Reading figures and images in the file (${index + 1} of ${figureFiles.length})...` } : prev);
+            const figurePart = await generateAndSaveQuiz({
+              type: 'file_direct',
+              fileUri: '',
+              fileUploadName: figureFiles[index].name,
+              sourceFile: figureFiles[index],
+              mimeType: 'image/jpeg',
+              totalPages: 1,
+              extractionMode: 'generate',
+              customInstruction: `${baseInstruction || ''}\nاعتمد فقط على الرسومات والصور والمخططات والجداول المصوّرة وما عليها من أسماء وبيانات في هذه الصفحات. لا تكرر أسئلة من النص العادي للصفحة.`,
+              totalQuestions: 4,
+              userId,
+              creatorName,
+              category: 'عام',
+              persist: false,
+            });
+            if (Array.isArray(figurePart?.quiz?.questions) && figurePart.quiz.questions.length > 0 && Array.isArray(target?.quiz?.questions)) {
+              target.quiz.questions = [...target.quiz.questions, ...figurePart.quiz.questions];
+            }
+          }
+        } catch (figureError) {
+          // The figures are an extra. The text questions are already complete, so never fail the quiz for them.
+          console.warn('Figure reading skipped:', figureError);
+        }
+      }
+
+      };
     if (userPlan !== 'Gold' && userPlan !== 'Diamond' && fileUses <= 0) {
       setShowPaywallOcr(true);
       return;
@@ -1852,36 +1885,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
         throw new Error('The document generation returned too few usable questions; retrying with the full extracted text.');
       }
 
-      // Figures and labelled drawings inside a text PDF: read those pages as images and add their questions.
-      if (/\.pdf$/i.test(uploadedFile.name) || uploadedFile.type === 'application/pdf') {
-        try {
-          const figureFiles = await renderPdfFigurePagesToImageFiles(uploadedFile);
-          for (let index = 0; index < figureFiles.length; index++) {
-            setOcrProgress(prev => prev ? { ...prev, message: isAr ? `جاري قراءة الرسومات والصور داخل الملف (${index + 1} من ${figureFiles.length})...` : `Reading figures and images in the file (${index + 1} of ${figureFiles.length})...` } : prev);
-            const figurePart = await generateAndSaveQuiz({
-              type: 'file_direct',
-              fileUri: '',
-              fileUploadName: figureFiles[index].name,
-              sourceFile: figureFiles[index],
-              mimeType: 'image/jpeg',
-              totalPages: 1,
-              extractionMode: 'generate',
-              customInstruction: `${effectiveInstruction || ''}\nاعتمد فقط على الرسومات والصور والمخططات والجداول المصوّرة وما عليها من أسماء وبيانات في هذه الصفحات. لا تكرر أسئلة من النص العادي للصفحة.`,
-              totalQuestions: 4,
-              userId,
-              creatorName,
-              category: 'عام',
-              persist: false,
-            });
-            if (Array.isArray(figurePart?.quiz?.questions) && figurePart.quiz.questions.length > 0 && Array.isArray(result?.quiz?.questions)) {
-              result.quiz.questions = [...result.quiz.questions, ...figurePart.quiz.questions];
-            }
-          }
-        } catch (figureError) {
-          // The figures are an extra. The text questions are already complete, so never fail the quiz for them.
-          console.warn('Figure reading skipped:', figureError);
-        }
-      }
+      await appendFigureQuestions(result, effectiveInstruction);
 
       // Step 3: Extraction is complete; now solve and verify answers as a separate phase.
       await prepareAndSolveExtractedQuiz(result);
@@ -1994,6 +1998,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
         }
 
         if (fallbackResult?.quiz?.questions?.length > 0) {
+          await appendFigureQuestions(fallbackResult, fallbackInstruction || '');
           await prepareAndSolveExtractedQuiz(fallbackResult);
           return;
         }
