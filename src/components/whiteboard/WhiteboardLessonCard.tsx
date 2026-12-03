@@ -4,7 +4,7 @@ import { SAMPLE_LESSONS } from '../../lib/whiteboard/sampleLessons';
 import type { WhiteboardLesson } from '../../lib/whiteboard/lessonSchema';
 import { loadSavedLessons, removeSavedLesson, saveReviewedLesson, setLessonLibraryAccount, validateAiLesson, validateBranchStep } from '../../lib/whiteboard/lessonDrafts';
 import { tashkeelDensity } from '../../lib/whiteboard/lessonSchema';
-import { askWhiteboardQuestion, generateWhiteboardLesson, type LessonAttachment } from '../../services/aiWorkerClient';
+import { askWhiteboardQuestion, generateWhiteboardLesson, streamWhiteboardLesson, type LessonAttachment } from '../../services/aiWorkerClient';
 import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFromServer } from '../../services/whiteboardLibrary';
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
@@ -55,10 +55,41 @@ export function WhiteboardLessonCard({ lang, isPremium, planName }: { lang: 'ar'
   const all = [...saved, ...SAMPLE_LESSONS.filter(s => !saved.some(l => l.id === s.id))];
   const lesson = draft ?? all.find(l => l.id === selectedId) ?? SAMPLE_LESSONS[0];
 
+  /** Returns true when a lesson (possibly with fewer steps than asked, but at least 3) was produced from the stream. */
+  const streamGenerate = async (): Promise<boolean> => {
+    const stableId = `ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    let header: Record<string, unknown> = {};
+    const rawSteps: unknown[] = [];
+    const build = (model?: string) => validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: rawSteps }, model);
+    const show = (model?: string) => {
+      const checked = build(model);
+      if (checked.ok && checked.lesson) { setDraft({ ...checked.lesson, id: stableId }); setWarnings(checked.warnings); return true; }
+      return false;
+    };
+    try {
+      const { model } = await streamWhiteboardLesson(topic.trim(), lang, 5, file?.attachment, {
+        onHeader: h => { header = h; },
+        onStep: st => {
+          // Only keep a step that passes on its own, so one bad step never blocks the others.
+          const alone = validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: [st] });
+          if (alone.ok) { rawSteps.push(st); show(); }
+        },
+      });
+      if (rawSteps.length >= 3 && show(model)) { setFile(null); return true; }
+    } catch (e: any) {
+      if (e?.status === 401 || e?.status === 403 || e?.status === 422 || e?.status === 400) throw e;
+      if (rawSteps.length >= 3 && show()) { setFile(null); return true; }
+    }
+    setDraft(null); setWarnings([]);
+    return false;
+  };
+
   const generate = async () => {
     if (!canGenerate) return;
     setBusy(true); setError(null);
     try {
+      // Stream first: the board starts playing as soon as step 1 is valid. Any stream failure falls back to the one-shot call below.
+      if (await streamGenerate()) return;
       let lastProblems: string[] = [];
       // The model sometimes produces overlapping layouts or unknown node/icon names; the checker rejects those and we retry with the exact problems fed back.
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -169,7 +200,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName }: { lang: 'ar'
               )}
             </div>
           )}
-          {draft && (
+          {draft && !busy && (
             <div className="rounded-2xl border border-amber-300/60 bg-amber-50 dark:bg-amber-500/10 p-3 text-xs space-y-2" data-testid="whiteboard-draft-banner">
               <p className="font-black text-amber-700 dark:text-amber-300">{isAr ? 'مسودة مولّدة بالذكاء الاصطناعي: راجع الشرح والرسوم قبل الاعتماد. قد تحتوي أخطاء في المعلومة أو التنسيق.' : 'AI-generated draft: review the explanation and drawings before approving. It may contain factual or layout mistakes.'}</p>
               {warnings.length > 0 && <ul className="list-disc ps-5 text-amber-700/80 dark:text-amber-200/80">{warnings.slice(0, 5).map((w, i) => <li key={i}>{w}</li>)}</ul>}

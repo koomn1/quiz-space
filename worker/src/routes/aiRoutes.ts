@@ -1,11 +1,12 @@
 import * as mammoth from 'mammoth';
 import { handleStreamingExtraction } from '../streaming';
+import { LessonStepScanner } from '../lessonStream';
 import { extractPdfTextContent, extractQuestionsFromText } from '../documentExtraction';
 import { extractExcelText } from '../extractionJobs';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
 import type { Env } from '../platform';
 import { extractAttachmentText, formatSourceForModel } from '../attachmentPipeline';
-import { generateWithProviderChain, INCEPTION_MODEL, XKIRO_VISION_MODEL } from '../providerChain';
+import { generateWithProviderChain, INCEPTION_MODEL, XKIRO_VISION_MODEL, streamProviderText } from '../providerChain';
 import { buildEssayGradingPrompt, normalizeEssayGradeResult } from '../essayGrading';
 import { extractJson, providerContentToText } from '../services/aiJsonParser';
 import { logAiPerformance } from '../services/aiLogger';
@@ -500,6 +501,55 @@ export async function handleAiRoutes(
     meta.setAiModel(generated.model.split('/').slice(1).join('/'));
     // The client validates the structure and layout strictly; the Worker only guarantees it is JSON.
     return json({ lesson: extractJson(generated.text), model: generated.model }, 200, headers);
+  }
+
+  if (path === '/api/ai/lesson-generate/stream') {
+    meta.setAiOperation('lesson-generate-stream');
+    if (userId === 'guest' || userId === 'placeholder-user') {
+      return json({ error: 'Authentication required' }, 401, headers);
+    }
+    const streamRequest = parseLessonRequest(body);
+    if (!streamRequest) {
+      return json({ error: 'Invalid lesson request' }, 400, headers);
+    }
+    if (!(await hasGoldOrDiamondAccess(request, env, userId))) {
+      return json({ error: 'AI whiteboard lessons are available on the Gold and Diamond plans only.', code: 'plan_required' }, 403, headers);
+    }
+    const streamAttachment = parseLessonAttachment(body);
+    if (streamAttachment) {
+      const sourceText = await lessonAttachmentSource(env, streamAttachment);
+      if (!sourceText) {
+        return json({ error: 'Could not read the uploaded file', code: 'attachment_unreadable' }, 422, headers);
+      }
+      streamRequest.sourceText = sourceText;
+      streamRequest.sourceName = streamAttachment.name;
+    }
+    meta.setAiProvider('xkiro');
+    const prompt = buildLessonPrompt(streamRequest);
+    const encoder = new TextEncoder();
+    const body$ = new ReadableStream({
+      async start(controller) {
+        const send = (event: string, data: unknown) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        const scanner = new LessonStepScanner();
+        let stepCount = 0;
+        const onDelta = (text: string) => {
+          const ev = scanner.push(text);
+          if (ev.header) send('header', ev.header);
+          for (const step of ev.steps) { stepCount += 1; send('step', step); }
+        };
+        try {
+          const served = await streamProviderText(env, [{ role: 'user', content: prompt }], { max_tokens: 16_000, temperature: 0.4, timeoutMs: 150_000, noReasoning: true }, onDelta);
+          if (!stepCount) throw new Error('stream produced no steps');
+          send('done', { model: `${served.provider}/${served.model}`, steps: stepCount });
+        } catch (error) {
+          console.warn('lesson stream failed', error);
+          send('error', { message: error instanceof Error ? error.message : 'stream failed' });
+        } finally {
+          controller.close();
+        }
+      },
+    });
+    return new Response(body$, { status: 200, headers: { ...headers, 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } });
   }
 
   if (path === '/api/ai/lesson-followup') {

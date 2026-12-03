@@ -642,6 +642,69 @@ export async function generateWhiteboardLesson(topic: string, lang: 'ar' | 'en' 
   return await workerRequest<{ lesson: unknown; model?: string }>('/api/ai/lesson-generate', { topic, lang, steps, ...(feedback && feedback.length ? { feedback } : {}), ...(attachment ? { attachment } : {}) }, 180_000);
 }
 
+/** Parses a server-sent-events body into (event, data) pairs as they arrive. */
+export async function readSseEvents(body: ReadableStream<Uint8Array>, onEvent: (event: string, data: any) => void): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let pending = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    pending += decoder.decode(value, { stream: true });
+    let cut: number;
+    while ((cut = pending.indexOf('\n\n')) >= 0) {
+      const block = pending.slice(0, cut);
+      pending = pending.slice(cut + 2);
+      let event = 'message';
+      let data = '';
+      for (const line of block.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data += line.slice(5).trim();
+      }
+      if (!data) continue;
+      try { onEvent(event, JSON.parse(data)); } catch { /* ignore a malformed event */ }
+    }
+  }
+}
+
+/**
+ * Generates a lesson as a stream: onHeader gets the title/lang, onStep gets each raw step as soon as the model finishes it.
+ * Resolves with the model name when the stream ends cleanly; rejects on any failure so the caller can fall back to the one-shot call.
+ */
+export async function streamWhiteboardLesson(
+  topic: string, lang: 'ar' | 'en', steps: number, attachment: LessonAttachment | undefined,
+  handlers: { onHeader: (header: Record<string, unknown>) => void; onStep: (step: unknown) => void },
+): Promise<{ model?: string }> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), 180_000);
+  try {
+    const response = await fetchWithAuth(getApiUrl('/api/ai/lesson-generate/stream'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic, lang, steps, ...(attachment ? { attachment } : {}) }),
+      signal: controller.signal,
+    });
+    if (!response.ok || !response.body) {
+      const payload = await response.json().catch(() => ({})) as WorkerError;
+      const error = new Error(payload.error || `AI service failed (${response.status}).`);
+      (error as Error & { status?: number }).status = response.status;
+      throw error;
+    }
+    let model: string | undefined;
+    let failure: string | null = null;
+    await readSseEvents(response.body, (event, data) => {
+      if (event === 'header') handlers.onHeader(data ?? {});
+      else if (event === 'step') handlers.onStep(data);
+      else if (event === 'done') model = typeof data?.model === 'string' ? data.model : undefined;
+      else if (event === 'error') failure = typeof data?.message === 'string' ? data.message : 'stream failed';
+    });
+    if (failure) throw new Error(failure);
+    return { model };
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
 export async function askWhiteboardQuestion(input: { question: string; lang: 'ar' | 'en'; lessonTitle: string; step: { title?: string; narration: string; nodes: unknown[] }; boardImage?: string }): Promise<{ step: unknown; model?: string }> {
   return await workerRequest<{ step: unknown; model?: string }>('/api/ai/lesson-followup', { ...input, step: { ...input.step, title: input.step.title ?? '' } }, 120_000);
 }

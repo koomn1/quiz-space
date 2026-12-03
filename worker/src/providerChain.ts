@@ -153,3 +153,58 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
   if (attempts.length > 1 && failures.length > 1) throw new Error(failures.join(' | then | '));
   throw lastError instanceof Error ? lastError : new Error('Configured AI provider failed');
 }
+
+/**
+ * Streams a text completion from one provider (OpenAI-style server-sent events) and hands each text delta to onDelta.
+ * Used for long structured output (whiteboard lessons) so the app can show the first part before the model finishes.
+ * Returns the provider/model that served it. Throws when the provider is missing, answers an error, or sends no text.
+ */
+export async function streamProviderText(
+  env: Env,
+  messages: ProviderMessage[],
+  options: ProviderOptions,
+  onDelta: (text: string) => void,
+  provider: 'xkiro' | 'inception' = 'xkiro',
+): Promise<{ provider: string; model: string }> {
+  const isX = provider === 'xkiro';
+  const key = isX ? env.XKIRO_API_KEY : env.INCEPTION_API_KEY;
+  const model = isX ? XKIRO_VISION_MODEL : INCEPTION_MODEL;
+  if (!key) throw new Error(`${provider} is unavailable for this request`);
+  const timeout = timeoutFor(options.timeoutMs || 120_000);
+  try {
+    const response = await fetch(isX ? XKIRO_URL : INCEPTION_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify(isX
+        ? { model, messages, stream: true, reasoning_effort: options.noReasoning ? 'none' : options.reasoning_effort || 'low', include_reasoning: false, max_tokens: options.max_tokens || 12_000, ...(options.temperature != null ? { temperature: options.temperature } : {}) }
+        : { model, messages, stream: true, reasoning_effort: options.noReasoning ? 'instant' : options.reasoning_effort || THINKING_REASONING_EFFORT, max_completion_tokens: options.max_tokens || 12_000, temperature: options.temperature ?? 0.7 }),
+      signal: timeout.signal,
+    });
+    if (!response.ok || !response.body) throw new Error(`${provider} ${model} stream failed (${response.status})`);
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = '';
+    let total = 0;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      pending += decoder.decode(value, { stream: true });
+      let nl: number;
+      while ((nl = pending.indexOf('\n')) >= 0) {
+        const line = pending.slice(0, nl).trim();
+        pending = pending.slice(nl + 1);
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+        try {
+          const delta = contentText(JSON.parse(data)?.choices?.[0]?.delta?.content);
+          if (delta) { total += delta.length; onDelta(delta); }
+        } catch { /* keep-alive or partial line */ }
+      }
+    }
+    if (!total) throw new Error(`${provider} ${model} stream returned an empty response`);
+    return { provider, model };
+  } finally {
+    timeout.dispose();
+  }
+}
