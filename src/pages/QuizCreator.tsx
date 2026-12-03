@@ -1905,6 +1905,11 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           // Never turn a filename into a fake topic. If the source could not
           // be read locally, the worker/vision path must be retried with the
           // original file instead of generating unrelated questions.
+          if (uploadedFile?.type?.startsWith('image/')) {
+            throw new Error(isAr
+              ? 'لم نجد في هذه الصورة نصًا دراسيًا واضحًا نبني منه أسئلة. جرّب صورة أوضح وأقرب للصفحة، بإضاءة جيدة وبدون قصّ للنص. لم يتم إنشاء أي أسئلة ولم تُخصم محاولة.'
+              : 'We could not find clear study text in this image. Try a sharper, closer photo with good light and no cropped text. No questions were created and no attempt was used.');
+          }
           throw new Error(isAr ? 'تعذرت قراءة هذا الملف: الأرجح أنه PDF مصوّر أو بخط لا يُستخرج نصه بشكل صحيح. جرّب رفع صور واضحة للصفحات أو نسخة نصية من الملف. لم يتم إنشاء أي أسئلة ولم تُخصم محاولة.' : 'This file could not be read: it is probably a scanned PDF or uses a font whose text cannot be extracted. Try clear page images or a text version. No questions were created and no attempt was used.');
         }
 
