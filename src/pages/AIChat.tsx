@@ -675,7 +675,9 @@ export default function AIChat({
             if (event.status === 'running') chips.push({ name: event.name, status: 'running' });
             else {
               const idx = chips.map(c => c.status).lastIndexOf('running');
+              // A one-shot tool call (attachment route) arrives already finished, with no running chip to update.
               if (idx >= 0) chips[idx] = { name: event.name, status: event.status, label: event.label };
+              else chips.push({ name: event.name, status: event.status, label: event.label });
             }
             setLiveTools([...chips]);
           } else {
