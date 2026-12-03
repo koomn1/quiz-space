@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseToolCall, runCosmoTool } from './cosmoTools';
+import { detectQuizIntent, parseToolCall, runCosmoTool } from './cosmoTools';
 
 describe('cosmo tool calls', () => {
   it('accepts only a whole, whitelisted tool block', () => {
@@ -21,5 +21,13 @@ describe('cosmo tool calls', () => {
     expect(gen.action).toEqual({ type: 'generate_quiz', topic: 'الخلية', amount: 500, difficulty: 'متوسط', mode: 'extract' });
     const nav = await runCosmoTool({ name: 'open_page', args: { page: 'explore' } }, ctx);
     expect(nav.action).toEqual({ type: 'navigate', page: 'explore' });
+  });
+  it('detects a clear quiz-generation request without firing on ordinary chat', () => {
+    expect(detectQuizIntent('اعملي اختبار من الملف ده')).toMatchObject({ amount: 0, difficulty: 'متوسط', mode: 'generate' });
+    expect(detectQuizIntent('اعمل 20 سؤال صعب عن الخلية')).toMatchObject({ amount: 20, difficulty: 'صعب' });
+    expect(detectQuizIntent('استخرج الأسئلة من الملف كما هي')).toMatchObject({ mode: 'extract' });
+    expect(detectQuizIntent('افتح لي صفحة المتصدرين')).toBeNull();
+    expect(detectQuizIntent('اشرح لي الأسئلة دي')).toBeNull();
+    expect(detectQuizIntent('ازاي أذاكر بسرعة؟')).toBeNull();
   });
 });

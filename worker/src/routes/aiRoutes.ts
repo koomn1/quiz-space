@@ -22,7 +22,7 @@ import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLess
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
-import { COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, parseToolCall, runCosmoTool } from '../cosmoTools';
+import { COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, detectQuizIntent, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1064,6 +1064,7 @@ ${extraInstruction}`;
           const work = [...messages];
           let result = await generateWithProviderChain(env, work, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
           let rounds = 0;
+          let startedQuiz = false;
           const used: string[] = [];
           for (;;) {
             const call = parseToolCall(result.text);
@@ -1079,12 +1080,32 @@ ${extraInstruction}`;
             const outcome = await runCosmoTool(call, { env, request, userId: String(userId), isGuest });
             used.push(call.name);
             send({ cosmo_tool: { name: call.name, status: outcome.ok ? 'done' : 'error', label: outcome.label } });
-            if (outcome.action) send({ cosmo_action: outcome.action });
+            if (outcome.action) {
+              if (outcome.action.type === 'generate_quiz') startedQuiz = true;
+              send({ cosmo_action: outcome.action });
+            }
             work.push(
               { role: 'assistant', content: result.text },
               { role: 'user', content: `<tool_result name="${call.name}" ok="${outcome.ok}">\n${outcome.result}\n</tool_result>\nأجب المستخدم الآن بلغته معتمدًا على النتيجة، أو نادِ أداة أخرى إن لزم.` },
             );
             result = await generateWithProviderChain(env, work, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
+          }
+          // Safety net: a clear "make me a quiz" request must always start the real generation pipeline, even when
+          // the model answers with narration instead of the tool block. Same tool, same arguments, same client path.
+          const forcedQuiz = startedQuiz ? null : detectQuizIntent(typeof body.prompt === 'string' ? body.prompt : '');
+          if (forcedQuiz) {
+            send({ cosmo_tool: { name: 'generate_quiz', status: 'running' } });
+            const outcome = await runCosmoTool(
+              { name: 'generate_quiz', args: { ...forcedQuiz } },
+              { env, request, userId: String(userId), isGuest },
+            );
+            send({ cosmo_tool: { name: 'generate_quiz', status: outcome.ok ? 'done' : 'error', label: outcome.label } });
+            if (outcome.action) {
+              send({ cosmo_action: outcome.action });
+              const fileName = typeof body.attachment?.name === 'string' ? body.attachment.name.trim().slice(0, 60) : '';
+              const label = fileName ? `من ملف «${fileName}»` : `عن «${forcedQuiz.topic.slice(0, 80)}»`;
+              result = { ...result, text: `تمام! بدأت توليد الاختبار ${label}، وهيظهر هنا أول ما يخلص.` };
+            }
           }
           meta.setAiProvider(result.provider);
           meta.setAiModel(result.model);
