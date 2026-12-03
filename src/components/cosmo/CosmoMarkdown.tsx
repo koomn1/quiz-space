@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { CosmoPalette } from './CosmoPalette';
 
-const ACCENT = 'var(--color-primary)';
+const ACCENT = '#007472';
 
 /* ─── Markdown parser with Mac-style code blocks & rich tables ─── */
 export function renderInlineMd(line: string, keyPrefix: string, theme: CosmoPalette): React.ReactNode[] {
@@ -18,7 +18,7 @@ export function renderInlineMd(line: string, keyPrefix: string, theme: CosmoPale
           style={{
             background: theme.IS_DARK ? 'rgba(0,116,114,0.15)' : 'rgba(0,116,114,0.08)',
             borderColor: 'rgba(42,195,187,0.25)',
-            color: theme.IS_DARK ? 'var(--color-secondary)' : 'var(--color-primary)',
+            color: theme.IS_DARK ? '#2AC3BB' : '#007472',
           }}
         >
           {chunk.slice(1, -1)}
@@ -42,7 +42,7 @@ export function renderInlineMd(line: string, keyPrefix: string, theme: CosmoPale
             style={{
               background: theme.IS_DARK ? 'rgba(42,195,187,0.15)' : 'rgba(0,116,114,0.1)',
               borderColor: 'rgba(42,195,187,0.4)',
-              color: theme.IS_DARK ? 'var(--color-secondary)' : 'var(--color-primary)',
+              color: theme.IS_DARK ? '#2AC3BB' : '#007472',
             }}
           >
             <span>{label}</span>
@@ -51,7 +51,7 @@ export function renderInlineMd(line: string, keyPrefix: string, theme: CosmoPale
         );
       } else if (/^\*\*[^*]+\*\*$/.test(piece)) {
         parts.push(
-          <strong key={`${keyPrefix}-b-${ci}-${pi}`} className="font-bold text-primary dark:text-secondary">
+          <strong key={`${keyPrefix}-b-${ci}-${pi}`} className="font-bold text-[#007472] dark:text-[#2AC3BB]">
             {piece.slice(2, -2)}
           </strong>
         );

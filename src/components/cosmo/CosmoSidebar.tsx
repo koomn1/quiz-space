@@ -105,7 +105,7 @@ export function CosmoSidebar({
             }}
           >
             <div className="flex items-center gap-2.5">
-              <SquarePen className="w-4 h-4 text-secondary group-hover:rotate-6 transition-transform" />
+              <SquarePen className="w-4 h-4 text-[#2AC3BB] group-hover:rotate-6 transition-transform" />
               <span>{isAr ? 'محادثة جديدة' : 'New chat'}</span>
             </div>
             <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-normal opacity-60 bg-slate-800 text-slate-300">
@@ -128,7 +128,7 @@ export function CosmoSidebar({
             value={convSearchQuery}
             onChange={e => onSearchChange(e.target.value)}
             placeholder={isAr ? 'ابحث بالاسم أو كود المحادثة...' : 'Search by name or code...'}
-            className="w-full pl-3 pr-8 py-2 rounded-xl text-xs outline-none border transition-colors focus:border-secondary/50"
+            className="w-full pl-3 pr-8 py-2 rounded-xl text-xs outline-none border transition-colors focus:border-[#2AC3BB]/50"
             style={{
               background: theme.IS_DARK ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
               borderColor: theme.BORDER,
@@ -151,7 +151,7 @@ export function CosmoSidebar({
         <div className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-thin">
           {conversations.length === 0 ? (
             <div className="text-center py-10 px-4">
-              <Sparkles className="w-8 h-8 mx-auto mb-2 text-secondary/40" />
+              <Sparkles className="w-8 h-8 mx-auto mb-2 text-[#2AC3BB]/40" />
               <p className="text-xs font-medium" style={{ color: theme.MUTED }}>
                 {convSearchQuery
                   ? isAr
@@ -197,13 +197,13 @@ export function CosmoSidebar({
                                 if (e.key === 'Enter') onCommitRename(c.id);
                                 if (e.key === 'Escape') onCancelRename();
                               }}
-                              className="w-full bg-transparent outline-none font-medium border-b border-secondary"
+                              className="w-full bg-transparent outline-none font-medium border-b border-[#2AC3BB]"
                               onClick={e => e.stopPropagation()}
                             />
                           ) : (
                             <>
                               <p className="font-semibold truncate text-[13px]">{c.title}</p>
-                              <div className="flex items-center gap-1.5 mt-0.5 font-mono text-[10px] text-secondary/70">
+                              <div className="flex items-center gap-1.5 mt-0.5 font-mono text-[10px] text-[#2AC3BB]/70">
                                 <span>#{code}</span>
                               </div>
                             </>
@@ -216,7 +216,7 @@ export function CosmoSidebar({
                               e.stopPropagation();
                               onCopyChatCode(code);
                             }}
-                            className="p-1 hover:text-secondary"
+                            className="p-1 hover:text-[#2AC3BB]"
                             title="نسخ كود المحادثة"
                             aria-label="نسخ كود المحادثة"
                           >
@@ -263,7 +263,7 @@ export function CosmoSidebar({
             }}
           >
             <div className="flex items-center gap-1.5 text-slate-400">
-              <HardDrive className="w-3.5 h-3.5 text-secondary" />
+              <HardDrive className="w-3.5 h-3.5 text-[#2AC3BB]" />
               <span>
                 الملفات المؤقتة: {tempStats.count} ({formatBytes(tempStats.totalBytes)})
               </span>
@@ -282,7 +282,7 @@ export function CosmoSidebar({
 
           <div className="flex items-center justify-between p-2 rounded-xl" style={{ background: theme.CARD }}>
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-primary flex items-center justify-center text-white font-bold text-xs">
+              <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 bg-[#007472] flex items-center justify-center text-white font-bold text-xs">
                 {userPhoto ? (
                   <img src={userPhoto} alt={userName || ''} className="w-full h-full object-cover" />
                 ) : (
@@ -296,7 +296,7 @@ export function CosmoSidebar({
                 <p className="text-[10px] text-slate-400 truncate">{planName || 'الخطة القياسية'}</p>
               </div>
             </div>
-            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-primary/10 text-primary dark:bg-secondary/10 dark:text-secondary border border-secondary/20">
+            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-[#007472]/10 text-[#007472] dark:bg-[#2AC3BB]/10 dark:text-[#2AC3BB] border border-[#2AC3BB]/20">
               {isPremium ? 'VIP' : 'PRO'}
             </span>
           </div>

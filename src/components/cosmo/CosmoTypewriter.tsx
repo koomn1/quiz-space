@@ -76,7 +76,7 @@ export function CosmoTypewriter({
       <FormattedText text={displayedText} fg={theme.FG} theme={theme} />
       {isStreaming && (
         <span
-          className="inline-block w-2 h-4 bg-secondary animate-pulse ml-1 align-middle rounded-xs"
+          className="inline-block w-2 h-4 bg-[#2AC3BB] animate-pulse ml-1 align-middle rounded-xs"
           aria-hidden="true"
         />
       )}

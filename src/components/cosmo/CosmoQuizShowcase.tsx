@@ -64,7 +64,7 @@ export function QuizShowcaseCard({
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-primary text-white ring-1 ring-secondary/40">
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-[#007472] text-white ring-1 ring-[#2AC3BB]/40">
             <Zap className="w-6 h-6" />
           </div>
           <div>
@@ -85,7 +85,7 @@ export function QuizShowcaseCard({
           className="p-2.5 rounded-xl border flex items-center gap-2"
           style={{ background: theme.INPUT_BG, borderColor: theme.BORDER }}
         >
-          <Layers className="w-4 h-4 text-secondary" />
+          <Layers className="w-4 h-4 text-[#2AC3BB]" />
           <div>
             <span className="block text-xs text-slate-400">{isAr ? 'عدد الأسئلة' : 'Questions'}</span>
             <span className="font-bold text-xs" style={{ color: theme.FG }}>
@@ -121,10 +121,10 @@ export function QuizShowcaseCard({
           className="p-2.5 rounded-xl border flex items-center gap-2"
           style={{ background: theme.INPUT_BG, borderColor: theme.BORDER }}
         >
-          <Sparkles className="w-4 h-4 text-coral" />
+          <Sparkles className="w-4 h-4 text-[#EE8361]" />
           <div>
             <span className="block text-xs text-slate-400">{isAr ? 'مكافأة الإنجاز' : 'Reward'}</span>
-            <span className="font-bold text-xs text-coral">+{quiz.questionCount * 5} XP</span>
+            <span className="font-bold text-xs text-[#EE8361]">+{quiz.questionCount * 5} XP</span>
           </div>
         </div>
       </div>
@@ -134,7 +134,7 @@ export function QuizShowcaseCard({
         <button
           onClick={() => onStartQuiz?.(quiz.id)}
           className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs text-white transition-colors hover:bg-[#00605e] active:scale-95 cursor-pointer"
-          style={{ background: 'var(--color-primary)' }}
+          style={{ background: '#007472' }}
         >
           <Play className="w-4 h-4 fill-current" />
           <span>{isAr ? 'ابدأ الاختبار الآن في المنصة' : 'Start Quiz in Platform'}</span>
@@ -143,10 +143,10 @@ export function QuizShowcaseCard({
         {quiz.questions && quiz.questions.length > 0 && (
           <button
             onClick={() => setShowPreview(prev => !prev)}
-            className="flex items-center gap-1.5 px-4 py-3 rounded-xl font-bold text-xs border transition-all hover:bg-primary/10 cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-3 rounded-xl font-bold text-xs border transition-all hover:bg-[#007472]/10 cursor-pointer"
             style={{ background: theme.INPUT_BG, borderColor: theme.BORDER, color: theme.FG }}
           >
-            <Eye className="w-4 h-4 text-primary dark:text-secondary" />
+            <Eye className="w-4 h-4 text-[#007472] dark:text-[#2AC3BB]" />
             <span>
               {showPreview
                 ? isAr
@@ -163,7 +163,7 @@ export function QuizShowcaseCard({
         <button
           onClick={handleCopyLink}
           aria-label={isAr ? 'نسخ رابط الاختبار للمشاركة' : 'Share Quiz'}
-          className="p-3 rounded-xl border transition-all hover:bg-primary/10 cursor-pointer"
+          className="p-3 rounded-xl border transition-all hover:bg-[#007472]/10 cursor-pointer"
           style={{ background: theme.INPUT_BG, borderColor: theme.BORDER, color: theme.MUTED }}
           title={isAr ? 'نسخ رابط الاختبار للمشاركة' : 'Share Quiz'}
         >
@@ -174,7 +174,7 @@ export function QuizShowcaseCard({
       {/* Questions Preview Accordion */}
       {showPreview && quiz.questions && (
         <div className="mt-4 pt-4 border-t space-y-3.5" style={{ borderColor: theme.BORDER_SOFT }}>
-          <p className="text-xs font-bold text-primary dark:text-secondary">
+          <p className="text-xs font-bold text-[#007472] dark:text-[#2AC3BB]">
             {isAr ? 'قائمة الأسئلة والإجابات النموذجية والشروحات:' : 'Questions and Model Answers:'}
           </p>
           <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
@@ -185,7 +185,7 @@ export function QuizShowcaseCard({
                 style={{ background: theme.INPUT_BG, borderColor: theme.BORDER }}
               >
                 <div className="flex items-start gap-2 mb-2 font-bold" style={{ color: theme.FG }}>
-                  <span className="w-5 h-5 rounded-full bg-primary/15 text-primary dark:bg-secondary/15 dark:text-secondary flex items-center justify-center text-xs shrink-0 mt-0.5">
+                  <span className="w-5 h-5 rounded-full bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB] flex items-center justify-center text-xs shrink-0 mt-0.5">
                     {qIndex + 1}
                   </span>
                   <p className="flex-1 leading-relaxed">{q.text}</p>

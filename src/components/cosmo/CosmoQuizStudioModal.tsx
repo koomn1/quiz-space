@@ -4,7 +4,7 @@ import { LiquidGlassSelect } from '../LiquidGlassSelect';
 import { COSMO_QUIZ_COUNT_OPTIONS } from '../../lib/cosmoQuizCount';
 import { CosmoPalette } from './CosmoPalette';
 
-const ACCENT = 'var(--color-primary)';
+const ACCENT = '#007472';
 
 export interface PendingQuizConfig {
   topic: string;
@@ -51,7 +51,7 @@ export function CosmoQuizStudioModal({
     >
       <div className="flex items-start justify-between gap-3 mb-5">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-tr from-primary via-secondary to-coral text-white shadow-lg shadow-coral/25">
+          <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-tr from-[#007472] via-[#2AC3BB] to-[#EE8361] text-white shadow-lg shadow-[#EE8361]/25">
             <Zap className="w-6 h-6" />
           </div>
           <div>
@@ -195,8 +195,8 @@ export function CosmoQuizStudioModal({
 
         {/* Attached file reminder if present */}
         {pendingQuizAttachmentName && (
-          <div className="p-3 rounded-xl border flex items-center gap-2.5 text-xs text-primary dark:text-secondary bg-primary/10 border-secondary/30">
-            <FileText className="w-4 h-4 text-secondary" />
+          <div className="p-3 rounded-xl border flex items-center gap-2.5 text-xs text-[#007472] dark:text-[#2AC3BB] bg-[#007472]/10 border-[#2AC3BB]/30">
+            <FileText className="w-4 h-4 text-[#2AC3BB]" />
             <span>
               سيتم استخراج الأسئلة مباشرة من ملفك المحلي: <strong>{pendingQuizAttachmentName}</strong>
             </span>
@@ -206,8 +206,8 @@ export function CosmoQuizStudioModal({
 
       {/* Generation Progress Bar */}
       {isGeneratingQuiz && (
-        <div className="mt-5 p-4 rounded-2xl border space-y-2 bg-slate-900/50 border-secondary/30">
-          <div className="flex items-center justify-between text-xs font-bold text-primary dark:text-secondary">
+        <div className="mt-5 p-4 rounded-2xl border space-y-2 bg-slate-900/50 border-[#2AC3BB]/30">
+          <div className="flex items-center justify-between text-xs font-bold text-[#007472] dark:text-[#2AC3BB]">
             <span>{quizGenStage || (isAr ? 'جاري صياغة وتوليد الاختبار...' : 'Generating quiz...')}</span>
             <span>{quizGenPercent}%</span>
           </div>
@@ -216,7 +216,7 @@ export function CosmoQuizStudioModal({
               className="h-full rounded-full transition-all duration-300"
               style={{
                 width: `${quizGenPercent}%`,
-                background: 'linear-gradient(90deg, var(--color-primary), var(--color-secondary), var(--color-coral))',
+                background: 'linear-gradient(90deg, #007472, #2AC3BB, #EE8361)',
               }}
             />
           </div>
@@ -239,8 +239,8 @@ export function CosmoQuizStudioModal({
           type="button"
           onClick={onConfirmGeneration}
           disabled={isGeneratingQuiz || !pendingQuiz.topic.trim()}
-          className="flex-1 flex items-center justify-center gap-2 rounded-xl py-3 font-extrabold text-xs text-white shadow-xl shadow-primary/30 transition-all hover:scale-[1.01] active:scale-95 disabled:opacity-50 cursor-pointer"
-          style={{ background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-secondary) 100%)' }}
+          className="flex-1 flex items-center justify-center gap-2 rounded-xl py-3 font-extrabold text-xs text-white shadow-xl shadow-[#007472]/30 transition-all hover:scale-[1.01] active:scale-95 disabled:opacity-50 cursor-pointer"
+          style={{ background: 'linear-gradient(135deg, #007472 0%, #2AC3BB 100%)' }}
         >
           <Zap className="w-4 h-4" />
           <span>

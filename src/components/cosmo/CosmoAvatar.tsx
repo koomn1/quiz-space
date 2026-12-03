@@ -7,14 +7,14 @@ export const COSMO_AVATAR = profileAssetUrl('avatars/cosmo-cartoon.webp');
 export function AssistantAvatar({ size = 40 }: { size?: number }) {
   return (
     <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
-      <div className="relative w-full h-full rounded-full flex items-center justify-center p-0.5 border-2 border-secondary/60 shadow-lg shadow-primary/25 ring-2 ring-secondary/20 bg-slate-900">
+      <div className="relative w-full h-full rounded-full flex items-center justify-center p-0.5 border-2 border-[#2AC3BB]/60 shadow-lg shadow-[#007472]/25 ring-2 ring-[#2AC3BB]/20 bg-slate-900">
         <ProfileAvatar
           src={COSMO_AVATAR}
           alt="Cosmo AI"
           fallback="C"
           className="w-full h-full rounded-full overflow-hidden"
           imageClassName="w-full h-full object-cover"
-          fallbackClassName="text-sm font-black text-secondary"
+          fallbackClassName="text-sm font-black text-[#2AC3BB]"
         />
       </div>
       <span
