@@ -74,6 +74,7 @@ import { CosmoSidebar } from '../components/cosmo/CosmoSidebar';
 import { CosmoQuizStudioModal, PendingQuizConfig } from '../components/cosmo/CosmoQuizStudioModal';
 import { generateCosmoQuizInBatches } from '../lib/cosmo/cosmoPedagogy';
 import Waves from '../components/cosmo/backgrounds/Waves';
+import { arQuestionCount } from '../lib/arabicPlural';
 
 /* ═══════════════════════════════════════════════════════════
     Cosmo AI — Advanced Educational Assistant
@@ -889,7 +890,7 @@ export default function AIChat({
         id: `${Date.now()}-created`,
         role: 'assistant',
         text: isAr
-          ? `تم إنشاء الاختبار **${saved.title}** (${questions.length} سؤال). تقدر تبدأه الآن أو تعاين الأسئلة بالأسفل.`
+          ? `تم إنشاء الاختبار **${saved.title}** (${arQuestionCount(questions.length)}). تقدر تبدأه الآن أو تعاين الأسئلة بالأسفل.`
           : `The quiz **${saved.title}** is ready (${questions.length} questions). Start it now or preview the questions below.`,
         timestamp: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
         createdQuiz: quizShowcase,
@@ -1318,7 +1319,7 @@ export default function AIChat({
         {/* Dynamic Quick Suggestions */}
         {quickSuggestions.length > 0 && !isAnalyzing && (
           <div className="min-w-0 shrink-0 px-3 pt-2 sm:px-4" dir={isAr ? 'rtl' : 'ltr'}>
-            <div className="me-auto ms-0 flex min-w-0 max-w-3xl items-center gap-2 overflow-x-auto overscroll-x-contain pb-1 scrollbar-none" style={{ WebkitOverflowScrolling: 'touch' }}>
+            <div className="me-auto ms-0 flex min-w-0 max-w-3xl flex-wrap items-center gap-2 pb-1">
               <span className="shrink-0 text-xs font-bold text-slate-400 whitespace-nowrap">{isAr ? 'اقتراحات سريعة:' : 'Quick ideas:'}</span>
               {quickSuggestions.map(suggestion => (
                 <button

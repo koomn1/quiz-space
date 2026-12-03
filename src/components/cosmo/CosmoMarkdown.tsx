@@ -123,7 +123,7 @@ export function FormattedText({ text, fg, theme }: { text: string; fg: string; t
   if (lastEnd < text.length) blocks.push({ type: 'text', content: text.slice(lastEnd) });
 
   return (
-    <div className="space-y-2 leading-7 text-[15px]" style={{ color: fg }}>
+    <div className="space-y-2 leading-7 text-[15px] pe-7" style={{ color: fg }}>
       {blocks.map((block, blockIdx) => {
         if (block.type === 'code') {
           return <CodeBlock key={`code-${blockIdx}`} content={block.content} lang={block.lang} theme={theme} />;
@@ -239,21 +239,21 @@ export function FormattedText({ text, fg, theme }: { text: string; fg: string; t
 
           if (isBullet) {
             rendered.push(
-              <div key={`li-${i}`} className="flex items-start gap-2 pr-1">
-                <span className="mt-2 shrink-0 w-1.5 h-1.5 rounded-full" style={{ background: ACCENT }} />
-                <p className="flex-1">{parts}</p>
+              <div key={`li-${i}`} className="relative">
+                <span className="absolute -right-5 top-[0.62rem] shrink-0 w-1.5 h-1.5 rounded-full" style={{ background: ACCENT }} />
+                <p>{parts}</p>
               </div>
             );
           } else if (numberedMatch) {
             rendered.push(
-              <div key={`nli-${i}`} className="flex items-start gap-2 pr-1">
+              <div key={`nli-${i}`} className="relative">
                 <span
-                  className="shrink-0 font-bold text-xs px-1.5 py-0.5 rounded-md"
+                  className="absolute -right-7 top-0.5 font-bold text-xs px-1.5 py-0.5 rounded-md"
                   style={{ background: 'rgba(0,116,114,0.12)', color: ACCENT }}
                 >
                   {numberedMatch[1]}
                 </span>
-                <p className="flex-1">{parts}</p>
+                <p>{parts}</p>
               </div>
             );
           } else {

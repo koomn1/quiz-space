@@ -15,6 +15,7 @@ import {
   Lightbulb,
 } from 'lucide-react';
 import { CosmoPalette } from './CosmoPalette';
+import { arQuestionCount } from '../../lib/arabicPlural';
 
 export interface CreatedQuizMeta {
   id: string;
@@ -55,9 +56,7 @@ export function QuizShowcaseCard({
     <div
       className="mt-4 rounded-2xl border p-5 shadow-xl transition-all"
       style={{
-        background: theme.IS_DARK
-          ? 'linear-gradient(145deg, #101628 0%, #0c101c 100%)'
-          : 'linear-gradient(145deg, #ffffff 0%, #f8fafc 100%)',
+        background: theme.IS_DARK ? '#0b1b1a' : '#fbfaf6',
         borderColor: 'rgba(0,116,114,0.35)',
         boxShadow: '0 8px 30px rgba(0,116,114,0.12)',
       }}
@@ -65,14 +64,10 @@ export function QuizShowcaseCard({
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-tr from-[#007472] via-[#2AC3BB] to-[#EE8361] text-white shadow-lg shadow-[#EE8361]/25">
+          <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-[#007472] text-white ring-1 ring-[#2AC3BB]/40">
             <Zap className="w-6 h-6" />
           </div>
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 mb-1">
-              <CheckCircle2 className="w-3 h-3" />
-              <span>{isAr ? 'اختبار تفاعلي جاهز للبدء' : 'Quiz ready to play'}</span>
-            </div>
             <h3 className="font-extrabold text-base sm:text-lg" style={{ color: theme.FG }}>
               {quiz.title}
             </h3>
@@ -94,7 +89,7 @@ export function QuizShowcaseCard({
           <div>
             <span className="block text-xs text-slate-400">{isAr ? 'عدد الأسئلة' : 'Questions'}</span>
             <span className="font-bold text-xs" style={{ color: theme.FG }}>
-              {quiz.questionCount} {isAr ? 'سؤال' : 'Q'}
+              {isAr ? arQuestionCount(quiz.questionCount) : `${quiz.questionCount} Q`}
             </span>
           </div>
         </div>
@@ -138,8 +133,8 @@ export function QuizShowcaseCard({
       <div className="flex flex-wrap items-center gap-2.5">
         <button
           onClick={() => onStartQuiz?.(quiz.id)}
-          className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs text-white shadow-lg shadow-[#EE8361]/25 transition-all hover:scale-[1.02] hover:brightness-110 active:scale-95 cursor-pointer"
-          style={{ background: 'linear-gradient(135deg, #007472 0%, #2AC3BB 50%, #EE8361 100%)' }}
+          className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-xs text-white transition-colors hover:bg-[#00605e] active:scale-95 cursor-pointer"
+          style={{ background: '#007472' }}
         >
           <Play className="w-4 h-4 fill-current" />
           <span>{isAr ? 'ابدأ الاختبار الآن في المنصة' : 'Start Quiz in Platform'}</span>
@@ -158,7 +153,7 @@ export function QuizShowcaseCard({
                   ? 'إخفاء المعاينة'
                   : 'Hide'
                 : isAr
-                ? `معاينة الأسئلة (${quiz.questions.length})`
+                ? `معاينة ${arQuestionCount(quiz.questions.length)}`
                 : 'Preview'}
             </span>
             {showPreview ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}

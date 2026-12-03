@@ -63,10 +63,9 @@ export function CosmoWelcomeHero({
             <img src={COSMO_AVATAR} alt="Cosmo AI" className="h-full w-full rounded-[17px] object-cover" />
             <span className="absolute bottom-1 right-1 h-3 w-3 rounded-full border-2 border-[#072424] bg-emerald-400" aria-label={isAr ? 'متصل' : 'Online'} />
           </div>
-          <p className="mb-3 text-xs font-bold tracking-[0.2em] text-[#2AC3BB]">QUIZSPACE · COSMO AI</p>
           <h1 className="mx-auto max-w-xl text-balance text-3xl font-black leading-[1.35] tracking-tight sm:text-4xl sm:leading-[1.3]" style={{ color: theme.FG }}>
             {isAr ? (
-              <>إزاي أساعدك{firstName ? <> يا <bdi dir="auto">{firstName}</bdi></> : ''}؟</>
+              <>إزاي أساعدك{firstName ? <> <span className="whitespace-nowrap">يا <bdi dir="auto">{firstName}</bdi>؟</span></> : '؟'}</>
             ) : (
               <>How can I help{firstName ? <>, <bdi>{firstName}</bdi></> : ''}?</>
             )}
