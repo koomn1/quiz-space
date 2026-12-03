@@ -1860,6 +1860,11 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
         ? 'تعذر إكمال استخراج الأسئلة من الملف. تأكد من أن الملف سليم ومفهوم، ثم أعد المحاولة.'
         : 'Could not complete question extraction. Please make sure the file is valid and retry.');
 
+      if (/lacks a valid text prompt/i.test(rawMsg)) {
+        userFriendlyMessage = isAr
+          ? 'تعذرت قراءة هذا الملف بشكل موثوق (الأرجح أن خطه أو جودة صفحاته لا تسمح بالقراءة). جرّب ملفًا أوضح أو صورًا واضحة للصفحات. لم يتم إنشاء أي أسئلة ولم تُخصم محاولة.'
+          : 'This file could not be read reliably (its font or page quality is too poor). Try a clearer file or sharper page images. No questions were created and no attempt was used.';
+      }
       if (isAuthError) {
         userFriendlyMessage = isAr ? 'يجب تسجيل الدخول أولاً لاستخدام معالجة الملفات بالذكاء الاصطناعي.' : 'Please sign in first to use AI file processing.';
       } else if (isNetworkError) {
