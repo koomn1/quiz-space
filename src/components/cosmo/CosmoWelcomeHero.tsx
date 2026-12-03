@@ -56,15 +56,15 @@ export function CosmoWelcomeHero({
     : 'Ask naturally. Upload a file, request an explanation, summarize text, or search your quizzes.';
 
   return (
-    <div className="flex min-h-full items-center px-4 py-8 sm:px-8 sm:py-12" dir={isAr ? 'rtl' : 'ltr'}>
-      <div className="mx-auto w-full max-w-3xl">
+    <div className="flex min-h-full px-4 py-6 sm:px-8 sm:py-10" dir={isAr ? 'rtl' : 'ltr'}>
+      <div className="m-auto w-full max-w-3xl">
         <div className="mx-auto max-w-2xl text-center">
-          <div className="relative mx-auto mb-5 h-16 w-16 overflow-hidden rounded-[22px] border border-[#2AC3BB]/40 bg-[#072424] p-1 shadow-[0_16px_40px_rgba(0,116,114,0.22)]">
+          <div className="relative mx-auto mb-4 h-14 w-14 overflow-hidden rounded-[22px] border border-[#2AC3BB]/40 bg-[#072424] p-1 shadow-[0_16px_40px_rgba(0,116,114,0.22)]">
             <img src={COSMO_AVATAR} alt="Cosmo AI" className="h-full w-full rounded-[17px] object-cover" />
             <span className="absolute bottom-1 right-1 h-3 w-3 rounded-full border-2 border-[#072424] bg-emerald-400" aria-label={isAr ? 'متصل' : 'Online'} />
           </div>
           <p className="mb-3 text-xs font-bold tracking-[0.2em] text-[#2AC3BB]">QUIZSPACE · COSMO AI</p>
-          <h1 className="mx-auto max-w-xl text-balance text-3xl font-black leading-[1.35] tracking-tight sm:text-5xl sm:leading-[1.3]" style={{ color: theme.FG }}>
+          <h1 className="mx-auto max-w-xl text-balance text-3xl font-black leading-[1.35] tracking-tight sm:text-4xl sm:leading-[1.3]" style={{ color: theme.FG }}>
             {isAr ? (
               <>إزاي أساعدك{firstName ? <> يا <bdi dir="auto">{firstName}</bdi></> : ''}؟</>
             ) : (
@@ -88,7 +88,7 @@ export function CosmoWelcomeHero({
           </div>
         </div>
 
-        <div className="mt-9 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-7 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
           {STARTERS.map(({ icon: Icon, title, sub, color, bg, border }) => (
             <MagneticButton
               key={title}
