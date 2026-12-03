@@ -259,6 +259,28 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
           }
         } catch (e) {
           console.error("Error getting user profile stats: ", e);
+          // The full stats load is heavy and can miss the 5 s limit on a slow network. Without a plan the app
+          // would treat a paying user as Free for the whole session, so read the plan on its own (one light
+          // call, no short limit) and keep loading the full stats in the background.
+          void (async () => {
+            try {
+              const { data: membershipData } = await supabase.rpc('get_my_membership_status');
+              const membership = Array.isArray(membershipData) ? membershipData[0] : membershipData;
+              if (membership && !membership.is_expired) {
+                setIsUserPremium(!!membership.is_premium);
+                setUserPlanName(membership.plan_name || '');
+              }
+            } catch { /* the full stats retry below still applies */ }
+            try {
+              const late = await getUserProfileStats(user.id);
+              if (late) {
+                setUserStats(late);
+                setIsUserPremium(!!late.isPremium);
+                setUserPlanName(late.planName || '');
+                if (late.completions) setCompletions(late.completions);
+              }
+            } catch { /* leave the lightweight plan in place */ }
+          })();
         } finally {
           registerPushNotifications(user.id).then((permission) => {
             pushNotificationsManager.setPermissionStatus(permission);

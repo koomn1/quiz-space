@@ -140,6 +140,11 @@ export default function AppRoutes(props: AppRoutesProps) {
     setQuizToEdit, setAuthModalMode, setIsAuthModalOpen, setLoginRedirectTab, setColorTheme, setDarkMode, setUserName, setUserPhoto, setUserCustomId,
     setIsUserPremium, setUserPlanName, normalizeUserPhoto,
   } = props;
+  // If the full stats load missed its time limit, the plan name read on its own still tells us the plan:
+  // a paying user must never be treated as Free just because the heavy stats call was slow.
+  const planSource = userStats?.planName && userStats.planName !== 'Free'
+    ? userStats
+    : (userPlanName ? ({ ...(userStats || {}), planName: userPlanName } as any) : userStats);
 
   return (
     <main id="main-content" ref={mainContainerRef} tabIndex={-1} className={`${isCosmoTab ? 'theme-page flex-1 w-full p-0 overflow-hidden min-h-0' : (isNotFoundTab ? 'flex-1 w-full min-h-0 p-0 relative z-10' : (usesSharedFrame ? 'page-ground flex-1 w-full px-0 pb-8 pt-2 relative z-10' : 'flex-1 w-full min-h-[100dvh] p-0 relative z-10'))}`}>
@@ -155,7 +160,7 @@ export default function AppRoutes(props: AppRoutesProps) {
             onShareQuiz={handleShareQuiz}
             lang={lang}
             onQuizLockChange={setIsQuizLocked}
-            userPlan={getUserRoleAndPlan(userStats).plan}
+            userPlan={getUserRoleAndPlan(planSource).plan}
             planName={userPlanName}
             isPremium={isUserPremium}
           />
@@ -365,7 +370,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                       setAuthModalMode(mode);
                       setIsAuthModalOpen(true);
                     }}
-                    userPlan={getUserRoleAndPlan(userStats || { userId: '', name: '', createdQuizzes: [], completions: [] }).plan}
+                    userPlan={getUserRoleAndPlan(planSource || { userId: '', name: '', createdQuizzes: [], completions: [] }).plan}
                     isAdmin={isAdminUser}
                   />
                 )
@@ -478,7 +483,7 @@ export default function AppRoutes(props: AppRoutesProps) {
               )}
 
               {activeTab === 'community' && (
-                <LazyCommunitySection lang={lang} userId={userId} userName={userName} userEmail={userEmail} userRole={getUserRoleAndPlan(userStats).role} isGuest={isGuestSandbox} isAdmin={isAdminUser} />
+                <LazyCommunitySection lang={lang} userId={userId} userName={userName} userEmail={userEmail} userRole={getUserRoleAndPlan(planSource).role} isGuest={isGuestSandbox} isAdmin={isAdminUser} />
               )}
 
               {activeTab === 'classrooms' && (
@@ -487,7 +492,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                   currentUserId={userId}
                   currentUserName={userName}
                   currentUserPhoto={userPhoto}
-                  userPlan={getUserRoleAndPlan(userStats).plan}
+                  userPlan={getUserRoleAndPlan(planSource).plan}
                   currentUserEmail={userEmail}
                   onStartQuiz={handleStartQuiz}
                   isGuest={isGuestSandbox}
@@ -541,7 +546,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                   isPremium={isUserPremium}
                   currentUserId={userId}
                   currentUserEmail={userEmail}
-                  userPlanName={getUserRoleAndPlan(userStats).plan}
+                  userPlanName={getUserRoleAndPlan(planSource).plan}
                 />
               )}
 
