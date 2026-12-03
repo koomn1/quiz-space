@@ -1476,7 +1476,7 @@ export default function AIChat({
                 onStop={handleStopGenerating}
                 onAttach={handlePromptAttach}
                 onDictate={handlePromptDictate}
-                background={darkMode ? '#131d31' : '#ffffff'}
+                background={darkMode ? '#072424' : '#ffffff'}
                 color={theme.FG}
                 menuBackground={darkMode ? '#1e293b' : '#334155'}
                 sparkColor={darkMode ? '#2AC3BB' : '#007472'}
@@ -1532,7 +1532,8 @@ export default function AIChat({
       <style>{`
         .chat-container ::-webkit-scrollbar { width: 6px; }
         .chat-container ::-webkit-scrollbar-track { background: transparent; }
-        .chat-container ::-webkit-scrollbar-thumb { background: ${theme.SCROLL_THUMB}; border-radius: 6px; }
+        .chat-container ::-webkit-scrollbar-thumb { background: transparent; border-radius: 6px; }
+        .chat-container:hover ::-webkit-scrollbar-thumb { background: ${theme.SCROLL_THUMB}; }
         .chat-container ::-webkit-scrollbar-thumb:hover { background: ${theme.SCROLL_THUMB_HOVER}; }
       `}</style>
     </div>
