@@ -54,7 +54,7 @@ export function QuizShowcaseCard({
 
   return (
     <div
-      className="mt-4 rounded-2xl border p-5 shadow-xl transition-all"
+      className="mt-4 rounded-3xl border p-5 shadow-xl transition-colors"
       style={{
         background: theme.IS_DARK ? '#0b1b1a' : '#fbfaf6',
         borderColor: 'rgba(0,116,114,0.35)',

@@ -1460,7 +1460,7 @@ export default function AIChat({
                 background={darkMode ? '#131d31' : '#ffffff'}
                 color={theme.FG}
                 menuBackground={darkMode ? '#1e293b' : '#334155'}
-                sparkColor={darkMode ? '#b39dff' : '#6366f1'}
+                sparkColor={darkMode ? '#2AC3BB' : '#007472'}
                 sparkBoost={isAnalyzing ? 0 : 1}
                 width={900}
                 radius={24}
