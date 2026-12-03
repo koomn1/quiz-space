@@ -25,6 +25,7 @@ import ShinyText from '../components/ShinyText';
 import OverlayPortal from '../components/OverlayPortal';
 import { encryptMessage } from '../lib/encryption';
 import { normalizeArabicText } from '../lib/arabicText';
+import { pdfItemsToText, looksReadable } from '../lib/pdfTextLines';
 import { useSearchParams } from '../hooks/useSearchParams';
 import { applySourceAnswerKey, applyVerifiedAnswerReviews, normalizeSingleQuestionReviewResponse } from '../lib/extractedAnswerReview';
 import { countVerifiedQuizQuestions, getInvalidQuizQuestions } from '../lib/quizSaveValidation';
@@ -93,9 +94,6 @@ if (typeof window !== 'undefined') {
   pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 }
 
-function normalizeClientPdfLine(value: string): string {
-  return normalizeArabicText(value);
-}
 
 // Extracts text page-by-page from an uploaded PDF
 const extractTextFromPdf = async (file: File): Promise<string[]> => {
@@ -107,7 +105,7 @@ const extractTextFromPdf = async (file: File): Promise<string[]> => {
       const page = await pdf.getPage(i);
       try {
         const textContent = await page.getTextContent();
-        const pageText = textContent.items.map((item: any) => normalizeClientPdfLine(String(item.str || ''))).join(' ').trim();
+        const pageText = pdfItemsToText(textContent.items as any[]);
         pageTexts.push(pageText);
       } finally {
         page.cleanup();
@@ -148,9 +146,9 @@ const extractHybridPagesFromPdf = async (
       const page = await pdf.getPage(i);
       try {
         const textContent = await page.getTextContent();
-        const pageText = textContent.items.map((item: any) => normalizeClientPdfLine(String(item.str || ''))).join(' ').trim();
+        const pageText = pdfItemsToText(textContent.items as any[]);
         // If page contains less than 150 characters, it is most likely a scanned page or image
-        if (pageText.length > 150) {
+        if (pageText.length > 150 && (!/[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/u.test(pageText) || looksReadable(pageText))) {
           onPageProgress(i, pdf.numPages, 'text');
           pages.push({ pageNumber: i, type: 'text', text: pageText });
         } else {
@@ -1770,6 +1768,8 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           try {
             const pageTexts = await extractTextFromPdf(uploadedFile);
             extractedText = pageTexts.filter(Boolean).join('\n\n').trim();
+            // Detached or reordered Arabic letters mean the text layer is unusable: never send it to the model.
+            if (/[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/u.test(extractedText) && !looksReadable(extractedText)) extractedText = '';
           } catch (pdfErr) {
             console.warn('Local PDF text extraction attempt notice:', pdfErr);
           }
@@ -1818,7 +1818,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           // Never turn a filename into a fake topic. If the source could not
           // be read locally, the worker/vision path must be retried with the
           // original file instead of generating unrelated questions.
-          throw new Error('لم يتم تجهيز نص مصدر قابل للقراءة من الملف. أعد المحاولة مع الملف نفسه، ولن يتم إنشاء أسئلة من اسم الملف فقط.');
+          throw new Error(isAr ? 'تعذرت قراءة هذا الملف: الأرجح أنه PDF مصوّر أو بخط لا يُستخرج نصه بشكل صحيح. جرّب رفع صور واضحة للصفحات أو نسخة نصية من الملف. لم يتم إنشاء أي أسئلة ولم تُخصم محاولة.' : 'This file could not be read: it is probably a scanned PDF or uses a font whose text cannot be extracted. Try clear page images or a text version. No questions were created and no attempt was used.');
         }
 
         if (fallbackResult?.quiz?.questions?.length > 0) {

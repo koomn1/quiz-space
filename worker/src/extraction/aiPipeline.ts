@@ -177,7 +177,7 @@ export async function generateQuestionsFromText(
   // retain the previous content-derived behaviour.
   const automaticCount = questionBank.isQuestionBank
     ? Math.min(600, Math.max(1, questionBank.numberedQuestions))
-    : Math.min(500, Math.max(3, Math.ceil(text.length / 1400)));
+    : Math.min(500, Math.max(3, Math.ceil(text.length / 900)));
   // The old requested count belonged to the topic-quiz UI and could reduce a
   // complete file to three questions. Always cover the whole source instead.
   const requestedCount = automaticCount;

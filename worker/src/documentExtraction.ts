@@ -2,6 +2,7 @@ import { extractText as extractPdfText } from 'unpdf';
 import { getDocument } from 'unpdf/pdfjs';
 import { generateWithProviderChain } from './providerChain';
 import { FsmQuestionParser } from './fsmQuestionParser';
+import { pdfItemsToText, looksReadable } from './pdfTextLines';
 
 export interface DocumentExtractionEnv {
   INCEPTION_API_KEY?: string;
@@ -733,8 +734,34 @@ export async function extractQuestionsFromText(
   };
 }
 
+const ARABIC_CHAR = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/u;
+
+/**
+ * Reads a PDF's text layer. Pages with Arabic are rebuilt from glyph positions (see pdfTextLines.ts)
+ * because Arabic PDFs store detached glyphs in visual order; other pages keep the plain pdf.js order.
+ * When the Arabic text is still unreadable (custom font maps, broken text layer) an empty string is
+ * returned so callers fall back to reading the page images instead of sending garbage to the model.
+ */
 export async function extractPdfTextContent(data: Uint8Array): Promise<string> {
+  let pages: string[] | null = null;
+  try {
+    const pdf = await getDocument({ data: data.slice(), useWorkerFetch: false }).promise;
+    pages = [];
+    for (let n = 1; n <= pdf.numPages; n += 1) {
+      const content = await (await pdf.getPage(n)).getTextContent();
+      const items = content.items as Array<{ str?: string; transform?: number[]; width?: number; hasEOL?: boolean }>;
+      const hasArabic = items.some(item => ARABIC_CHAR.test(String(item.str ?? '')));
+      pages.push(hasArabic ? pdfItemsToText(items) : items.map(item => `${item.str ?? ''}${item.hasEOL ? '\n' : ''}`).join(''));
+    }
+  } catch {
+    pages = null;
+  }
+  if (pages) {
+    const text = pages.join('\n\n').trim();
+    if (ARABIC_CHAR.test(text) && !looksReadable(text)) return '';
+    return text;
+  }
   const result = await extractPdfText(data, { mergePages: true });
   const text = result.text as unknown;
-  return typeof text === 'string' ? text : Array.isArray(text) ? text.join('\\n') : '';
+  return typeof text === 'string' ? text : Array.isArray(text) ? text.join('\n') : '';
 }
