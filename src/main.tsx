@@ -62,7 +62,8 @@ if (Capacitor.isNativePlatform()) {
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 0,
+      // Data fetched with React Query is reused for 60 s (no refetch on every focus or remount) and refreshed in the background after that.
+      staleTime: 60_000,
       refetchOnWindowFocus: true,
     },
   },

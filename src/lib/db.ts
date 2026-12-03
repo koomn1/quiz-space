@@ -179,15 +179,65 @@ function mapVerificationBadge(row: any): VerificationBadgeData {
   return { id: String(row.id), name: String(row.name || ''), nameAr: String(row.name_ar || row.name || ''), imageUrl: String(row.image_url || ''), description: String(row.description || ''), descriptionAr: String(row.description_ar || '') };
 }
 
-export async function getVerificationBadges(includeInactive = false): Promise<VerificationBadgeData[]> {
-  if (!isSupabaseConfigured) return [];
+const BADGE_CACHE_TTL_MS = 10 * 60 * 1000;
+const BADGE_CACHE_KEY = 'qs.verificationBadges.v1';
+const badgeCache = new Map<string, { at: number; badges: VerificationBadgeData[] }>();
+const badgeInflight = new Map<string, Promise<VerificationBadgeData[]>>();
+
+function readBadgeCache(key: string): { at: number; badges: VerificationBadgeData[] } | null {
+  const mem = badgeCache.get(key);
+  if (mem) return mem;
+  try {
+    const raw = localStorage.getItem(`${BADGE_CACHE_KEY}.${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { at: number; badges: VerificationBadgeData[] };
+    if (typeof parsed?.at === 'number' && Array.isArray(parsed.badges)) { badgeCache.set(key, parsed); return parsed; }
+  } catch { /* storage unavailable or corrupt: ignore */ }
+  return null;
+}
+
+export function clearVerificationBadgeCache(): void {
+  badgeCache.clear();
+  try { for (const k of ['all', 'active']) localStorage.removeItem(`${BADGE_CACHE_KEY}.${k}`); } catch { /* ignore */ }
+}
+
+async function fetchVerificationBadges(includeInactive: boolean): Promise<VerificationBadgeData[]> {
   let query = supabase.from('verification_badges').select('id, name, name_ar, image_url, description, description_ar, is_active, sort_order').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
   if (!includeInactive) query = query.eq('is_active', true);
   const { data, error } = await query;
   if (error) throw error;
-  const badges = (data || []).map(mapVerificationBadge);
   // The profile picker uses the complete active catalog, including the violet check.
-  return badges;
+  return (data || []).map(mapVerificationBadge);
+}
+
+/**
+ * Catalog read with a 10 minute cache (memory + localStorage). A cached copy is returned at once and,
+ * once it is older than the TTL, refreshed in the background (stale-while-revalidate). Concurrent callers
+ * share one request, so a burst of components mounting together makes a single Supabase call.
+ */
+export async function getVerificationBadges(includeInactive = false): Promise<VerificationBadgeData[]> {
+  if (!isSupabaseConfigured) return [];
+  const key = includeInactive ? 'all' : 'active';
+  const refresh = (): Promise<VerificationBadgeData[]> => {
+    const running = badgeInflight.get(key);
+    if (running) return running;
+    const job = fetchVerificationBadges(includeInactive)
+      .then((badges) => {
+        const entry = { at: Date.now(), badges };
+        badgeCache.set(key, entry);
+        try { localStorage.setItem(`${BADGE_CACHE_KEY}.${key}`, JSON.stringify(entry)); } catch { /* quota: ignore */ }
+        return badges;
+      })
+      .finally(() => { badgeInflight.delete(key); });
+    badgeInflight.set(key, job);
+    return job;
+  };
+  const cached = readBadgeCache(key);
+  if (cached) {
+    if (Date.now() - cached.at > BADGE_CACHE_TTL_MS) void refresh().catch(() => undefined);
+    return cached.badges;
+  }
+  return refresh();
 }
 
 export async function getPublicVerificationBadge(userId: string): Promise<VerificationBadgeData | null> {
@@ -232,12 +282,14 @@ export async function setProfileMark(
 export async function createVerificationBadge(payload: { name: string; nameAr: string; imageUrl: string; description?: string; descriptionAr?: string }): Promise<VerificationBadgeData> {
   const { data, error } = await supabase.from('verification_badges').insert({ name: payload.name.trim(), name_ar: payload.nameAr.trim(), image_url: payload.imageUrl, description: payload.description?.trim() || '', description_ar: payload.descriptionAr?.trim() || '' }).select('id, name, name_ar, image_url, description, description_ar').single();
   if (error) throw error;
+  clearVerificationBadgeCache();
   return mapVerificationBadge(data);
 }
 
 export async function deleteVerificationBadge(id: string): Promise<void> {
   const { error } = await supabase.from('verification_badges').delete().eq('id', id);
   if (error) throw error;
+  clearVerificationBadgeCache();
 }
 
 const PDF_EXPORT_BUCKET = 'quiz-pdf-exports';
