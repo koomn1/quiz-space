@@ -330,7 +330,6 @@ export async function lessonModelText(env: Env, prompt: string): Promise<{ text:
     temperature: 0.4,
     timeoutMs: 80_000,
     reasoning_effort: 'low',
-    preferXkiro: true,
     noReasoning: true,
     validateResponse: text => { extractJson(text); },
   });
@@ -495,7 +494,7 @@ export async function handleAiRoutes(
       lessonRequest.sourceText = sourceText;
       lessonRequest.sourceName = lessonAttachment.name;
     }
-    meta.setAiProvider('xkiro>inception');
+    meta.setAiProvider('inception>xkiro');
     const generated = await lessonModelText(env, buildLessonPrompt(lessonRequest));
     meta.setAiProvider(generated.model.split('/')[0]);
     meta.setAiModel(generated.model.split('/').slice(1).join('/'));
@@ -532,28 +531,46 @@ export async function handleAiRoutes(
         const send = (event: string, data: unknown) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
         const scanner = new LessonStepScanner();
         let stepCount = 0;
-        const onDelta = (text: string) => {
-          const ev = scanner.push(text);
-          if (ev.header) send('header', ev.header);
-          for (const step of ev.steps) { stepCount += 1; send('step', step); }
-        };
         try {
           // Inception is the provider that reliably returns lesson JSON (xKiro often comes back empty), so it goes first.
           // The second provider is tried only while nothing has been shown yet, so steps are never duplicated.
           let served: { provider: string; model: string } | null = null;
           let lastError: unknown;
+          let fallbackFrom: string | null = null;
+          const titles: string[] = [];
+          const wanted = streamRequest.steps;
           for (const provider of ['inception', 'xkiro'] as const) {
             try {
-              served = await streamProviderText(env, [{ role: 'user', content: prompt }], { max_tokens: 16_000, temperature: 0.4, timeoutMs: 120_000, noReasoning: true }, onDelta, provider);
+              let attemptPrompt = prompt;
+              if (stepCount > 0) {
+                // Mid-stream failure: the next provider continues after the last finished step, so nothing is repeated.
+                attemptPrompt = `${prompt}\n\nتنبيه: تم توليد ${stepCount} خطوات من الدرس بالفعل (عناوينها: ${titles.join(' | ')}). أعد JSON بنفس الشكل بالضبط لكن مصفوفة steps تحتوي الخطوات المتبقية فقط (من الخطوة ${stepCount + 1} إلى الخطوة ${wanted}) بمعرّفات s${stepCount + 1} وما بعدها، ولا تكرر أي خطوة سابقة.`;
+              }
+              const attemptScanner = stepCount > 0 ? new LessonStepScanner() : scanner;
+              const attemptDelta = (text: string) => {
+                const ev = attemptScanner.push(text);
+                if (ev.header && stepCount === 0) send('header', ev.header);
+                for (const step of ev.steps) {
+                  stepCount += 1;
+                  const t = (step as { title?: unknown })?.title;
+                  titles.push(typeof t === 'string' ? t : `s${stepCount}`);
+                  send('step', step);
+                }
+              };
+              served = await streamProviderText(env, [{ role: 'user', content: attemptPrompt }], { max_tokens: 16_000, temperature: 0.4, timeoutMs: 120_000, noReasoning: true }, attemptDelta, provider);
+              if (fallbackFrom) served = { ...served, provider: `${fallbackFrom}>${served.provider}` };
+              if (stepCount > 0 && stepCount < wanted && provider === 'inception') { fallbackFrom = provider; throw new Error('stream ended before all steps'); }
               break;
             } catch (error) {
               lastError = error;
-              if (stepCount > 0) break;
+              if (!fallbackFrom) fallbackFrom = provider;
+              console.warn(`lesson stream: ${provider} failed after ${stepCount} steps, falling back`, error);
+              served = null;
             }
           }
           if (!served) throw lastError instanceof Error ? lastError : new Error('stream failed');
           if (!stepCount) throw new Error('stream produced no steps');
-          send('done', { model: `${served.provider}/${served.model}`, steps: stepCount });
+          send('done', { model: `${served.provider}/${served.model}`, steps: stepCount, fallback: fallbackFrom !== null });
         } catch (error) {
           console.warn('lesson stream failed', error);
           send('error', { message: error instanceof Error ? error.message : 'stream failed' });
@@ -581,13 +598,12 @@ export async function handleAiRoutes(
     const followUpMessages = followUp.boardImage
       ? [{ role: 'user', content: [{ type: 'text', text: followUpPrompt }, { type: 'image_url', image_url: { url: followUp.boardImage } }] }]
       : [{ role: 'user', content: followUpPrompt }];
-    meta.setAiProvider('xkiro>inception');
+    meta.setAiProvider('inception>xkiro');
     const followUpResult = await generateWithProviderChain(env, followUpMessages, {
       max_tokens: 16_000,
       temperature: 0.4,
       timeoutMs: 80_000,
       reasoning_effort: 'low',
-      preferXkiro: true,
       noReasoning: true,
       validateResponse: text => { extractJson(text); },
     });
