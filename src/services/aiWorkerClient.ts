@@ -460,9 +460,17 @@ export async function askAIStream(
   // caused Cosmo to answer that it could not read the attachment. The regular
   // route keeps the complete image/PDF payload available for model fallback.
   if (options.image || options.attachment) {
-    const result = await workerRequest<{ text: string }>('/api/ai/chat', { prompt, ...options }, AI_REQUEST_TIMEOUT_MS);
+    const result = await workerRequest<{
+      text: string;
+      cosmo_action?: unknown;
+      cosmo_tool?: { name?: string; status?: string; label?: string };
+    }>('/api/ai/chat', { prompt, ...options }, AI_REQUEST_TIMEOUT_MS);
+    if (result.cosmo_tool?.name) {
+      onCosmoEvent?.({ kind: 'tool', name: result.cosmo_tool.name, status: result.cosmo_tool.status === 'running' || result.cosmo_tool.status === 'error' ? result.cosmo_tool.status : 'done', label: result.cosmo_tool.label });
+    }
+    if (result.cosmo_action) onCosmoEvent?.({ kind: 'action', action: result.cosmo_action as never });
     if (result.text) onChunk(result.text, result.text);
-    return result;
+    return { text: result.text };
   }
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), AI_STREAM_TIMEOUT_MS);

@@ -1028,7 +1028,27 @@ ${extraInstruction}`;
         latency_ms: Date.now() - startTime,
       });
     }
-    return json({ text }, 200, headers);
+    // Attachment requests use this route instead of the stream, so the same quiz safety net has to run here:
+    // a clear "make me a quiz" request must always start the real generation pipeline in the browser.
+    let cosmoAction: unknown;
+    let cosmoTool: unknown;
+    if (!isAnswerReview) {
+      const intent = detectQuizIntent(typeof body.prompt === 'string' ? body.prompt : '');
+      if (intent) {
+        const outcome = await runCosmoTool(
+          { name: 'generate_quiz', args: { ...intent } },
+          { env, request, userId: String(userId), isGuest: userId === 'guest' || userId === 'placeholder-user' },
+        );
+        cosmoTool = { name: 'generate_quiz', status: outcome.ok ? 'done' : 'error', label: outcome.label };
+        if (outcome.action) {
+          cosmoAction = outcome.action;
+          const fileName = typeof body.attachment?.name === 'string' ? body.attachment.name.trim().slice(0, 60) : '';
+          const label = fileName ? `من ملف «${fileName}»` : `عن «${intent.topic.slice(0, 80)}»`;
+          text = `تمام! بدأت توليد الاختبار ${label}، وهيظهر هنا أول ما يخلص.`;
+        }
+      }
+    }
+    return json({ text, cosmo_action: cosmoAction, cosmo_tool: cosmoTool }, 200, headers);
   }
 
   if (path === '/api/ai/chat/stream') {
