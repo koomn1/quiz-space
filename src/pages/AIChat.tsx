@@ -1112,7 +1112,7 @@ export default function AIChat({
               <div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-sm font-bold tracking-tight" style={{ color: theme.FG }}>{isAr ? ASSISTANT_NAME_AR : ASSISTANT_NAME_EN}</span>
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" title="متصل" aria-label="متصل" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 motion-safe:animate-pulse" title="متصل" aria-label="متصل" />
                 </div>
                 <p className="text-xs text-slate-400 flex items-center gap-1">
                   <span>{isAr ? 'مساعدك الدراسي داخل QuizSpace' : 'Your study assistant in QuizSpace'}</span>
@@ -1132,7 +1132,7 @@ export default function AIChat({
               }}
             >
               <span className="text-xs font-sans text-slate-400 font-semibold">{isAr ? 'كود المحادثة:' : 'Code:'}</span>
-              <span className="font-bold tracking-wider text-[#007472] dark:text-[#2AC3BB]">#{currentChatCode}</span>
+              <span className="font-bold text-[#007472] dark:text-[#2AC3BB]">#{currentChatCode}</span>
               <button
                 onClick={() => copyChatCode(currentChatCode)}
                 className="p-1 rounded-md hover:bg-[#007472]/20 text-slate-400 hover:text-[#2AC3BB] transition-colors cursor-pointer"
@@ -1145,7 +1145,7 @@ export default function AIChat({
 
             <button
               onClick={() => setIsIncognito(v => !v)}
-              className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer shadow-xs hover:scale-105 active:scale-95"
+              className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer shadow-xs hover:scale-105 active:scale-95"
               style={{
                 background: isIncognito ? 'rgba(245,158,11,0.2)' : theme.HOVER_SOFT,
                 borderColor: isIncognito ? '#f59e0b' : 'transparent',
@@ -1160,7 +1160,7 @@ export default function AIChat({
 
             <button
               onClick={startNewChat}
-              className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer shadow-xs hover:scale-105 active:scale-95"
+              className="flex items-center gap-1.5 px-2 py-1.5 sm:px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer shadow-xs hover:scale-105 active:scale-95"
               style={{
                 background: theme.IS_DARK ? 'rgba(0,116,114,0.15)' : 'rgba(0,116,114,0.08)',
                 borderColor: 'rgba(0,116,114,0.3)',
@@ -1195,7 +1195,7 @@ export default function AIChat({
         )}
 
         {copiedCodeBanner && (
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-xl bg-slate-900 border border-emerald-500/50 text-white text-xs font-semibold flex items-center gap-2 animate-bounce">
+          <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full shadow-xl bg-slate-900 border border-emerald-500/50 text-white text-xs font-semibold flex items-center gap-2">
             <Check className="w-4 h-4 text-emerald-400" />
             <span>{isAr ? `تم نسخ كود المحادثة: #${currentChatCode}` : `Copied chat code: #${currentChatCode}`}</span>
           </div>
@@ -1308,7 +1308,7 @@ export default function AIChat({
         {showScrollBottom && (
           <button
             onClick={scrollToBottom}
-            className="absolute bottom-28 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full shadow-lg border text-xs font-semibold backdrop-blur-md cursor-pointer transition-all hover:scale-105"
+            className="absolute bottom-28 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full shadow-lg border text-xs font-semibold backdrop-blur-md cursor-pointer transition-colors hover:scale-105"
             style={{ background: theme.SURFACE, borderColor: theme.BORDER, color: theme.FG }}
           >
             <ArrowDown className="w-3.5 h-3.5 text-[#2AC3BB]" />
@@ -1325,7 +1325,7 @@ export default function AIChat({
                 <button
                   key={suggestion.label}
                   onClick={() => sendMessage(suggestion.prompt)}
-                  className="min-h-9 shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition-all hover:scale-105 active:scale-95 cursor-pointer border"
+                  className="min-h-9 shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition-colors hover:scale-105 active:scale-95 cursor-pointer border"
                   style={{ color: ACCENT, background: theme.IS_DARK ? 'rgba(0,116,114,0.1)' : 'rgba(0,116,114,0.06)', borderColor: 'rgba(42,195,187,0.25)' }}
                 >
                   {suggestion.label}
@@ -1501,7 +1501,7 @@ export default function AIChat({
             </p>
             <button
               onClick={() => onOpenAuthModal?.('register')}
-              className="w-full py-3.5 rounded-xl font-bold text-sm text-white shadow-lg shadow-[#007472]/30 transition-all active:scale-95 cursor-pointer"
+              className="w-full py-3.5 rounded-xl font-bold text-sm text-white shadow-lg shadow-[#007472]/30 transition-colors active:scale-95 cursor-pointer"
               style={{ background: 'linear-gradient(135deg, #007472, #2AC3BB)' }}>
               {isAr ? 'تسجيل الدخول / إنشاء حساب مجاني' : 'Sign in / Create Free Account'}
             </button>

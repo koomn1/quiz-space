@@ -715,7 +715,7 @@ html.dark {
 
 body {
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
   background: inherit;
 }
 
@@ -1309,7 +1309,7 @@ html:not(.dark) .light-readable-ui .light-dark-card [class~="text-indigo-400"] {
 
   /* Prevent horizontal overflow on small screens */
   body, html {
-    overflow-x: hidden;
+    overflow-x: clip;
     width: 100%;
   }
 
