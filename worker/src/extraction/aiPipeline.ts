@@ -193,7 +193,7 @@ export async function generateQuestionsFromText(
   // Keep bank sections small enough for a complete JSON response. The overlap
   // protects questions whose options/answer appear at a section boundary;
   // the merge fingerprint below removes the repeated copy.
-  const automaticChunkSize = 9_000;
+  const automaticChunkSize = 7_000;
   const automaticOverlap = 800;
   if (text.length <= automaticChunkSize) {
     sourceChunks.push(text);
@@ -236,7 +236,7 @@ export async function generateQuestionsFromText(
 
   // Text extraction uses one provider. Serializing sections avoids sending a
   // burst of large JSON requests that the provider rejects as overloaded.
-  const concurrency = 1;
+  const concurrency = 2;
   for (let start = 0; start < sourceChunks.length; start += concurrency) {
     const batch = sourceChunks.slice(start, start + concurrency);
     const results = await Promise.all(batch.map(async (sourceChunk) => {
@@ -249,7 +249,8 @@ export async function generateQuestionsFromText(
       let chunkError: unknown;
       try {
         const response = await callAiWithFallback(env, chunkMessages, AI_TEXT_FALLBACKS, {
-          maxTokens: chunkTarget ? Math.min(12_000, Math.max(3_000, chunkTarget * 240)) : 8_000,
+          // An Arabic question with four options and an explanation needs roughly 350-450 tokens; a smaller budget cut the JSON short and lost most of a section's questions.
+          maxTokens: chunkTarget ? Math.min(12_000, Math.max(4_000, chunkTarget * 450)) : 8_000,
           temperature: 0.2,
           validateResponse: text => {
             const quiz = parseJson(text);
