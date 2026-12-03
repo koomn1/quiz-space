@@ -164,6 +164,10 @@ export async function extractPdfVision(
   return { title: deriveQuizTitle(job.source_file_name), description: `أسئلة مستخرجة من محتوى ${sourceFileBaseName(job.source_file_name) || 'الملف'}.`, questions: finalQuestions, provider: [...providers].join(', '), chunks: chunks.length };
 }
 
+// About one question for every 350 characters of real text, so a long file is covered section by section.
+const CHARS_PER_GENERATED_QUESTION = 350;
+const MAX_GENERATED_QUESTIONS = 120;
+
 export async function generateQuestionsFromText(
   text: string,
   job: ExtractionJobRow,
@@ -177,7 +181,7 @@ export async function generateQuestionsFromText(
   // retain the previous content-derived behaviour.
   const automaticCount = questionBank.isQuestionBank
     ? Math.min(600, Math.max(1, questionBank.numberedQuestions))
-    : Math.min(500, Math.max(3, Math.ceil(text.length / 900)));
+    : Math.min(MAX_GENERATED_QUESTIONS, Math.max(3, Math.ceil(text.length / CHARS_PER_GENERATED_QUESTION)));
   // The old requested count belonged to the topic-quiz UI and could reduce a
   // complete file to three questions. Always cover the whole source instead.
   const requestedCount = automaticCount;
@@ -189,8 +193,8 @@ export async function generateQuestionsFromText(
   // Keep bank sections small enough for a complete JSON response. The overlap
   // protects questions whose options/answer appear at a section boundary;
   // the merge fingerprint below removes the repeated copy.
-  const automaticChunkSize = questionBank.isQuestionBank ? 9_000 : 16_000;
-  const automaticOverlap = questionBank.isQuestionBank ? 800 : 1_500;
+  const automaticChunkSize = 9_000;
+  const automaticOverlap = 800;
   if (text.length <= automaticChunkSize) {
     sourceChunks.push(text);
   } else {
