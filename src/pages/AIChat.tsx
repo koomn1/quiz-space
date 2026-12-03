@@ -417,8 +417,9 @@ export default function AIChat({
       const remoteHistory = userId ? await getAIChatHistory(userId, activeConversationId) : [];
       const mergedById = new Map<string, LocalChatMessage>();
       localHistory.forEach(message => mergedById.set(message.id, message));
-      remoteHistory.forEach(message => mergedById.set(message.id, {
-        id: message.id,
+      // Local copies are keyed by the client message id; key the saved row the same way so one message is not listed twice.
+      remoteHistory.forEach(message => mergedById.set(message.clientMessageId || message.id, {
+        id: message.clientMessageId || message.id,
         role: message.role,
         text: message.text,
         hadImage: message.hadImage,
