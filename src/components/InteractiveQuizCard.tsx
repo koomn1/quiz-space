@@ -1,19 +1,30 @@
 import { showAppMessage } from './Toast';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Quiz } from '../types';
-import { Star, Play, Share2, Trash2, Tag, Gem, Users, X, Loader2, Download, FileSpreadsheet, Printer, ChevronDown, Eye, CheckCircle2, Settings2, PenTool } from 'lucide-react';
+import { Star, Play, Share2, Trash2, Tag, Gem, Users, X, Loader2, Download, FileSpreadsheet, Printer, ChevronDown, Eye, CheckCircle2, Settings2, PenTool, Bookmark } from 'lucide-react';
 import { UserBadge } from './UserBadge';
 import { PremiumNameTag } from './PremiumNameTag';
 import ParallaxTiltCard from './ParallaxTiltCard';
-import { getQuizTakersUnique, getCompletionsByQuizId } from '../lib/db';
+import { getQuizTakersUnique, getCompletionsByQuizId, getBookmarkedQuizIds, addBookmark, removeBookmark } from '../lib/db';
 import { QuizCompletion } from '../types';
 import { createPortal } from 'react-dom';
 import { createQuizPdfBytes, downloadQuizPdfBytes, getQuizPdfFileName } from '../lib/quizPdf';
 import { EssayReviewModal } from './EssayReviewModal';
 
 gsap.registerPlugin(useGSAP);
+
+// One shared read per page load instead of one request per card.
+let bookmarkCache: { userId: string; ids: string[]; at: number } | null = null;
+async function loadBookmarkIds(userId: string): Promise<string[]> {
+  if (bookmarkCache && bookmarkCache.userId === userId && Date.now() - bookmarkCache.at < 60000) {
+    return bookmarkCache.ids;
+  }
+  const ids = await getBookmarkedQuizIds(userId);
+  bookmarkCache = { userId, ids, at: Date.now() };
+  return ids;
+}
 // Keep the modal and print window independent from transformed/overflow-hidden card ancestors.
 
 const QUIZ_FRAME_CLASSES: Record<string, string> = {
@@ -63,6 +74,37 @@ export function InteractiveQuizCard({
   const quizFrameClass = quiz.creatorIsPremium ? (QUIZ_FRAME_CLASSES[quiz.creatorQuizFrameId || ''] || '') : '';
   const isGuest = !currentUserId || currentUserId.startsWith('user-');
   const canEdit = !isGuest && (isAdminProp || quiz.creatorId === currentUserId);
+
+  const [isSaved, setIsSaved] = useState(false);
+  const [isSavingBookmark, setIsSavingBookmark] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    if (!currentUserId || isGuest) { setIsSaved(false); return; }
+    loadBookmarkIds(currentUserId)
+      .then(ids => { if (alive) setIsSaved(ids.includes(quiz.id)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [currentUserId, quiz.id, isGuest]);
+
+  const toggleBookmark = async (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!currentUserId || isGuest || isSavingBookmark) return;
+    const next = !isSaved;
+    setIsSaved(next);
+    setIsSavingBookmark(true);
+    if (bookmarkCache && bookmarkCache.userId === currentUserId) {
+      bookmarkCache.ids = next ? [...bookmarkCache.ids, quiz.id] : bookmarkCache.ids.filter(id => id !== quiz.id);
+    }
+    try {
+      if (next) await addBookmark(currentUserId, quiz.id);
+      else await removeBookmark(currentUserId, quiz.id);
+    } catch (err) {
+      console.error('Failed to sync bookmark:', err);
+      setIsSaved(!next);
+    } finally {
+      setIsSavingBookmark(false);
+    }
+  };
   // Attempt details are available to the quiz creator and the super-admin;
   // the database RPC applies the same authorization rule server-side.
   const canManageQuizAttempts = canEdit;
@@ -654,6 +696,20 @@ export function InteractiveQuizCard({
         style={{ transform: 'translateZ(15px)' }}
       >
         <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
+          {!isGuest && currentUserId && (
+            <button
+              onClick={toggleBookmark}
+              aria-pressed={isSaved}
+              className={`p-2 w-9 h-9 flex items-center justify-center rounded-xl transition-all cursor-pointer border hover:scale-105 ${
+                isSaved
+                  ? 'bg-[#EE8361]/15 text-[#EE8361] border-[#EE8361]/40 hover:bg-[#EE8361]/25'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#EE8361] hover:bg-slate-200/80 border-slate-200/60 dark:border-slate-700/60'
+              }`}
+              title={isSaved ? (isAr ? 'إزالة من المحفوظات' : 'Remove from bookmarks') : (isAr ? 'حفظ في المحفوظات' : 'Save to bookmarks')}
+            >
+              <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-[#EE8361]' : ''}`} />
+            </button>
+          )}
           <button
             onClick={(e) => {
               e.stopPropagation();
