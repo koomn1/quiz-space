@@ -60,6 +60,26 @@ export function isolateLatinRuns(text: string): string {
   return text.replace(/[A-Za-z0-9][A-Za-z0-9_.:\/\\=+*<>()\[\]{}"'`#@%&,;!?$|~^ -]*[A-Za-z0-9)\]}"'`]|[A-Za-z0-9]/g, m => `\u2066${m}\u2069`);
 }
 
+const LATIN_RUN = /[A-Za-z0-9][A-Za-z0-9_.:\/\\=+*<>()\[\]{}"'`#@%&,;!?$|~^ -]*[A-Za-z0-9)\]}"'`]|[A-Za-z0-9]/g;
+const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace";
+/** Latin words, commands and digits get a clear monospace face and their own LTR run inside Arabic text
+ *  (the handwriting Arabic font draws them tiny and turns digits into Arabic-Indic forms). */
+function renderMixedText(text: string, rtl: boolean): React.ReactNode {
+  const hasAr = /[\u0600-\u06FF]/.test(text);
+  if (!rtl && !hasAr) return text;
+  if (!hasAr) return <tspan style={{ fontFamily: MONO, fontWeight: 700 }}>{`\u2066${text}\u2069`}</tspan>;
+  const parts: React.ReactNode[] = [];
+  let last = 0; let k = 0;
+  for (const m of text.matchAll(LATIN_RUN)) {
+    const i = m.index ?? 0;
+    if (i > last) parts.push(text.slice(last, i));
+    parts.push(<tspan key={k++} style={{ fontFamily: MONO, fontWeight: 700 }}>{`\u2066${m[0]}\u2069`}</tspan>);
+    last = i + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
 function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; progress: number; rtl: boolean; vcenter?: boolean }) {
   const ref = useRef<SVGTextElement>(null);
   const [width, setWidth] = useState(() => (node.text?.length ?? 1) * (node.fontSize ?? 32) * 0.55);
@@ -101,7 +121,7 @@ function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; pr
         clipPath={`url(#${clipId})`}
         style={{ fontFamily: size >= 44 ? "'Aref Ruqaa', 'Molhim', 'Cairo', serif" : "'Molhim', 'Aref Ruqaa', 'Cairo', serif" }}
       >
-        {rtl && !/[\u0600-\u06FF]/.test(node.text ?? '') ? `\u2066${node.text ?? ''}\u2069` : isolateLatinRuns(node.text ?? '')}
+        {renderMixedText(node.text ?? '', rtl)}
       </text>
       {progress > 0 && progress < 1 && <PenTip x={penX} y={vcenter ? node.y + size * 0.35 : node.y - size * 0.3} color={COLORS[node.color]} wiggle={progress} />}
     </g>
