@@ -301,9 +301,9 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
   }, []);
 
   const categories = [
-    { id: 'ai', titleAr: 'الذكاء الاصطناعي', titleEn: 'AI & Data Science', iconName: 'support', color: 'from-purple-500 to-indigo-600', keywords: ['ai', 'intelligence', 'artificial', 'gpt', 'ذكاء'] },
-    { id: 'web', titleAr: 'تطوير الويب وبرمجة المواقع', titleEn: 'Web Development', iconName: 'explore', color: 'from-blue-500 to-cyan-500', keywords: ['web', 'html', 'css', 'javascript', 'ويب', 'برمجة'] },
-    { id: 'physics', titleAr: 'الفيزياء وعالم الفلك', titleEn: 'Physics & Astronomy', iconName: 'fire', color: 'from-rose-500 to-amber-500', keywords: ['physics', 'space', 'astrophysics', 'فيزياء', 'فلك', 'أكاديمي'] },
+    { id: 'ai', titleAr: 'الذكاء الاصطناعي', titleEn: 'AI & Data Science', iconName: 'support', color: 'from-[#007472] to-[#2AC3BB]', keywords: ['ai', 'intelligence', 'artificial', 'gpt', 'ذكاء'] },
+    { id: 'web', titleAr: 'تطوير الويب وبرمجة المواقع', titleEn: 'Web Development', iconName: 'explore', color: 'from-[#0f766e] to-[#5eead4]', keywords: ['web', 'html', 'css', 'javascript', 'ويب', 'برمجة'] },
+    { id: 'physics', titleAr: 'الفيزياء وعالم الفلك', titleEn: 'Physics & Astronomy', iconName: 'fire', color: 'from-[#EE8361] to-[#F3B79B]', keywords: ['physics', 'space', 'astrophysics', 'فيزياء', 'فلك', 'أكاديمي'] },
     { id: 'history', titleAr: 'التاريخ والثقافة العامة', titleEn: 'History & Culture', iconName: 'leaderboard', color: 'from-amber-500 to-orange-600', keywords: ['history', 'dates', 'culture', 'تاريخ', 'ثقافة'] },
     { id: 'general', titleAr: 'أسئلة عامة ومتنوعة', titleEn: 'General Trivia', iconName: 'info', color: 'from-teal-500 to-emerald-600', keywords: [] }
   ];
@@ -338,6 +338,11 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
         <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5 font-medium">
           {isAr ? 'تصفح مسارات علمية حية ومنتقاة بعناية لزيادة تحصيلك المعرفي والتفوق الأكاديمي.' : 'Browse selective knowledge paths targeted to maximize scientific achievements.'}
         </p>
+        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+          {isAr
+            ? 'المسارات دي بتتجمّع من موضوع كل اختبار (عنوانه ووصفه)، فالاختبار ممكن يظهر في أكتر من مسار. اضغط على مسار تشوف اختباراته.'
+            : 'Tracks are grouped from each quiz topic (title and description), so one quiz can appear in more than one track. Tap a track to see its quizzes.'}
+        </p>
       </div>
 
       {/* Categories Bento Grid */}
@@ -352,7 +357,7 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
               onClick={() => { playChimeSound('click'); setSelectedCat(isSelected ? null : cat.id); }}
               className={`uipro-clay-card relative overflow-hidden p-5 rounded-[26px] cursor-pointer border transition-all ${
                 isSelected
-                  ? 'bg-gradient-to-br from-primary/15 via-violet-500/10 to-indigo-600/10 border-primary shadow-xl ring-2 ring-primary/40'
+                  ? 'bg-gradient-to-br from-primary/15 via-[#2AC3BB]/10 to-[#EE8361]/10 border-primary shadow-xl ring-2 ring-primary/40'
                   : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-primary/40'
               }`}
             >
@@ -392,6 +397,17 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {activeCategoryQuizzes.length === 0 && (
+            <div className="col-span-full py-14 bg-white/60 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl text-center space-y-2 p-8">
+              <Gem className="w-9 h-9 mx-auto text-[#EE8361]" />
+              <h4 className="font-display font-black text-sm text-slate-800 dark:text-slate-200">
+                {isAr ? 'المسار ده لسه مفيش فيه اختبارات' : 'No quizzes in this track yet'}
+              </h4>
+              <p className="text-xs text-slate-400">
+                {isAr ? 'اختار مسار تاني من فوق، أو اضغط تاني على نفس المسار عشان ترجع لكل الاختبارات.' : 'Pick another track above, or tap the same track again to see every quiz.'}
+              </p>
+            </div>
+          )}
           {activeCategoryQuizzes.map((quiz, idx) => (
             <InteractiveQuizCard
               key={quiz.id}
