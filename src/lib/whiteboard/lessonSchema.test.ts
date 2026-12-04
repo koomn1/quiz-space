@@ -60,7 +60,7 @@ describe('validateLesson', () => {
     expect(nodes[0].name).toBe('heart');
     expect(r.warnings.join(' ')).toMatch(/icon "lung" mapped to "heart"/);
     expect(r.warnings.join(' ')).toMatch(/unknown icon "rocket" dropped/);
-    expect(r.warnings.join(' ')).toMatch(/unknown sticker "not-a-real-sticker" dropped/);
+    expect(r.warnings.join(' ')).toMatch(/unknown sticker "not-a-real-sticker" replaced/);
   });
 
   it('keeps an explicit per-step language and drops invalid ones', () => {
@@ -196,6 +196,6 @@ describe('sticker aliases', () => {
     const badResult = validateLesson(bad);
     expect(badResult.ok).toBe(true);
     expect(badResult.lesson!.steps[0].nodes[0].unresolved).toBe(true);
-    expect(badResult.warnings.join(' ')).toMatch(/unknown sticker "toaster-oven" dropped/);
+    expect(badResult.warnings.join(' ')).toMatch(/unknown sticker "toaster-oven" replaced/);
   });
 });
