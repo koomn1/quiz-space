@@ -5,7 +5,8 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH, type LessonStep, type WhiteboardLesson, ty
  * repair what is repairable (shrink to fit, nudge to a free slot) and report what is not.
  */
 export const SAFE = { left: 24, right: CANVAS_WIDTH - 24, top: 24, bottom: CANVAS_HEIGHT - 20 } as const;
-const MIN_TEXT_SIZE = 22;
+/** Board text must stay readable on a 390px phone (the 1280px board is shown at ~0.27 scale): never smaller than this. */
+const MIN_TEXT_SIZE = 38;
 const GAP = 10;
 
 export interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -156,9 +157,35 @@ export function snapArrows(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNod
   });
 }
 
+/**
+ * Raise too-small text to the readable minimum and wrap lines that would not fit at that size,
+ * instead of shrinking them. Extra lines become extra text nodes right below.
+ */
+export function enforceReadableText(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const out: WhiteboardNode[] = [];
+  for (const n of nodes) {
+    if (n.type !== 'text' || !n.text) { out.push(n); continue; }
+    const size = Math.max(MIN_TEXT_SIZE, n.fontSize ?? 32);
+    const align = n.align ?? 'start';
+    const room = align === 'center' ? Math.min(n.x - SAFE.left, SAFE.right - n.x) * 2 : (align === 'start') === rtl ? n.x - SAFE.left : SAFE.right - n.x;
+    const maxW = Math.max(420, Math.min(1180, room));
+    const words = n.text.split(/\s+/).filter(Boolean);
+    const lines: string[] = [];
+    let cur = '';
+    for (const w of words) {
+      const next = cur ? `${cur} ${w}` : w;
+      if (cur && textWidth(next, size) > maxW) { lines.push(cur); cur = w; } else cur = next;
+    }
+    if (cur) lines.push(cur);
+    if (size !== (n.fontSize ?? 32) || lines.length > 1) fixes.push(`${where}, text "${n.id}": raised to a readable size${lines.length > 1 ? ` and wrapped to ${lines.length} lines` : ''}.`);
+    lines.slice(0, 3).forEach((line, i) => out.push({ ...n, id: i === 0 ? n.id : `${n.id}-l${i + 1}`, text: line, fontSize: size, y: n.y + Math.round(i * size * 1.3) }));
+  }
+  return out;
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[]): { step: LessonStep; boxes: Box[] } {
-  const nodes: WhiteboardNode[] = snapArrows(orderStickersWithText(step.nodes.map(n => ({ ...n })), rtl), rtl);
   const where = `step ${si + 1}`;
+  const nodes: WhiteboardNode[] = snapArrows(orderStickersWithText(enforceReadableText(step.nodes.map(n => ({ ...n })), rtl, fixes, where), rtl), rtl);
   // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {
     if (n.type !== 'text') return;
