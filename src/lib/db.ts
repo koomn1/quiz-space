@@ -1234,7 +1234,20 @@ export async function getRewardsSummary(userId: string): Promise<RewardsSummary>
     const recentEntries: RewardLedgerEntry[] = (ledgerRes.data || []).map((r: any) => ({ id: r.id, points: r.points, coins: Number(r.coins || 0), eventType: r.event_type, eventKey: r.event_key, referenceId: r.reference_id, metadata: r.metadata, createdAt: r.created_at }));
     const claimedKeys = new Set(recentEntries.filter((e) => e.eventType === 'daily_challenge' && e.createdAt.slice(0, 10) === today).map((e) => e.referenceId));
     const dailyChallenges: RewardChallenge[] = (challengeRes.data || []).slice(0, currentVip?.challengeSlots || 3).map((r: any) => ({ id: r.id, name: r.name, nameAr: r.name_ar, description: r.description, descriptionAr: r.description_ar, eventType: r.event_type, target: Number(r.target), pointsReward: Number(r.points_reward), coinsReward: Number(r.coins_reward), icon: r.icon, sortOrder: Number(r.sort_order), isActive: r.is_active, claimed: claimedKeys.has(r.id) }));
-    const dailyGift: DailyGiftStatus = { claimed: Boolean(giftRes.data), claimDate: giftRes.data?.claim_date, dayNumber: giftRes.data?.day_number, streak: Number(balanceRes.data?.daily_streak || 0), points: giftRes.data?.points_reward, coins: giftRes.data?.coins_reward };
+    // The claim row can be hidden from the client by RLS, while the balance row is
+    // always readable and carries last_daily_claim. Trust either signal so a
+    // claimed gift never re-opens on refresh.
+    const lastDailyClaim = String(balanceRes.data?.last_daily_claim || '').slice(0, 10);
+    const giftLedgerToday = recentEntries.find((e) => e.eventType === 'daily_gift' && String(e.createdAt || '').slice(0, 10) === today);
+    const giftClaimedToday = Boolean(giftRes.data) || lastDailyClaim === today || Boolean(giftLedgerToday);
+    const dailyGift: DailyGiftStatus = {
+      claimed: giftClaimedToday,
+      claimDate: giftRes.data?.claim_date || (giftClaimedToday ? today : undefined),
+      dayNumber: giftRes.data?.day_number,
+      streak: Number(balanceRes.data?.daily_streak || 0),
+      points: giftRes.data?.points_reward ?? giftLedgerToday?.points,
+      coins: giftRes.data?.coins_reward ?? giftLedgerToday?.coins,
+    };
     return { points, coins: Number(balanceRes.data?.coins || 0), level, dailyStreak: Number(balanceRes.data?.daily_streak || 0), lastDailyClaim: balanceRes.data?.last_daily_claim, vipTier: currentVip?.id || 'none', currentLevel: levels.find((l) => l.level === level), nextLevel: levels.find((l) => l.minPoints > points), currentVip, nextVip: vipTiers.find((v) => v.minPoints > points), badges, recentEntries, dailyGift, dailyChallenges };
   } catch (error) {
     console.warn('Rewards are not available yet:', error);
