@@ -2740,7 +2740,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
             aria-haspopup="listbox"
             aria-expanded={isModeMenuOpen}
             onClick={() => setIsModeMenuOpen((open) => !open)}
-            className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-[#007472]/25 dark:border-[#2AC3BB]/25 bg-gradient-to-l from-[#007472]/10 via-white/80 to-[#2AC3BB]/10 px-4 py-4 text-right shadow-lg shadow-slate-950/5 backdrop-blur-xl transition-all hover:border-[#007472]/50 dark:border-[#2AC3BB]/50 hover:shadow-[#007472]/10 focus:outline-none focus:ring-4 focus:ring-[#007472]/10 dark:from-[#007472]/15 dark:via-slate-900/80 dark:to-[#2AC3BB]/10"
+            className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-[#007472]/25 dark:border-[#2AC3BB]/25 bg-gradient-to-l from-[#007472]/10 via-white/80 to-[#2AC3BB]/10 px-4 py-4 text-right shadow-lg shadow-slate-950/5 backdrop-blur-xl transition-all hover:border-[#007472]/50 dark:border-[#2AC3BB]/50 hover:shadow-[#007472]/10 focus:outline-none focus:ring-4 focus:ring-[#007472]/10 dark:from-[#007472]/15 dark:via-[#031717]/80 dark:to-[#2AC3BB]/10"
           >
             <span className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#007472] to-[#2AC3BB] text-white shadow-md shadow-[#007472]/20">
@@ -3930,7 +3930,7 @@ A computer is a digital electronic machine...
                       className={`p-4 rounded-2xl border text-right transition-all flex flex-col gap-1.5 cursor-pointer ${
                         essayGradingMode === 'manual'
                           ? 'border-primary bg-primary/10 shadow-xs text-slate-900 dark:text-white ring-2 ring-primary/30'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-primary/40'
+                          : 'border-slate-200 dark:border-[#2AC3BB]/20 bg-white dark:bg-[#072424] text-slate-700 dark:text-slate-300 hover:border-primary/40'
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
@@ -3957,7 +3957,7 @@ A computer is a digital electronic machine...
                       className={`p-4 rounded-2xl border text-right transition-all flex flex-col gap-1.5 cursor-pointer ${
                         essayGradingMode === 'ai'
                           ? 'border-primary bg-primary/10 shadow-xs text-slate-900 dark:text-white ring-2 ring-primary/30'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-primary/40'
+                          : 'border-slate-200 dark:border-[#2AC3BB]/20 bg-white dark:bg-[#072424] text-slate-700 dark:text-slate-300 hover:border-primary/40'
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
