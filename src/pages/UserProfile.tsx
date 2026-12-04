@@ -759,15 +759,15 @@ export default function UserProfile({
             >
               {isPremium && !isOwnProfile && !seenCardHint && !isLanyardOpen && (
                 <div
-                  className="absolute start-full top-1/2 z-40 ms-1 flex w-40 -translate-y-1/2 items-center gap-1 sm:w-48"
+                  className="absolute bottom-full end-0 z-40 mb-1 flex w-44 flex-col items-center gap-0.5 sm:w-52"
                   onClick={(event) => event.stopPropagation()}
                   role="note"
                 >
-                  <span aria-hidden="true" className="text-xl font-black text-[#EE8361]">{isAr ? '→' : '←'}</span>
-                  <div className="relative rounded-2xl border border-[#EE8361]/40 bg-[#FCF6E3] px-3 py-2 text-xs font-black leading-5 text-slate-800 shadow-lg dark:bg-[#1a2a2a] dark:text-[#FCF6EE]">
+                  <div className="relative w-full rounded-2xl border border-[#EE8361]/40 bg-[#FCF6E3] px-3 py-2 text-center text-xs font-black leading-5 text-slate-800 shadow-lg dark:bg-[#1a2a2a] dark:text-[#FCF6EE]">
                     {isAr ? 'اضغط هنا لإظهار ما هو جديد' : 'Tap here to see what\'s new'}
                     <button type="button" onClick={dismissCardHint} aria-label={isAr ? 'إغلاق' : 'Dismiss'} className="absolute -end-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-slate-700 text-[10px] text-white">✕</button>
                   </div>
+                  <span aria-hidden="true" className="text-xl font-black leading-none text-[#EE8361]">↓</span>
                 </div>
               )}
               <div className="relative h-24 w-24 sm:h-32 sm:w-32 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl dark:border-[#031717] dark:bg-[#072424]">
