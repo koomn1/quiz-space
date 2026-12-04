@@ -180,7 +180,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
             className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
               job.status === 'error'
                 ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300'
-                : 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300'
+                : 'bg-[#007472] text-[#007472] dark:text-[#2AC3BB] dark:bg-[#007472]/15 dark:text-[#007472] dark:text-[#2AC3BB]'
             }`}
             aria-hidden="true"
           >
@@ -202,7 +202,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
                     : (ar ? 'جاري تجهيز ملفك' : 'Preparing your file')}
               </strong>
               {job.status !== 'error' && (
-              <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-xs font-black text-violet-800 dark:bg-violet-500/15 dark:text-violet-200">
+              <span className="shrink-0 rounded-full bg-[#007472] px-1.5 py-0.5 text-xs font-black text-[#007472] dark:text-[#2AC3BB] dark:bg-[#007472]/15 dark:text-[#007472] dark:text-[#2AC3BB]">
                 {statusText(job.status, ar)}
               </span>
               )}
@@ -222,7 +222,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
               aria-label={ar ? `تقدم المعالجة ${percentage}%` : `Processing progress ${percentage}%`}
             >
               <div
-                className="h-full rounded-full bg-gradient-to-r from-violet-600 to-cyan-500 transition-[width] duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-[#2AC3BB] to-cyan-500 transition-[width] duration-500"
                 style={{ width: `${percentage}%` }}
               />
             </div>
@@ -230,7 +230,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#007472] dark:text-slate-300 dark:hover:bg-slate-800"
             aria-expanded={expanded}
             aria-label={ar ? 'عرض تفاصيل المعالجة' : 'Show processing details'}
           >
@@ -239,7 +239,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
           <button
             type="button"
             onClick={() => dismissJob(job)}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-500 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#007472] dark:text-slate-300 dark:hover:bg-slate-800"
             aria-label={ar ? 'إخفاء الإشعار نهائياً' : 'Dismiss notification permanently'}
           >
             <X className="h-4 w-4" />
@@ -252,7 +252,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
           }`}
           aria-hidden={!expanded}
         >
-          <div className="min-h-0 overflow-hidden border-t border-violet-100/80 px-3 pb-3 pt-2 dark:border-violet-900/50">
+          <div className="min-h-0 overflow-hidden border-t border-[#007472]/80 px-3 pb-3 pt-2 dark:border-[#007472]/50">
             <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">
               {job.progressMessage || (ar ? 'تتم المعالجة في الخلفية.' : 'Processing in the background.')}
             </p>
@@ -267,7 +267,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
                   type="button"
                   onClick={() => void act(job, 'pause')}
                   disabled={Boolean(busy)}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-200 px-2.5 text-xs font-black text-amber-800 transition hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-60 dark:border-amber-900/60 dark:text-amber-300 dark:hover:bg-amber-950/30"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-amber-200 px-2.5 text-xs font-black text-amber-800 transition hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-[#007472] disabled:opacity-60 dark:border-amber-900/60 dark:text-amber-300 dark:hover:bg-amber-950/30"
                 >
                   <Pause className="h-3 w-3" />
                   {isBusy('pause') ? (ar ? 'جارٍ...' : 'Working...') : (ar ? 'إيقاف' : 'Pause')}
@@ -325,7 +325,7 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
               <button
                 type="button"
                 onClick={onOpenCreator}
-                className="ms-auto inline-flex min-h-9 items-center gap-1 rounded-lg bg-violet-600 px-3 text-xs font-black text-white transition hover:bg-violet-500"
+                className="ms-auto inline-flex min-h-9 items-center gap-1 rounded-lg bg-[#007472] px-3 text-xs font-black text-white transition hover:bg-[#007472]"
               >
                 {ar ? 'فتح المهمة' : 'Open job'}
               </button>

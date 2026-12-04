@@ -310,13 +310,13 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 5: VIP Leaderboard & Levels */}
               <div
                 onClick={() => navigateToRoom('leaderboard')}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-purple-500/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-xl transition-all hover:scale-[1.02] hover:border-purple-400 hover:shadow-2xl hover:shadow-purple-500/20 cursor-pointer sm:col-span-2"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#007472]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-xl transition-all hover:scale-[1.02] hover:border-[#007472] hover:shadow-2xl hover:shadow-[#007472]/20 cursor-pointer sm:col-span-2"
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-500/30 to-[#007472]/40 text-purple-300 group-hover:scale-110 transition-transform">
-                    <Trophy className="h-7 w-7 text-purple-300" />
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#007472] dark:text-[#2AC3BB] group-hover:scale-110 transition-transform">
+                    <Trophy className="h-7 w-7 text-[#007472] dark:text-[#2AC3BB]" />
                   </div>
-                  <span className="rounded-full bg-purple-500/20 px-3 py-1 text-xs font-black text-purple-300">
+                  <span className="rounded-full bg-[#007472]/20 px-3 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB]">
                     رتب VIP ومسار 100 ليفل 🏆
                   </span>
                 </div>
@@ -329,7 +329,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
-                  <span className="text-xs font-bold text-purple-300 group-hover:translate-x-1 transition-transform">
+                  <span className="text-xs font-bold text-[#007472] dark:text-[#2AC3BB] group-hover:translate-x-1 transition-transform">
                     عرض لوحة الصدارة والمسار 🏆
                   </span>
                   <span className="text-xs font-bold text-slate-400">تحديث أسبوعي تلقائي</span>

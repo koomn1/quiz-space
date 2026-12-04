@@ -42,17 +42,17 @@ export default function WeeklyVipLeaderboard({ lang }: WeeklyVipLeaderboardProps
   };
 
   return (
-    <div className="rounded-2xl border border-indigo-400/30 bg-indigo-500/10 p-4" dir={isAr ? 'rtl' : 'ltr'}>
+    <div className="rounded-2xl border border-[#007472]/30 bg-[#007472]/10 p-4" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-500"><Trophy className="h-6 w-6" /></div>
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#007472]/15 text-[#007472] dark:text-[#2AC3BB]"><Trophy className="h-6 w-6" /></div>
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-indigo-500">{isAr ? 'منافسة VIP' : 'VIP Competition'}</p>
+            <p className="text-xs font-black uppercase tracking-[0.18em] text-[#007472] dark:text-[#2AC3BB]">{isAr ? 'منافسة VIP' : 'VIP Competition'}</p>
             <h3 className="text-base font-black text-slate-900 dark:text-white">{isAr ? 'لوحة الصدارة الأسبوعية' : 'Weekly Leaderboard'}</h3>
             <p className="text-xs font-bold text-slate-500">{isAr ? 'أفضل لاعبي VIP هذا الأسبوع' : 'Top VIP players this week'}</p>
           </div>
         </div>
-        <button type="button" onClick={() => void load()} disabled={loading} className="flex items-center gap-1 rounded-lg border border-indigo-400/30 px-2.5 py-1.5 text-xs font-black text-indigo-600 disabled:opacity-50 dark:text-indigo-300">
+        <button type="button" onClick={() => void load()} disabled={loading} className="flex items-center gap-1 rounded-lg border border-[#007472]/30 px-2.5 py-1.5 text-xs font-black text-[#007472] dark:text-[#2AC3BB] disabled:opacity-50 dark:text-[#007472] dark:text-[#2AC3BB]">
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           {isAr ? 'تحديث' : 'Refresh'}
         </button>
@@ -67,16 +67,16 @@ export default function WeeklyVipLeaderboard({ lang }: WeeklyVipLeaderboardProps
             const tier = tierLabels[entry.vipTier] || { ar: entry.vipTier, en: entry.vipTier };
             const top = entry.leaderboardRank <= 3;
             return (
-              <div key={entry.userId} className={`flex items-center gap-3 rounded-xl border p-2.5 ${rankStyle(entry.leaderboardRank)} ${entry.isMe ? 'ring-2 ring-indigo-400/60' : ''}`}>
+              <div key={entry.userId} className={`flex items-center gap-3 rounded-xl border p-2.5 ${rankStyle(entry.leaderboardRank)} ${entry.isMe ? 'ring-2 ring-[#007472]/60' : ''}`}>
                 <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black ${entry.leaderboardRank === 1 ? 'bg-amber-400 text-white' : entry.leaderboardRank === 2 ? 'bg-slate-400 text-white' : entry.leaderboardRank === 3 ? 'bg-orange-400 text-white' : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
                   {top ? <Medal className="h-4 w-4" /> : entry.leaderboardRank}
                 </div>
-                {entry.photoUrl ? <img src={entry.photoUrl} alt="" className="h-9 w-9 rounded-full object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/15 text-indigo-500"><Crown className="h-4 w-4" /></div>}
+                {entry.photoUrl ? <img src={entry.photoUrl} alt="" className="h-9 w-9 rounded-full object-cover" /> : <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#007472]/15 text-[#007472] dark:text-[#2AC3BB]"><Crown className="h-4 w-4" /></div>}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-black text-slate-900 dark:text-white">{entry.displayName}{entry.isMe && <span className="mx-1 text-xs font-bold text-indigo-500">({isAr ? 'أنت' : 'You'})</span>}</p>
+                  <p className="truncate text-xs font-black text-slate-900 dark:text-white">{entry.displayName}{entry.isMe && <span className="mx-1 text-xs font-bold text-[#007472] dark:text-[#2AC3BB]">({isAr ? 'أنت' : 'You'})</span>}</p>
                   <p className="text-xs font-bold text-slate-500">VIP {isAr ? tier.ar : tier.en}</p>
                 </div>
-                <div className="text-end"><p className="text-sm font-black text-indigo-600 dark:text-indigo-300">{entry.weeklyPoints.toLocaleString()}</p><p className="text-xs font-bold text-slate-500">{isAr ? 'نقطة هذا الأسبوع' : 'weekly points'}</p></div>
+                <div className="text-end"><p className="text-sm font-black text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB]">{entry.weeklyPoints.toLocaleString()}</p><p className="text-xs font-bold text-slate-500">{isAr ? 'نقطة هذا الأسبوع' : 'weekly points'}</p></div>
               </div>
             );
           })}

@@ -1270,7 +1270,7 @@ export default function QuizResolver({
                     : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'
                 }`}
               >
-                <FileText className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                <FileText className="w-3.5 h-3.5 text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB]" />
                 <span>{isAr ? 'حل ' : 'Quiz '}</span>
               </button>
               <button
@@ -1349,11 +1349,11 @@ export default function QuizResolver({
           {isFlashcardMode ? (
             !hasCosmoAccess ? (
               /* Elegant preview screen with an upgrade prompt for locked users */
-              <div className="bg-[#0e0a1f]/80 backdrop-blur-2xl border border-[#3d1d6d]/40 rounded-3xl p-8 max-w-lg mx-auto text-center space-y-6 shadow-[0_0_40px_rgba(139,92,246,0.25)] animate-fade-in my-8 relative overflow-hidden">
-                <div className="absolute -top-12 -left-12 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+              <div className="bg-[#0e0a1f]/80 backdrop-blur-2xl border border-[#3d1d6d]/40 rounded-3xl p-8 max-w-lg mx-auto text-center space-y-6 shadow-[0_0_40px_rgba(42,195,187,0.25)] animate-fade-in my-8 relative overflow-hidden">
+                <div className="absolute -top-12 -left-12 w-32 h-32 bg-[#007472]/10 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-[#007472]/10 rounded-full blur-3xl pointer-events-none" />
 
-                <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-tr from-violet-600 to-fuchsia-600 flex items-center justify-center border border-white/10 shadow-[0_0_20px_rgba(139,92,246,0.4)] animate-bounce">
+                <div className="mx-auto w-16 h-16 rounded-full bg-gradient-to-tr from-[#2AC3BB] to-[#2AC3BB] flex items-center justify-center border border-white/10 shadow-[0_0_20px_rgba(42,195,187,0.4)] animate-bounce">
                   <Lock className="w-8 h-8 text-white" />
                 </div>
 
@@ -1377,8 +1377,8 @@ export default function QuizResolver({
                   </div>
                   <div className="h-4 bg-slate-800/80 rounded w-3/4 animate-pulse" />
                   <div className="h-3 bg-slate-800/80 rounded w-1/2 animate-pulse" />
-                  <div className="h-10 bg-purple-500/20 rounded-xl flex items-center justify-center border border-purple-500/10 mt-4">
-                    <span className="text-xs text-purple-400 font-extrabold">{isAr ? 'كشف الإجابة والتحليل الدقيق ' : 'Reveal Solution & Analytics '}</span>
+                  <div className="h-10 bg-[#007472]/20 rounded-xl flex items-center justify-center border border-[#007472]/10 mt-4">
+                    <span className="text-xs text-[#007472] dark:text-[#2AC3BB] font-extrabold">{isAr ? 'كشف الإجابة والتحليل الدقيق ' : 'Reveal Solution & Analytics '}</span>
                   </div>
                 </div>
 
@@ -1390,7 +1390,7 @@ export default function QuizResolver({
                       window.location.hash = '#billing';
                       onGoHome();
                     }}
-                    className="w-full py-3.5 bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 text-white font-black text-xs rounded-xl hover:brightness-110 shadow-lg shadow-violet-500/35 transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/10"
+                    className="w-full py-3.5 bg-gradient-to-r from-[#2AC3BB] via-[#2AC3BB] to-pink-500 text-white font-black text-xs rounded-xl hover:brightness-110 shadow-lg shadow-[#007472]/35 transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/10"
                   >
                     <Gem className="w-4 h-4 text-amber-300" />
                     <span>{isAr ? 'رقّ حسابك للباقة الذهبية أو الماسية لفتح الميزة ' : 'Upgrade to Gold / Diamond Plan Now '}</span>
@@ -1470,7 +1470,7 @@ export default function QuizResolver({
                     </div>
 
                     <div className="flex flex-col items-center gap-1 text-xs text-slate-400 font-bold border-t border-dashed border-slate-100 dark:border-slate-800 pt-4">
-                      <span className="flex items-center gap-1 text-purple-500 animate-pulse">
+                      <span className="flex items-center gap-1 text-[#007472] dark:text-[#2AC3BB] animate-pulse">
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" style={{ animationDuration: '4s' }} />
                         <span>{isAr ? 'انقر لقلب الكارت وكشف السر الأكاديمي ' : 'Click to flip and reveal the academic secret '}</span>
                       </span>
@@ -1478,7 +1478,7 @@ export default function QuizResolver({
                   </div>
 
                   {/* BACK SIDE (Answer & Explanation) */}
-                  <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 rounded-x3 rounded-3xl bg-white dark:bg-slate-950 border border-purple-200 dark:border-purple-900/60 p-6 sm:p-8 flex flex-col justify-between shadow-md">
+                  <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 rounded-x3 rounded-3xl bg-white dark:bg-slate-950 border border-[#007472] dark:border-[#007472]/60 p-6 sm:p-8 flex flex-col justify-between shadow-md">
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-full">
@@ -2187,7 +2187,7 @@ export default function QuizResolver({
 
             {/* Optional feedback comments for premium depth */}
             <div className="space-y-2 max-w-md mx-auto text-right">
-              <label className="text-xs font-black text-indigo-300 uppercase tracking-wider block" style={{ textAlign: isAr ? 'right' : 'left' }}>
+              <label className="text-xs font-black text-[#007472] dark:text-[#2AC3BB] uppercase tracking-wider block" style={{ textAlign: isAr ? 'right' : 'left' }}>
                 {isAr ? 'ملاحظاتك الإضافية (اختياري):' : 'Additional Feedback (Optional):'}
               </label>
               <textarea
@@ -2266,7 +2266,7 @@ export default function QuizResolver({
                 disabled={isSubmittingReview}
                 className={`w-full py-3.5 rounded-2xl font-black text-xs transition-all duration-300 flex items-center justify-center gap-2 cursor-pointer ${
                   selectedRating > 0
-                    ? 'bg-gradient-to-r from-violet-600 via-primary to-pink-500 text-white shadow-[0_0_25px_rgba(124,58,237,0.5)] hover:scale-102 hover:shadow-[0_0_35px_rgba(124,58,237,0.7)] active:scale-98'
+                    ? 'bg-gradient-to-r from-[#2AC3BB] via-primary to-pink-500 text-white shadow-[0_0_25px_rgba(124,58,237,0.5)] hover:scale-102 hover:shadow-[0_0_35px_rgba(124,58,237,0.7)] active:scale-98'
                     : 'bg-primary text-white hover:bg-primary-hover'
                 }`}
               >

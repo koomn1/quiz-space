@@ -29,13 +29,13 @@ export default function ContactFooter({ lang }: ContactFooterProps) {
 
   return (
     <div ref={footerRef} className="mt-20 pb-12 px-4">
-      <div className="footer-content max-w-5xl mx-auto rounded-[2.5rem] bg-gradient-to-br from-slate-900/80 to-indigo-950/80 border border-white/10 p-8 sm:p-12 backdrop-blur-2xl shadow-2xl relative overflow-hidden">
+      <div className="footer-content max-w-5xl mx-auto rounded-[2.5rem] bg-gradient-to-br from-slate-900/80 to-[#2AC3BB]/80 border border-white/10 p-8 sm:p-12 backdrop-blur-2xl shadow-2xl relative overflow-hidden">
         {/* Decorative Glow */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/10 blur-[100px] rounded-full -mr-32 -mt-32" />
+        <div className="absolute top-0 right-0 w-64 h-64 bg-[#007472]/10 blur-[100px] rounded-full -mr-32 -mt-32" />
         
         <div className="flex flex-col md:flex-row items-center justify-between gap-12 relative z-10">
           <div className="text-center md:text-right flex-1" style={{ direction: isAr ? 'rtl' : 'ltr' }}>
-            <h2 className="text-3xl sm:text-4xl font-black mb-4 bg-gradient-to-r from-white to-purple-200 bg-clip-text text-transparent">
+            <h2 className="text-3xl sm:text-4xl font-black mb-4 bg-gradient-to-r from-white to-[#2AC3BB] bg-clip-text text-transparent">
               {isAr ? 'هل تحتاج إلى مساعدة؟' : 'Need help?'}
             </h2>
             <p className="text-slate-400 text-lg mb-8 max-w-md mx-auto md:mx-0">
@@ -49,21 +49,21 @@ export default function ContactFooter({ lang }: ContactFooterProps) {
                 href="mailto:youssefbadawy5002@gmail.com"
                 className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all group"
               >
-                <Mail className="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" />
+                <Mail className="w-5 h-5 text-[#007472] dark:text-[#2AC3BB] group-hover:scale-110 transition-transform" />
                 <span className="text-sm font-bold">youssefbadawy5002@gmail.com</span>
               </a>
               <a 
                 href="tel:01018995002"
                 className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-all group"
               >
-                <Phone className="w-5 h-5 text-indigo-400 group-hover:scale-110 transition-transform" />
+                <Phone className="w-5 h-5 text-[#007472] dark:text-[#2AC3BB] group-hover:scale-110 transition-transform" />
                 <span className="text-sm font-bold">01018995002</span>
               </a>
             </div>
           </div>
 
           <div className="flex-shrink-0 flex flex-col items-center gap-6">
-            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-purple-500/20 animate-pulse">
+            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#2AC3BB] to-[#2AC3BB] flex items-center justify-center shadow-lg shadow-[#007472]/20 animate-pulse">
               <MessageCircle className="w-12 h-12 text-white" />
             </div>
             <a 

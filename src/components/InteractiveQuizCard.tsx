@@ -424,20 +424,20 @@ export function InteractiveQuizCard({
               <label className="block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'حجم الورق' : 'Paper size'}<select value={pdfPageFormat} onChange={(event) => setPdfPageFormat(event.target.value as 'a4' | 'letter')} className="mt-1 w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"><option value="a4">A4</option><option value="letter">Letter</option></select></label>
               <label className="block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'اتجاه الصفحة' : 'Orientation'}<select value={pdfOrientation} onChange={(event) => setPdfOrientation(event.target.value as 'portrait' | 'landscape')} className="mt-1 w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"><option value="portrait">{isAr ? 'رأسي' : 'Portrait'}</option><option value="landscape">{isAr ? 'أفقي' : 'Landscape'}</option></select></label>
             </div>
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#007472]/20/70 bg-violet-50/60 px-3 py-3 text-xs font-black text-violet-800 dark:border-[#2AC3BB]/20 dark:bg-violet-950/20 dark:text-violet-200"><input type="checkbox" checked={pdfShowAnswers} onChange={(event) => setPdfShowAnswers(event.target.checked)} className="h-4 w-4 accent-violet-600" />{isAr ? 'إظهار الإجابات الصحيحة في ملف المدرّس' : 'Show correct answers in teacher copy'}</label>
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#007472]/20/70 bg-[#007472]/60 px-3 py-3 text-xs font-black text-[#007472] dark:text-[#2AC3BB] dark:border-[#2AC3BB]/20 dark:bg-[#007472]/20 dark:text-[#007472] dark:text-[#2AC3BB]"><input type="checkbox" checked={pdfShowAnswers} onChange={(event) => setPdfShowAnswers(event.target.checked)} className="h-4 w-4 accent-violet-600" />{isAr ? 'إظهار الإجابات الصحيحة في ملف المدرّس' : 'Show correct answers in teacher copy'}</label>
           </div>
-          <aside className="rounded-2xl border border-[#007472]/20/70 bg-violet-50/70 p-4 dark:border-[#2AC3BB]/20 dark:bg-violet-950/20">
+          <aside className="rounded-2xl border border-[#007472]/20/70 bg-[#007472]/70 p-4 dark:border-[#2AC3BB]/20 dark:bg-[#007472]/20">
             <h4 className="text-sm font-black text-slate-800 dark:text-slate-100">{isAr ? 'مساحة إجابة المقالي' : 'Essay answer space'}</h4>
             <p className="mt-1 text-xs font-bold leading-5 text-slate-500 dark:text-slate-400">{isAr ? 'الاسم يظهر فوق الخط، والمساحة أسفل السؤال للكتابة.' : 'The name appears above its line; this space is below each essay question.'}</p>
-            <div className="mt-4 flex items-center gap-2"><input type="number" min={56} max={320} step={8} value={essayAnswerHeight} onChange={(event) => setEssayAnswerHeight(Math.min(320, Math.max(56, Number(event.target.value) || 56)))} className="w-20 rounded-xl border border-[#007472]/20 bg-white px-2 py-1.5 text-center text-sm font-black text-violet-700 outline-none dark:border-violet-700 dark:bg-slate-900 dark:text-violet-300" /><span className="text-xs font-bold text-slate-500">pt</span></div>
+            <div className="mt-4 flex items-center gap-2"><input type="number" min={56} max={320} step={8} value={essayAnswerHeight} onChange={(event) => setEssayAnswerHeight(Math.min(320, Math.max(56, Number(event.target.value) || 56)))} className="w-20 rounded-xl border border-[#007472]/20 bg-white px-2 py-1.5 text-center text-sm font-black text-[#007472] dark:text-[#2AC3BB] outline-none dark:border-[#007472] dark:bg-slate-900 dark:text-[#007472] dark:text-[#2AC3BB]" /><span className="text-xs font-bold text-slate-500">pt</span></div>
             <input aria-label={isAr ? 'ارتفاع مساحة إجابة المقال' : 'Essay answer height'} type="range" min={56} max={320} step={8} value={essayAnswerHeight} onChange={(event) => setEssayAnswerHeight(Number(event.target.value))} className="mt-4 w-full accent-violet-600" />
             <div className="mt-2 flex justify-between text-xs font-bold text-slate-400"><span>56</span><span>120</span><span>320</span></div>
             <button type="button" onClick={() => setEssayAnswerHeight(120)} className="mt-4 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-black text-slate-600 hover:bg-white dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{isAr ? 'إعادة الافتراضي' : 'Reset default'}</button>
           </aside>
         </div>
         <div className="flex flex-wrap gap-2 border-t border-slate-200/80 p-4 dark:border-slate-800/80">
-          <button type="button" onClick={printQuiz} className="flex-1 rounded-2xl border border-[#007472]/20 bg-violet-50 px-4 py-3 text-xs font-black text-violet-700 hover:bg-violet-100 dark:border-violet-700/50 dark:bg-violet-950/30 dark:text-violet-300"><Printer className="me-1 inline h-4 w-4" />{isAr ? 'معاينة الطباعة' : 'Print preview'}</button>
-          <button type="button" onClick={downloadPdf} className="flex-1 rounded-2xl bg-gradient-to-r from-primary to-violet-600 px-4 py-3 text-xs font-black text-white shadow-lg shadow-primary/20"><Download className="me-1 inline h-4 w-4" />{isAr ? 'إنشاء PDF' : 'Create PDF'}</button>
+          <button type="button" onClick={printQuiz} className="flex-1 rounded-2xl border border-[#007472]/20 bg-[#007472] px-4 py-3 text-xs font-black text-[#007472] dark:text-[#2AC3BB] hover:bg-[#007472] dark:border-[#007472]/50 dark:bg-[#007472]/30 dark:text-[#007472] dark:text-[#2AC3BB]"><Printer className="me-1 inline h-4 w-4" />{isAr ? 'معاينة الطباعة' : 'Print preview'}</button>
+          <button type="button" onClick={downloadPdf} className="flex-1 rounded-2xl bg-gradient-to-r from-primary to-[#2AC3BB] px-4 py-3 text-xs font-black text-white shadow-lg shadow-primary/20"><Download className="me-1 inline h-4 w-4" />{isAr ? 'إنشاء PDF' : 'Create PDF'}</button>
         </div>
       </div>
     </div>,
@@ -483,7 +483,7 @@ export function InteractiveQuizCard({
               <span className="text-xs text-slate-400 bg-slate-50 dark:bg-slate-800/40 px-2 py-0.5 rounded-md font-bold">{t?.unrated || (isAr ? 'لم يقيّم' : 'Unrated')}</span>
             )}
             {quiz.category && (
-              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#007472] dark:text-[#2AC3BB] dark:text-violet-400 bg-[#007472]/10 dark:bg-[#2AC3BB]/10 px-2 py-0.5 rounded-lg">
+              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB] bg-[#007472]/10 dark:bg-[#2AC3BB]/10 px-2 py-0.5 rounded-lg">
                 <Tag className="w-2.5 h-2.5" />
                 {quiz.category}
               </span>
@@ -531,7 +531,7 @@ export function InteractiveQuizCard({
               setExportMenuOpen((open) => !open);
               }
             }
-            className="p-1.5 w-8 h-8 flex items-center justify-center rounded-lg bg-violet-100 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 hover:bg-violet-200 dark:hover:bg-violet-900/60 transition-colors cursor-pointer border border-[#007472]/20/60 dark:border-violet-800/50"
+            className="p-1.5 w-8 h-8 flex items-center justify-center rounded-lg bg-[#007472] dark:bg-[#007472]/40 text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB] hover:bg-[#007472] dark:hover:bg-[#007472]/60 transition-colors cursor-pointer border border-[#007472]/20/60 dark:border-[#007472]/50"
             title={isAr ? 'تحويل إلى PDF أو طباعة' : 'Export PDF or print'}
           >
             <Printer className="w-3.5 h-3.5" />

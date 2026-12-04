@@ -355,7 +355,7 @@ export default function MessageInbox({ lang, userId, userName, userPhoto, defaul
                         showTooltip={false}
                       />
                     </div>
-                    <p className={`text-xs truncate mt-0.5 ${selectedRecipient?.uid === member.uid ? 'text-indigo-700 dark:text-indigo-200' : 'text-slate-500'} leading-snug`}>
+                    <p className={`text-xs truncate mt-0.5 ${selectedRecipient?.uid === member.uid ? 'text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB]' : 'text-slate-500'} leading-snug`}>
                       {member.bio || (isAr ? 'طالب متميز في أكاديمية كويز' : 'Enthusiastic Quiz Space member')}
                     </p>
                   </div>
@@ -380,7 +380,7 @@ export default function MessageInbox({ lang, userId, userName, userPhoto, defaul
               {/* Header */}
               <header className="shrink-0 p-4 border-b border-slate-200 dark:border-slate-800/60 bg-white/70 dark:bg-slate-950/40 backdrop-blur-md flex items-center justify-between z-10" dir={isAr ? 'rtl' : 'ltr'}>
                 <div className="flex items-center gap-3 text-right">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center overflow-hidden text-white">
+                  <div className="w-8 h-8 rounded-lg bg-[#007472]/20 border border-[#007472]/30 flex items-center justify-center overflow-hidden text-white">
                     <img
                       src={selectedRecipient.avatar_url || FALLBACK_AVATAR}
                       alt={selectedRecipient.name}
@@ -452,7 +452,7 @@ export default function MessageInbox({ lang, userId, userName, userPhoto, defaul
                         <div className={`flex flex-col gap-1 ${isOwn ? 'max-w-[75%]' : 'flex-1'}`}>
                           {isOwn ? (
                             <div
-                              className="bg-indigo-600 dark:bg-indigo-900 text-white px-4 py-2.5 rounded-2xl text-[14px] sm:text-[15px] leading-[1.7]"
+                              className="bg-[#007472] dark:bg-[#007472] text-white px-4 py-2.5 rounded-2xl text-[14px] sm:text-[15px] leading-[1.7]"
                               style={{ textAlign: isAr ? 'right' : 'left' }}
                             >
                               <p className="whitespace-pre-line">{msg.text}</p>
@@ -484,7 +484,7 @@ export default function MessageInbox({ lang, userId, userName, userPhoto, defaul
                         </div>
 
                         {isOwn && (
-                          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 bg-indigo-100 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-900/50 shadow-xs text-xs overflow-hidden">
+                          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 bg-[#007472] dark:bg-[#007472]/60 border border-[#007472] dark:border-[#007472]/50 shadow-xs text-xs overflow-hidden">
                             {userPhoto ? (
                               <img
                                 src={userPhoto}
@@ -492,7 +492,7 @@ export default function MessageInbox({ lang, userId, userName, userPhoto, defaul
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <span className="font-bold text-indigo-700 dark:text-indigo-200">{userName ? userName.substring(0, 1) : ''}</span>
+                              <span className="font-bold text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB]">{userName ? userName.substring(0, 1) : ''}</span>
                             )}
                           </div>
                         )}
@@ -545,7 +545,7 @@ export default function MessageInbox({ lang, userId, userName, userPhoto, defaul
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4 select-none">
               <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/60 flex items-center justify-center text-slate-400">
-                <MessageSquare className="w-5 h-5 text-indigo-400" />
+                <MessageSquare className="w-5 h-5 text-[#007472] dark:text-[#2AC3BB]" />
               </div>
               <div className="space-y-1 max-w-xs">
                 <h3 className="text-xs font-bold text-slate-900 dark:text-white">{isAr ? 'المحادثات المباشرة الآمنة' : 'Secure Direct Conversations'}</h3>

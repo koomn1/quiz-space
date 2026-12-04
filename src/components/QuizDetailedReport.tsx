@@ -329,14 +329,14 @@ export default function QuizDetailedReport({
                         onClick={() => handleFetchAiExplanation(qId, q, originalIdx)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all border shadow-xs ${
                           aiLoading[qId]
-                            ? 'bg-purple-100 dark:bg-purple-950/45 text-purple-605 dark:text-purple-300 border-purple-200/50 animate-pulse'
+                            ? 'bg-[#007472] dark:bg-[#007472]/45 text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB] border-[#007472]/50 animate-pulse'
                             : aiExplanations[qId]
                             ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                            : 'bg-purple-500/5 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-500/10 dark:hover:bg-purple-500/20 border-purple-500/20'
+                            : 'bg-[#007472]/5 dark:bg-[#007472]/10 text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB] hover:bg-[#007472]/10 dark:hover:bg-[#007472]/20 border-[#007472]/20'
                         }`}
                         disabled={aiLoading[qId]}
                       >
-                        <Star className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+                        <Star className="w-3 h-3 text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB] shrink-0" />
                         <span>
                           {aiLoading[qId]
                             ? (isAr ? 'جاري استدعاء كوزمو...' : 'Summoning AI AI...')
@@ -356,9 +356,9 @@ export default function QuizDetailedReport({
                     {/* AI explanation loading state */}
                     {aiLoading[qId] && (
                       <div className="pt-2 animate-pulse space-y-1.5">
-                        <div className="h-2 bg-purple-500/10 dark:bg-purple-400/10 rounded w-5/6"></div>
-                        <div className="h-2 bg-purple-500/10 dark:bg-purple-400/10 rounded w-full"></div>
-                        <div className="h-2 bg-purple-500/10 dark:bg-purple-400/10 rounded w-2/3"></div>
+                        <div className="h-2 bg-[#007472]/10 dark:bg-[#007472]/10 rounded w-5/6"></div>
+                        <div className="h-2 bg-[#007472]/10 dark:bg-[#007472]/10 rounded w-full"></div>
+                        <div className="h-2 bg-[#007472]/10 dark:bg-[#007472]/10 rounded w-2/3"></div>
                       </div>
                     )}
 
@@ -369,10 +369,10 @@ export default function QuizDetailedReport({
 
                         className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5"
                       >
-                        <div className="text-xs uppercase font-black text-purple-600 dark:text-purple-400 tracking-wider">
+                        <div className="text-xs uppercase font-black text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB] tracking-wider">
                           {isAr ? ' شرح المعلم الذكي (كوزمو):' : ' Lesson by AI Tutor (AI):'}
                         </div>
-                        <p className="text-slate-705 dark:text-purple-100 text-xs leading-relaxed whitespace-pre-line bg-purple-500/[0.025] dark:bg-purple-950/15 p-3 rounded-xl border border-purple-500/10 font-medium">
+                        <p className="text-slate-705 dark:text-[#007472] dark:text-[#2AC3BB] text-xs leading-relaxed whitespace-pre-line bg-[#007472]/[0.025] dark:bg-[#007472]/15 p-3 rounded-xl border border-[#007472]/10 font-medium">
                           {aiExplanations[qId]}
                         </p>
                       </div>
