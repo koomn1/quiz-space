@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
+import { installChunkReloadHandler } from './lib/chunkReload';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { ThemeProvider } from './context/ThemeContext';
@@ -75,6 +76,7 @@ const pushEventId = new URLSearchParams(pushQuery).get('pushEventId');
 if (pushEventId) void recordPushNotificationOpen(pushEventId);
 
 installMediaProtection();
+installChunkReloadHandler();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

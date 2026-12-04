@@ -7,23 +7,16 @@ import { playNotificationSound } from '../lib/sound';
 import CosmicLoader from '../components/CosmicLoader';
 import {showToast, showAppMessage} from '../components/Toast';
 import PageSkeleton from '../components/PageSkeleton';
+import { hardReload, isChunkLoadError, reloadOnceForNewVersion } from '../lib/chunkReload';
 
 
-function lazyWithRetry<T extends React.ComponentType<any>>(loader: () => Promise<{ default: T }>, routeKey: string) {
+function lazyWithRetry<T extends React.ComponentType<any>>(loader: () => Promise<{ default: T }>, _routeKey: string) {
   return React.lazy(async () => {
     try {
-      const module = await loader();
-      window.sessionStorage.removeItem(`quizspace-lazy-retry:${routeKey}`);
-      return module;
+      return await loader();
     } catch (error) {
-      const retryKey = `quizspace-lazy-retry:${routeKey}`;
-      if (!window.sessionStorage.getItem(retryKey)) {
-        window.sessionStorage.setItem(retryKey, '1');
-        const retryUrl = new URL(window.location.href);
-        retryUrl.searchParams.set('asset-retry', Date.now().toString());
-        window.location.replace(retryUrl.toString());
-        return new Promise<never>(() => undefined);
-      }
+      // Stale tab after a deploy: reload once (time-guarded) before ever showing the error screen.
+      if (reloadOnceForNewVersion()) return new Promise<never>(() => undefined);
       throw error;
     }
   });
@@ -32,7 +25,10 @@ function lazyWithRetry<T extends React.ComponentType<any>>(loader: () => Promise
 class LazyRouteErrorBoundary extends React.Component<React.PropsWithChildren<{ lang: 'ar' | 'en' }>, { hasError: boolean }> {
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
-  componentDidCatch(error: unknown, info: React.ErrorInfo) { console.error('[QuizSpace] lazy route render failed', error, info.componentStack); }
+  componentDidCatch(error: unknown, info: React.ErrorInfo) {
+    console.error('[QuizSpace] lazy route render failed', error, info.componentStack);
+    if (isChunkLoadError(error)) reloadOnceForNewVersion();
+  }
   render() {
     if (this.state.hasError) {
       const isAr = this.props.lang === 'ar';
@@ -41,7 +37,7 @@ class LazyRouteErrorBoundary extends React.Component<React.PropsWithChildren<{ l
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500"><AlertTriangle className="h-7 w-7" /></div>
           <h2 className="text-xl font-black text-slate-900 dark:text-white">{isAr ? 'تعذر فتح هذه الصفحة' : 'This page could not be opened'}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{isAr ? 'حدث ذلك غالباً بعد تحديث المنصة. أعد تحميل الصفحة للحصول على الإصدار الأحدث.' : 'This usually happens after a platform update. Reload the page to get the latest version.'}</p>
-          <button type="button" onClick={() => window.location.reload()} className="mt-6 min-h-11 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-violet-500">{isAr ? 'إعادة التحميل' : 'Reload page'}</button>
+          <button type="button" onClick={() => { void hardReload(); }} className="mt-6 min-h-11 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-orange-500">{isAr ? 'إعادة التحميل' : 'Reload page'}</button>
         </section>
       );
     }
