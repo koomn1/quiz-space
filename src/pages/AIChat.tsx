@@ -1258,8 +1258,8 @@ export default function AIChat({
           {/* Scrim: dissolves messages into the header edge without touching the top bar. */}
           <div
             aria-hidden="true"
-            className="pointer-events-none sticky top-0 z-20 -mb-7 h-7 w-full"
-            style={{ backgroundImage: `linear-gradient(to bottom, ${theme.IS_DARK ? '#031717' : '#f8fafc'}, transparent)` }}
+            className="pointer-events-none sticky top-0 z-20 -mb-[140px] h-[140px] w-full"
+            style={{ backgroundImage: `linear-gradient(to bottom, ${theme.IS_DARK ? '#031717' : '#f8fafc'} 0%, ${theme.IS_DARK ? '#031717' : '#f8fafc'} 60px, transparent 140px)` }}
           />
           {/* React Bits Reactive Waves Thinking Background */}
           <div
