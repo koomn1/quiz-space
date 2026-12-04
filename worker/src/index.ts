@@ -1,3 +1,4 @@
+import { sendNotificationEmails } from './notificationEmails';
 import { cors, isAllowedOrigin as checkAllowedOrigin } from './security/cors';
 import {
   checkRateLimitWithBinding,
@@ -374,6 +375,7 @@ export default {
   fetch: handler,
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<void> {
     ctx.waitUntil(checkAiHealthAndAlert(env).catch(error => console.error('AI health check failed', error)));
+    ctx.waitUntil(sendNotificationEmails(env).catch(error => console.error('Notification emails failed', error)));
     ctx.waitUntil(expireLapsedSubscriptions(env).catch(error => console.error('Subscription expiry sweep failed', error)));
   },
   async queue(
