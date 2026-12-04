@@ -65,6 +65,9 @@ export async function sendOfferEmails(env: Env, now = Date.now()): Promise<numbe
   const broadcast = env.OFFER_EMAIL_BROADCAST === '1';
   const testUids = (env.OFFER_EMAIL_TEST_UIDS || '').split(',').map(v => v.trim()).filter(Boolean);
   if (!broadcast && !testUids.length) return 0;
+  // Window, on purpose: only offers whose notified_at (published) or created_at (draft preview) falls
+  // inside the last OFFER_WINDOW_HOURS (48h) are picked up. An offer published outside that window is
+  // never emailed, and a newly published offer goes out on the next cron run (up to 15 minutes later).
   const since = new Date(now - OFFER_WINDOW_HOURS * 3_600_000).toISOString();
   const select = 'id,slug,title_ar,title_en,body_ar,image_url,coupon_id,status';
   const published = broadcast
