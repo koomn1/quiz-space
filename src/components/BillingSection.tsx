@@ -992,7 +992,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             value={promoCode}
             onChange={(e) => setPromoCode(e.target.value)}
             placeholder={isAr ? 'أدخل كود الخصم' : 'Enter promo code'}
-            className="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 outline-none uppercase font-mono tracking-widest placeholder-slate-400 focus:border-primary"
+            className="min-w-0 flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200 outline-none uppercase font-mono tracking-widest placeholder:font-sans placeholder:normal-case placeholder:tracking-normal placeholder-slate-400 focus:border-primary"
           />
           <button
             type="button"
@@ -1696,4 +1696,4 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
 
     </div>
   );
-          }
+                    }
