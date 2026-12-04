@@ -1364,7 +1364,7 @@ export default function AIChat({
             className="absolute bottom-28 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full shadow-lg border text-xs font-semibold backdrop-blur-md cursor-pointer transition-colors hover:scale-105"
             style={{ background: theme.SURFACE, borderColor: theme.BORDER, color: theme.FG }}
           >
-            <ArrowDown className="w-3.5 h-3.5 text-[#2AC3BB]" />
+            <ArrowDown className="w-3.5 h-3.5 text-[#EE8361]" />
             <span>{isAr ? 'انزل لأسفل' : 'Scroll down'}</span>
           </button>
         )}
@@ -1379,7 +1379,11 @@ export default function AIChat({
                   key={suggestion.label}
                   onClick={() => sendMessage(suggestion.prompt)}
                   className="min-h-9 shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold transition-colors hover:scale-105 active:scale-95 cursor-pointer border"
-                  style={{ color: ACCENT, background: theme.IS_DARK ? 'rgba(0,116,114,0.1)' : 'rgba(0,116,114,0.06)', borderColor: 'rgba(42,195,187,0.25)' }}
+                  style={{
+                    color: theme.IS_DARK ? '#F0C7A3' : '#B4552C',
+                    background: theme.IS_DARK ? 'rgba(238,131,97,0.1)' : 'rgba(238,131,97,0.07)',
+                    borderColor: theme.IS_DARK ? 'rgba(238,131,97,0.32)' : 'rgba(196,90,52,0.24)',
+                  }}
                 >
                   {suggestion.label}
                 </button>

@@ -151,9 +151,9 @@ function MessageRowImpl({
               <span
                 className="flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold shadow-sm"
                 style={{
-                  background: theme.IS_DARK ? 'rgba(0,116,114,0.15)' : 'rgba(0,116,114,0.08)',
-                  borderColor: theme.IS_DARK ? 'rgba(0,116,114,0.3)' : 'rgba(0,116,114,0.2)',
-                  color: ACCENT,
+                  background: theme.IS_DARK ? 'rgba(238,131,97,0.16)' : 'rgba(238,131,97,0.1)',
+                  borderColor: theme.IS_DARK ? 'rgba(238,131,97,0.38)' : 'rgba(196,90,52,0.28)',
+                  color: theme.IS_DARK ? '#F3B79B' : '#B4552C',
                 }}
               >
                 <Sparkles className="w-2.5 h-2.5" />
@@ -207,7 +207,7 @@ function MessageRowImpl({
                 className="p-1.5 rounded-lg transition-colors cursor-pointer"
                 onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = theme.HOVER)}
                 onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = 'transparent')}
-                style={{ color: feedback === 'liked' ? ACCENT : theme.MUTED }}
+                style={{ color: feedback === 'liked' ? (theme.IS_DARK ? '#F3B79B' : '#B4552C') : theme.MUTED }}
                 title="مفيد"
                 aria-label="مفيد"
               >

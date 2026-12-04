@@ -662,7 +662,7 @@ export default function PromptBar({
           {models.length > 0 ? (
             <button
               type="button"
-              className="prompt-bar__pick"
+              className="prompt-bar__pick prompt-bar__pick--warm"
               aria-label={labels.chooseModel}
               aria-expanded={modelOpen}
               data-on={modelOpen ? '' : undefined}
@@ -682,7 +682,7 @@ export default function PromptBar({
           {efforts.length > 0 && !effortLocked ? (
             <button
               type="button"
-              className="prompt-bar__pick"
+              className="prompt-bar__pick prompt-bar__pick--warm"
               aria-label={labels.chooseEffort}
               aria-expanded={effortOpen}
               data-on={effortOpen ? '' : undefined}
@@ -699,7 +699,7 @@ export default function PromptBar({
               <span>{level}</span>
             </button>
           ) : effortLocked && level ? (
-            <span className="prompt-bar__pick" aria-label={labels.autoReasoning(level)} title={labels.reasoningTitle}>
+            <span className="prompt-bar__pick prompt-bar__pick--warm" aria-label={labels.autoReasoning(level)} title={labels.reasoningTitle}>
               <Sparkles size={13} strokeWidth={2} aria-hidden="true" />
               <span>{level}</span>
             </span>

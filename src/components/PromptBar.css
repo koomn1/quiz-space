@@ -528,3 +528,24 @@
     transform: none;
   }
 }
+
+/* ── Warm accents (orange / cream orange) ─────────────────────────────
+   Secondary, distinguishing touches only: the identity chip, the armed
+   send action and the effort picker. The teal identity stays the base. */
+.prompt-bar__pick--warm {
+  color: #F0C7A3;
+}
+
+.prompt-bar__pick--warm:hover,
+.prompt-bar__pick--warm[aria-expanded='true'] {
+  color: #FFE2C7;
+}
+
+.prompt-bar__send[data-armed] {
+  background: #EE8361;
+  color: #14100c;
+}
+
+.prompt-bar__send[data-armed]:hover {
+  background: #F49B7C;
+}
