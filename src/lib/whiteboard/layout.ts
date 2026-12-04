@@ -6,7 +6,7 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH, type LessonStep, type WhiteboardLesson, ty
  */
 export const SAFE = { left: 24, right: CANVAS_WIDTH - 24, top: 24, bottom: CANVAS_HEIGHT - 20 } as const;
 /** Board text must stay readable on a 390px phone (the 1280px board is shown at ~0.27 scale): never smaller than this. */
-const MIN_TEXT_SIZE = 52;
+const MIN_TEXT_SIZE = 60;
 const GAP = 10;
 
 export interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -167,8 +167,8 @@ const insideBox = (p: { x: number; y: number }, b: Box, pad = 0) => p.x >= b.x0 
 export function snapArrows(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNode[] {
   const targets = nodes.map(n => (n.type === 'arrow' ? null : nodeBox(n, rtl))).filter((b): b is Box => !!b);
   if (targets.length < 2) return nodes;
-  return nodes.map(n => {
-    if (n.type !== 'arrow') return n;
+  return nodes.flatMap(n => {
+    if (n.type !== 'arrow') return [n];
     const start = { x: n.x, y: n.y }; const end = { x: n.x2 ?? n.x, y: n.y2 ?? n.y };
     const nearest = (p: { x: number; y: number }, skip?: Box) => {
       let best: Box | null = null; let bd = Infinity;
@@ -181,11 +181,11 @@ export function snapArrows(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNod
     };
     const tail = nearest(start);
     const head = nearest(end, tail ?? undefined);
-    if (!tail && !head) return n;
+    if (!head) return []; // an arrow must land on something visible
     const tailC = tail ? centre(tail) : start; const headC = head ? centre(head) : end;
     const ns = tail && !insideBox(start, tail, 0) ? edgePoint(tail, headC) : tail ? edgePoint(tail, headC) : start;
     const ne = head ? edgePoint(head, tailC) : end;
-    return { ...n, x: Math.round(ns.x), y: Math.round(ns.y), x2: Math.round(ne.x), y2: Math.round(ne.y) };
+    return [{ ...n, x: Math.round(ns.x), y: Math.round(ns.y), x2: Math.round(ne.x), y2: Math.round(ne.y) }];
   });
 }
 
