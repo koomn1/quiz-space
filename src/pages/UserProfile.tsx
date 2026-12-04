@@ -155,6 +155,16 @@ export default function UserProfile({
   const [verificationBadges, setVerificationBadges] = useState<VerificationBadgeData[]>([]);
   const [isVerificationPickerOpen, setIsVerificationPickerOpen] = useState(false);
   const [isLanyardOpen, setIsLanyardOpen] = useState(false);
+  // First-visit pointer to the VIP card on a paid member's profile; remembered per visitor and profile.
+  const [seenCardHint, setSeenCardHint] = useState(true);
+  const cardHintKey = `spacequiz-card-hint-${currentUserId || 'guest'}-${profileId || currentUserId || ''}`;
+  useEffect(() => {
+    try { setSeenCardHint(localStorage.getItem(cardHintKey) === '1'); } catch { setSeenCardHint(true); }
+  }, [cardHintKey]);
+  const dismissCardHint = () => {
+    setSeenCardHint(true);
+    try { localStorage.setItem(cardHintKey, '1'); } catch { /* ignore */ }
+  };
   const verificationBadgeAnchorRef = useRef<HTMLButtonElement>(null);
 
   // Contract verification compatibility:
@@ -689,7 +699,7 @@ export default function UserProfile({
 
   return (
     <div ref={containerRef} dir={isAr ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 space-y-6">
-      {isLanyardOpen && (
+      {isLanyardOpen && isPremium && (
         <React.Suspense fallback={null}>
           <ProfileLanyardCard
             photoUrl={profileData?.photoURL ? resolveProfileImageUrl(profileData.photoURL) : ''}
@@ -737,14 +747,29 @@ export default function UserProfile({
           <div className="relative z-30 flex flex-wrap items-end justify-between gap-4">
             {/* Avatar with Frame */}
             <div
-              className={`gsap-avatar relative -mt-14 sm:-mt-20 flex h-28 w-28 sm:h-36 sm:w-36 items-center justify-center shrink-0 cursor-pointer transition-all duration-300 ${isLanyardOpen ? 'scale-50 opacity-0' : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-haspopup="dialog"
-              aria-label={isAr ? 'عرض كارت VIP' : 'Show VIP card'}
-              onClick={() => setIsLanyardOpen(true)}
-              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setIsLanyardOpen(true); } }}
+              className={`gsap-avatar relative -mt-14 sm:-mt-20 flex h-28 w-28 sm:h-36 sm:w-36 items-center justify-center shrink-0 transition-all duration-300 ${isPremium ? 'cursor-pointer' : ''} ${isLanyardOpen ? 'scale-50 opacity-0' : ''}`}
+              {...(isPremium ? {
+                role: 'button',
+                tabIndex: 0,
+                'aria-haspopup': 'dialog' as const,
+                'aria-label': isAr ? 'عرض كارت VIP' : 'Show VIP card',
+                onClick: () => { dismissCardHint(); setIsLanyardOpen(true); },
+                onKeyDown: (event: React.KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); dismissCardHint(); setIsLanyardOpen(true); } },
+              } : {})}
             >
+              {isPremium && !isOwnProfile && !seenCardHint && !isLanyardOpen && (
+                <div
+                  className="absolute start-full top-1/2 z-40 ms-1 flex w-40 -translate-y-1/2 items-center gap-1 sm:w-48"
+                  onClick={(event) => event.stopPropagation()}
+                  role="note"
+                >
+                  <span aria-hidden="true" className="text-xl font-black text-[#EE8361]">{isAr ? '→' : '←'}</span>
+                  <div className="relative rounded-2xl border border-[#EE8361]/40 bg-[#FCF6E3] px-3 py-2 text-xs font-black leading-5 text-slate-800 shadow-lg dark:bg-[#1a2a2a] dark:text-[#FCF6EE]">
+                    {isAr ? 'اضغط هنا لإظهار ما هو جديد' : 'Tap here to see what\'s new'}
+                    <button type="button" onClick={dismissCardHint} aria-label={isAr ? 'إغلاق' : 'Dismiss'} className="absolute -end-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-slate-700 text-[10px] text-white">✕</button>
+                  </div>
+                </div>
+              )}
               <div className="relative h-24 w-24 sm:h-32 sm:w-32 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl dark:border-[#031717] dark:bg-[#072424]">
                 {profileData?.photoURL ? (
                   <img

@@ -644,11 +644,16 @@ export default function PromptBar({
             aria-expanded={plusOpen}
             data-on={plusOpen ? '' : undefined}
             onMouseDown={e => e.preventDefault()}
-            onClick={() => {
+            onClick={e => {
               setModelOpen(false);
               setEffortOpen(false);
               setActive(0);
               setPlusOpen(v => !v);
+              // On touch screens, focusing the textarea opens the keyboard over the menu. Keep it closed there.
+              if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) {
+                e.stopPropagation();
+                return;
+              }
               focusInput();
             }}
           >
