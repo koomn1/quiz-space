@@ -180,14 +180,14 @@ function DecryptedClassMessage({ msg, classId, isAr, onStartQuiz }: { msg: any; 
       <div
 
 
-        className="my-3 p-5 rounded-3xl bg-gradient-to-br from-indigo-950/90 via-purple-950/50 to-slate-950 border border-purple-500/30 shadow-[0_0_20px_rgba(168,85,247,0.15)] space-y-3 max-w-sm"
+        className="my-3 p-5 rounded-3xl bg-gradient-to-br from-[#2AC3BB]/90 via-[#2AC3BB]/50 to-slate-950 border border-[#007472]/30 shadow-[0_0_20px_rgba(0,116,114,0.15)] space-y-3 max-w-sm"
       >
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-xl bg-purple-500/20 text-purple-400">
+          <div className="p-2 rounded-xl bg-[#007472]/20 text-[#2AC3BB]">
             <Gem className="w-5 h-5 animate-pulse" />
           </div>
           <div>
-            <span className="text-xs bg-purple-500/20 text-purple-300 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold uppercase block w-max mb-1">
+            <span className="text-xs bg-[#007472]/20 text-[#2AC3BB] border border-[#007472]/20 px-2 py-0.5 rounded-full font-bold uppercase block w-max mb-1">
               {isAr ? ' كويز مباشر متفاعل' : ' Live Interactive Quiz'}
             </span>
             <h5 className="font-bold text-white text-xs">{quizTitle}</h5>
@@ -207,7 +207,7 @@ function DecryptedClassMessage({ msg, classId, isAr, onStartQuiz }: { msg: any; 
               window.location.hash = `#/quiz/${quizId}`;
             }
           }}
-          className="w-full py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white rounded-xl text-xs font-black shadow-md transition-all cursor-pointer text-center"
+          className="w-full py-2 bg-gradient-to-r from-[#007472] to-[#2AC3BB] hover:from-[#007472] hover:to-[#2AC3BB] text-white rounded-xl text-xs font-black shadow-md transition-all cursor-pointer text-center"
         >
           {isAr ? 'صاروخ الحل  ابدأ الكويز' : 'Launch Quiz  Solve Now'}
         </button>
@@ -1261,12 +1261,12 @@ export default function Classrooms({
             onClick={() => { playChimeSound('click'); setActiveClassroomView(c); setActiveWorkspaceTab('overview'); }}
             className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between text-xs cursor-pointer ${
               activeClassroomView?.id === c.id
-                ? 'bg-purple-950/20 border-purple-500/40 text-white shadow-md'
+                ? 'bg-[#007472]/20 border-[#007472]/40 text-white shadow-md'
                 : 'bg-slate-950/20 border-slate-800/40 hover:border-slate-800 text-slate-300'
             }`}
           >
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
+              <div className="p-2 rounded-xl bg-[#007472]/10 text-[#2AC3BB]">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <div className="truncate">
@@ -1285,12 +1285,12 @@ export default function Classrooms({
             onClick={() => { playChimeSound('click'); setActiveClassroomView(c); setActiveWorkspaceTab('overview'); }}
             className={`w-full text-left p-3.5 rounded-2xl border transition-all flex items-center justify-between text-xs cursor-pointer ${
               activeClassroomView?.id === c.id
-                ? 'bg-purple-950/20 border-purple-500/40 text-white shadow-md'
+                ? 'bg-[#007472]/20 border-[#007472]/40 text-white shadow-md'
                 : 'bg-slate-950/20 border-slate-800/40 hover:border-slate-800 text-slate-300'
             }`}
           >
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-400">
+              <div className="p-2 rounded-xl bg-[#007472]/10 text-[#2AC3BB]">
                 <GraduationCap className="w-4 h-4" />
               </div>
               <div className="truncate">
@@ -1382,7 +1382,7 @@ export default function Classrooms({
             <div className="p-6 border-b border-slate-800 bg-slate-900/60 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shrink-0">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-xs bg-purple-500/20 text-purple-300 border border-purple-500/20 px-2 py-0.5 rounded-full font-mono font-bold uppercase tracking-wider">
+                  <span className="text-xs bg-[#007472]/20 text-[#2AC3BB] border border-[#007472]/20 px-2 py-0.5 rounded-full font-mono font-bold uppercase tracking-wider">
                     {activeClassroomView.code}
                   </span>
                   <span className="text-xs text-slate-500">
@@ -1462,7 +1462,7 @@ export default function Classrooms({
                     }}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                       isSelected
-                        ? 'bg-purple-600 text-white shadow-md shadow-purple-600/15'
+                        ? 'bg-[#007472] text-white shadow-md shadow-[#007472]/40/15'
                         : 'text-slate-400 hover:text-white hover:bg-slate-900'
                     }`}
                   >
@@ -1480,7 +1480,7 @@ export default function Classrooms({
               {activeWorkspaceTab === 'overview' && (
                 <div className="space-y-6">
                   {/* Hero welcome banner */}
-                  <div className="light-dark-card p-6 rounded-3xl bg-gradient-to-r from-purple-950/40 via-indigo-950/20 to-slate-950 border border-purple-500/20 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                  <div className="light-dark-card p-6 rounded-3xl bg-gradient-to-r from-[#2AC3BB]/40 via-[#2AC3BB]/20 to-slate-950 border border-[#007472]/20 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div className="space-y-1">
                       <h3 className="text-base font-black text-white">{isAr ? 'أهلاً بك في فضاء التعلم التفاعلي! ' : 'Welcome to your Learning Space! '}</h3>
                       <p className="text-xs text-slate-400 max-w-xl">{isAr ? 'تتبع إنجازاتك الدراسية، وشارك في حل الكويزات المباشرة، وحل تكليفاتك المدرسية أولاً بأول لتكتسح النجوم والترتيب.' : 'Track academic goals, complete assignments, and participate in classroom activities.'}</p>
@@ -1488,7 +1488,7 @@ export default function Classrooms({
                     {isTeacher && activeClassroomView.createdBy === currentUserId && (
                       <button
                         onClick={() => setIsCreatingAnn(true)}
-                        className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black shadow-md cursor-pointer shrink-0 transition-all active:scale-95 flex items-center gap-1.5"
+                        className="px-4 py-2 rounded-xl bg-[#007472] hover:bg-[#007472] text-white text-xs font-black shadow-md cursor-pointer shrink-0 transition-all active:scale-95 flex items-center gap-1.5"
                       >
                         <Megaphone className="w-4 h-4" />
                         <span>{isAr ? 'نشر إعلان عاجل' : 'Post Announcement'}</span>
@@ -1499,7 +1499,7 @@ export default function Classrooms({
                   {/* Bento Grid Analytics Summary Rings */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                     <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center gap-4">
-                      <div className="p-3 rounded-xl bg-purple-500/10 text-purple-400 shrink-0">
+                      <div className="p-3 rounded-xl bg-[#007472]/10 text-[#2AC3BB] shrink-0">
                         <Users className="w-5 h-5" />
                       </div>
                       <div>
@@ -1511,7 +1511,7 @@ export default function Classrooms({
                     </div>
 
                     <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center gap-4">
-                      <div className="p-3 rounded-xl bg-fuchsia-500/10 text-fuchsia-400 shrink-0">
+                      <div className="p-3 rounded-xl bg-[#007472]/10 text-[#F3B79B] shrink-0">
                         <Gem className="w-5 h-5" />
                       </div>
                       <div>
@@ -1523,7 +1523,7 @@ export default function Classrooms({
                     </div>
 
                     <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center gap-4">
-                      <div className="p-3 rounded-xl bg-indigo-500/10 text-indigo-400 shrink-0">
+                      <div className="p-3 rounded-xl bg-[#007472]/10 text-[#2AC3BB] shrink-0">
                         <Award className="w-5 h-5" />
                       </div>
                       <div>
@@ -1612,7 +1612,7 @@ export default function Classrooms({
                     <div className="lg:col-span-2 space-y-4">
                       <div className="flex items-center justify-between">
                         <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                          <Megaphone className="w-4 h-4 text-purple-400" />
+                          <Megaphone className="w-4 h-4 text-[#2AC3BB]" />
                           <span>{isAr ? 'آخر النشرات والإعلانات الهامة' : 'Recent Announcements Board'}</span>
                         </h4>
                       </div>
@@ -1658,7 +1658,7 @@ export default function Classrooms({
                     {/* Upcoming due dates list widget */}
                     <div className="space-y-4">
                       <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-indigo-400" />
+                        <Clock className="w-4 h-4 text-[#2AC3BB]" />
                         <span>{isAr ? 'المهام والتكليفات القادمة' : 'Upcoming Tasks / Deadlines'}</span>
                       </h4>
                       <div className="space-y-3">
@@ -1756,13 +1756,13 @@ export default function Classrooms({
                         onChange={(e) => setChatMessageText(e.target.value)}
                         onKeyDown={(e) => { if (e.key === 'Enter') handleSendChatMessage(); }}
                         placeholder={isAr ? 'اكتب رسالة...' : 'Write a message...'}
-                        className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-purple-500"
+                        className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-[#007472]"
                       />
                       <button
                         aria-label={isAr ? 'إرسال الرسالة' : 'Send message'}
                         onClick={handleSendChatMessage}
                         disabled={isSendingChat}
-                        className="bg-purple-600 hover:bg-purple-500 text-white rounded-xl px-5 text-xs font-black cursor-pointer flex items-center justify-center transition-all active:scale-95"
+                        className="bg-[#007472] hover:bg-[#007472] text-white rounded-xl px-5 text-xs font-black cursor-pointer flex items-center justify-center transition-all active:scale-95"
                       >
                         {isSendingChat ? '...' : <SendHorizontal className="w-4 h-4" />}
                       </button>
@@ -1783,7 +1783,7 @@ export default function Classrooms({
                     {isTeacher && activeClassroomView.createdBy === currentUserId && (
                       <button
                         onClick={() => setIsAiQuizOpen(true)}
-                        className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black shadow-md cursor-pointer transition-all flex items-center gap-1.5"
+                        className="px-4 py-2 rounded-xl bg-[#007472] hover:bg-[#007472] text-white text-xs font-black shadow-md cursor-pointer transition-all flex items-center gap-1.5"
                       >
                         <Gem className="w-4 h-4 animate-pulse" />
                         <span>{isAr ? 'توليد اختبار بالذكاء الاصطناعي' : 'AI Quiz Generator'}</span>
@@ -1821,20 +1821,20 @@ export default function Classrooms({
                     return (
                       <>
                         {isTeacher && activeClassroomView.createdBy === currentUserId && (
-                          <div className="mb-6 rounded-3xl border border-purple-500/20 bg-gradient-to-br from-slate-950 via-indigo-950/40 to-purple-950/40 p-4 shadow-xl sm:p-5">
+                          <div className="mb-6 rounded-3xl border border-[#007472]/20 bg-gradient-to-br from-slate-950 via-[#2AC3BB]/40 to-[#031717]/40 p-4 shadow-xl sm:p-5">
                             <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                               <div>
-                                <div className="flex items-center gap-2 text-sm font-black text-white"><BarChart2 className="h-4 w-4 text-purple-300" />{isAr ? 'ملخص أداء الفصل' : 'Class performance snapshot'}</div>
+                                <div className="flex items-center gap-2 text-sm font-black text-white"><BarChart2 className="h-4 w-4 text-[#2AC3BB]" />{isAr ? 'ملخص أداء الفصل' : 'Class performance snapshot'}</div>
                                 <p className="mt-1 text-xs text-slate-400">{isAr ? 'أرقام سريعة مبنية على الطلاب المسجلين وتقارير الاختبارات المحمّلة.' : 'Quick figures based on enrolled students and loaded quiz reports.'}</p>
                               </div>
-                              <span className="rounded-full border border-purple-400/20 bg-purple-400/10 px-3 py-1 text-xs font-black text-purple-200">{enrolledStudents.length} {isAr ? 'طلاب' : 'students'} · {classroomQuizzes.length} {isAr ? 'اختبارات' : 'quizzes'}</span>
+                              <span className="rounded-full border border-[#007472]/20 bg-[#2AC3BB]/10 px-3 py-1 text-xs font-black text-[#c9f2ef]">{enrolledStudents.length} {isAr ? 'طلاب' : 'students'} · {classroomQuizzes.length} {isAr ? 'اختبارات' : 'quizzes'}</span>
                             </div>
                             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                               {[
                                 { label: isAr ? 'نسبة الحل' : 'Completion rate', value: `${completionRate}%`, detail: `${solvedCount}/${assignedCount || 0}`, icon: CheckCircle, color: 'text-emerald-300', bar: 'bg-emerald-400', width: completionRate },
                                 { label: isAr ? 'بانتظار الحل' : 'Awaiting solution', value: String(pendingCount), detail: isAr ? 'من إجمالي التكليفات' : 'assigned slots', icon: Clock, color: 'text-amber-300', bar: 'bg-amber-400', width: assignedCount ? Math.round((pendingCount / assignedCount) * 100) : 0 },
                                 { label: isAr ? 'متوسط الدرجات' : 'Average score', value: `${averageScore}%`, detail: `${completedRows.length} ${isAr ? 'نتائج' : 'results'}`, icon: Target, color: 'text-cyan-300', bar: 'bg-cyan-400', width: averageScore },
-                                { label: isAr ? 'نسبة النجاح' : 'Pass rate', value: `${successRate}%`, detail: isAr ? 'من الذين حلوا' : 'of completed attempts', icon: Award, color: 'text-violet-300', bar: 'bg-violet-400', width: successRate },
+                                { label: isAr ? 'نسبة النجاح' : 'Pass rate', value: `${successRate}%`, detail: isAr ? 'من الذين حلوا' : 'of completed attempts', icon: Award, color: 'text-[#2AC3BB]', bar: 'bg-[#2AC3BB]', width: successRate },
                               ].map((stat) => (
                                 <div key={stat.label} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
                                   <div className="flex items-center justify-between gap-2"><stat.icon className={`h-4 w-4 ${stat.color}`} /><span className="text-xs font-bold text-slate-500">{stat.detail}</span></div>
@@ -1850,7 +1850,7 @@ export default function Classrooms({
                         {classroomQuizzes.map((cq) => (
                           <div key={cq.id} className="p-6 bg-slate-900/60 border border-slate-800 rounded-3xl space-y-4">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                              <span className="text-xs font-bold font-mono px-2 py-0.5 rounded-full bg-[#007472]/10 text-[#2AC3BB] border border-[#007472]/20">
                                 {isAr ? 'كويز مدمج بالفصل' : 'Classroom embed'}
                               </span>
                               {typeof cq.avgRating === 'number' && cq.avgRating > 0 && (
@@ -1901,7 +1901,7 @@ export default function Classrooms({
                             })()}
                             <button
                               onClick={() => onStartQuiz && onStartQuiz(cq.id)}
-                              className="w-full py-2.5 bg-slate-950 border border-slate-800 hover:border-purple-500/40 hover:text-white rounded-xl text-xs font-black text-slate-400 transition-all cursor-pointer"
+                              className="w-full py-2.5 bg-slate-950 border border-slate-800 hover:border-[#007472]/40 hover:text-white rounded-xl text-xs font-black text-slate-400 transition-all cursor-pointer"
                             >
                               {isAr ? 'ابدأ الصاروخ ' : 'Launch Rocket '}
                             </button>
@@ -2005,7 +2005,7 @@ export default function Classrooms({
                           {!isTeacher && !studentSub && submittingAssignId !== assign.id && (
                             <button
                               onClick={() => { playChimeSound('click'); setSubmittingAssignId(assign.id); }}
-                              className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-black rounded-xl transition-all cursor-pointer"
+                              className="px-4 py-2 bg-[#007472] hover:bg-[#007472] text-white text-xs font-black rounded-xl transition-all cursor-pointer"
                             >
                               {isAr ? 'تقديم الحل الآن ' : 'Submit Solution Work '}
                             </button>
@@ -2023,7 +2023,7 @@ export default function Classrooms({
                               />
                               <div className="flex gap-2 justify-end">
                                 <button onClick={() => setSubmittingAssignId(null)} className="px-3 py-1.5 bg-slate-900 text-slate-400 rounded-lg text-xs">{isAr ? 'إلغاء' : 'Cancel'}</button>
-                                <button onClick={handleSubmitAssignment} className="px-3 py-1.5 bg-purple-600 text-white rounded-lg text-xs font-bold">{isAr ? 'إرسال التكليف' : 'Send Solution'}</button>
+                                <button onClick={handleSubmitAssignment} className="px-3 py-1.5 bg-[#007472] text-white rounded-lg text-xs font-bold">{isAr ? 'إرسال التكليف' : 'Send Solution'}</button>
                               </div>
                             </div>
                           )}
@@ -2034,7 +2034,7 @@ export default function Classrooms({
                               <span className="text-xs text-emerald-400 font-bold block">{isAr ? 'التقرير المقدم من طرفك:' : 'Your solution report:'}</span>
                               <p className="text-xs text-slate-400 leading-normal">{studentSub.content}</p>
                               {studentSub.feedback && (
-                                <div className="pt-2 border-t border-emerald-500/10 text-xs text-purple-300">
+                                <div className="pt-2 border-t border-emerald-500/10 text-xs text-[#2AC3BB]">
                                   <strong>{isAr ? 'ملاحظة المعلم: ' : 'Teacher Feedback: '}</strong> {studentSub.feedback}
                                 </div>
                               )}
@@ -2058,7 +2058,7 @@ export default function Classrooms({
                                       ) : (
                                         <button
                                           onClick={() => { playChimeSound('click'); setGradingSubmission(sub); setGradePoints(assign.maxPoints); }}
-                                          className="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white text-xs rounded-lg font-black"
+                                          className="px-3 py-1 bg-[#007472] hover:bg-[#007472] text-white text-xs rounded-lg font-black"
                                         >
                                           {isAr ? 'تصحيح ورصد' : 'Grade work'}
                                         </button>
@@ -2121,7 +2121,7 @@ export default function Classrooms({
                     onClick={() => fileInputRef.current?.click()}
                     className={`p-10 border-2 border-dashed rounded-3xl text-center cursor-pointer transition-all flex flex-col items-center justify-center space-y-2 relative overflow-hidden ${
                       dragActive
-                        ? 'border-purple-500 bg-purple-500/10'
+                        ? 'border-[#007472] bg-[#007472]/10'
                         : 'border-slate-800 bg-slate-900/20 hover:border-slate-700'
                     }`}
                   >
@@ -2132,7 +2132,7 @@ export default function Classrooms({
                       className="hidden"
                       accept=".pdf,.png,.jpg,.jpeg,.gif,.docx"
                     />
-                    <FolderOpen className="w-12 h-12 text-purple-400 animate-pulse" />
+                    <FolderOpen className="w-12 h-12 text-[#2AC3BB] animate-pulse" />
                     <h4 className="font-bold text-white text-xs">{isAr ? 'اسحب وأفلت الملفات التعليمية هنا لمشاركتها' : 'Drag & Drop Educational Resources Here'}</h4>
                     <p className="text-xs text-slate-500">{isAr ? 'أو اضغط للتصفح من جهازك (يدعم PDF, الصور, مستندات Word)' : 'or click to browse your disk (supports PDF, Images, Word Documents)'}</p>
                   </div>
@@ -2142,7 +2142,7 @@ export default function Classrooms({
                     {sharedFiles.filter(f => f.classId === activeClassroomView.id).map(file => (
                       <div  className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 truncate">
-                          <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400 shrink-0">
+                          <div className="p-2 rounded-xl bg-[#007472]/10 text-[#2AC3BB] shrink-0">
                             <FileText className="w-5 h-5" />
                           </div>
                           <div className="truncate">
@@ -2152,7 +2152,7 @@ export default function Classrooms({
                         </div>
                         <button
                           onClick={() => triggerToast(isAr ? 'بدء تنزيل الملف' : 'Downloading Resource', file.name, 'info')}
-                          className="p-2 bg-slate-950 border border-slate-800 hover:border-purple-500/40 text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer shrink-0"
+                          className="p-2 bg-slate-950 border border-slate-800 hover:border-[#007472]/40 text-slate-400 hover:text-white rounded-xl transition-all cursor-pointer shrink-0"
                         >
                           <Download className="w-3.5 h-3.5" />
                         </button>
@@ -2168,7 +2168,7 @@ export default function Classrooms({
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div>
                       <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                        <Users className="w-4 h-4 text-purple-400" />
+                        <Users className="w-4 h-4 text-[#2AC3BB]" />
                         <span>{isAr ? 'دليل الطلاب والكوادر الأكاديمية' : 'Classroom Roster Directory'}</span>
                       </h4>
                       <p className="text-xs text-slate-400 mt-1">
@@ -2220,7 +2220,7 @@ export default function Classrooms({
                                   </span>
                                 </td>
                                 <td className="p-4 text-center font-mono text-slate-400 text-xs">{new Date(s.joinedAt).toLocaleDateString()}</td>
-                                <td className="p-4 text-center font-mono text-purple-300 font-bold">{s.completedQuizzes}</td>
+                                <td className="p-4 text-center font-mono text-[#2AC3BB] font-bold">{s.completedQuizzes}</td>
                                 <td className="p-4 text-center font-mono text-emerald-400 font-bold">{s.avgScore}%</td>
                                 <td className="p-4 text-center text-xs text-slate-500">{new Date(s.lastActive).toLocaleTimeString()}</td>
                               </tr>
@@ -2240,7 +2240,7 @@ export default function Classrooms({
                     <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
                       <div>
                         <div className="flex items-center gap-2">
-                          <ClipboardCheck className="h-5 w-5 text-purple-500" />
+                          <ClipboardCheck className="h-5 w-5 text-[#007472]" />
                           <h4 className="text-base font-black text-slate-900 dark:text-white">
                             {isAr ? 'سجل الحضور اليومي' : 'Daily attendance register'}
                           </h4>
@@ -2252,8 +2252,8 @@ export default function Classrooms({
                         </p>
                       </div>
 
-                      <label className="flex min-h-11 items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 focus-within:ring-2 focus-within:ring-purple-500 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-200">
-                        <Calendar className="h-4 w-4 text-purple-500" />
+                      <label className="flex min-h-11 items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 focus-within:ring-2 focus-within:ring-[#007472] dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-200">
+                        <Calendar className="h-4 w-4 text-[#007472]" />
                         <span>{isAr ? 'التاريخ' : 'Date'}</span>
                         <input
                           aria-label={isAr ? 'تاريخ سجل الحضور' : 'Attendance register date'}
@@ -2318,7 +2318,7 @@ export default function Classrooms({
                           return (
                             <div key={student.id} className="flex flex-col gap-4 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
                               <div className="flex min-w-0 items-center gap-3">
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-purple-100 text-xs font-black text-purple-700 dark:bg-purple-500/15 dark:text-purple-300">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#007472] text-xs font-black text-[#2AC3BB] dark:bg-[#007472]/15 dark:text-[#2AC3BB]">
                                   {student.studentPhoto ? <img src={student.studentPhoto} alt="" className="h-full w-full object-cover" /> : student.studentName.charAt(0)}
                                 </div>
                                 <div className="min-w-0">
@@ -2372,7 +2372,7 @@ export default function Classrooms({
                     {isTeacher && activeClassroomView.createdBy === currentUserId && (
                       <button
                         onClick={() => setIsCreatingAnn(true)}
-                        className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black shadow-md cursor-pointer transition-all flex items-center gap-1.5"
+                        className="px-4 py-2 rounded-xl bg-[#007472] hover:bg-[#007472] text-white text-xs font-black shadow-md cursor-pointer transition-all flex items-center gap-1.5"
                       >
                         <Plus className="w-4 h-4" />
                         <span>{isAr ? 'إضافة إعلان' : 'Publish Notice'}</span>
@@ -2391,7 +2391,7 @@ export default function Classrooms({
                             onClick={() => setAnnPriority(priority as any)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold uppercase cursor-pointer ${
                               annPriority === priority
-                                ? 'bg-purple-600 text-white'
+                                ? 'bg-[#007472] text-white'
                                 : 'bg-slate-900 text-slate-400 border border-slate-800'
                             }`}
                           >
@@ -2407,7 +2407,7 @@ export default function Classrooms({
                       />
                       <div className="flex gap-2 justify-end">
                         <button onClick={() => setIsCreatingAnn(false)} className="px-4 py-2 bg-slate-900 text-slate-400 rounded-xl text-xs">{isAr ? 'إلغاء' : 'Cancel'}</button>
-                        <button onClick={handleCreateAnnouncement} className="px-4 py-2 bg-purple-600 text-white rounded-xl text-xs font-bold">{isAr ? 'بث الإعلان' : 'Broadcast'}</button>
+                        <button onClick={handleCreateAnnouncement} className="px-4 py-2 bg-[#007472] text-white rounded-xl text-xs font-bold">{isAr ? 'بث الإعلان' : 'Broadcast'}</button>
                       </div>
                     </div>
                   )}
@@ -2445,7 +2445,7 @@ export default function Classrooms({
               {activeWorkspaceTab === 'grades' && (
                 <div className="space-y-6">
                   <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Award className="w-4 h-4 text-purple-400" />
+                    <Award className="w-4 h-4 text-[#2AC3BB]" />
                     <span>{isAr ? 'دفتر درجات الطلاب الأكاديمي الشامل' : 'Academic Gradebook & Marks Ledger'}</span>
                   </h4>
 
@@ -2463,12 +2463,12 @@ export default function Classrooms({
                         {classroomStudents.filter(s => s.classCode === activeClassroomView.code).map((s, idx) => (
                           <tr  className="hover:bg-slate-900/40">
                             <td className="p-4 flex items-center gap-2.5 text-right rtl:text-right ltr:text-left font-bold text-white">{s.studentName}</td>
-                            <td className="p-4 text-center font-mono text-purple-300 font-bold">{s.avgScore}%</td>
+                            <td className="p-4 text-center font-mono text-[#2AC3BB] font-bold">{s.avgScore}%</td>
                             <td className="p-4 text-center font-mono text-emerald-400 font-bold">
                               {submissions.filter(sub => sub.studentId === s.studentId && sub.grade !== undefined).reduce((acc, curr) => acc + (curr.grade || 0), 0)} pts
                             </td>
                             <td className="p-4 text-center">
-                              <span className="px-2 py-0.5 bg-indigo-500/15 text-indigo-300 border border-indigo-500/20 rounded-full text-xs font-bold">
+                              <span className="px-2 py-0.5 bg-[#007472]/15 text-[#2AC3BB] border border-[#007472]/20 rounded-full text-xs font-bold">
                                 {idx === 0 ? ' Master' : idx === 1 ? ' Scholar' : ' Explorer'}
                               </span>
                             </td>
@@ -2484,7 +2484,7 @@ export default function Classrooms({
               {activeWorkspaceTab === 'calendar' && (
                 <div className="space-y-6">
                   <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-purple-400" />
+                    <Calendar className="w-4 h-4 text-[#2AC3BB]" />
                     <span>{isAr ? 'التقويم الدراسي للفصل' : 'Academic Event Planner Calendar'}</span>
                   </h4>
 
@@ -2508,12 +2508,12 @@ export default function Classrooms({
 
                             className={`p-3 rounded-xl border flex flex-col items-center justify-between h-14 ${
                               isEven
-                                ? 'bg-purple-500/10 border-purple-500/20 text-purple-300 shadow-sm shadow-purple-500/10'
+                                ? 'bg-[#007472]/10 border-[#007472]/20 text-[#2AC3BB] shadow-sm shadow-[#007472]/30/10'
                                 : 'bg-slate-950/40 border-slate-800/40 text-slate-400'
                             }`}
                           >
                             <span>{day}</span>
-                            {isEven && <span className="w-1.5 h-1.5 bg-purple-400 rounded-full animate-ping" />}
+                            {isEven && <span className="w-1.5 h-1.5 bg-[#2AC3BB] rounded-full animate-ping" />}
                           </div>
                         );
                       })}
@@ -2526,7 +2526,7 @@ export default function Classrooms({
               {activeWorkspaceTab === 'analytics' && (
                 <div className="space-y-6">
                   <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <BarChart2 className="w-4 h-4 text-purple-400" />
+                    <BarChart2 className="w-4 h-4 text-[#2AC3BB]" />
                     <span>{isAr ? 'تحليلات الأداء ومقاييس التفاعل الأكاديمي' : 'Performance Trajectory Analytics'}</span>
                   </h4>
 
@@ -2581,7 +2581,7 @@ export default function Classrooms({
                   </div>
 
                   {/* AI Feedback */}
-                  <div className="p-5 rounded-2xl bg-purple-950/20 border border-purple-500/20 flex gap-4 items-start">
+                  <div className="p-5 rounded-2xl bg-[#007472]/20 border border-[#007472]/20 flex gap-4 items-start">
                     <span className="text-xl"></span>
                     <div className="space-y-1">
                       <h5 className="text-xs font-bold text-white">{isAr ? 'ملاحظة كوزمو للذكاء الاصطناعي الأكاديمي' : 'AI AI Pedagogical Feedback'}</h5>
@@ -2599,7 +2599,7 @@ export default function Classrooms({
               {activeWorkspaceTab === 'settings' && (
                 <div className="space-y-6">
                   <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Settings className="w-4 h-4 text-purple-400" />
+                    <Settings className="w-4 h-4 text-[#2AC3BB]" />
                     <span>{isAr ? 'إعدادات الفصل وتراخيص المجموعات' : 'Classroom Configuration Panel'}</span>
                   </h4>
 
@@ -2616,7 +2616,7 @@ export default function Classrooms({
                         type="checkbox"
                         checked={activeClassroomView.allowStudentMessages !== false}
                         onChange={(e) => handleUpdatePermissions(e.target.checked, activeClassroomView.allowStudentMedia !== false)}
-                        className="w-4 h-4 text-purple-600 rounded border-slate-800 bg-slate-950 focus:ring-purple-500"
+                        className="w-4 h-4 text-[#2AC3BB] rounded border-slate-800 bg-slate-950 focus:ring-[#007472]"
                         disabled={activeClassroomView.createdBy !== currentUserId}
                       />
                     </div>
@@ -2631,7 +2631,7 @@ export default function Classrooms({
                         type="checkbox"
                         checked={activeClassroomView.allowStudentMedia !== false}
                         onChange={(e) => handleUpdatePermissions(activeClassroomView.allowStudentMessages !== false, e.target.checked)}
-                        className="w-4 h-4 text-purple-600 rounded border-slate-800 bg-slate-950 focus:ring-purple-500"
+                        className="w-4 h-4 text-[#2AC3BB] rounded border-slate-800 bg-slate-950 focus:ring-[#007472]"
                         disabled={activeClassroomView.createdBy !== currentUserId}
                       />
                     </div>
@@ -2662,7 +2662,7 @@ export default function Classrooms({
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-base font-black text-white flex items-center gap-2">
-                        <Play className="w-5 h-5 text-purple-400" />
+                        <Play className="w-5 h-5 text-[#2AC3BB]" />
                         {isAr ? 'الحصص المباشرة والفيديوهات' : 'Live Lessons & Videos'}
                       </h3>
                       <p className="text-xs text-slate-400 mt-1">
@@ -2672,7 +2672,7 @@ export default function Classrooms({
                     {isTeacher && activeClassroomView.createdBy === currentUserId && (
                       <button
                         onClick={() => setIsAddingLesson(!isAddingLesson)}
-                        className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black shadow-md cursor-pointer transition-all flex items-center gap-1.5"
+                        className="px-4 py-2 rounded-xl bg-[#007472] hover:bg-[#007472] text-white text-xs font-black shadow-md cursor-pointer transition-all flex items-center gap-1.5"
                       >
                         <Plus className="w-4 h-4" />
                         <span>{isAr ? 'إضافة حصة' : 'Add Lesson'}</span>
@@ -2682,14 +2682,14 @@ export default function Classrooms({
 
                   {/* Add Lesson Form (Teacher only) */}
                   {isAddingLesson && (
-                    <div className="p-5 rounded-2xl bg-slate-900/60 border border-purple-500/30 space-y-4">
-                      <h5 className="text-xs font-black text-purple-400">{isAr ? 'إضافة حصة جديدة' : 'Add New Lesson'}</h5>
+                    <div className="p-5 rounded-2xl bg-slate-900/60 border border-[#007472]/30 space-y-4">
+                      <h5 className="text-xs font-black text-[#2AC3BB]">{isAr ? 'إضافة حصة جديدة' : 'Add New Lesson'}</h5>
                       <input
                         type="text"
                         placeholder={isAr ? 'رابط YouTube أو البث المباشر...' : 'Paste YouTube or Live stream URL...'}
                         value={newLessonUrl}
                         onChange={(e) => setNewLessonUrl(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs placeholder-slate-500 focus:border-[#007472] focus:outline-none"
                         dir="ltr"
                       />
                       <input
@@ -2697,14 +2697,14 @@ export default function Classrooms({
                         placeholder={isAr ? 'عنوان الحصة (مثال: حصة 1 - الكسور)' : 'Lesson title (e.g. Lesson 1 - Fractions)'}
                         value={newLessonTitle}
                         onChange={(e) => setNewLessonTitle(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs placeholder-slate-500 focus:border-[#007472] focus:outline-none"
                       />
                       <input
                         type="text"
                         placeholder={isAr ? 'وصف اختياري...' : 'Optional description...'}
                         value={newLessonDesc}
                         onChange={(e) => setNewLessonDesc(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                        className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs placeholder-slate-500 focus:border-[#007472] focus:outline-none"
                       />
                       <div className="flex items-center gap-3">
                         <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
@@ -2772,7 +2772,7 @@ export default function Classrooms({
                             }
                           }}
                           disabled={isSavingLesson}
-                          className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black cursor-pointer transition-all"
+                          className="px-4 py-2 rounded-xl bg-[#007472] hover:bg-[#007472] text-white text-xs font-black cursor-pointer transition-all"
                         >
                           {isSavingLesson ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? 'حفظ الحصة' : 'Save Lesson')}
                         </button>
@@ -2795,7 +2795,7 @@ export default function Classrooms({
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       {lessonVideos.map(vid => (
-                        <div key={vid.id} className="rounded-2xl bg-slate-900/60 border border-slate-800 overflow-hidden group hover:border-purple-500/30 transition-colors">
+                        <div key={vid.id} className="rounded-2xl bg-slate-900/60 border border-slate-800 overflow-hidden group hover:border-[#007472]/30 transition-colors">
                           {/* Thumbnail */}
                           <div
                             className="relative aspect-video bg-slate-950 cursor-pointer"
@@ -2821,7 +2821,7 @@ export default function Classrooms({
                               </div>
                             )}
                             <div className="absolute inset-0 flex items-center justify-center">
-                              <div className="w-12 h-12 rounded-full bg-purple-600/80 flex items-center justify-center group-hover:bg-purple-500 transition-colors">
+                              <div className="w-12 h-12 rounded-full bg-[#007472]/80 flex items-center justify-center group-hover:bg-[#007472] transition-colors">
                                 <Play className="w-6 h-6 text-white ml-0.5" />
                               </div>
                             </div>
@@ -2908,13 +2908,13 @@ export default function Classrooms({
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center bg-slate-900 text-white p-6 text-center">
                   <div className="space-y-4">
-                    <Play className="w-12 h-12 text-purple-500 mx-auto" />
+                    <Play className="w-12 h-12 text-[#007472] mx-auto" />
                     <p className="text-xs font-bold">{isAr ? 'مشاهدة البث المباشر أو الفيديو الخارجي' : 'Watch Live Stream or External Video'}</p>
                     <a
                       href={watchingVideo.videoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-6 py-2.5 bg-purple-600 hover:bg-purple-500 rounded-xl text-xs font-black transition-colors inline-block shadow-lg"
+                      className="px-6 py-2.5 bg-[#007472] hover:bg-[#007472] rounded-xl text-xs font-black transition-colors inline-block shadow-lg"
                     >
                       {isAr ? 'فتح الرابط مباشرة ↗' : 'Open Link Directly ↗'}
                     </a>
@@ -2947,7 +2947,7 @@ export default function Classrooms({
             />
             <div className="flex gap-2 justify-end">
               <button onClick={() => setIsAiQuizOpen(false)} className="px-4 py-2 bg-slate-950 text-slate-400 rounded-xl text-xs">{isAr ? 'إلغاء' : 'Cancel'}</button>
-              <button onClick={handleTriggerAiQuiz} disabled={isAiGenerating} className="px-4 py-2 bg-purple-600 text-white rounded-xl text-xs font-bold">
+              <button onClick={handleTriggerAiQuiz} disabled={isAiGenerating} className="px-4 py-2 bg-[#007472] text-white rounded-xl text-xs font-bold">
                 {isAiGenerating ? '...' : (isAr ? 'توليد الكويز' : 'Generate')}
               </button>
             </div>
