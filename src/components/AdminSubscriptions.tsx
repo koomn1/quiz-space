@@ -664,7 +664,13 @@ export default function AdminSubscriptions({
       }
     } catch (err: any) {
       console.error(err);
-      showToast('error', isAr ? "فشل قبول العملية: " + err.message : "Failed to approve: " + err.message);
+      const rawMsg = String(err?.message || '');
+      const arMsg = /trial cannot replace an active paid/i.test(rawMsg)
+        ? 'هذا المستخدم عنده اشتراك مدفوع فعّال، ولا يمكن استبداله بباقة تجريبية. ارفض الطلب.'
+        : /already used a free trial/i.test(rawMsg)
+          ? 'هذا المستخدم استخدم تجربة مجانية من قبل، ولا يمكن تفعيل تجربة ثانية. ارفض الطلب.'
+          : rawMsg;
+      showToast('error', isAr ? "فشل قبول العملية: " + arMsg : "Failed to approve: " + rawMsg);
     }
   };
 

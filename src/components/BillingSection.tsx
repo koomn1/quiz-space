@@ -259,6 +259,11 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
   }, [userId]);
 
   const currentIsPremium = membership?.isPremium ?? isPremium;
+  // Trial eligibility: no trial for a live subscriber, and never a second trial.
+  const hasUsedTrial = userRequests.some(
+    (r) => r?.status === 'approved' && typeof r?.paymentScreenshot === 'string' && r.paymentScreenshot.startsWith('TRIAL_OFFER_'),
+  ) || (membership?.planId || '').startsWith('trial_');
+  const trialEligible = !currentIsPremium && !hasUsedTrial;
   const currentPlanName = membership?.isPremium ? membership.planName : 'Free';
   const currentPlanId = membership?.isPremium ? membership.planId : 'free';
 
@@ -886,7 +891,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
           {isAr ? 'تعذر تحميل عروض التجربة حالياً. أعد فتح الصفحة لاحقاً.' : 'Trial offers could not be loaded right now.'}
         </p>
       )}
-      {!isPremium && !isLoadingTrialOffers && activeTrialOffers.length > 0 && (() => {
+      {trialEligible && !isLoadingMembership && !loadingRequests && !isLoadingTrialOffers && activeTrialOffers.length > 0 && (() => {
         const allOffersMeta: Record<number, { titleAr: string; titleEn: string; descAr: string; descEn: string }> = {
           7: { titleAr: 'باقة تجريبية ٧ أيام', titleEn: '7-Day Free Trial', descAr: 'وصول كامل لكل مزايا النخبة لمدة أسبوع بموافقة الإدارة', descEn: 'Full elite access for 1 week upon admin approval' },
           14: { titleAr: 'باقة تجريبية ١٤ يوماً', titleEn: '14-Day Free Trial', descAr: 'أسبوعين من التوليد المتقدم والذكاء الاصطناعي', descEn: 'Two weeks of advanced AI generation' },
@@ -952,6 +957,11 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                           await fetchMyRequests();
                         } catch (err) {
                           console.error('Failed trial request:', err);
+                          const trialMsg = String((err as any)?.message || '');
+                          if (/already have an active paid|already used a free trial/i.test(trialMsg)) {
+                            showAppMessage(isAr ? 'العرض التجريبي غير متاح لحسابك (لديك اشتراك مدفوع فعّال أو استخدمت تجربة سابقة).' : 'The free trial is not available for your account.');
+                            return;
+                          }
                           showAppMessage(isAr ? 'حدث خطأ أثناء إرسال الطلب. حاول مرة أخرى.' : 'Error sending trial request. Try again.');
                         } finally {
                           setIsSubmitting(false);
