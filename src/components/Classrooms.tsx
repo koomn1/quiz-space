@@ -1462,8 +1462,8 @@ export default function Classrooms({
                     }}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                       isSelected
-                        ? 'bg-[#007472] text-white shadow-md shadow-[#007472]/40/15'
-                        : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                        ? 'bg-[#007472] text-white shadow-md shadow-[#007472]/25'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-white hover:bg-slate-900'
                     }`}
                   >
                     <TabIcon className="w-3.5 h-3.5" />
