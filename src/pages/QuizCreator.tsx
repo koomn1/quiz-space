@@ -6,7 +6,7 @@
 import React from 'react';
 
 import { Question, Quiz } from '../types';
-import { Plus, Trash2, Camera, Sparkles, Wand2, Save, FileText, ChevronLeft, Image as ImageIcon, HelpCircle, Clock, Check, MessageSquare, User, BookOpen, Tag, FolderOpen, XCircle, Search, Crown } from 'lucide-react';
+import { Plus, Trash2, Camera, Sparkles, Bot, Wand2, Save, FileText, ChevronLeft, Image as ImageIcon, HelpCircle, Clock, Check, MessageSquare, User, BookOpen, Tag, FolderOpen, XCircle, Search, Crown } from 'lucide-react';
 import { createQuiz, updateQuiz, getQuizzes, getOwnedQuizWithAnswers, persistQuestionImages } from '../lib/db';
 import { translations } from '../lib/i18n';
 import { getApiUrl, getAppOrigin } from '../lib/origin';
@@ -2696,7 +2696,18 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
         </OverlayPortal>
 
 
-      <div className="max-w-4xl mx-auto space-y-8 pb-16 animate-fade-in text-right bg-transparent" dir="rtl">
+      <div
+        className="max-w-4xl mx-auto space-y-8 pb-16 animate-fade-in text-right bg-transparent"
+        dir="rtl"
+        style={{
+          // Keep the creator inside the site palette: the glass tokens fall back to
+          // indigo/violet when --theme-primary is unset.
+          ['--theme-primary' as string]: '#007472',
+          ['--theme-primary-hover' as string]: '#005E5C',
+          ['--theme-primary-light' as string]: '#FCF6EE',
+          ['--theme-primary-dark' as string]: '#004847',
+        } as React.CSSProperties}
+      >
 
       {/* Visual Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -3743,7 +3754,9 @@ A computer is a digital electronic machine...
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100/50 dark:border-slate-800/50 pb-5 relative z-10">
                 <div className="flex items-center gap-3" dir="rtl">
-                  <span className="p-3 bg-[#007472]/10 dark:bg-[#2AC3BB]/10 text-[#007472] rounded-2xl shadow-sm border border-[#007472]/15 dark:border-[#2AC3BB]/15 dark:border-[#2AC3BB]/20"></span>
+                  <span className="p-3 bg-[#007472]/10 dark:bg-[#2AC3BB]/10 text-[#007472] dark:text-[#2AC3BB] rounded-2xl shadow-sm border border-[#007472]/15 dark:border-[#2AC3BB]/20">
+                    <FileText className="h-5 w-5" aria-hidden="true" />
+                  </span>
                   <div className="text-right">
                     <h3 className="font-display font-black text-xl text-slate-800 dark:text-slate-100 tracking-tight">بيانات وتفاصيل مسودة الاختبار الحالية</h3>
                     <p className="text-xs text-slate-400 mt-0.5 font-medium">تفاصيل الهوية والزمن الموصى لطلابك لحل هذا الاختبار</p>
@@ -3855,8 +3868,8 @@ A computer is a digital electronic machine...
                         options={[
                           ...availableCategories.map((catName) => ({
                             value: catName,
-                            label: catName,
-                            icon: 'folder',
+                            label: catName === 'عام' ? 'مجلد عام' : catName,
+                            icon: <FolderOpen className="h-4 w-4" aria-hidden="true" />,
                           })),
                           {
                             value: 'new',
@@ -3949,7 +3962,7 @@ A computer is a digital electronic machine...
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="font-black text-sm flex items-center gap-2">
-                          <Sparkles className="w-4 h-4 text-[#EE8361]" />
+                          <Bot className="w-4 h-4 text-[#007472] dark:text-[#2AC3BB]" />
                           <span>{isAr ? 'تصحيح فوري بالذكاء الاصطناعي (AI)' : 'Instant AI Grading'}</span>
                         </span>
                         {essayGradingMode === 'ai' && (
