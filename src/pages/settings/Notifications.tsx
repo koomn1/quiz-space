@@ -186,7 +186,7 @@ export default function Notifications({ lang }: NotificationsProps) {
                   </div>
                 </div>
 
-                {/* Custom premium purple neon toggle switch */}
+                {/* Toggle switch */}
                 <div className="flex items-center">
                   <LiquidGlassSwitch
                     checked={opt.state}
@@ -201,7 +201,7 @@ export default function Notifications({ lang }: NotificationsProps) {
 
         {/* Live Leaderboard Push activation */}
         <div className="pt-6 border-t border-slate-100 dark:border-slate-800/80">
-          <div className="rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-indigo-500/5 to-purple-500/10 p-5 shadow-sm">
+          <div className="rounded-2xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-[#2AC3BB]/5 to-[#EE8361]/10 p-5 shadow-sm">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex gap-4">
                 <div className="p-2.5 bg-amber-500/10 rounded-xl text-amber-500 shrink-0">
@@ -238,7 +238,7 @@ export default function Notifications({ lang }: NotificationsProps) {
         {/* Browser Push Notifications */}
         <div className="pt-6 border-t border-slate-100 dark:border-slate-800/80 flex items-start justify-between gap-6">
           <div className="flex gap-4">
-            <div className="p-2.5 bg-indigo-500/5 dark:bg-indigo-500/10 rounded-xl text-indigo-500 shrink-0">
+            <div className="p-2.5 bg-[#007472]/5 dark:bg-[#2AC3BB]/10 rounded-xl text-[#007472] dark:text-[#2AC3BB] shrink-0">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div className="space-y-1">
@@ -280,7 +280,7 @@ export default function Notifications({ lang }: NotificationsProps) {
           <button
             onClick={handleSavePreferences}
             disabled={isSaving}
-            className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-primary to-violet-600 hover:from-primary/90 hover:to-violet-700 text-white text-xs font-bold rounded-xl shadow-lg shadow-primary/10 hover:shadow-primary/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-[#007472] to-[#2AC3BB] hover:from-[#005c5a] hover:to-[#22a9a2] text-white text-xs font-bold rounded-xl shadow-lg shadow-primary/10 hover:shadow-primary/20 transition-all cursor-pointer flex items-center justify-center gap-2"
           >
             {isSaving && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
             <span>{isAr ? 'حفظ التفضيلات الكونية' : 'Save Cosmic Preferences'}</span>

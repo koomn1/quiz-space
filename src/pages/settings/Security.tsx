@@ -244,9 +244,22 @@ export default function Security({ lang }: SecurityProps) {
       setTwoFAFeedback('success');
       setVerificationCode('');
       localStorage.removeItem('pending_mfa_factor_id');
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to verify 2FA:', err);
-      setErrorMessage2FA(isAr ? 'خطأ في الاتصال بالخادم.' : 'Server connection error.');
+      const raw = String(err?.message || err?.code || '').toLowerCase();
+      if (raw.includes('invalid') || raw.includes('code') || raw.includes('challenge')) {
+        setErrorMessage2FA(isAr
+          ? 'الكود غير صحيح أو انتهت صلاحيته. افتح تطبيق المصادقة واكتب الكود الحالي (بيتغير كل 30 ثانية).'
+          : 'That code is wrong or expired. Open your authenticator app and enter the current 6-digit code.');
+      } else if (raw.includes('factor')) {
+        setErrorMessage2FA(isAr
+          ? 'انتهت جلسة إعداد المصادقة. اقفل النافذة وابدأ الإعداد من جديد.'
+          : 'The enrollment session expired. Close this panel and start the setup again.');
+      } else {
+        setErrorMessage2FA(isAr
+          ? 'تعذّر التحقق من الكود. جرّب مرة أخرى، ولو استمرت المشكلة ابدأ الإعداد من جديد.'
+          : 'Could not verify the code. Try again, or restart the setup if it keeps failing.');
+      }
     } finally {
       setIsVerifying2FA(false);
     }
@@ -398,7 +411,7 @@ export default function Security({ lang }: SecurityProps) {
       <div className="pt-8 border-t border-slate-100 dark:border-slate-800/60">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-violet-500/10 rounded-xl text-violet-500">
+            <div className="p-2.5 bg-[#007472]/10 rounded-xl text-[#007472] dark:text-[#2AC3BB]">
               <Shield className="w-5 h-5" />
             </div>
             <div>
@@ -449,7 +462,7 @@ export default function Security({ lang }: SecurityProps) {
                 <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   {isAr ? 'مفتاح التهيئة اليدوي:' : 'Manual Setup Secret:'}
                 </p>
-                <code className="block text-xs font-mono font-bold text-violet-500 bg-slate-50 dark:bg-slate-900/80 px-2.5 py-1 rounded border border-slate-100 dark:border-slate-800 select-all">
+                <code className="block text-xs font-mono font-bold text-[#007472] dark:text-[#2AC3BB] bg-slate-50 dark:bg-slate-900/80 px-2.5 py-1 rounded border border-slate-100 dark:border-slate-800 select-all">
                   {enrollmentSecret || 'GENERATING...'}
                 </code>
               </div>

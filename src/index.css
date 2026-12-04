@@ -1245,8 +1245,8 @@ html:not(.dark) .light-readable-ui .light-dark-card [class~="text-indigo-400"] {
 
 /* Premium quiz-card frames — cosmetic only, enabled by the quiz owner. */
 @keyframes quiz-frame-electric-pulse {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(186, 230, 253, .72), 0 0 14px 2px rgba(96, 165, 250, .48), inset 0 0 18px rgba(125, 211, 252, .08); }
-  50% { box-shadow: 0 0 0 2px rgba(224, 242, 254, .96), 0 0 28px 5px rgba(129, 140, 248, .7), inset 0 0 28px rgba(186, 230, 253, .16); }
+  0%, 100% { box-shadow: 0 0 0 1px rgba(127, 227, 218, .72), 0 0 14px 2px rgba(42, 195, 187, .48), inset 0 0 18px rgba(127, 227, 218, .08); }
+  50% { box-shadow: 0 0 0 2px rgba(180, 245, 238, .96), 0 0 28px 5px rgba(42, 195, 187, .7), inset 0 0 28px rgba(127, 227, 218, .16); }
 }
 @keyframes quiz-frame-aurora-flow { 0%, 100% { filter: hue-rotate(0deg) brightness(1); } 50% { filter: hue-rotate(38deg) brightness(1.18); } }
 @keyframes quiz-frame-cyber-scan { 0%, 100% { box-shadow: 0 0 0 1px rgba(34, 211, 238, .62), 0 0 16px rgba(6, 182, 212, .28); } 50% { box-shadow: 0 0 0 2px rgba(45, 212, 191, .95), 0 0 26px rgba(34, 211, 238, .58); } }
@@ -1258,6 +1258,7 @@ html:not(.dark) .light-readable-ui .light-dark-card [class~="text-indigo-400"] {
 .quiz-frame-cyber,
 .quiz-frame-crystal,
 .quiz-frame-solar {
+  position: relative;
   isolation: isolate;
   border-color: transparent !important;
 }
@@ -1275,20 +1276,20 @@ html:not(.dark) .light-readable-ui .light-dark-card [class~="text-indigo-400"] {
   z-index: 20;
   opacity: .78;
 }
-.quiz-frame-electric { animation: quiz-frame-electric-pulse 2.8s ease-in-out infinite; color: #dbeafe; }
-.quiz-frame-electric::after { border-color: #dbeafe; box-shadow: 0 0 8px #93c5fd, inset 0 0 8px rgba(147,197,253,.35); }
-.quiz-frame-aurora { animation: quiz-frame-aurora-flow 4.8s ease-in-out infinite; color: #c4b5fd; box-shadow: 0 0 0 1px rgba(167,139,250,.8), 0 0 24px rgba(45,212,191,.35); }
-.quiz-frame-aurora::after { border-color: #5eead4; box-shadow: 0 0 10px #a78bfa, inset 0 0 12px rgba(45,212,191,.22); }
+.quiz-frame-electric { animation: quiz-frame-electric-pulse 2.8s ease-in-out infinite; color: #7FE3DA; }
+.quiz-frame-electric::after { border-color: #2AC3BB; box-shadow: 0 0 8px #2AC3BB, inset 0 0 8px rgba(42,195,187,.35); }
+.quiz-frame-aurora { animation: quiz-frame-aurora-flow 4.8s ease-in-out infinite; color: #5eead4; box-shadow: 0 0 0 1px rgba(42,195,187,.7), 0 0 24px rgba(45,212,191,.35); }
+.quiz-frame-aurora::after { border-color: #2AC3BB; box-shadow: 0 0 10px #0d9488, inset 0 0 12px rgba(42,195,187,.22); }
 .quiz-frame-cyber { animation: quiz-frame-cyber-scan 2.4s ease-in-out infinite; color: #67e8f9; }
 .quiz-frame-cyber::after { border-style: dashed; border-color: #22d3ee; box-shadow: 0 0 9px #06b6d4; }
-.quiz-frame-crystal { animation: quiz-frame-crystal-shimmer 3.6s ease-in-out infinite; color: #f5d0fe; box-shadow: 0 0 0 1px rgba(244,114,182,.64), 0 0 22px rgba(192,132,252,.35); }
-.quiz-frame-crystal::after { border-color: #f0abfc; box-shadow: 0 0 10px #e879f9, inset 0 0 10px rgba(216,180,254,.24); }
+.quiz-frame-crystal { animation: quiz-frame-crystal-shimmer 3.6s ease-in-out infinite; color: #F3B79B; box-shadow: 0 0 0 1px rgba(238,131,97,.64), 0 0 22px rgba(243,183,155,.35); }
+.quiz-frame-crystal::after { border-color: #EE8361; box-shadow: 0 0 10px #EE8361, inset 0 0 10px rgba(243,183,155,.24); }
 .quiz-frame-solar { animation: quiz-frame-solar-pulse 3.1s ease-in-out infinite; color: #fde68a; }
 .quiz-frame-solar::after { border-color: #facc15; box-shadow: 0 0 10px #f59e0b, inset 0 0 10px rgba(251,191,36,.22); }
 
 .quiz-frame-option { position: relative; min-height: 76px; overflow: hidden; border-radius: 1rem; border: 1px solid rgba(148,163,184,.32); background: rgba(15,23,42,.72); display: flex; align-items: center; justify-content: center; padding: .55rem; transition: transform .2s ease, border-color .2s ease; }
 .quiz-frame-option:hover, .quiz-frame-option.is-selected { transform: translateY(-2px); border-color: rgba(255,255,255,.8); }
-.quiz-frame-option.is-selected { outline: 2px solid rgba(129,140,248,.6); outline-offset: 2px; }
+.quiz-frame-option.is-selected { outline: 2px solid rgba(42,195,187,.6); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .quiz-frame-electric, .quiz-frame-aurora, .quiz-frame-cyber, .quiz-frame-crystal, .quiz-frame-solar { animation: none; }
 }
