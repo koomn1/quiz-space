@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, MailCheck, RefreshCw, ShieldCheck } from 'lucide-react';
+import { OtpInput } from './OtpInput';
 import { useAuth } from '../context/AuthContext';
 
 interface EmailVerificationStepProps {
@@ -81,20 +82,13 @@ export function EmailVerificationStep({ email, lang = 'ar', onVerified, onBack }
       </div>
 
       <form onSubmit={handleVerify} className="space-y-4" noValidate>
-        <label htmlFor="signup-email-code" className="sr-only">{isAr ? 'رمز تأكيد البريد' : 'Email verification code'}</label>
-        <input
+        <OtpInput
           id="signup-email-code"
-          type="text"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={6}
-          autoFocus
           value={code}
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-          placeholder="000000"
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? 'signup-email-code-error' : 'signup-email-code-help'}
-          className="w-full rounded-2xl border border-slate-300/80 bg-white/70 dark:border-slate-700/60 dark:bg-slate-900/50 backdrop-blur-xl px-4 py-3.5 text-center font-mono text-2xl font-black tracking-[0.45em] text-slate-900 dark:text-white outline-none transition-all placeholder:tracking-[0.35em] focus:border-primary focus:ring-4 focus:ring-primary/20 shadow-inner"
+          onChange={setCode}
+          label={isAr ? 'رمز تأكيد البريد' : 'Email verification code'}
+          invalid={Boolean(error)}
+          describedBy={error ? 'signup-email-code-error' : 'signup-email-code-help'}
         />
         <p id="signup-email-code-help" className="text-xs text-slate-500 dark:text-slate-400">
           {isAr ? 'لا تشارك هذا الرمز مع أي شخص.' : 'Never share this code with anyone.'}

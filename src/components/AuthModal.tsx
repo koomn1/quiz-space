@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, ArrowRight, Check, Chrome, Lock, Mail, RefreshCw, ShieldCheck, Star, User as UserIcon, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { OtpInput } from './OtpInput';
 import { EmailVerificationStep } from './EmailVerificationStep';
 import { MainLogo } from './MainLogo';
 import { isStrongPassword, passwordRequirementMessage } from '../lib/passwordPolicy';
@@ -371,20 +372,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
                 <h3 className="text-lg font-black text-slate-900 dark:text-white">أدخل الرمز اللي وصلك</h3>
                 <p className="mx-auto max-w-sm text-sm leading-7 text-slate-600 dark:text-slate-300">إذا كان البريد مرتبطاً بحساب، أرسلنا رمزاً من 6 أرقام إلى <span className="break-all font-black text-primary dark:text-primary-light" dir="ltr">{email}</span>.</p>
               </div>
-              <input
-                id="auth-recovery-code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                autoFocus
-                aria-label="رمز الاستعادة"
-                value={verificationCode}
-                onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, ''))}
-                placeholder="000000"
-                dir="ltr"
-                className="w-full rounded-2xl border border-slate-300/80 bg-white/70 px-4 py-3.5 text-center font-mono text-2xl font-black tracking-[0.45em] text-slate-900 outline-none focus:border-primary focus:ring-4 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-900/50 dark:text-white"
-              />
+              <OtpInput id="auth-recovery-code" value={verificationCode} onChange={setVerificationCode} label="رمز الاستعادة" invalid={Boolean(error)} />
               {success && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold leading-5 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{success}</div>}
               {error && <AuthError message={error} />}
               <button
