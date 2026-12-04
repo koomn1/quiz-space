@@ -1348,7 +1348,23 @@ export async function claimDailyChallenge(challengeId: string): Promise<{ claime
 
 // ---------------- PROFILE STATS & MANAGEMENT HANDLERS ----------------
 
-export async function getUserProfileStats(userId: string): Promise<UserStats> {
+// The profile screen (and the shell around it) asks for the same profile row from several
+// places at once; on a slow link each copy costs tens of seconds and they all block the
+// first paint. Share one in-flight request per user for a short window.
+const profileStatsInFlight = new Map<string, { at: number; promise: Promise<UserStats> }>();
+export function getUserProfileStats(userId: string): Promise<UserStats> {
+  const now = Date.now();
+  const hit = profileStatsInFlight.get(userId);
+  if (hit && now - hit.at < 15_000) return hit.promise;
+  const promise = getUserProfileStatsUncached(userId).catch((err) => {
+    profileStatsInFlight.delete(userId);
+    throw err;
+  });
+  profileStatsInFlight.set(userId, { at: now, promise });
+  return promise;
+}
+
+async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
   const empty: UserStats = {
     userId: userId || '',
     name: '',

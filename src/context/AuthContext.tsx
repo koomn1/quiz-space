@@ -10,6 +10,25 @@ import { requestGoogleIdToken } from '../lib/googleIdentity';
 import { Capacitor } from '@capacitor/core';
 import { ErrorCode, GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
 
+// The suspension flag is polled on an interval and on every visibility change, and each
+// poll is a full round trip to a slow endpoint. Share one request per user for a short
+// window so overlapping checks do not stack up.
+const suspensionCache = new Map<string, { at: number; promise: Promise<boolean> }>();
+function fetchSuspensionFlag(uid: string): Promise<boolean> {
+  const now = Date.now();
+  const hit = suspensionCache.get(uid);
+  if (hit && now - hit.at < 20_000) return hit.promise;
+  const promise = supabase
+    .from('users')
+    .select('is_suspended')
+    .eq('uid', uid)
+    .maybeSingle()
+    .then(({ data }) => data?.is_suspended === true)
+    .catch(() => false);
+  suspensionCache.set(uid, { at: now, promise });
+  return promise;
+}
+
 export interface AppUser {
   uid: string;
   email: string;
@@ -279,8 +298,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { data: { session: activeSession } } = await supabase.auth.getSession();
       const activeUserId = activeSession?.user?.id;
       if (!activeUserId) return;
-      const { data: profile } = await supabase.from('users').select('is_suspended').eq('uid', activeUserId).maybeSingle();
-      if (profile?.is_suspended === true) {
+      const suspended = await fetchSuspensionFlag(activeUserId);
+      if (suspended) {
         setAccountBlockedMessage(ACCOUNT_SUSPENDED_MESSAGE);
         await supabase.auth.signOut({ scope: 'local' });
         setSession(null);
@@ -399,8 +418,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       throw unconfirmedError;
     }
 
-    const { data: profile } = await supabase.from('users').select('is_suspended').eq('uid', data.user.id).maybeSingle();
-    if (profile?.is_suspended === true) {
+    const suspended = await fetchSuspensionFlag(data.user.id);
+    if (suspended) {
       setAccountBlockedMessage(ACCOUNT_SUSPENDED_MESSAGE);
       await supabase.auth.signOut({ scope: 'local' });
       throw accountSuspendedError();
