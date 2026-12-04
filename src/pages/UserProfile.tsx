@@ -814,7 +814,7 @@ export default function UserProfile({
                 type="button"
                 onClick={() => setIsRoadmapOpen(true)}
                 title={isAr ? 'عرض خريطة المستويات ومكافآت الـ 100 ليفل' : 'View 100 Level Progression Roadmap'}
-                className="absolute -bottom-1 end-1 z-30 inline-flex items-center gap-1 rounded-full border-2 border-white dark:border-[#031717] bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] px-2.5 py-0.5 text-xs sm:text-xs font-black text-[#FCF6EE] shadow-md transition hover:scale-105 active:scale-95 cursor-pointer"
+                className="absolute -bottom-1 end-1 z-30 inline-flex items-center gap-1 rounded-full border-2 border-white dark:border-[#031717] bg-[#EE8361] px-2.5 py-0.5 text-xs sm:text-xs font-black text-[#14100c] shadow-md transition hover:scale-105 active:scale-95 cursor-pointer"
               >
                 <span>Lv.{level}</span>
                 {level >= 100 && <span>🏆</span>}
@@ -855,7 +855,7 @@ export default function UserProfile({
                       className={`inline-flex min-h-10 items-center gap-2 rounded-2xl px-5 py-2 text-xs font-black transition-all active:scale-95 shadow-md cursor-pointer ${
                         isFollowing
                           ? 'border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-rose-500/10 hover:text-rose-600 hover:border-rose-500/30'
-                          : 'bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] text-white shadow-[#007472]/25 hover:shadow-lg'
+                          : 'bg-[#EE8361] text-[#14100c] shadow-[#007472]/25 hover:shadow-lg'
                       }`}
                     >
                       {isFollowLoading ? (
@@ -1161,7 +1161,7 @@ export default function UserProfile({
           {/* Progress bar */}
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#031717]">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] transition-all duration-500"
+              className="h-full rounded-full bg-[#EE8361] transition-all duration-500"
               style={{ width: `${levelInfo.progressPercent}%` }}
             />
           </div>
@@ -1355,7 +1355,7 @@ export default function UserProfile({
               <button
                 type="button"
                 onClick={onOpenBilling}
-                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] px-4 py-2.5 text-xs font-black text-[#FCF6EE] shadow-md shadow-[#007472]/20 transition hover:brightness-105"
+                className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-[#EE8361] px-4 py-2.5 text-xs font-black text-[#14100c] shadow-md shadow-[#007472]/20 transition hover:brightness-105"
               >
                 <Crown className="h-4 w-4" />
                 <span>{isAr ? 'ترقية أو تجديد الباقة' : 'Upgrade or Renew Plan'}</span>
@@ -1785,7 +1785,7 @@ export default function UserProfile({
                         window.location.hash = 'customization';
                       }
                     }}
-                    className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#007472] to-[#2AC3BB] px-4 py-2 text-xs font-black text-[#FCF6EE] shadow-sm transition hover:brightness-110 active:scale-98 cursor-pointer"
+                    className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#EE8361] px-4 py-2 text-xs font-black text-[#14100c] shadow-sm transition hover:brightness-110 active:scale-98 cursor-pointer"
                   >
                     <Palette className="h-3.5 w-3.5" />
                     <span>{isAr ? 'فتح استوديو التخصيص الكامل' : 'Open Full Customization Studio'}</span>

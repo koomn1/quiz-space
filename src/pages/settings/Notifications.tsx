@@ -280,7 +280,7 @@ export default function Notifications({ lang }: NotificationsProps) {
           <button
             onClick={handleSavePreferences}
             disabled={isSaving}
-            className="w-full sm:w-auto px-6 py-2.5 bg-gradient-to-r from-[#007472] to-[#2AC3BB] hover:from-[#005c5a] hover:to-[#22a9a2] text-white text-xs font-bold rounded-xl shadow-lg shadow-primary/10 hover:shadow-primary/20 transition-all cursor-pointer flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-6 py-2.5 bg-[#EE8361] hover:from-[#005c5a] hover:to-[#22a9a2] text-[#14100c] text-xs font-bold rounded-xl shadow-lg shadow-primary/10 hover:shadow-primary/20 transition-all cursor-pointer flex items-center justify-center gap-2"
           >
             {isSaving && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
             <span>{isAr ? 'حفظ التفضيلات الكونية' : 'Save Cosmic Preferences'}</span>

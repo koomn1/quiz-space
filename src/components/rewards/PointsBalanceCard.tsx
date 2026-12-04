@@ -115,7 +115,7 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
           type="button"
           onClick={onOpenArcade}
           data-testid="arcade-hub-trigger"
-          className="group relative flex items-center gap-2.5 overflow-hidden rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] p-[2px] font-black text-[#FCF6EE] shadow-[0_0_20px_rgba(42,195,187,0.4)] transition-all duration-300 hover:scale-[1.03] active:scale-[0.98]"
+          className="group relative flex items-center gap-2.5 overflow-hidden rounded-2xl bg-[#EE8361] p-[2px] font-black text-[#14100c] shadow-[0_0_20px_rgba(42,195,187,0.4)] transition-all duration-300 hover:scale-[1.03] active:scale-[0.98]"
         >
           <div className="flex items-center gap-2 rounded-[14px] bg-[#072424] px-4 py-2.5 transition-colors group-hover:bg-[#072424]/80">
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#2AC3BB]/20 text-[#2AC3BB]">

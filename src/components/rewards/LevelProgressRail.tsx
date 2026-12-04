@@ -150,7 +150,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
         {/* Outer Rail Track */}
         <div className="relative h-3 w-full overflow-hidden rounded-full bg-[#031717]/80 p-0.5 ring-1 ring-[#2AC3BB]/30">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] shadow-[0_0_12px_rgba(42,195,187,0.6)] transition-all duration-700 ease-out"
+            className="h-full rounded-full bg-[#EE8361] shadow-[0_0_12px_rgba(42,195,187,0.6)] transition-all duration-700 ease-out"
             style={{ width: `${levelProgress}%` }}
           />
         </div>

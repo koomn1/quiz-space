@@ -51,7 +51,7 @@ export function CosmoQuizStudioModal({
     >
       <div className="flex items-start justify-between gap-3 mb-5">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-gradient-to-tr from-[#007472] via-[#2AC3BB] to-[#EE8361] text-white shadow-lg shadow-[#EE8361]/25">
+          <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-[#EE8361] text-[#14100c] shadow-lg shadow-[#EE8361]/25">
             <Zap className="w-6 h-6" />
           </div>
           <div>

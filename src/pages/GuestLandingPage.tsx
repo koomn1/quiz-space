@@ -178,7 +178,7 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
             type="button"
             onClick={onLogin}
             strength={0.3}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white font-black text-sm px-8 py-3 shadow-xl shadow-[#007472]/30 transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-sm px-8 py-3 shadow-xl shadow-[#EE8361]/30 transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
           >
             <span>{isAr ? 'أنشئ حسابك مجاناً' : 'Create a free account'}</span>
             <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
@@ -300,7 +300,7 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
             type="button"
             onClick={onLogin}
             strength={0.3}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full font-black text-sm px-8 py-3 transition-all duration-200 active:scale-95 shadow-xl shadow-[#EE8361]/25 cursor-pointer shrink-0 bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
+            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full font-black text-sm px-8 py-3 transition-all duration-200 active:scale-95 shadow-xl shadow-[#EE8361]/25 cursor-pointer shrink-0 bg-[#EE8361] hover:brightness-110 text-[#14100c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
           >
             <span>{isAr ? 'الدخول إلى المنصة' : 'Enter the platform'}</span>
             <ChevronLeft className="h-4 w-4 rtl:rotate-180" />

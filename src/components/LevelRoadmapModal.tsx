@@ -160,7 +160,7 @@ export default function LevelRoadmapModal({
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] transition-all duration-500 shadow-xs"
+                    className="h-full rounded-full bg-[#EE8361] transition-all duration-500 shadow-xs"
                     style={{ width: `${levelInfo.progressPercent}%` }}
                   />
                 </div>

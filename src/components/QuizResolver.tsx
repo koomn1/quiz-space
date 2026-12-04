@@ -1226,7 +1226,7 @@ export default function QuizResolver({
         <div className="w-full bg-slate-100 dark:bg-[#031717] h-2 rounded-full overflow-hidden shadow-inner print:hidden relative">
           <div
             style={{ width: `${progressPercent}%` }}
-            className="h-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] rounded-full transition-all duration-300 relative shadow-sm shadow-[#2AC3BB]/30"
+            className="h-full bg-[#EE8361] rounded-full transition-all duration-300 relative shadow-sm shadow-[#2AC3BB]/30"
           />
         </div>
       )}
@@ -1922,7 +1922,7 @@ export default function QuizResolver({
                 {isAnswersFrozen ? (
                   <button
                     onClick={handleNextQuestion}
-                    className="flex min-h-12 items-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 px-6 sm:px-8 py-3 text-sm font-black text-white shadow-lg shadow-[#EE8361]/25 hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer"
+                    className="flex min-h-12 items-center gap-2 rounded-2xl bg-[#EE8361] hover:brightness-110 px-6 sm:px-8 py-3 text-sm font-black text-[#14100c] shadow-lg shadow-[#EE8361]/25 hover:-translate-y-0.5 active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <span>{currentIdx + 1 === quiz.questions.length ? (isAr ? 'إنهاء وحساب الدرجة' : 'Finish & Calculate Score') : (isAr ? 'السؤال التالي' : 'Next Question')}</span>
                     <ArrowLeft className="w-4 h-4 rtl:rotate-0 ltr:rotate-180" />
@@ -2124,7 +2124,7 @@ export default function QuizResolver({
               <button
                 type="button"
                 onClick={() => setIsStoryModalOpen(true)}
-                className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] text-[#FCF6EE] font-bold text-xs shadow-md shadow-[#007472]/20 transition-all hover:brightness-110 cursor-pointer active:scale-98"
+                className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-[#EE8361] text-[#14100c] font-bold text-xs shadow-md shadow-[#007472]/20 transition-all hover:brightness-110 cursor-pointer active:scale-98"
                 title={isAr ? 'مشاركة النتيجة كـ Story' : 'Share as Story'}
               >
                 <Gem className="w-4 h-4 text-[#FCF6EE]" />

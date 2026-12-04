@@ -371,7 +371,7 @@ export default function Sidebar({
                 </div>
                 <button
                   onClick={() => setTab('billing')}
-                  className="bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white text-[9px] font-black py-1 px-2 rounded-xl w-full hover:scale-102 transition-transform cursor-pointer shadow-md shadow-[#EE8361]/20"
+                  className="bg-[#EE8361] hover:brightness-110 text-[#14100c] text-[9px] font-black py-1 px-2 rounded-xl w-full hover:scale-102 transition-transform cursor-pointer shadow-md shadow-[#EE8361]/20"
                 >
                   {isAr ? 'ترقية للباقة الذهبية' : 'Upgrade to Gold'}
                   <Crown className="w-2 h-2 inline ml-1" />
@@ -394,7 +394,7 @@ export default function Sidebar({
                 </div>
                 <button
                   onClick={() => setTab('billing')}
-                  className="bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white text-[9px] font-black py-1.5 px-2 rounded-xl w-full hover:scale-102 transition-transform cursor-pointer shadow-md shadow-[#EE8361]/20"
+                  className="bg-[#EE8361] hover:brightness-110 text-[#14100c] text-[9px] font-black py-1.5 px-2 rounded-xl w-full hover:scale-102 transition-transform cursor-pointer shadow-md shadow-[#EE8361]/20"
                 >
                   {isAr ? 'ترقية وتفعيل الآن ' : 'Unlock Now '}
                 </button>

@@ -504,7 +504,7 @@ export default function QuizCreator({
               <div className="fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/95 p-4 backdrop-blur-xl animate-fade-in">
 
         <div className="my-auto flex w-full max-w-lg flex-col items-center justify-center space-y-5 rounded-[32px] border border-[#007472]/35 dark:border-[#2AC3BB]/35 bg-slate-950/95 p-6 text-center shadow-[0_0_50px_rgba(0,116,114,0.3)]">
-        <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#007472] via-[#2AC3BB] to-[#EE8361] flex items-center justify-center border border-white/15 shadow-[0_0_25px_rgba(42,195,187,0.4)] animate-pulse">
+        <div className="w-16 h-16 rounded-full bg-[#EE8361] flex items-center justify-center border border-white/15 shadow-[0_0_25px_rgba(42,195,187,0.4)] animate-pulse">
           <Star className="w-8 h-8 text-white" />
         </div>
 
@@ -2576,7 +2576,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
               </div>
               <div className="flex shrink-0 flex-col-reverse gap-3 border-t border-white/10 bg-black/30 p-4 sm:flex-row sm:justify-between sm:px-7">
                 <button type="button" onClick={() => setPreviewDraft(null)} className="rounded-2xl border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-black text-white transition hover:bg-white/15">العودة للتعديل</button>
-                <button type="button" onClick={async () => { const draft = previewDraft; const saved = await handlePublishQuiz(draft.questions, { title: draft.title, description: draft.description }, { skipPreview: true }); if (saved) setPreviewDraft(null); }} disabled={isSaving} className="rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] px-7 py-3.5 text-sm font-black text-white shadow-xl shadow-[#EE8361]/35 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50">اعتماد وحفظ الاختبار</button>
+                <button type="button" onClick={async () => { const draft = previewDraft; const saved = await handlePublishQuiz(draft.questions, { title: draft.title, description: draft.description }, { skipPreview: true }); if (saved) setPreviewDraft(null); }} disabled={isSaving} className="rounded-2xl bg-[#EE8361] px-7 py-3.5 text-sm font-black text-[#14100c] shadow-xl shadow-[#EE8361]/35 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50">اعتماد وحفظ الاختبار</button>
               </div>
             </div>
           </div>
@@ -2598,7 +2598,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
                   : `${pendingExtractedDraft.questions.length} extracted questions from “${pendingExtractedDraft.fileName}” were found. You can continue reviewing them or clear them and start over.`}
               </p>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <button type="button" onClick={handleResumeExtractedDraft} className="min-h-11 rounded-xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] px-4 py-3 text-sm font-black text-white shadow-md shadow-[#EE8361]/25 transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[#EE8361]">
+                <button type="button" onClick={handleResumeExtractedDraft} className="min-h-11 rounded-xl bg-[#EE8361] px-4 py-3 text-sm font-black text-[#14100c] shadow-md shadow-[#EE8361]/25 transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[#EE8361]">
                   {isAr ? 'نعم، استكمال الاختبار' : 'Yes, continue'}
                 </button>
                 <button type="button" onClick={handleDiscardExtractedDraft} className="min-h-11 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-700 transition hover:bg-rose-100 focus:outline-none focus:ring-2 focus:ring-rose-400 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
@@ -2669,7 +2669,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
                 </div>
                 <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
                   <div
-                    className="bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] h-full transition-all duration-500 ease-out"
+                    className="bg-[#EE8361] h-full transition-all duration-500 ease-out"
                     style={{
                       width: `${Math.min(100, Math.max(8, (overlayProgress ? (overlayProgress.current / (overlayProgress.total || 1)) * 100 : 0)))}%`
                     }}
@@ -2787,7 +2787,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
                       setActiveMode(mode.id);
                       setIsModeMenuOpen(false);
                     }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-right transition-all ${selected ? 'bg-gradient-to-l from-[#007472] via-[#2AC3BB] to-[#EE8361] text-white shadow-md shadow-[#EE8361]/25' : 'text-slate-700 hover:bg-[#007472]/5 dark:text-slate-200 dark:hover:bg-[#007472]/50/10'}`}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-right transition-all ${selected ? 'bg-[#EE8361] text-[#14100c] shadow-md shadow-[#EE8361]/25' : 'text-slate-700 hover:bg-[#007472]/5 dark:text-slate-200 dark:hover:bg-[#007472]/50/10'}`}
                   >
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-white/15 text-white' : 'bg-[#007472]/10 dark:bg-[#2AC3BB]/10 text-[#007472] dark:text-[#2AC3BB]'}`}>{mode.id === 'ai' ? <MainLogo size="sm" showText={false} className="!h-6 !w-6" /> : <ModeIcon className="h-4 w-4" />}</span>
                     <span className="min-w-0 flex-1">
@@ -3773,7 +3773,7 @@ A computer is a digital electronic machine...
                     type="button"
                     onClick={() => void handlePublishQuiz()}
                     disabled={isSaving}
-                    className="flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#007472] to-[#2AC3BB] hover:from-[#005e5c] hover:to-[#22a19b] text-[#FCF6EE] text-xs font-bold shadow-lg shadow-[#007472]/25 transition-all disabled:opacity-50 cursor-pointer w-full sm:w-auto hover:-translate-y-0.5"
+                    className="flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-[#EE8361] hover:from-[#005e5c] hover:to-[#22a19b] text-[#14100c] text-xs font-bold shadow-lg shadow-[#007472]/25 transition-all disabled:opacity-50 cursor-pointer w-full sm:w-auto hover:-translate-y-0.5"
                   >
                     {isSaving ? (
                       <>

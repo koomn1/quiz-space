@@ -586,7 +586,7 @@ export function InteractiveQuizCard({
               e.stopPropagation();
               onStartQuiz(quiz.id);
             }}
-            className="flex items-center justify-center gap-1.5 px-4.5 py-2 text-xs font-black text-white bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 rounded-xl shadow-md shadow-[#EE8361]/25 hover:scale-103 transition-transform cursor-pointer"
+            className="flex items-center justify-center gap-1.5 px-4.5 py-2 text-xs font-black text-[#14100c] bg-[#EE8361] hover:brightness-110 rounded-xl shadow-md shadow-[#EE8361]/25 hover:scale-103 transition-transform cursor-pointer"
           >
             <span>{t?.startPlayBtn || (isAr ? 'ابدأ اللعب' : 'Start Play')}</span>
             <Play className={`w-3 h-3 fill-white ${isAr ? '' : 'rotate-180'}`} />
@@ -779,7 +779,7 @@ export function InteractiveQuizCard({
               e.stopPropagation();
               onStartQuiz(quiz.id);
             }}
-            className="uipro-btn-tactile group/play flex grow shrink-0 whitespace-nowrap items-center justify-center gap-2 px-5 h-10 rounded-xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white font-black text-xs shadow-md shadow-[#EE8361]/25 cursor-pointer relative overflow-hidden transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
+            className="uipro-btn-tactile group/play flex grow shrink-0 whitespace-nowrap items-center justify-center gap-2 px-5 h-10 rounded-xl bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-xs shadow-md shadow-[#EE8361]/25 cursor-pointer relative overflow-hidden transition-all active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
           >
             <span>{t?.startPlayBtn || (isAr ? 'ابدأ التحدي' : 'Start Play')}</span>
             <Play className={`w-3.5 h-3.5 fill-current ${isAr ? '' : 'rotate-180'} group-hover/play:scale-110 transition-transform`} />

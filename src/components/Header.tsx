@@ -204,7 +204,7 @@ export default function Header({
               {isGuest ? (
                 <button
                   onClick={onLogin}
-                  className="flex h-11 w-11 items-center justify-center sm:w-auto sm:px-3.5 rounded-xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 active:scale-95 text-white font-black text-[10px] sm:text-xs transition-all cursor-pointer shadow-md shadow-[#EE8361]/25"
+                  className="flex h-11 w-11 items-center justify-center sm:w-auto sm:px-3.5 rounded-xl bg-[#EE8361] hover:brightness-110 active:scale-95 text-[#14100c] font-black text-[10px] sm:text-xs transition-all cursor-pointer shadow-md shadow-[#EE8361]/25"
                   title={lang === 'ar' ? 'التسجيل / الدخول' : 'Register / Login'}
                 >
                   <LogIn className="w-4 h-4 sm:w-3.5 sm:h-3.5" />

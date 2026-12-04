@@ -243,7 +243,7 @@ export function MyQuizzes({
           <button
             type="button"
             onClick={() => { window.location.hash = '#/dashboard/create'; }}
-            className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white font-black text-xs transition-all duration-200 active:scale-95 shadow-md shadow-[#EE8361]/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
+            className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-xs transition-all duration-200 active:scale-95 shadow-md shadow-[#EE8361]/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
           >
             <Gem className="w-4 h-4" />
             <span>{isAr ? 'أنشئ اختبارك الأول الآن' : 'Create your first quiz now'}</span>
@@ -341,7 +341,7 @@ export function MyQuizzes({
                     </div>
                   </div>
 
-                  <button type="button" onClick={() => onStartQuiz(quiz.id)} className="min-h-[38px] px-4.5 rounded-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white font-black text-xs flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer shadow-md shadow-[#EE8361]/25">
+                  <button type="button" onClick={() => onStartQuiz(quiz.id)} className="min-h-[38px] px-4.5 rounded-full bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-xs flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer shadow-md shadow-[#EE8361]/25">
                     <Play className="w-3 h-3 fill-current" />
                     <span>{isAr ? 'ابدأ الحل' : 'Start'}</span>
                   </button>

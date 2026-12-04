@@ -1669,7 +1669,7 @@ export default function ProfileStatsView({
                   <button
                     type="submit"
                     disabled={isSavingInfo}
-                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#007472] to-[#2AC3BB] hover:from-[#005e5c] hover:to-[#22a19b] text-white text-xs font-black shadow-md shadow-purple-650/15 cursor-pointer disabled:opacity-50 transition-all flex items-center gap-1.5"
+                    className="px-5 py-2 rounded-xl bg-[#EE8361] hover:from-[#005e5c] hover:to-[#22a19b] text-[#14100c] text-xs font-black shadow-md shadow-purple-650/15 cursor-pointer disabled:opacity-50 transition-all flex items-center gap-1.5"
                   >
                     {isSavingInfo ? (
                       <>

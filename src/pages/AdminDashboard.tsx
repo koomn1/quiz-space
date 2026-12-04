@@ -393,7 +393,7 @@ export default function AdminDashboard({
       <header className="admin-header-anim relative overflow-hidden rounded-[30px] border border-[#007472]/30 bg-gradient-to-r from-white via-teal-50/40 to-white dark:from-slate-950 dark:via-[#007472]/15 dark:to-slate-950 p-6 shadow-sm dark:shadow-[0_12px_36px_rgba(0,116,114,0.12)] dark:border-[#2AC3BB]/30">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#007472] via-[#2AC3BB] to-[#EE8361] text-white shadow-md shadow-[#EE8361]/25">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#007472] via-[#2AC3BB] to-[#EE8361] text-[#14100c] shadow-md shadow-[#EE8361]/25">
               <Shield className="h-7 w-7" />
             </div>
             <div>
@@ -488,7 +488,7 @@ export default function AdminDashboard({
               setSelectedReviewQuizTitle(undefined);
               setAdminEssayModalOpen(true);
             }}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white font-black text-xs transition shadow-md shadow-[#EE8361]/25 flex items-center gap-2 cursor-pointer shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-xs transition shadow-md shadow-[#EE8361]/25 flex items-center gap-2 cursor-pointer shrink-0"
           >
             <span>{isAr ? 'تصحيح الإجابات الآن' : 'Grade Essays Now'}</span>
             <ArrowUpRight className="w-4 h-4" />

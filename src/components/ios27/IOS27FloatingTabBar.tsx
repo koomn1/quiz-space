@@ -83,7 +83,7 @@ export default function IOS27FloatingTabBar({
             <button
               type="button"
               onClick={() => setTab('create')}
-              className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center -translate-y-2 bg-gradient-to-tr from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-[#FCF6EE] shadow-lg shadow-[#007472]/40 ring-3 ring-white/30 dark:ring-[#031717]/60 active:scale-90 transition-all duration-200 cursor-pointer"
+              className="w-12 h-12 rounded-full shrink-0 flex items-center justify-center -translate-y-2 bg-[#EE8361] hover:brightness-110 text-[#14100c] shadow-lg shadow-[#EE8361]/30 ring-3 ring-white/30 dark:ring-[#031717]/60 active:scale-90 transition-all duration-200 cursor-pointer"
               title={isAr ? 'إنشاء اختبار جديد' : 'Create Quiz'}
               aria-label={isAr ? 'إنشاء اختبار جديد' : 'Create Quiz'}
             >

@@ -344,7 +344,7 @@ export default function Login() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 px-5 py-3 text-sm font-black text-white shadow-lg shadow-[#EE8361]/25 transition-all duration-200 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EE8361]/30 cursor-pointer"
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#EE8361] hover:brightness-110 px-5 py-3 text-sm font-black text-[#14100c] shadow-lg shadow-[#EE8361]/25 transition-all duration-200 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EE8361]/30 cursor-pointer"
                   >
                     {loading ? <RefreshCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <LogIn className="h-4 w-4" aria-hidden="true" />}
                     <span>{isRegister ? (isAr ? 'إنشاء الحساب' : 'Create account') : (isAr ? 'تسجيل الدخول' : 'Sign in')}</span>

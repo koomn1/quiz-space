@@ -207,7 +207,7 @@ function DecryptedClassMessage({ msg, classId, isAr, onStartQuiz }: { msg: any; 
               window.location.hash = `#/quiz/${quizId}`;
             }
           }}
-          className="w-full py-2 bg-gradient-to-r from-[#007472] to-[#2AC3BB] hover:from-[#007472] hover:to-[#2AC3BB] text-white rounded-xl text-xs font-black shadow-md transition-all cursor-pointer text-center"
+          className="w-full py-2 bg-[#EE8361] hover:brightness-110 text-[#14100c] rounded-xl text-xs font-black shadow-md transition-all cursor-pointer text-center"
         >
           {isAr ? 'صاروخ الحل  ابدأ الكويز' : 'Launch Quiz  Solve Now'}
         </button>

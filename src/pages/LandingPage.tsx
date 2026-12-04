@@ -461,9 +461,9 @@ export default function LandingPage({
             </div>
             <MagneticButton
               type="submit"
-              className="w-full sm:w-auto min-h-[44px] px-6 rounded-xl sm:rounded-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-[#FCF6EE] font-black text-xs sm:text-sm shadow-md shadow-[#007472]/30 flex items-center justify-center gap-2 shrink-0 transition-transform duration-200 active:scale-95 cursor-pointer"
+              className="w-full sm:w-auto min-h-[44px] px-6 rounded-xl sm:rounded-full bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-xs sm:text-sm shadow-md shadow-[#EE8361]/30 flex items-center justify-center gap-2 shrink-0 transition-transform duration-200 active:scale-95 cursor-pointer"
             >
-              <Zap className="w-4 h-4 text-[#EE8361] fill-[#EE8361]" />
+              <Zap className="w-4 h-4 text-[#14100c] fill-[#14100c]" />
               <span>{isAr ? 'توليد فوري' : 'Generate'}</span>
             </MagneticButton>
           </form>
@@ -528,7 +528,7 @@ export default function LandingPage({
           <h2 className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">{isAr ? 'استكشف اختباراتك وابدأ من هنا' : 'Explore your quizzes and start here'}</h2>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
-          <button type="button" onClick={() => onCreateQuizTab()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] px-5 text-xs font-black text-white shadow-lg shadow-[#EE8361]/25 transition hover:brightness-110 hover:-translate-y-0.5 active:scale-98 sm:flex-none">
+          <button type="button" onClick={() => onCreateQuizTab()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#EE8361] px-5 text-xs font-black text-[#14100c] shadow-lg shadow-[#EE8361]/25 transition hover:brightness-110 hover:-translate-y-0.5 active:scale-98 sm:flex-none">
             <Gem className="h-4 w-4 text-white" />
             {isAr ? 'إنشاء اختبار' : 'Create quiz'}
           </button>
@@ -675,7 +675,7 @@ export default function LandingPage({
             <button
               type="button"
               onClick={() => onCreateQuizTab()}
-              className="mt-5 min-h-[44px] px-6 rounded-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white font-black text-xs shadow-md shadow-[#EE8361]/25 cursor-pointer transition-all"
+              className="mt-5 min-h-[44px] px-6 rounded-full bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-xs shadow-md shadow-[#EE8361]/25 cursor-pointer transition-all"
             >
               {isAr ? 'إنشاء اختبار الآن' : 'Create Quiz Now'}
             </button>
@@ -845,7 +845,7 @@ export default function LandingPage({
                     <button
                       type="button"
                       onClick={() => onStartQuiz(quiz.id)}
-                      className="min-h-[38px] px-4.5 rounded-full bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white font-black text-xs flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer shadow-md shadow-[#EE8361]/25"
+                      className="min-h-[38px] px-4.5 rounded-full bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-xs flex items-center gap-1.5 transition-all duration-200 active:scale-95 cursor-pointer shadow-md shadow-[#EE8361]/25"
                     >
                       <Play className="w-3 h-3 fill-current" />
                       <span>{isAr ? 'ابدأ الحل' : 'Start'}</span>
