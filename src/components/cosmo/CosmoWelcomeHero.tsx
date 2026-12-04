@@ -57,7 +57,7 @@ export function CosmoWelcomeHero({
 
   return (
     <div className="flex min-h-full px-4 py-6 sm:px-8 sm:py-10" dir={isAr ? 'rtl' : 'ltr'}>
-      <div className="m-auto w-full max-w-3xl">
+      <div className="m-auto w-full max-w-[56rem]">
         <div className="mx-auto max-w-2xl text-center">
           <div className="relative mx-auto mb-4 h-14 w-14 overflow-hidden rounded-[22px] border border-[#2AC3BB]/40 bg-[#072424] p-1 shadow-[0_16px_40px_rgba(0,116,114,0.22)]">
             <img src={COSMO_AVATAR} alt="Cosmo AI" className="h-full w-full rounded-[17px] object-cover" />

@@ -1134,9 +1134,10 @@ export default function AIChat({
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative z-10">
         {/* Header Bar */}
         <header
-          className="flex flex-shrink-0 items-center justify-between border-b px-3 py-3 backdrop-blur-xl sm:px-6"
+          className="flex-shrink-0 border-b px-3 py-3 backdrop-blur-xl sm:px-6"
           style={{ borderColor: theme.BORDER_SOFT, background: theme.IS_DARK ? 'rgba(3, 23, 23, 0.72)' : 'rgba(248, 250, 252, 0.72)' }}
         >
+          <div className="mx-auto flex w-full max-w-[56rem] items-center justify-between">
           <div className="flex items-center gap-2.5">
             {!sidebarOpen && (
               <button
@@ -1216,6 +1217,7 @@ export default function AIChat({
               <span className="hidden sm:inline">{isAr ? 'محادثة جديدة' : 'New'}</span>
             </button>
           </div>
+          </div>
         </header>
 
         {/* Incognito Warning Banner */}
@@ -1277,7 +1279,7 @@ export default function AIChat({
               onSelectStarter={title => sendMessage(title)}
             />
           ) : (
-            <div className="me-auto ms-0 w-full max-w-3xl space-y-7 px-3 py-5 sm:px-6 sm:py-8">
+            <div className="mx-auto w-full max-w-[56rem] space-y-7 px-3 py-5 sm:px-6 sm:py-8">
               {messages.map((msg, i) => (
                 <MessageRow
                   key={msg.id}
@@ -1364,7 +1366,7 @@ export default function AIChat({
         {/* Dynamic Quick Suggestions */}
         {quickSuggestions.length > 0 && !isAnalyzing && (
           <div className="min-w-0 shrink-0 px-3 pt-2 sm:px-4" dir={isAr ? 'rtl' : 'ltr'}>
-            <div className="me-auto ms-0 flex min-w-0 max-w-3xl flex-wrap items-center gap-2 pb-1">
+            <div className="mx-auto flex w-full min-w-0 max-w-[56rem] flex-wrap items-center gap-2 pb-1">
               <span className="shrink-0 text-xs font-bold text-slate-400 whitespace-nowrap">{isAr ? 'اقتراحات سريعة:' : 'Quick ideas:'}</span>
               {quickSuggestions.map(suggestion => (
                 <button
@@ -1382,11 +1384,11 @@ export default function AIChat({
 
         {/* ─── Floating Composer Pill ─── */}
         <div ref={composerRef} className="mt-auto shrink-0 px-3 pb-[calc(0.65rem+env(safe-area-inset-bottom))] pt-2 sm:px-6 lg:pb-5">
-          <div className="me-auto ms-0 max-w-3xl min-w-0">
+          <div className="mx-auto w-full max-w-[56rem] min-w-0">
             {/* Attachment preview chip */}
             {selectedAttachment && (
               <div
-                className="relative flex w-full max-w-3xl items-center gap-2.5 mb-2 rounded-2xl border px-2.5 py-2 shadow-sm"
+                className="relative flex w-full items-center gap-2.5 mb-2 rounded-2xl border px-2.5 py-2 shadow-sm"
                 style={{ background: theme.SURFACE, borderColor: 'rgba(42,195,187,0.3)' }}
               >
                 {selectedAttachment.kind === 'image' ? (
@@ -1417,7 +1419,7 @@ export default function AIChat({
             {/* Persistent Active Session File Chip */}
             {!selectedAttachment && activeFileAttachment && (
               <div
-                className="relative flex w-full max-w-3xl items-center gap-2.5 mb-2 rounded-2xl border px-2.5 py-2 shadow-sm animate-in fade-in"
+                className="relative flex w-full items-center gap-2.5 mb-2 rounded-2xl border px-2.5 py-2 shadow-sm animate-in fade-in"
                 style={{ background: theme.SURFACE, borderColor: 'rgba(42,195,187,0.3)' }}
               >
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB]">
@@ -1457,7 +1459,7 @@ export default function AIChat({
             )}
 
             {/* React Bits PromptBar */}
-              <div className="relative z-20 me-auto ms-0 w-full max-w-3xl" dir={isAr ? 'rtl' : 'ltr'}>
+              <div className="relative z-20 w-full max-w-[56rem]" dir={isAr ? 'rtl' : 'ltr'}>
               <PromptBar
                 labels={isAr ? {
                   prompt: 'اكتب رسالتك',
