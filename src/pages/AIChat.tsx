@@ -395,16 +395,13 @@ export default function AIChat({
   useEffect(() => {
     const local = readLocalChatData(userId);
     setConversations(local.conversations);
-    if (local.conversations.length > 0 && !activeConversationId) {
-      setActiveConversationId(local.conversations[0].id);
-    }
+    // Cosmo always opens on a fresh chat; past conversations stay in the history list.
     (async () => {
       if (!userId) return;
       const remote = await getAIChatConversations(userId);
       const merged = [...remote, ...local.conversations.filter(l => !remote.some(r => r.id === l.id))]
         .sort((a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime());
       setConversations(merged);
-      if (merged.length > 0 && !activeConversationId) setActiveConversationId(merged[0].id);
     })();
   }, [userId]);
 
