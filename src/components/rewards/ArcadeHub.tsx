@@ -131,17 +131,17 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
           </div>
 
           {/* Points Pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#2AC3BB]/40 bg-[#2AC3BB]/15 px-3 py-1 text-xs font-black text-[#2AC3BB]">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#2AC3BB]/40 bg-[#2AC3BB]/15 px-3 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB]">
             <QuizSpacePointsToken className="h-3.5 w-3.5" />
             <span className="font-mono">{userPoints.toLocaleString()}</span>
-            <span className="text-xs text-[#2AC3BB]/70">نقطة</span>
+            <span className="text-xs text-[#007472]/80 dark:text-[#2AC3BB]/80">نقطة</span>
           </div>
 
           {/* Coins Pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-black text-amber-300">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-black text-amber-700 dark:text-amber-300">
             <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
             <span className="font-mono">{userCoins.toLocaleString()}</span>
-            <span className="text-xs text-amber-300/70">عملة</span>
+            <span className="text-xs text-amber-700/80 dark:text-amber-300/80">عملة</span>
           </div>
 
           {/* Store button */}

@@ -94,7 +94,7 @@ export default function StorePage({
             onClick={() => setViewMode('games')}
             className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-black transition-all cursor-pointer ${
               viewMode === 'games'
-                ? 'bg-white text-[#007472] shadow-lg scale-102 ring-2 ring-white/50'
+                ? 'bg-[#2AC3BB] text-[#04211f] shadow-lg shadow-[#2AC3BB]/25 scale-102 ring-2 ring-[#2AC3BB]/50'
                 : 'bg-black/25 text-white/90 hover:bg-black/35 hover:text-white'
             }`}
           >
@@ -110,7 +110,7 @@ export default function StorePage({
             onClick={() => setViewMode('store')}
             className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-black transition-all cursor-pointer ${
               viewMode === 'store'
-                ? 'bg-white text-[#007472] shadow-lg scale-102 ring-2 ring-white/50'
+                ? 'bg-[#2AC3BB] text-[#04211f] shadow-lg shadow-[#2AC3BB]/25 scale-102 ring-2 ring-[#2AC3BB]/50'
                 : 'bg-black/25 text-white/90 hover:bg-black/35 hover:text-white'
             }`}
           >
