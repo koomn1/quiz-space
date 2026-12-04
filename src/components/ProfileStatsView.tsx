@@ -71,7 +71,7 @@ const getBadgesForPlan = (planId: string | undefined, isPremium: boolean): { ico
 
   const silverBadges = [
     { icon: '', nameAr: 'علامة تحقق فضية تليجرام', nameEn: 'Silver Checked Star', color: 'text-sky-400 bg-sky-500/10' },
-    { icon: '', nameAr: 'درع الفضاء الفضي', nameEn: 'Silver Cosmic Shield', color: 'bg-indigo-600 shadow-[#007472]/20' },
+    { icon: '', nameAr: 'درع الفضاء الفضي', nameEn: 'Silver Cosmic Shield', color: 'bg-[#007472] shadow-[#007472]/20' },
     { icon: '⭐', nameAr: 'نجمة الطالب الفضي', nameEn: 'Student Star', color: 'bg-cyan-500 shadow-cyan-500/20' },
     ...freeBadges
   ];
@@ -86,7 +86,7 @@ const getBadgesForPlan = (planId: string | undefined, isPremium: boolean): { ico
 
   const diamondBadges = [
     { icon: '', nameAr: 'الماس الكوني الثمين', nameEn: 'Cosmic Diamond', color: 'bg-pink-500 shadow-pink-500/20' },
-    { icon: '', nameAr: 'حكيم الكواكب والمدارات', nameEn: 'Planet Master', color: 'bg-violet-600 shadow-[#007472]/20' },
+    { icon: '', nameAr: 'حكيم الكواكب والمدارات', nameEn: 'Planet Master', color: 'bg-[#007472] shadow-[#007472]/20' },
     { icon: '', nameAr: 'شرارة السديم المضيئة', nameEn: 'Nebula Sparkle', color: 'bg-emerald-500 shadow-emerald-500/20' },
     { icon: '', nameAr: 'صاعقة البرق الفضائية', nameEn: 'Superbolt', color: 'bg-[#007472] shadow-[#007472]/20' },
     ...goldBadges
@@ -123,7 +123,7 @@ export const backgroundOptions: BackgroundOption[] = [
     classes: 'bg-[#050507] border-slate-800/95',
     glowingSphere1: 'bg-gradient-to-br from-[#7c3aed]/15 via-transparent to-transparent',
     glowingSphere2: 'bg-gradient-to-tr from-pink-600/10 to-transparent',
-    iconBg: 'from-violet-600 to-[#031717]'
+    iconBg: 'from-[#2AC3BB] to-[#031717]'
   },
   {
     id: 'aurora',
@@ -138,10 +138,10 @@ export const backgroundOptions: BackgroundOption[] = [
     id: 'purple_nebula',
     nameAr: 'نجم السديم الأرجواني',
     nameEn: 'Purple Nebula',
-    classes: 'bg-gradient-to-br from-[#120024] via-[#05001c] to-black border-purple-900/60',
-    glowingSphere1: 'bg-gradient-to-br from-purple-600/20 to-transparent',
-    glowingSphere2: 'bg-gradient-to-tr from-fuchsia-600/10 to-transparent',
-    iconBg: 'from-purple-600 to-[#2AC3BB]'
+    classes: 'bg-gradient-to-br from-[#120024] via-[#05001c] to-black border-[#007472]/60',
+    glowingSphere1: 'bg-gradient-to-br from-[#2AC3BB]/20 to-transparent',
+    glowingSphere2: 'bg-gradient-to-tr from-[#2AC3BB]/10 to-transparent',
+    iconBg: 'from-[#2AC3BB] to-[#2AC3BB]'
   },
   {
     id: 'midnight_sun',
@@ -149,7 +149,7 @@ export const backgroundOptions: BackgroundOption[] = [
     nameEn: 'Midnight Sun',
     classes: 'bg-gradient-to-br from-[#1c0a0c] via-[#0c0018] to-black border-red-950/60',
     glowingSphere1: 'bg-gradient-to-br from-red-600/15 to-transparent',
-    glowingSphere2: 'bg-gradient-to-tr from-purple-800/15 to-transparent',
+    glowingSphere2: 'bg-gradient-to-tr from-[#2AC3BB]/15 to-transparent',
     iconBg: 'from-red-600 to-amber-700'
   },
   {
@@ -174,7 +174,7 @@ export const backgroundOptions: BackgroundOption[] = [
     id: 'future_dawn',
     nameAr: 'سحر فجر الغد',
     nameEn: 'Future Dawn',
-    classes: 'bg-gradient-to-br from-[#180e25] via-[#0a0718] to-[#040108] border-indigo-900/40',
+    classes: 'bg-gradient-to-br from-[#180e25] via-[#0a0718] to-[#040108] border-[#007472]/40',
     glowingSphere1: 'bg-gradient-to-br from-pink-500/15 to-transparent',
     glowingSphere2: 'bg-gradient-to-tr from-[#007472]/15 to-transparent',
     iconBg: 'from-pink-600 to-[#2AC3BB]'
@@ -194,7 +194,7 @@ export const backgroundOptions: BackgroundOption[] = [
     nameEn: 'Neon Wave',
     classes: 'bg-gradient-to-br from-[#150d35] via-[#000d24] to-black border-blue-900/50',
     glowingSphere1: 'bg-gradient-to-br from-cyan-400/20 to-transparent',
-    glowingSphere2: 'bg-gradient-to-tr from-indigo-500/20 to-transparent',
+    glowingSphere2: 'bg-gradient-to-tr from-[#2AC3BB]/20 to-transparent',
     iconBg: 'from-cyan-550 to-[#031717]'
   },
   {
@@ -219,10 +219,10 @@ export const backgroundOptions: BackgroundOption[] = [
     id: 'lavender',
     nameAr: 'أزهار ريح الخزامى',
     nameEn: 'Sweet Lavender',
-    classes: 'bg-gradient-to-br from-[#171833] via-[#0f0f22] to-[#030308] border-purple-900/30',
-    glowingSphere1: 'bg-gradient-to-br from-violet-400/15 to-transparent',
+    classes: 'bg-gradient-to-br from-[#171833] via-[#0f0f22] to-[#030308] border-[#007472]/30',
+    glowingSphere1: 'bg-gradient-to-br from-[#2AC3BB]/15 to-transparent',
     glowingSphere2: 'bg-gradient-to-tr from-pink-400/15 to-transparent',
-    iconBg: 'from-violet-500 to-[#EE8361]'
+    iconBg: 'from-[#2AC3BB] to-[#EE8361]'
   },
   {
     id: 'ocean_star',
@@ -239,7 +239,7 @@ export const backgroundOptions: BackgroundOption[] = [
     nameEn: 'Midnight Abyss',
     classes: 'bg-gradient-to-br from-[#000914] via-[#000308] to-black border-slate-900',
     glowingSphere1: 'bg-gradient-to-br from-blue-600/10 to-transparent',
-    glowingSphere2: 'bg-gradient-to-tr from-indigo-950/15 to-transparent',
+    glowingSphere2: 'bg-gradient-to-tr from-[#2AC3BB]/15 to-transparent',
     iconBg: 'from-blue-800 to-[#031717]'
   },
   {
@@ -604,8 +604,8 @@ export default function ProfileStatsView({
         <div className={`absolute -bottom-10 -left-10 w-64 h-64 rounded-full filter blur-2xl pointer-events-none transition-all duration-500 ${customBg.glowingSphere2}`} />
 
         {/* Glowing Planet in background */}
-        <div className="absolute top-8 right-16 w-14 h-14 rounded-full bg-gradient-to-tr from-purple-800 to-[#031717] opacity-20 blur-[1px]" />
-        <div className="absolute top-[52px] right-[40px] w-24 h-4 rounded-full border border-purple-500/10 rotate-12 pointer-events-none" />
+        <div className="absolute top-8 right-16 w-14 h-14 rounded-full bg-gradient-to-tr from-[#2AC3BB] to-[#031717] opacity-20 blur-[1px]" />
+        <div className="absolute top-[52px] right-[40px] w-24 h-4 rounded-full border border-[#007472]/10 rotate-12 pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
           <div className="flex flex-col md:flex-row items-center gap-6 w-full lg:w-auto">
@@ -853,7 +853,7 @@ export default function ProfileStatsView({
 
           {/* Right aligned current space rank block computed dynamically */}
           <div className="bg-white dark:bg-slate-950/80 border border-slate-100 dark:border-slate-800 backdrop-blur-md p-4.5 rounded-2xl flex items-center gap-3 w-full sm:w-auto max-w-sm self-stretch lg:self-auto shadow-sm">
-            <div className="p-3 rounded-xl bg-purple-550/10 text-[#007472] dark:text-[#2AC3BB] dark:text-[#2AC3BB] shrink-0">
+            <div className="p-3 rounded-xl bg-[#007472]/10 text-[#007472] dark:text-[#2AC3BB] dark:text-[#2AC3BB] shrink-0">
               <Gem className="w-6 h-6 animate-pulse" />
             </div>
             <div className="space-y-0.5 text-right flex-1">
@@ -1076,7 +1076,7 @@ export default function ProfileStatsView({
                       <div className="flex-1 space-y-0.5 text-right">
                         <div className="flex justify-between items-center flex-row-reverse">
                           <p className="text-xs font-bold text-white leading-normal text-right">{act.title}</p>
-                          <span className="text-xs bg-purple-900/40 text-[#2AC3BB] font-black px-2 py-0.5 rounded-lg shrink-0 mr-2">{act.points} VIP</span>
+                          <span className="text-xs bg-[#007472]/40 text-[#2AC3BB] font-black px-2 py-0.5 rounded-lg shrink-0 mr-2">{act.points} VIP</span>
                         </div>
                         <p className="text-xs text-slate-400">{act.time} • {isAr ? 'الدرجة:' : 'Score:'} <strong className="text-white">{act.score}</strong></p>
                       </div>
@@ -1154,8 +1154,8 @@ export default function ProfileStatsView({
 
             {/* 5. Elegant Blockquote from Image 2 */}
             <div className="lg:col-span-12">
-              <div className="relative bg-gradient-to-r from-purple-50/50 via-white to-slate-50/50 dark:from-purple-950/20 dark:via-[#050507] dark:to-slate-900/60 p-6 rounded-2xl border border-slate-200 dark:border-[#231b46] flex flex-col sm:flex-row items-center justify-between gap-4 overflow-hidden shadow-md dark:shadow-xl">
-                <div className="absolute top-0 left-0 w-32 h-32 bg-purple-500/5 rounded-full blur-2xl pointer-events-none" />
+              <div className="relative bg-gradient-to-r from-[#2AC3BB]/50 via-white to-slate-50/50 dark:from-[#2AC3BB]/20 dark:via-[#050507] dark:to-slate-900/60 p-6 rounded-2xl border border-slate-200 dark:border-[#231b46] flex flex-col sm:flex-row items-center justify-between gap-4 overflow-hidden shadow-md dark:shadow-xl">
+                <div className="absolute top-0 left-0 w-32 h-32 bg-[#007472]/5 rounded-full blur-2xl pointer-events-none" />
 
                 <div className="flex items-start gap-3 flex-row-reverse text-right">
                   <span className="text-4xl text-[#007472] dark:text-[#2AC3BB]/40 font-serif leading-none select-none">“</span>
@@ -1171,9 +1171,9 @@ export default function ProfileStatsView({
 
                 {/* Decorative rotating universe system on the right */}
                 <div className="w-16 h-16 relative flex items-center justify-center shrink-0">
-                  <div className="w-12 h-12 rounded-full border border-dashed border-purple-500/20 animate-spin absolute" />
+                  <div className="w-12 h-12 rounded-full border border-dashed border-[#007472]/20 animate-spin absolute" />
                   <div className="w-8 h-8 rounded-full border border-pink-500/30 animate-pulse absolute" />
-                  <div className="w-3 h-3 rounded-full bg-indigo-400 absolute" />
+                  <div className="w-3 h-3 rounded-full bg-[#007472] absolute" />
                 </div>
               </div>
             </div>
@@ -1553,7 +1553,7 @@ export default function ProfileStatsView({
                             onClick={() => { setInfoBadgeTier(tier); if (tier !== 'none') setSelectedVerificationBadgeId(null); }}
                             className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all border text-center gap-1 ${
                               infoBadgeTier === tier
-                                ? 'bg-[#007472]/10 border-purple-500 text-white'
+                                ? 'bg-[#007472]/10 border-[#007472] text-white'
                                 : 'bg-slate-950/40 border-slate-800 hover:bg-slate-900 text-slate-400'
                             }`}
                           >
