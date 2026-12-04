@@ -2695,14 +2695,6 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           )}
         </OverlayPortal>
 
-      {/* Scrim: dissolves content into the fixed header without touching the top bar.
-          Portalled to <body> so the page's animated wrapper cannot become its containing block. */}
-      <OverlayPortal>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[140px] bg-[linear-gradient(to_bottom,#f8fafc_0%,#f8fafc_60px,rgba(248,250,252,0)_140px)] dark:bg-[linear-gradient(to_bottom,#031717_0%,#031717_60px,rgba(3,23,23,0)_140px)]"
-        />
-      </OverlayPortal>
 
       <div
         className="max-w-4xl mx-auto space-y-8 pb-16 animate-fade-in text-right bg-transparent"
@@ -2716,6 +2708,11 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           ['--theme-primary-dark' as string]: '#004847',
         } as React.CSSProperties}
       >
+        {/* Scrim: dissolves content into the fixed header without touching the top bar. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[140px] bg-[linear-gradient(to_bottom,#f8fafc_0%,#f8fafc_60px,rgba(248,250,252,0)_140px)] dark:bg-[linear-gradient(to_bottom,#031717_0%,#031717_60px,rgba(3,23,23,0)_140px)]"
+        />
 
       {/* Visual Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
