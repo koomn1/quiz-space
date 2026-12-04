@@ -22,6 +22,13 @@ export default function Support({ lang }: SupportProps) {
     tl.from(".support-header", { opacity: 0, y: -30, duration: 0.8, ease: "power3.out" })
       .from(".support-card", { opacity: 0, scale: 0.9, duration: 0.6, stagger: 0.1, ease: "back.out(1.7)" }, "-=0.4")
       .from(".support-footer", { opacity: 0, y: 20, duration: 0.5 }, "-=0.2");
+    // The intro animates the cards from opacity 0. If the timeline is interrupted (a
+    // Suspense remount under the lanyard, or a tab switch mid-intro) the cards stayed
+    // invisible and left a screen of empty space above the contact cards.
+    const safety = window.setTimeout(() => {
+      gsap.set(".support-header, .support-card, .support-footer", { opacity: 1, scale: 1, y: 0, clearProps: "transform" });
+    }, 1600);
+    return () => window.clearTimeout(safety);
   }, { scope: containerRef });
 
   const contactChannels = [
