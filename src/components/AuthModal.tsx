@@ -300,7 +300,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
               </h2>
               <p className="mt-2 max-w-md text-xs leading-6 text-slate-600 sm:text-sm dark:text-slate-300">
                 {step === 'email'
-                  ? 'أرسلنا رابط التفعيل إلى بريدك. افتح الرسالة لتأكيد الحساب ثم عد إلى المنصة.'
+                  ? 'أرسلنا رمز التفعيل إلى بريدك. اكتبه هنا لتأكيد الحساب.'
                   : step === '2fa'
                     ? 'أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة للمتابعة بأمان.'
                     : step === 'forgot' || step === 'forgot-sent'
