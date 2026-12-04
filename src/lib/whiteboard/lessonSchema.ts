@@ -45,6 +45,8 @@ export interface WhiteboardNode {
   file?: string;
   /** The model named a sticker that is not in the catalog; the picker must choose one. */
   unresolved?: boolean;
+  /** English word(s) the model gives for what the sticker should show (e.g. "download", "cloud"); helps the picker. */
+  keyword?: string;
   /** Labels pinned to an icon's named anchors. */
   labels?: { anchor: string; text: string; teaser?: boolean }[];
   text?: string;
@@ -261,6 +263,7 @@ export function validateLesson(input: unknown): ValidationResult {
         });
       }
       if (type === 'sticker') {
+        if (typeof rawNode.keyword === 'string') { const kw = rawNode.keyword.toLowerCase().replace(/[^a-z\s-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40); if (kw) node.keyword = kw; }
         const rawName = typeof rawNode.name === 'string' ? rawNode.name : '';
         const name = resolveStickerName(rawName);
         // Models often put an icon name (plant, heart, cell...) in a sticker node; draw it as that icon instead of dropping the visual.

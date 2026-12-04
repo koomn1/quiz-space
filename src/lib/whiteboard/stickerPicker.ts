@@ -73,14 +73,15 @@ export function pickStickers(lesson: WhiteboardLesson, idx: StickerIndex): Map<s
       const near = nearestText(st, texts);
       const primary = tokens(near?.text ?? '');
       const secondary = tokens(step.narration ?? '').filter(t => !primary.includes(t));
-      const enWords = (st.name ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+      const kwWords = (st.keyword ?? '').split(/[^a-z]+/).filter(w => w.length > 2);
+      const enWords = [...(st.unresolved ? (st.name ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean) : []), ...kwWords];
       const aiFile = stickerFileForName(st.name);
       let best: { file: string; score: number } | null = null;
       const flagOk = [...primary, ...secondary].some(t => FLAG_INTENT.has(t));
       for (const it of idx.items) {
         if (used.has(it.file)) continue;
         const score = scoreSticker(idx, it, primary) * 1.6 + scoreSticker(idx, it, secondary) * 0.5 + (it.file === aiFile ? AI_PICK_BONUS : 0);
-        const nameHit = st.unresolved && enWords.some(w => w.length > 2 && new RegExp(`\\b${w}`).test(it.en.toLowerCase())) ? 3 : 0;
+        const nameHit = enWords.length > 0 && enWords.some(w => w.length > 2 && new RegExp(`\\b${w}`).test(it.en.toLowerCase())) ? 5 : 0; // the model's English keyword names the picture
         const total = score + nameHit;
         if (it.flag && !flagOk && total < 7) continue; // flags only when the sentence is about a country or language
         if (total >= (st.unresolved ? 0.8 : MIN_SCORE) && (!best || total > best.score)) best = { file: it.file, score: total };

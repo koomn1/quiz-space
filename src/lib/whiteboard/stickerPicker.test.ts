@@ -23,4 +23,10 @@ describe('pickStickers', () => {
     expect(picks.get('b:s')).not.toBe('apple.svg');
     expect(picks.get('c:s')).toBe('rocket.svg');
   });
+  it('uses the English keyword from the model', () => {
+    const lesson = { steps: [mk('a', 'سحب النموذج')] } as unknown as WhiteboardLesson;
+    (lesson.steps[0].nodes[1] as { keyword?: string }).keyword = 'rocket';
+    const idx = buildIndex([...rows, ...Array.from({ length: 400 }, (_, i): LibraryRow => [`f${i}.svg`, 'x', `كلمه${i} شائع`])]);
+    expect(pickStickers(lesson, idx).get('a:s')).toBe('rocket.svg');
+  });
 });
