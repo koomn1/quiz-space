@@ -25,7 +25,7 @@ export function renderEmail(opts: { icon: string; title: string; body: string; b
 <tr><td align="center" style="padding:6px 28px 26px">${btn(opts.buttonUrl, opts.buttonText)}</td></tr>
 <tr><td style="padding:0 28px 24px;text-align:center;font-size:12px;line-height:1.9;color:#6b8583">${opts.note || ''}</td></tr>
 </table></td></tr>
-<tr><td align="center" style="padding:18px 10px 0;font-size:12px;line-height:1.8;color:#bfe9e6">بتوصلك الرسالة دي لأن إشعارات البريد مفعّلة في حسابك.<br>تقدر توقفها من <a href="${SITE}/#/settings/notifications" style="color:#ffffff;text-decoration:underline">إعدادات الإشعارات</a>.</td></tr>
+<tr><td align="center" style="padding:18px 10px 0;font-size:12px;line-height:1.8;color:#bfe9e6">بتوصلك الرسالة دي لأن إشعارات البريد مفعّلة في حسابك.<br>تقدر توقفها من <a href="${SITE}/#/dashboard/settings?tab=settings" style="color:#ffffff;text-decoration:underline">إعدادات الإشعارات</a>.</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
