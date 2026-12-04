@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, Check, Chrome, Lock, Mail, RefreshCw, ShieldCheck, Star, User as UserIcon, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { OtpInput } from './OtpInput';
@@ -28,6 +28,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
   const [step, setStep] = useState<'form' | 'email' | '2fa' | 'forgot' | 'forgot-sent' | 'reset' | 'reset-success'>('form');
   const [verificationCode, setVerificationCode] = useState('');
   const [otpStatus, setOtpStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle');
+  const otpSuccessRef = useRef(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isVerifying2FA, setIsVerifying2FA] = useState(false);
@@ -35,6 +36,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
   useEffect(() => {
     if (!isOpen) return;
     setMode(initialMode);
+    // A correct recovery code flips passwordRecovery, which changes initialMode and used to
+    // bounce this modal straight to the reset step, cutting the success animation short.
+    if (otpSuccessRef.current) return;
     setError('');
     setSuccess('');
     setStep(passwordRecovery ? 'reset' : 'form');
@@ -128,6 +132,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
     setLoading(true);
     setError('');
     setOtpStatus('checking');
+    otpSuccessRef.current = true;
     try {
       await verifyRecoveryCode(email.trim().toLowerCase(), code);
       setOtpStatus('success');
@@ -136,7 +141,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
       setSuccess('');
       setOtpStatus('idle');
       setStep('reset');
+      otpSuccessRef.current = false;
     } catch (err: any) {
+      otpSuccessRef.current = false;
       setOtpStatus('error');
       setError(err?.message || 'الرمز غير صحيح أو منتهي الصلاحية.');
     } finally {
