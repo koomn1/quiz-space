@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderEmail, sendNewQuizEmails } from './notificationEmails';
+import { renderBars, renderEmail, sendNewQuizEmails, summarizeWeek } from './notificationEmails';
 
 const env: any = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', RESEND_API_KEY: 'r' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -35,5 +35,25 @@ describe('notification emails', () => {
     expect(html).toContain('&lt;t&gt;');
     expect(html).toContain('background:#EE8361;color:#14100c');
     expect(html).toContain('dir="rtl"');
+  });
+});
+
+describe('weekly report helpers', () => {
+  const now = Date.parse('2026-12-04T12:00:00Z');
+  it('summarises solved count, average and daily bars', () => {
+    const s = summarizeWeek([
+      { quiz_id: 'a', score: 8, total_questions: 10, created_at: '2026-12-04T10:00:00Z' },
+      { quiz_id: 'b', score: 5, total_questions: 10, created_at: '2026-12-02T10:00:00Z' },
+    ], now);
+    expect(s.solved).toBe(2);
+    expect(s.avg).toBe(65);
+    expect(s.days).toHaveLength(7);
+    expect(s.days[6].count).toBe(1);
+    expect(s.lastQuizId).toBe('a');
+  });
+  it('handles an empty week and renders a table chart', () => {
+    const s = summarizeWeek([], now);
+    expect(s.avg).toBeNull();
+    expect(renderBars(s.days)).toContain('<table');
   });
 });
