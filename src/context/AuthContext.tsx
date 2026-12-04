@@ -91,7 +91,21 @@ function accountSuspendedError(): Error & { code: string } {
   return error;
 }
 
-async function fetchAppUser(authUser: User): Promise<AppUser> {
+// Boot, the auth state listener and the visibility re-check can all ask for the same app
+// user within a second of each other. Each copy is a separate round trip, and on a slow
+// link they stack until the profile screen finally paints. Share one in-flight request.
+const appUserInFlight = new Map<string, Promise<AppUser>>();
+function fetchAppUser(authUser: User): Promise<AppUser> {
+  const hit = appUserInFlight.get(authUser.id);
+  if (hit) return hit;
+  const promise = fetchAppUserUncached(authUser);
+  appUserInFlight.set(authUser.id, promise);
+  const release = () => { if (appUserInFlight.get(authUser.id) === promise) appUserInFlight.delete(authUser.id); };
+  promise.then(release, release);
+  return promise;
+}
+
+async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
   const metaName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.user_metadata?.preferred_username || (authUser.email ? authUser.email.split('@')[0] : '') || 'طالب متميز';
   const metaPhoto = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '';
 
