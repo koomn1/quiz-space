@@ -14,7 +14,7 @@ interface AuthModalProps {
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'login' }) => {
-  const { signIn, signInWithGoogle, signUp, verifyMfaCode, passwordRecovery, clearPasswordRecovery, requestPasswordReset, updatePassword, accountBlockedMessage } = useAuth();
+  const { signIn, signInWithGoogle, signUp, verifyMfaCode, passwordRecovery, clearPasswordRecovery, requestPasswordReset, verifyRecoveryCode, updatePassword, accountBlockedMessage } = useAuth();
 
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [username, setUsername] = useState('');
@@ -82,7 +82,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
         }
 
         await signUp(cleanEmail, password, cleanName);
-        setSuccess('تم إرسال رابط التأكيد إلى بريدك الإلكتروني. افتح الرسالة لتفعيل حسابك.');
+        setSuccess('');
         setStep('email');
       } else {
         const result = await signIn(cleanEmail, password);
@@ -112,10 +112,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
 
     try {
       await requestPasswordReset(email.trim().toLowerCase());
-      setSuccess('إذا كان البريد مرتبطاً بحساب، ستصلك رسالة تحتوي على رابط آمن لاستعادة كلمة المرور.');
+      setSuccess('إذا كان البريد مرتبطاً بحساب، ستصلك رسالة تحتوي على رمز من 6 أرقام لاستعادة كلمة المرور.');
       setStep('forgot-sent');
     } catch (err: any) {
       setError(err?.message || 'تعذر إرسال رابط الاستعادة حالياً. حاول مرة أخرى بعد قليل.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRecoveryCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      await verifyRecoveryCode(email.trim().toLowerCase(), verificationCode);
+      setVerificationCode('');
+      setSuccess('');
+      setStep('reset');
+    } catch (err: any) {
+      setError(err?.message || 'الرمز غير صحيح أو منتهي الصلاحية.');
     } finally {
       setLoading(false);
     }
@@ -304,25 +320,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
           </div>
 
           {step === 'email' ? (
-            <div className="space-y-6 py-3 text-center">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB]">
-                <Mail className="h-8 w-8 motion-safe:animate-pulse" aria-hidden="true" />
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-lg font-black text-slate-900 dark:text-white">تفعيل الحساب</h3>
-                <p className="mx-auto max-w-sm text-sm leading-7 text-slate-600 dark:text-slate-300">
-                  أرسلنا رابط تأكيد الحساب إلى <span className="break-all font-black text-primary dark:text-primary-light" dir="ltr">{email}</span>.
-                </p>
-              </div>
-              {success && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold leading-5 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{success}</div>}
-              <button
-                type="button"
-                onClick={() => { setStep('form'); setSuccess(''); }}
-                className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/25 transition-all duration-200 hover:opacity-95 active:scale-[0.985] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 cursor-pointer"
-              >
-                العودة لتسجيل الدخول
-              </button>
-            </div>
+            <EmailVerificationStep
+              email={email.trim().toLowerCase()}
+              lang="ar"
+              onVerified={() => { onClose(); }}
+              onBack={() => { setStep('form'); setSuccess(''); setError(''); }}
+            />
           ) : step === 'forgot' ? (
             <form onSubmit={handlePasswordResetRequest} className="space-y-5" noValidate>
               <AuthField label="البريد الإلكتروني" htmlFor="auth-reset-email" icon={<Mail className="h-4.5 w-4.5" aria-hidden="true" />}>
@@ -349,7 +352,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
                 className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/25 transition-all duration-200 hover:opacity-95 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-55 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 cursor-pointer"
               >
                 {loading ? <RefreshCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Mail className="h-4 w-4" aria-hidden="true" />}
-                إرسال رابط الاستعادة
+                إرسال رمز الاستعادة
               </button>
               <button
                 type="button"
@@ -360,32 +363,55 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
               </button>
             </form>
           ) : step === 'forgot-sent' ? (
-            <div className="space-y-6 py-3 text-center">
+            <form onSubmit={handleRecoveryCode} className="space-y-5 py-1 text-center" noValidate>
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                 <Mail className="h-8 w-8" aria-hidden="true" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-lg font-black text-slate-900 dark:text-white">راجع بريدك الإلكتروني</h3>
-                <p className="mx-auto max-w-sm text-sm leading-7 text-slate-600 dark:text-slate-300">إذا كان البريد مرتبطاً بحساب، ستجد رسالة الاستعادة على <span className="break-all font-black text-primary dark:text-primary-light" dir="ltr">{email}</span>.</p>
+                <h3 className="text-lg font-black text-slate-900 dark:text-white">أدخل الرمز اللي وصلك</h3>
+                <p className="mx-auto max-w-sm text-sm leading-7 text-slate-600 dark:text-slate-300">إذا كان البريد مرتبطاً بحساب، أرسلنا رمزاً من 6 أرقام إلى <span className="break-all font-black text-primary dark:text-primary-light" dir="ltr">{email}</span>.</p>
               </div>
+              <input
+                id="auth-recovery-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                autoFocus
+                aria-label="رمز الاستعادة"
+                value={verificationCode}
+                onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, ''))}
+                placeholder="000000"
+                dir="ltr"
+                className="w-full rounded-2xl border border-slate-300/80 bg-white/70 px-4 py-3.5 text-center font-mono text-2xl font-black tracking-[0.45em] text-slate-900 outline-none focus:border-primary focus:ring-4 focus:ring-primary/20 dark:border-slate-700/60 dark:bg-slate-900/50 dark:text-white"
+              />
               {success && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold leading-5 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{success}</div>}
+              {error && <AuthError message={error} />}
+              <button
+                type="submit"
+                disabled={loading || verificationCode.length !== 6}
+                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/25 transition-all duration-200 hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer"
+              >
+                {loading ? <RefreshCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : null}
+                تأكيد الرمز
+              </button>
               <div className="space-y-2">
                 <button
                   type="button"
-                  onClick={() => { setStep('forgot'); setSuccess(''); setError(''); }}
-                  className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-slate-200 px-5 py-3 text-sm font-black text-slate-800 transition-all duration-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2AC3BB]/30 dark:border-slate-700 dark:text-white dark:hover:bg-slate-900"
+                  onClick={() => { setStep('forgot'); setSuccess(''); setError(''); setVerificationCode(''); }}
+                  className="flex min-h-11 w-full items-center justify-center rounded-2xl border border-slate-200 px-5 py-3 text-sm font-black text-slate-800 transition-all duration-200 hover:bg-slate-50 dark:border-slate-700 dark:text-white dark:hover:bg-slate-900"
                 >
-                  إرسال الرابط مرة أخرى
+                  إرسال رمز جديد
                 </button>
                 <button
                   type="button"
-                  onClick={() => { setStep('form'); setSuccess(''); setError(''); }}
-                  className="min-h-11 w-full rounded-2xl px-4 text-xs font-black text-primary transition-colors duration-200 hover:underline hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 dark:text-primary-light cursor-pointer"
+                  onClick={() => { setStep('form'); setSuccess(''); setError(''); setVerificationCode(''); }}
+                  className="min-h-11 w-full rounded-2xl px-4 text-xs font-black text-primary hover:underline dark:text-primary-light cursor-pointer"
                 >
                   العودة لتسجيل الدخول
                 </button>
               </div>
-            </div>
+            </form>
           ) : step === 'reset' ? (
             <form onSubmit={handlePasswordUpdate} className="space-y-4" noValidate>
               <AuthField label="كلمة المرور الجديدة" htmlFor="auth-new-password" icon={<Lock className="h-4.5 w-4.5" aria-hidden="true" />}>

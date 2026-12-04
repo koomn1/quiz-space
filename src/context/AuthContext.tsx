@@ -55,6 +55,7 @@ interface AuthContextType {
   signInWithGoogle: () => Promise<boolean>;
   verifyEmailCode: (email: string, code: string) => Promise<void>;
   resendEmailVerification: (email: string) => Promise<void>;
+  verifyRecoveryCode: (email: string, code: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   verifyMfaCode: (code: string) => Promise<void>;
@@ -398,6 +399,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const verifyRecoveryCode = async (email: string, code: string) => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanCode = code.trim();
+    if (!cleanEmail || !/^\d{6}$/.test(cleanCode)) {
+      throw new Error('أدخل الرمز المكوّن من 6 أرقام بشكل صحيح.');
+    }
+    const { data, error } = await supabase.auth.verifyOtp({ email: cleanEmail, token: cleanCode, type: 'recovery' });
+    if (error || !data.session) {
+      throw new Error('الرمز غير صحيح أو منتهي الصلاحية. اطلب رمزاً جديداً وحاول مرة أخرى.');
+    }
+    setPasswordRecovery(true);
+  };
+
   const requestPasswordReset = async (email: string) => {
     const cleanEmail = email.trim().toLowerCase();
     if (!cleanEmail) throw new Error('أدخل بريدك الإلكتروني أولاً.');
@@ -604,6 +618,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         verifyEmailCode,
         resendEmailVerification,
+        verifyRecoveryCode,
         requestPasswordReset,
         updatePassword,
         verifyMfaCode,
