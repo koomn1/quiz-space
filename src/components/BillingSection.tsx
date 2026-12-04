@@ -65,7 +65,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       duration: isAr ? 'دائماً' : 'Forever',
       accentColor: 'slate',
       badge: isAr ? 'البداية الذكية' : 'Starter',
-      badgeColor: 'bg-slate-700 text-slate-200 border-slate-600',
+      badgeColor: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600',
       description: isAr
         ? 'مثالية لاستكشاف المنصة والمشاركة في الاختبارات العامة.'
         : 'Perfect for exploring and participating in public community quizzes.',
@@ -90,7 +90,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       duration: isAr ? 'شهرياً' : '/mo',
       accentColor: 'teal',
       badge: isAr ? 'طالب متميز' : 'Student Pro',
-      badgeColor: 'bg-teal-600/20 text-teal-300 border-teal-500/40',
+      badgeColor: 'bg-teal-600/10 text-teal-700 border-teal-600/30 dark:bg-teal-600/20 dark:text-teal-300 dark:border-teal-500/40',
       description: isAr
         ? 'للطلاب المتميزين الباحثين عن إجابات تفصيلية ومساعد ذكي لا محدود.'
         : 'For ambitious students needing AI assistance and detailed solutions.',
@@ -691,7 +691,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
           <button
             type="button"
             onClick={scrollToPlans}
-            className="px-4 py-2 rounded-xl text-xs font-black bg-primary text-white hover:bg-primary-hover transition-all cursor-pointer shadow-sm shadow-primary/20 flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl text-xs font-black bg-[#EE8361] text-[#14100c] hover:brightness-110 transition-all cursor-pointer shadow-sm shadow-[#EE8361]/25 flex items-center gap-1.5"
           >
             <span>{isAr ? 'عرض الباقات والأسعار' : 'View Plans'}</span>
             <ChevronDown className="w-3.5 h-3.5" />
@@ -796,7 +796,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
               {isAr ? 'تعذر جلب تفاصيل العضوية المحدثة. يرجى الضغط على زر التحديث.' : 'Failed to load membership details. Please refresh.'}
             </span>
-            <button onClick={reloadMembership} className="px-3 py-1 bg-rose-600 text-white rounded-lg text-xs">
+            <button onClick={reloadMembership} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-black transition-colors cursor-pointer">
               {isAr ? 'إعادة المحاولة' : 'Retry'}
             </button>
           </div>
@@ -998,7 +998,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             type="button"
             onClick={() => handleApplyPromo()}
             disabled={isApplyingPromo}
-            className="px-5 py-2.5 rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white shrink-0 transition-all cursor-pointer shadow-md shadow-emerald-600/20 active:scale-95 flex items-center gap-1 min-w-[90px] justify-center disabled:opacity-50"
+            className="px-5 py-2.5 rounded-xl text-xs font-black bg-[#EE8361] hover:brightness-110 text-[#14100c] shrink-0 transition-all cursor-pointer shadow-md shadow-[#EE8361]/25 active:scale-95 flex items-center gap-1 min-w-[90px] justify-center disabled:opacity-50"
           >
             {isApplyingPromo ? (
               /* Translucent pulsing indicator instead of spinning circle */
@@ -1055,7 +1055,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                       {p.badge}
                     </span>
                     {isCurrentPlan && (
-                      <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-black text-emerald-600 dark:text-emerald-300">
+                      <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
                         {isAr ? 'باقتك الحالية' : 'Current'}
                       </span>
                     )}
@@ -1084,7 +1084,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                         </span>
                       </div>
                     ) : (
-                      <span className="text-3xl sm:text-4xl font-black font-mono text-slate-900 dark:text-white">
+                      <span className={`text-3xl sm:text-4xl font-black text-slate-900 dark:text-white ${/\d/.test(p.price) ? 'font-mono' : 'font-display'}`}>
                         {p.price.split(' ')[0]} <span className="text-sm font-bold text-slate-500 dark:text-slate-400">{p.price.split(' ')[1] || ''}</span>
                       </span>
                     )}
@@ -1109,8 +1109,8 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                     type="button"
                     className={`w-full py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-primary text-white hover:bg-primary-hover shadow-md shadow-primary/25'
-                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200'
+                        ? 'bg-[#EE8361] text-[#14100c] hover:brightness-110 shadow-md shadow-[#EE8361]/25'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
                     }`}
                   >
                     {isSelected
@@ -1272,7 +1272,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
         {/* Form to submit receipts (7 cols) */}
         <div className="gsap-action-card lg:col-span-7 bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 p-6 sm:p-7 rounded-3xl shadow-sm">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-500 mb-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-black text-primary mb-1">
               <FileCheck className="w-4 h-4" />
               <span>{isAr ? 'الخطوة الثالثة' : 'Step 3'}</span>
             </div>
@@ -1327,7 +1327,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                 </span>
               </div>
               <div className="text-left rtl:text-right">
-                <span className="text-sm font-black text-primary font-mono select-text flex items-center gap-1.5">
+                <span className="text-sm font-black text-primary select-text flex items-center gap-1.5">
                   {promoDiscount > 0 ? (
                     <>
                       <span className="line-through text-xs text-slate-400 font-bold">
@@ -1432,7 +1432,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
               className={`w-full py-3.5 rounded-xl font-black text-xs tracking-wide shadow-lg cursor-pointer transition-all hover:scale-[1.01] flex items-center justify-center gap-2 ${
                 isSubmitting
                   ? 'bg-slate-400/60 text-white backdrop-blur-md animate-pulse cursor-not-allowed'
-                  : 'bg-primary text-white shadow-primary/25 hover:bg-primary-hover active:scale-95'
+                  : 'bg-[#EE8361] text-[#14100c] shadow-[#EE8361]/25 hover:brightness-110 active:scale-95'
               }`}
             >
               {isSubmitting ? (
@@ -1455,7 +1455,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       <div id="activation-history-section" className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 p-6 sm:p-7 rounded-3xl space-y-6 shadow-sm">
         <div className="flex justify-between items-center flex-wrap gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-black text-teal-500 mb-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-black text-primary mb-1">
               <Calendar className="w-4 h-4" />
               <span>{isAr ? 'سجل المعاملات والتوثيق' : 'Transaction History'}</span>
             </div>
@@ -1470,7 +1470,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             type="button"
             onClick={fetchMyRequests}
             disabled={loadingRequests}
-            className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 transition-all cursor-pointer flex items-center gap-1.5"
+            className="px-3.5 py-2 rounded-xl text-xs font-black bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all cursor-pointer flex items-center gap-1.5"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loadingRequests ? 'animate-spin' : ''}`} />
             <span>{isAr ? 'تحديث السجل' : 'Refresh Log'}</span>
@@ -1481,7 +1481,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
         {loadingRequests ? (
           <div className="space-y-3">
             {[1, 2, 3].map(i => (
-              <div key={i} className="h-20 rounded-2xl bg-slate-100/60 dark:bg-slate-800/40 backdrop-blur-md border border-slate-200/40 dark:border-slate-750/50 animate-pulse p-4 flex items-center justify-between">
+              <div key={i} className="h-20 rounded-2xl bg-slate-100/60 dark:bg-slate-800/40 backdrop-blur-md border border-slate-200/40 dark:border-slate-700/50 animate-pulse p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-slate-200 dark:bg-slate-700" />
                   <div className="space-y-2">
@@ -1496,7 +1496,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
         ) : requestsError ? (
           <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-between">
             <span>{requestsError}</span>
-            <button onClick={fetchMyRequests} className="px-3 py-1 bg-rose-600 text-white rounded-lg text-xs">
+            <button onClick={fetchMyRequests} className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-black transition-colors cursor-pointer">
               {isAr ? 'إعادة المحاولة' : 'Retry'}
             </button>
           </div>
@@ -1686,7 +1686,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             <button
               type="button"
               onClick={() => setPreviewScreenshotUrl(null)}
-              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black transition-all"
+              className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-black transition-all"
             >
               {isAr ? 'إغلاق' : 'Close'}
             </button>
@@ -1696,4 +1696,4 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
 
     </div>
   );
-}
+          }
