@@ -36,7 +36,7 @@ const TIER_LABEL: Record<DailyQuizTier, { ar: string; en: string }> = {
   free: { ar: 'المجانية', en: 'Free' }, gold: { ar: 'الذهبية', en: 'Gold' }, diamond: { ar: 'الماسية', en: 'Diamond' },
 };
 const TIER_GRADIENT: Record<DailyQuizTier, string> = {
-  free: 'from-slate-500 to-slate-700', gold: 'from-amber-400 to-yellow-600', diamond: 'from-fuchsia-500 to-purple-700',
+  free: 'from-slate-500 to-slate-700', gold: 'from-amber-400 to-yellow-600', diamond: 'from-[#007472] via-[#0d8f88] to-[#EE8361]',
 };
 const TIER_REFRESH_SECONDS: Record<DailyQuizTier, number> = { free: 86400, gold: 21600, diamond: 3600 };
 
