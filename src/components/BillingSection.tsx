@@ -804,7 +804,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
           <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
 
             {/* Box 1: Plan Tier */}
-            <div className="uipro-glass-surface rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 flex flex-col justify-between">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.07] backdrop-blur-md p-4 flex flex-col justify-between">
               <div>
                 <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300 tracking-wider">
                   {isAr ? 'الباقة النشطة' : 'Active Plan'}
@@ -820,7 +820,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             </div>
 
             {/* Box 2: Expiration / Renewal */}
-            <div className="uipro-glass-surface rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 flex flex-col justify-between">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.07] backdrop-blur-md p-4 flex flex-col justify-between">
               <div>
                 <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300 tracking-wider">
                   {isAr ? 'صلاحية الاشتراك' : 'Validity & Renewal'}
@@ -841,7 +841,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             </div>
 
             {/* Box 3: AI Quota & Capabilities */}
-            <div className="uipro-glass-surface rounded-2xl border border-slate-200/80 dark:border-white/10 p-4 flex flex-col justify-between">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.07] backdrop-blur-md p-4 flex flex-col justify-between">
               <div>
                 <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300 tracking-wider">
                   {isAr ? 'الذكاء الاصطناعي وكوزمو' : 'AI Capabilities'}
@@ -860,7 +860,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             </div>
 
             {/* Box 4: Quick Action */}
-            <div className="uipro-glass-surface rounded-2xl border border-primary/30 p-4 flex flex-col justify-between">
+            <div className="rounded-2xl border border-primary/40 bg-white/[0.07] backdrop-blur-md p-4 flex flex-col justify-between">
               <div>
                 <span className="text-xs font-black uppercase text-primary tracking-wider">
                   {isAr ? 'الترقية والتجديد' : 'Plan Upgrade'}
