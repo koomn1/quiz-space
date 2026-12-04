@@ -424,6 +424,16 @@ export default function UserProfile({
       String(profileData?.planName || '').trim().toLowerCase().includes(p)
     );
 
+  // The VIP card and its pointer are for members with a live paid plan. A stored is_premium flag whose renewal date
+  // has passed does not count (same rule the server uses), and neither does a plan name on its own.
+  const hasActivePaidPlan =
+    Boolean(profileData?.isLifetime) ||
+    Boolean(profileData?.isFounder) ||
+    (Boolean(profileData?.isPremium) && (
+      !profileData?.renewalDate ||
+      (Number.isFinite(Date.parse(String(profileData.renewalDate))) && Date.parse(String(profileData.renewalDate)) > Date.now())
+    ));
+
   // Toggle Social Followers Visibility (Show or Hide for Visitors)
   const handleToggleSocialVisibility = async () => {
     if (!isOwnProfile || isTogglingSocial) return;
@@ -699,7 +709,7 @@ export default function UserProfile({
 
   return (
     <div ref={containerRef} dir={isAr ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 space-y-6">
-      {isLanyardOpen && isPremium && (
+      {isLanyardOpen && hasActivePaidPlan && (
         <React.Suspense fallback={null}>
           <ProfileLanyardCard
             photoUrl={profileData?.photoURL ? resolveProfileImageUrl(profileData.photoURL) : ''}
@@ -747,8 +757,8 @@ export default function UserProfile({
           <div className="relative z-30 flex flex-wrap items-end justify-between gap-4">
             {/* Avatar with Frame */}
             <div
-              className={`gsap-avatar relative -mt-14 sm:-mt-20 flex h-28 w-28 sm:h-36 sm:w-36 items-center justify-center shrink-0 transition-all duration-300 ${isPremium ? 'cursor-pointer' : ''} ${isLanyardOpen ? 'scale-50 opacity-0' : ''}`}
-              {...(isPremium ? {
+              className={`gsap-avatar relative -mt-14 sm:-mt-20 flex h-28 w-28 sm:h-36 sm:w-36 items-center justify-center shrink-0 transition-all duration-300 ${hasActivePaidPlan ? 'cursor-pointer' : ''} ${isLanyardOpen ? 'scale-50 opacity-0' : ''}`}
+              {...(hasActivePaidPlan ? {
                 role: 'button',
                 tabIndex: 0,
                 'aria-haspopup': 'dialog' as const,
@@ -757,15 +767,14 @@ export default function UserProfile({
                 onKeyDown: (event: React.KeyboardEvent) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); dismissCardHint(); setIsLanyardOpen(true); } },
               } : {})}
             >
-              {isPremium && !isOwnProfile && !seenCardHint && !isLanyardOpen && (
+              {hasActivePaidPlan && !isOwnProfile && !seenCardHint && !isLanyardOpen && (
                 <div
                   className="absolute bottom-full start-0 z-40 mb-1 flex w-44 flex-col items-start gap-0.5 sm:w-52"
                   onClick={(event) => event.stopPropagation()}
                   role="note"
                 >
                   <div className="relative w-full rounded-2xl border border-[#EE8361]/40 bg-[#FCF6E3] px-3 py-2 text-center text-xs font-black leading-5 text-slate-800 shadow-lg dark:bg-[#1a2a2a] dark:text-[#FCF6EE]">
-                    {isAr ? 'اضغط هنا لإظهار ما هو جديد' : 'Tap here to see what\'s new'}
-                    <button type="button" onClick={dismissCardHint} aria-label={isAr ? 'إغلاق' : 'Dismiss'} className="absolute -end-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-slate-700 text-[10px] text-white">✕</button>
+                    {isAr ? 'فيه حاجات جديدة هنا، اضغط هنا تشوفها' : 'There\'s new stuff here, tap to see it'}
                   </div>
                   <span aria-hidden="true" className="ms-12 text-xl font-black leading-none text-[#EE8361]">↓</span>
                 </div>

@@ -1409,7 +1409,7 @@ export default function AIChat({
                   </div>
                 )}
                 <div className="flex flex-col">
-                  <span className="max-w-[200px] truncate text-xs font-bold" style={{ color: theme.FG }}>{selectedAttachment.name}</span>
+                  <span dir="ltr" className="max-w-[200px] truncate text-xs font-bold" style={{ color: theme.FG }}>{selectedAttachment.name}</span>
                   <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
                     <ShieldCheck className="w-3 h-3" />
                     <span>{isAr ? 'محفوظ مؤقتاً على جهازك فقط ' : 'Stored locally in device sandbox '}</span>
@@ -1435,16 +1435,16 @@ export default function AIChat({
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB]">
                   <FileText className="w-4 h-4" />
                 </div>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-semibold text-[#007472] dark:text-[#2AC3BB]">
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="shrink-0 text-xs font-semibold text-[#007472] dark:text-[#2AC3BB]">
                       {isAr ? 'ملف المحادثة' : 'Chat file'}
                     </span>
-                    <span className="max-w-[200px] truncate text-xs font-bold" style={{ color: theme.FG }}>
+                    <span dir="ltr" title={activeFileAttachment.name} className="min-w-0 flex-1 truncate text-start text-xs font-bold" style={{ color: theme.FG }}>
                       {activeFileAttachment.name}
                     </span>
                     {activeFileAttachment.sizeBytes && (
-                      <span className="text-xs opacity-70">
+                      <span dir="ltr" className="shrink-0 text-xs opacity-70">
                         ({formatBytes(activeFileAttachment.sizeBytes)})
                       </span>
                     )}
