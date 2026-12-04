@@ -44,7 +44,9 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
   const [userPoints, setUserPoints] = useState<number>(0);
   const [userXp, setUserXp] = useState<number>(0);
   const [userLevel, setUserLevel] = useState<number>(1);
-  const [isDailyClaimed, setIsDailyClaimed] = useState<boolean>(false);
+  // null = still checking; the lobby must never advertise the gift as available
+  // before the reward summary says so.
+  const [isDailyClaimed, setIsDailyClaimed] = useState<boolean | null>(null);
   const roomContainerRef = useRef<HTMLDivElement>(null);
 
   // Load user reward stats
@@ -164,7 +166,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
             <Cosmo3DGuide
               onNavigateToTarget={(target) => navigateToRoom(target)}
               targetRoom="chest"
-              isDailyClaimed={isDailyClaimed}
+              isDailyClaimed={isDailyClaimed !== false}
             />
 
             {/* Game Station Portals (Arcade Machines) */}
@@ -180,12 +182,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </div>
                   <span
                     className={`rounded-full px-3 py-1 text-xs font-black ${
-                      isDailyClaimed
+                      isDailyClaimed === null
                         ? 'bg-slate-800 text-slate-400'
-                        : 'bg-[#2AC3BB]/20 text-[#2AC3BB] animate-pulse'
+                        : isDailyClaimed
+                          ? 'bg-slate-800 text-slate-400'
+                          : 'bg-[#2AC3BB]/20 text-[#2AC3BB] animate-pulse'
                     }`}
                   >
-                    {isDailyClaimed ? 'تم الفتح اليوم' : 'متاح الآن! 🎁'}
+                    {isDailyClaimed === null ? 'جارٍ التحقق…' : isDailyClaimed ? 'تم الفتح اليوم' : 'متاح الآن! 🎁'}
                   </span>
                 </div>
 
@@ -339,7 +343,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
         {currentRoom === 'chest' && (
           <MysteryChestRoom
             userId={userId}
-            isDailyClaimed={isDailyClaimed}
+            isDailyClaimed={isDailyClaimed === true}
             onBackToLobby={() => navigateToRoom('lobby')}
             onRewardClaimed={handleRewardClaimed}
             streakDays={summary?.dailyStreak || 1}

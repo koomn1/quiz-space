@@ -264,7 +264,7 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
           <DailyGiftMysteryBox
             dailyStreak={summary.dailyStreak}
             claimed={Boolean(summary.dailyGift?.claimed)}
-            canClaim={!summary.dailyGift?.claimed}
+            canClaim={summary.dailyGift ? !summary.dailyGift.claimed : false}
             onClaim={handleDailyGiftClaim}
             actionLoading={actionLoading === 'gift'}
             actionMessage={null}
