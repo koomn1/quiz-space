@@ -95,13 +95,20 @@ function accountSuspendedError(): Error & { code: string } {
 // user within a second of each other. Each copy is a separate round trip, and on a slow
 // link they stack until the profile screen finally paints. Share one in-flight request.
 const appUserInFlight = new Map<string, Promise<AppUser>>();
+const appUserResolved = new Map<string, { at: number; user: AppUser }>();
+const APP_USER_TTL_MS = 20_000;
 function fetchAppUser(authUser: User): Promise<AppUser> {
-  const hit = appUserInFlight.get(authUser.id);
-  if (hit) return hit;
+  const inFlight = appUserInFlight.get(authUser.id);
+  if (inFlight) return inFlight;
+  const cached = appUserResolved.get(authUser.id);
+  if (cached && Date.now() - cached.at < APP_USER_TTL_MS) return Promise.resolve(cached.user);
   const promise = fetchAppUserUncached(authUser);
   appUserInFlight.set(authUser.id, promise);
-  const release = () => { if (appUserInFlight.get(authUser.id) === promise) appUserInFlight.delete(authUser.id); };
-  promise.then(release, release);
+  const settle = (user?: AppUser) => {
+    if (appUserInFlight.get(authUser.id) === promise) appUserInFlight.delete(authUser.id);
+    if (user) appUserResolved.set(authUser.id, { at: Date.now(), user });
+  };
+  promise.then(settle, () => settle());
   return promise;
 }
 

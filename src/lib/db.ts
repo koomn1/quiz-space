@@ -1352,10 +1352,17 @@ export async function claimDailyChallenge(challengeId: string): Promise<{ claime
 // places at once; on a slow link each copy costs tens of seconds and they all block the
 // first paint. Share one in-flight request per user for a short window.
 const profileStatsInFlight = new Map<string, { at: number; promise: Promise<UserStats> }>();
+const PROFILE_STATS_TTL_MS = 8_000;
+
+export function clearProfileStatsCache(userId?: string): void {
+  if (userId) profileStatsInFlight.delete(userId);
+  else profileStatsInFlight.clear();
+}
+
 export function getUserProfileStats(userId: string): Promise<UserStats> {
   const now = Date.now();
   const hit = profileStatsInFlight.get(userId);
-  if (hit && now - hit.at < 15_000) return hit.promise;
+  if (hit && now - hit.at < PROFILE_STATS_TTL_MS) return hit.promise;
   const promise = getUserProfileStatsUncached(userId).catch((err) => {
     profileStatsInFlight.delete(userId);
     throw err;
@@ -1751,6 +1758,7 @@ export async function saveUserProfile(
   activeFrameId?: string,
   activeQuizFrameId?: string,
 ): Promise<void> {
+  clearProfileStatsCache();
   let userId = '';
   let coverUrl: string | undefined = undefined;
   if (typeof userIdOrOptions === 'object' && userIdOrOptions !== null) {
