@@ -141,7 +141,7 @@ export default function AppShell(props: AppShellProps) {
                         localStorage.setItem('quiz_push_banner_dismissed', 'true');
                         setShowPushBanner(false);
                       }}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900/60 text-slate-400 dark:text-slate-500 hover:text-slate-600 cursor-pointer text-xs"
+                      className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-900/60 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer text-xs font-bold"
                     >
                       {lang === 'ar' ? 'ليس الآن' : 'Later'}
                     </button>
