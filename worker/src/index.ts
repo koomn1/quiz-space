@@ -32,7 +32,7 @@ import { handleAuthRoutes } from './authRoutes';
 import { handleCosmoRoutes } from './cosmoRoutes';
 import { handleExtractionRoutes } from './extractionRoutes';
 import { handleQueueBatch } from './queueHandler';
-import { checkAiHealthAndAlert } from './aiHealthAlert';
+import { checkAiHealthAndAlert, expireLapsedSubscriptions } from './aiHealthAlert';
 import {
   getUserId,
   SupabaseConfigurationError,
@@ -374,6 +374,7 @@ export default {
   fetch: handler,
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<void> {
     ctx.waitUntil(checkAiHealthAndAlert(env).catch(error => console.error('AI health check failed', error)));
+    ctx.waitUntil(expireLapsedSubscriptions(env).catch(error => console.error('Subscription expiry sweep failed', error)));
   },
   async queue(
     batch: {

@@ -57,3 +57,10 @@ export async function checkAiHealthAndAlert(env: Env, now = Date.now()): Promise
   });
   return 'alerted';
 }
+
+/** Runs on the same cron. Turns off is_premium for lapsed, non-lifetime, non-founder subscriptions. */
+export async function expireLapsedSubscriptions(env: Env): Promise<'skipped' | 'ok'> {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_URL.includes('placeholder')) return 'skipped';
+  await rest(env, 'rpc/expire_lapsed_subscriptions', { method: 'POST', body: '{}' });
+  return 'ok';
+}
