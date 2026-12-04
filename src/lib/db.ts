@@ -3297,6 +3297,7 @@ export async function savePushSubscription(userId: string, subscription: { endpo
     p_p256dh: subscription.keys?.p256dh || null,
     p_auth: subscription.keys?.auth || null,
     p_user_agent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 500) : null,
+    p_origin: typeof location !== 'undefined' ? location.origin : null,
   });
   if (!rpcError) return;
   const { error } = await supabase.from('push_subscriptions').upsert({

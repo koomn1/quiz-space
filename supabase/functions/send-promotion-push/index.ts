@@ -2,6 +2,11 @@ import { canBroadcastClassroomPush, isClassroomScopedNotification } from '../_sh
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import * as webpushModule from 'npm:web-push';
+
+const PRIMARY_PUSH_ORIGIN = 'https://www.quiz-space.live';
+// A device holds one subscription per web origin. Skip old QuizSpace origins so a device gets each message once.
+// deno-lint-ignore no-explicit-any
+const isPrimaryOrLegacyFree = (s: any) => !s.origin || s.origin === PRIMARY_PUSH_ORIGIN || !/quiz-space/.test(String(s.origin));
 // npm:web-push is CommonJS: depending on the Deno build the API is on `default` or on the namespace itself.
 // deno-lint-ignore no-explicit-any
 const webpush: any = (webpushModule as any).default ?? webpushModule;
@@ -146,10 +151,11 @@ Deno.serve(async (req) => {
     if (!title || !message) return new Response('title and body are required', { status: 400, headers: corsHeaders });
     if (recipientIds.length === 0) return new Response(JSON.stringify({ sent: 0, removed: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
-    let query = adminClient.from('push_subscriptions').select('id, user_id, endpoint, p256dh, auth');
+    let query = adminClient.from('push_subscriptions').select('id, user_id, endpoint, p256dh, auth, origin');
     query = query.in('user_id', recipientIds);
-    const { data: subscriptions, error: readError } = await query;
+    const { data: subscriptionsRaw, error: readError } = await query;
     if (readError) throw readError;
+    const subscriptions = (subscriptionsRaw || []).filter(isPrimaryOrLegacyFree);
 
     const userIds = [...new Set((subscriptions || []).map((s: any) => s.user_id))];
     const { data: preferences } = userIds.length

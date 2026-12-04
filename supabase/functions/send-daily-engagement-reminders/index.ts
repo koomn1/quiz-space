@@ -1,5 +1,10 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import * as webpushModule from 'npm:web-push';
+
+const PRIMARY_PUSH_ORIGIN = 'https://www.quiz-space.live';
+// A device holds one subscription per web origin. Skip old QuizSpace origins so a device gets each message once.
+// deno-lint-ignore no-explicit-any
+const isPrimaryOrLegacyFree = (s: any) => !s.origin || s.origin === PRIMARY_PUSH_ORIGIN || !/quiz-space/.test(String(s.origin));
 // npm:web-push is CommonJS: depending on the Deno build the API is on `default` or on the namespace itself.
 // deno-lint-ignore no-explicit-any
 const webpush: any = (webpushModule as any).default ?? webpushModule;
@@ -32,11 +37,12 @@ Deno.serve(async (req) => {
     const today = new Date().toISOString().slice(0, 10);
     const dayStart = `${today}T00:00:00.000Z`;
 
-    const [{ data: subscriptions, error: subscriptionError }, { data: streaks, error: streakError }] = await Promise.all([
-      adminClient.from('push_subscriptions').select('id, user_id, endpoint, p256dh, auth').limit(5000),
+    const [{ data: subscriptionsRaw, error: subscriptionError }, { data: streaks, error: streakError }] = await Promise.all([
+      adminClient.from('push_subscriptions').select('id, user_id, endpoint, p256dh, auth, origin').limit(5000),
       adminClient.from('user_streaks').select('user_id, last_login_date').limit(5000),
     ]);
     if (subscriptionError) throw subscriptionError;
+    const subscriptions = (subscriptionsRaw ?? []).filter(isPrimaryOrLegacyFree);
     if (streakError) throw streakError;
 
     const userIds = [...new Set((subscriptions ?? []).map((row: any) => String(row.user_id)).filter(Boolean))];

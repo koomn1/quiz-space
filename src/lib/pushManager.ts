@@ -1,9 +1,21 @@
-import { savePushSubscription } from './db';
+import { savePushSubscription, removeCurrentDevicePushSubscription } from './db';
+
+const PRIMARY_PUSH_HOST = 'www.quiz-space.live';
+/** Old QuizSpace web origins (pages.dev, dashboard.*) must not hold their own push subscription, or the device gets every message once per origin. */
+function isLegacyQuizSpaceOrigin(): boolean {
+  const host = typeof location !== 'undefined' ? location.hostname : '';
+  return host !== PRIMARY_PUSH_HOST && /quiz-space/.test(host);
+}
 import { PUSH_DISPATCH_FUNCTION_CANDIDATES } from './pushConfig';
 import { registerQuizSpaceServiceWorker } from './serviceWorker';
 
 export async function registerPushNotifications(userId: string): Promise<'granted' | 'denied' | 'default'> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('Notification' in window)) {
+    return 'default';
+  }
+
+  if (isLegacyQuizSpaceOrigin()) {
+    await removeCurrentDevicePushSubscription();
     return 'default';
   }
 
