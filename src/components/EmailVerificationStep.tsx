@@ -70,7 +70,7 @@ export function EmailVerificationStep({ email, lang = 'ar', onVerified, onBack }
 
   return (
     <section className="space-y-5 text-center" dir={isAr ? 'rtl' : 'ltr'}>
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-600 dark:text-violet-300">
+      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB]">
         <MailCheck className="h-7 w-7" aria-hidden="true" />
       </div>
       <div>
