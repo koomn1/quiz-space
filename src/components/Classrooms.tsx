@@ -1372,7 +1372,7 @@ export default function Classrooms({
           </div>
         </div>
       ) : (
-        <div className="flex flex-col md:flex-row gap-6 w-full flex-1 overflow-hidden h-[calc(100dvh-88px)] md:h-[calc(100vh-160px)]">
+        <div className="flex flex-col md:flex-row gap-6 w-full flex-1 overflow-hidden h-[calc(100vh-160px)]">
           {renderSidebar()}
 
           {/* Active Workspace */}

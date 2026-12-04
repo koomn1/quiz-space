@@ -1603,7 +1603,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
 
               <div className="uipro-glass-panel bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl py-3.5 px-6 max-w-xs mx-auto flex items-center justify-between text-right">
                 <span className="text-slate-500 dark:text-slate-400 font-bold text-xs">{isAr ? 'الجائزة المضافة:' : 'Reward Added:'}</span>
-                <span className="text-base font-black text-amber-500 dark:text-amber-400 font-mono tracking-tight">+{celebrationMedal.rewardText}</span>
+                <span className="text-base font-black text-amber-500 dark:text-amber-400 font-mono tracking-tight" dir="ltr">{celebrationMedal.rewardText}</span>
               </div>
 
               <div className="pt-2">
