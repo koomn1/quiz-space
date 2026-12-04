@@ -1410,6 +1410,17 @@ export async function getUserProfileStats(userId: string): Promise<UserStats> {
       }
     }
 
+    // The public profile RPC does not return the membership dates. Another member's card needs to know whether the plan
+    // is still live, so read just those columns (readable for signed-in visitors); on failure leave them unset.
+    if (userRow?.uid && !('renewal_date' in userRow)) {
+      try {
+        const dates = await supabase.from('users').select('renewal_date, is_lifetime, is_founder').eq('uid', userRow.uid).maybeSingle();
+        if (dates.data) userRow = { ...userRow, ...dates.data };
+      } catch {
+        // keep the public row as is
+      }
+    }
+
     if (userError) console.error(`Error loading profile for ${userId}:`, userError.message);
 
     const resolvedUserId = userRow?.uid || userId;
