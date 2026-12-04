@@ -43,6 +43,8 @@ export interface WhiteboardNode {
   name?: string;
   /** Runtime only: library sticker file chosen by the sticker picker for this node. */
   file?: string;
+  /** The model named a sticker that is not in the catalog; the picker must choose one. */
+  unresolved?: boolean;
   /** Labels pinned to an icon's named anchors. */
   labels?: { anchor: string; text: string; teaser?: boolean }[];
   text?: string;
@@ -263,7 +265,8 @@ export function validateLesson(input: unknown): ValidationResult {
         const name = resolveStickerName(rawName);
         // Models often put an icon name (plant, heart, cell...) in a sticker node; draw it as that icon instead of dropping the visual.
         const asIcon = name ? null : resolveIconName(rawName);
-        if (!name && !asIcon) { warnings.push(`${nw}: unknown sticker "${rawName.slice(0, 60)}" dropped.`); return; }
+        // Unknown names are kept as "unresolved": the sticker picker chooses a library picture from the sentence, so arrows that point at it still land on something.
+        if (!name && !asIcon) { warnings.push(`${nw}: unknown sticker "${rawName.slice(0, 60)}" replaced by a library match.`); node.unresolved = true; }
         if (!finite(rawNode.w) || !finite(rawNode.h) || rawNode.w <= 0 || rawNode.h <= 0) { errors.push(`${nw}: w and h must be positive numbers.`); return; }
         if (asIcon) {
           warnings.push(`${nw}: sticker "${rawName.slice(0, 60)}" drawn as the "${asIcon}" icon.`);
@@ -273,7 +276,7 @@ export function validateLesson(input: unknown): ValidationResult {
           node.w = clamp(rawNode.w, 24, CANVAS_WIDTH - node.x);
           node.h = clamp(rawNode.h, 24, CANVAS_HEIGHT - node.y);
         } else {
-          node.name = name as string;
+          node.name = name ?? rawName.slice(0, 60);
           node.w = clamp(rawNode.w, 24, Math.min(400, CANVAS_WIDTH - node.x));
           node.h = clamp(rawNode.h, 24, Math.min(400, CANVAS_HEIGHT - node.y));
         }

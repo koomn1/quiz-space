@@ -56,7 +56,7 @@ describe('validateLesson', () => {
     const r = validateLesson(lesson);
     expect(r.ok).toBe(true);
     const nodes = r.lesson!.steps[0].nodes;
-    expect(nodes.map(n => n.id)).toEqual(['a']);
+    expect(nodes.map(n => n.id)).toEqual(['a', 'c']);
     expect(nodes[0].name).toBe('heart');
     expect(r.warnings.join(' ')).toMatch(/icon "lung" mapped to "heart"/);
     expect(r.warnings.join(' ')).toMatch(/unknown icon "rocket" dropped/);
@@ -195,7 +195,7 @@ describe('sticker aliases', () => {
     bad.steps[0].nodes = [{ id: 's3', type: 'sticker', x: 1, y: 1, w: 50, h: 50, name: 'toaster-oven' }];
     const badResult = validateLesson(bad);
     expect(badResult.ok).toBe(true);
-    expect(badResult.lesson!.steps[0].nodes).toHaveLength(0);
+    expect(badResult.lesson!.steps[0].nodes[0].unresolved).toBe(true);
     expect(badResult.warnings.join(' ')).toMatch(/unknown sticker "toaster-oven" dropped/);
   });
 });

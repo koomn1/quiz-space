@@ -50,6 +50,7 @@ export function scoreSticker(idx: StickerIndex, it: Indexed, queryTokens: string
 }
 
 const MIN_SCORE = 2.6;
+const FALLBACK_FILE = '1F4A1.svg'; // light bulb: a neutral picture for an unresolved sticker
 const AI_PICK_BONUS = 1.8; // the lesson author chose this picture for this sentence // roughly one specific keyword or two common ones
 
 /**
@@ -68,13 +69,17 @@ export function pickStickers(lesson: WhiteboardLesson, idx: StickerIndex): Map<s
       const near = nearestText(st, texts);
       const primary = tokens(near?.text ?? '');
       const secondary = tokens(step.narration ?? '').filter(t => !primary.includes(t));
+      const enWords = (st.name ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
       const aiFile = stickerFileForName(st.name);
       let best: { file: string; score: number } | null = null;
       for (const it of idx.items) {
         if (used.has(it.file)) continue;
         const score = scoreSticker(idx, it, primary) * 1.6 + scoreSticker(idx, it, secondary) + (it.file === aiFile ? AI_PICK_BONUS : 0);
-        if (score >= MIN_SCORE && (!best || score > best.score)) best = { file: it.file, score };
+        const nameHit = st.unresolved && enWords.some(w => w.length > 2 && new RegExp(`\\b${w}`).test(it.en.toLowerCase())) ? 3 : 0;
+        const total = score + nameHit;
+        if (total >= (st.unresolved ? 0.8 : MIN_SCORE) && (!best || total > best.score)) best = { file: it.file, score: total };
       }
+      if (!best && st.unresolved && !used.has(FALLBACK_FILE)) best = { file: FALLBACK_FILE, score: 0 };
       if (best) { used.add(best.file); out.set(`${step.id}:${st.id}`, best.file); }
     }
   }
