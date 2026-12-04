@@ -101,6 +101,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [signals, setSignals] = useState<ForYouSignals>(EMPTY_SIGNALS);
   const [signedIn, setSignedIn] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   // Read-only personalization signals (own completions, bookmarks, follows). Failures fall back to a neutral feed.
   useEffect(() => {
@@ -111,6 +112,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
         const uid = data.session?.user?.id;
         if (!uid || cancelled) return;
         setSignedIn(true);
+        setCurrentUserId(uid);
         const [completionsRes, bookmarkIds, following] = await Promise.all([
           supabase.from('completions').select('quiz_id').eq('taker_id', uid).limit(300),
           getBookmarkedQuizIds(uid).catch(() => [] as string[]),
@@ -252,8 +254,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
             idx={idx}
             isAr={isAr}
             t={translations[lang]}
-            currentUserEmail={undefined}
-            currentUserId={undefined}
+            currentUserId={currentUserId}
             onStartQuiz={onStartQuiz}
             onShareQuiz={(id, title, desc) => {
               if (navigator.share) {
@@ -287,8 +288,17 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
 // ----------------------------------------------------
 export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void }) {
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const isAr = lang === 'ar';
   const publicQuizzes = quizzes.filter(q => !q.distributionRouting || q.distributionRouting === 'public');
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled) setCurrentUserId(data.session?.user?.id || null);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   const categories = [
     { id: 'ai', titleAr: 'الذكاء الاصطناعي', titleEn: 'AI & Data Science', iconName: 'support', color: 'from-purple-500 to-indigo-600', keywords: ['ai', 'intelligence', 'artificial', 'gpt', 'ذكاء'] },
@@ -389,8 +399,7 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
               idx={idx}
               isAr={isAr}
               t={translations[lang]}
-              currentUserEmail={undefined}
-              currentUserId={undefined}
+              currentUserId={currentUserId}
               onStartQuiz={onStartQuiz}
               onShareQuiz={(id, title, desc) => {
                 if (navigator.share) {
