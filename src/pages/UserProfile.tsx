@@ -264,10 +264,15 @@ export default function UserProfile({
   const [isFollowModalLoading, setIsFollowModalLoading] = useState<boolean>(false);
 
   // Load profile data
+  const profileDataRef = useRef<UserStats | null>(null);
   const loadProfile = useCallback(async () => {
     const targetId = profileId || currentUserId;
     if (!targetId) return;
-    setIsLoading(true);
+    // The shell re-runs this load when the signed-in user settles, and a second load used to
+    // blank the page back to the spinner even though the profile was already on screen.
+    // Only show the spinner when there is nothing to show yet.
+    const alreadyShown = profileDataRef.current?.userId === targetId;
+    if (!alreadyShown) setIsLoading(true);
     try {
       const [stats, rewardsSummary, inventory, catalog] = await Promise.all([
         getUserProfileStats(targetId),
@@ -276,6 +281,7 @@ export default function UserProfile({
         getRewardStoreItems().catch(() => []),
       ]);
       setProfileData(stats);
+      profileDataRef.current = stats;
       setFollowersCount(stats?.followersCount || 0);
       setFollowingCount(stats?.followingCount || 0);
       if (currentUserId && targetId !== currentUserId) {
