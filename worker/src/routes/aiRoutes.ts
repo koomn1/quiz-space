@@ -952,7 +952,7 @@ ${extraInstruction}`;
     if (isAnswerReviewRequest && expectedAnswerCount === undefined) {
       return json({ error: 'Invalid answer-review contract' }, 400, headers);
     }
-    const reasoning_effort = await getAccountReasoningEffort(request, env, userId);
+    const reasoning_effort = await getAccountReasoningEffort(request, env, userId, body.effort);
     const history = Array.isArray(body.history)
       ? body.history
           .slice(-5)
@@ -1067,7 +1067,7 @@ ${extraInstruction}`;
             content: message.text.slice(0, 10_000),
           }))
       : [];
-    const reasoning_effort = await getAccountReasoningEffort(request, env, userId);
+    const reasoning_effort = await getAccountReasoningEffort(request, env, userId, body.effort);
     const accountContext = await getCosmoAccountContext(request, env, userId);
     const messages: any[] = [
       { role: 'system', content: buildCosmoSystemInstruction(body.systemInstruction, accountContext, body) + COSMO_TOOL_INSTRUCTION },

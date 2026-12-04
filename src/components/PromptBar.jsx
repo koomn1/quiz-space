@@ -2,7 +2,7 @@
 
 import { createElement, isValidElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { animate, useMotionValue, useMotionValueEvent, useReducedMotion } from 'motion/react';
-import { Calendar, ChartLine, Check, ChevronDown, CircleHelp, FileText, Globe, Mail, Mic, Paperclip, Plus, Sparkles, X } from 'lucide-react';
+import { Calendar, ChartLine, Check, ChevronDown, CircleHelp, FileText, Globe, Lock, Mail, Mic, Paperclip, Plus, Sparkles, X } from 'lucide-react';
 import './PromptBar.css';
 
 const ARROW_UP = [12, 4.5, 18.5, 11, 14.25, 11, 14.25, 19.5, 9.75, 19.5, 9.75, 11, 5.5, 11];
@@ -131,6 +131,9 @@ export default function PromptBar({
   effortValue = '',
   onEffortChange,
   effortLocked = false,
+  lockedEfforts = [],
+  lockedNote = '',
+  onLockedEffort,
   busy = false,
   onSend,
   onStop,
@@ -164,7 +167,7 @@ export default function PromptBar({
   const lastOpen = useRef(null);
   const dictation = useRef(0);
   const latest = useRef({});
-  latest.current = { onSend, onStop, onAttach, onDictate, onEffortChange };
+  latest.current = { onSend, onStop, onAttach, onDictate, onEffortChange, onLockedEffort };
 
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState([]);
@@ -364,6 +367,10 @@ export default function PromptBar({
 
   const setEffort = i => {
     const next = Math.max(0, Math.min(efforts.length - 1, i));
+    if (lockedEfforts.includes(efforts[next])) {
+      latest.current.onLockedEffort?.(efforts[next]);
+      return;
+    }
     if (next === effortIndex) {
       latest.current.onEffortChange?.(efforts[next]);
       return;
@@ -547,10 +554,20 @@ export default function PromptBar({
               >
                 <span className="prompt-bar__effort-fill" />
                 {efforts.map((label, i) => (
-                  <i key={label} className="prompt-bar__effort-dot" style={{ left: stepAt(i) }} />
+                  <i key={label} className="prompt-bar__effort-dot" data-locked={lockedEfforts.includes(label) ? '' : undefined} style={{ left: stepAt(i), ...(lockedEfforts.includes(label) ? { opacity: 0.35 } : null) }} />
                 ))}
                 <span className="prompt-bar__effort-thumb" />
               </div>
+              {lockedEfforts.length > 0 ? (
+                <div
+                  className="prompt-bar__effort-lock"
+                  role="note"
+                  style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 12, lineHeight: 1.5, opacity: 0.9 }}
+                >
+                  <Lock size={13} strokeWidth={2} aria-hidden="true" />
+                  <span>{lockedEfforts.join('، ')}: {lockedNote}</span>
+                </div>
+              ) : null}
             </>
           ) : (
             <>

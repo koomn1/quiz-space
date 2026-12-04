@@ -89,8 +89,10 @@ export async function hasGoldOrDiamondAccess(request: Request, env: Env, userId:
 
 export type AccountReasoningEffort = 'low' | 'medium' | 'high';
 
-/** Resolve the model budget from server-verified membership, never client input. */
-export function resolveAccountReasoningEffort(
+const EFFORT_RANK: Record<AccountReasoningEffort, number> = { low: 0, medium: 1, high: 2 };
+
+/** Highest effort the server-verified membership unlocks. A live free trial counts like a paid (Diamond) plan. */
+export function maxAccountReasoningEffort(
   profile: Record<string, unknown> | null,
   now = Date.now(),
 ): AccountReasoningEffort {
@@ -98,14 +100,32 @@ export function resolveAccountReasoningEffort(
   const planId = String(profile?.plan_id || '').trim().toLowerCase();
   const planName = String(profile?.plan_name || '').trim().toLowerCase();
   if (planId === 'diamond' || /diamond|الماسي|الماسية/.test(planName)) return 'high';
+  if (planId.startsWith('trial') || /تجريب|trial/.test(planName)) return 'high';
   if (planId === 'gold' || /gold|الذهبي|الذهبية/.test(planName)) return 'medium';
-  // Silver and unrecognised plans cannot unlock high reasoning.
+  // Silver and unrecognised plans cannot unlock medium or high reasoning.
   return 'low';
 }
 
-export async function getAccountReasoningEffort(request: Request, env: Env, userId: string | null): Promise<AccountReasoningEffort> {
+/**
+ * Resolve the model budget from server-verified membership. The client may ask for a lower
+ * (or equal) level than its plan allows; anything above the plan is clamped, never trusted.
+ */
+export function resolveAccountReasoningEffort(
+  profile: Record<string, unknown> | null,
+  now = Date.now(),
+  requested?: unknown,
+): AccountReasoningEffort {
+  const allowed = maxAccountReasoningEffort(profile, now);
+  const want = typeof requested === 'string' ? requested.trim().toLowerCase() : '';
+  if (want in EFFORT_RANK && EFFORT_RANK[want as AccountReasoningEffort] <= EFFORT_RANK[allowed]) {
+    return want as AccountReasoningEffort;
+  }
+  return allowed;
+}
+
+export async function getAccountReasoningEffort(request: Request, env: Env, userId: string | null, requested?: unknown): Promise<AccountReasoningEffort> {
   if (!userId || userId === 'guest' || userId === 'placeholder-user') return 'low';
-  return resolveAccountReasoningEffort(await getAccountProfile(request, env, userId));
+  return resolveAccountReasoningEffort(await getAccountProfile(request, env, userId), Date.now(), requested);
 }
 
 export async function hasPaidCosmoAccess(request: Request, env: Env, userId: string | null): Promise<boolean> {

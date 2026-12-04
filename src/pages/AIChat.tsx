@@ -246,11 +246,35 @@ export default function AIChat({
   onNavigate,
 }: AIChatProps) {
   const isAr = lang === 'ar';
-  const accountEffortLabel = /diamond|الماسي|الماسية/i.test(planName)
-    ? (isAr ? 'عالٍ' : 'High')
-    : /gold|الذهبي|الذهبية/i.test(planName)
-      ? (isAr ? 'متوسط' : 'Medium')
-      : (isAr ? 'منخفض' : 'Low');
+  // Effort levels per plan: Diamond (and a live free trial) all three, Gold medium + low, Silver/Free low only.
+  type EffortKey = 'low' | 'medium' | 'high';
+  const effortKeys: EffortKey[] = ['low', 'medium', 'high'];
+  const effortLabels: Record<EffortKey, string> = isAr
+    ? { low: 'منخفض', medium: 'متوسط', high: 'عالٍ' }
+    : { low: 'Low', medium: 'Medium', high: 'High' };
+  const isTrialPlan = /تجريب|trial/i.test(planName);
+  const maxEffort: EffortKey = !isPremium
+    ? 'low'
+    : (/diamond|الماسي|الماسية/i.test(planName) || isTrialPlan)
+      ? 'high'
+      : /gold|الذهبي|الذهبية/i.test(planName)
+        ? 'medium'
+        : 'low';
+  const allowedEfforts = effortKeys.slice(0, effortKeys.indexOf(maxEffort) + 1);
+  const effortStorageKey = `cosmo-effort-${userId || 'guest'}`;
+  const [effortChoice, setEffortChoice] = useState<EffortKey | null>(() => {
+    try {
+      const saved = localStorage.getItem(effortStorageKey) as EffortKey | null;
+      if (saved && effortKeys.includes(saved)) return saved;
+    } catch { /* ignore */ }
+    return null;
+  });
+  // Always clamp to what the plan allows (plan can change, e.g. an expired trial); default to the plan's top level.
+  const effectiveEffort: EffortKey = effortChoice && allowedEfforts.includes(effortChoice) ? effortChoice : maxEffort;
+  const lockedEffortLabels = effortKeys.filter(k => !allowedEfforts.includes(k)).map(k => effortLabels[k]);
+  const effortLockedNote = isAr
+    ? (maxEffort === 'low' ? 'مقفول، متاح من الباقة الذهبية أو الماسية. اضغط للترقية.' : 'مقفول، متاح في الباقة الماسية. اضغط للترقية.')
+    : (maxEffort === 'low' ? 'Locked. Available on Gold or Diamond. Tap to upgrade.' : 'Locked. Available on Diamond. Tap to upgrade.');
 
   const theme = useCosmoPalette(darkMode);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -691,6 +715,7 @@ export default function AIChat({
           currentPage,
           siteStatus,
           attachment: attachmentForAI ? { data: attachmentForAI.data, mimeType: attachmentForAI.mimeType, name: attachmentForAI.name, kind: attachmentForAI.kind } : undefined,
+          effort: effectiveEffort,
           signal: abortController.signal,
         },
         (_delta, fullTextSoFar) => {
@@ -1499,11 +1524,18 @@ export default function AIChat({
                 ]}
                 models={[]}
                 defaultModel=""
-                efforts={isAr ? ['منخفض', 'متوسط', 'عالٍ'] : ['Low', 'Medium', 'High']}
-                defaultEffort={accountEffortLabel}
-                effortValue={accountEffortLabel}
-                effortLocked
-                onEffortChange={() => undefined}
+                efforts={effortKeys.map(k => effortLabels[k])}
+                defaultEffort={effortLabels[maxEffort]}
+                effortValue={effortLabels[effectiveEffort]}
+                lockedEfforts={lockedEffortLabels}
+                lockedNote={effortLockedNote}
+                onLockedEffort={() => onUpgradeClick?.()}
+                onEffortChange={(label) => {
+                  const key = effortKeys.find(k => effortLabels[k] === label);
+                  if (!key || !allowedEfforts.includes(key)) return;
+                  setEffortChoice(key);
+                  try { localStorage.setItem(effortStorageKey, key); } catch { /* ignore */ }
+                }}
                 busy={isAnalyzing}
                 onSend={(text) => {
                   const webRequested = text.includes('@Web search') || text.includes('@بحث في الويب');
