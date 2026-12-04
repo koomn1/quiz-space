@@ -6,7 +6,7 @@
 import React from 'react';
 
 import { Question, Quiz } from '../types';
-import { Plus, Trash2, Camera, Sparkles, Bot, Wand2, Save, FileText, ChevronLeft, Image as ImageIcon, HelpCircle, Clock, Check, MessageSquare, User, BookOpen, Tag, FolderOpen, XCircle, Search, Crown } from 'lucide-react';
+import { Plus, Trash2, Camera, Star, Bot, Wand2, Save, FileText, ChevronLeft, Image as ImageIcon, HelpCircle, Clock, Check, MessageSquare, User, BookOpen, Tag, FolderOpen, XCircle, Search, Crown } from 'lucide-react';
 import { createQuiz, updateQuiz, getQuizzes, getOwnedQuizWithAnswers, persistQuestionImages } from '../lib/db';
 import { translations } from '../lib/i18n';
 import { getApiUrl, getAppOrigin } from '../lib/origin';
@@ -480,7 +480,7 @@ export default function QuizCreator({
     if (userPlan === 'Gold' || userPlan === 'Diamond') {
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-black text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.25)] animate-pulse">
-          <Sparkles className="w-3 h-3 text-emerald-400 animate-spin" style={{ animationDuration: '3s' }} />
+          <Star className="w-3 h-3 text-emerald-400 animate-spin" style={{ animationDuration: '3s' }} />
           <span>{isAr ? 'توليد غير محدود' : 'Unlimited Generation'}</span>
         </span>
       );
@@ -505,7 +505,7 @@ export default function QuizCreator({
 
         <div className="my-auto flex w-full max-w-lg flex-col items-center justify-center space-y-5 rounded-[32px] border border-[#007472]/35 dark:border-[#2AC3BB]/35 bg-slate-950/95 p-6 text-center shadow-[0_0_50px_rgba(0,116,114,0.3)]">
         <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#007472] via-[#2AC3BB] to-[#EE8361] flex items-center justify-center border border-white/15 shadow-[0_0_25px_rgba(42,195,187,0.4)] animate-pulse">
-          <Sparkles className="w-8 h-8 text-white" />
+          <Star className="w-8 h-8 text-white" />
         </div>
 
         <div className="space-y-2">
@@ -2773,7 +2773,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
                 { id: 'manual', label: 'كتابة يدوية', hint: 'أضف الأسئلة والاختيارات بنفسك', icon: Plus },
                 { id: 'ocr', label: 'صورة أو PDF', hint: 'استخرج الأسئلة من ملف أو صورة', icon: Camera },
                 { id: 'paste', label: 'لصق نصوص PDF', hint: 'حوّل نصاً جاهزاً إلى أسئلة', icon: FileText },
-                { id: 'ai', label: 'توليد تلقائي بالذكاء الاصطناعي', hint: 'أنشئ مسودة أسئلة من موضوع تختاره', icon: Sparkles },
+                { id: 'ai', label: 'توليد تلقائي بالذكاء الاصطناعي', hint: 'أنشئ مسودة أسئلة من موضوع تختاره', icon: Star },
               ] as const).map((mode) => {
                 const ModeIcon = mode.icon;
                 const selected = activeMode === mode.id;
@@ -3387,7 +3387,7 @@ A computer is a digital electronic machine...
                       disabled={isGuidingFile || isProcessingOcr || fileType === 'document' || uploadedFile.size > 10 * 1024 * 1024}
                       className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#007472] px-3 py-2 text-xs font-black text-white shadow-sm shadow-[#007472]/20 transition hover:bg-[#005e5c] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      {isGuidingFile ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Sparkles className="h-3.5 w-3.5" />}
+                      {isGuidingFile ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white" /> : <Star className="h-3.5 w-3.5" />}
                       {isGuidingFile ? (isAr ? 'جاري فهم الملف...' : 'Reading file...') : (isAr ? 'اسأل كوزمو عن الملف' : 'Ask Cosmo about file')}
                     </button>
                   </div>
@@ -3674,7 +3674,7 @@ A computer is a digital electronic machine...
                         </>
                       ) : (
                         <>
-                          <Sparkles className="w-4 h-4" />
+                          <Star className="w-4 h-4" />
                           <span>حلّل الملف وولّد الأسئلة</span>
                         </>
                       )}

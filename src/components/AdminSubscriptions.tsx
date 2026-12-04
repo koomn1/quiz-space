@@ -8,7 +8,7 @@ import {
   Edit2,
   CheckCircle,
   XCircle,
-  Sparkles,
+  Star,
   Megaphone,
   Calendar,
   Users,
@@ -2365,7 +2365,7 @@ export default function AdminSubscriptions({
                   }
                   className="px-6 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white rounded-xl font-bold transition-all shadow-md flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <Star className="w-4 h-4" />
                   {isGeneratingAi
                     ? isAr
                       ? "جاري الصياغة..."

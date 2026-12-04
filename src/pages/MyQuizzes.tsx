@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Quiz, QuizCompletion } from '../types';
-import { BookOpen, Clock, Download, Edit3, Play, Printer, RefreshCw, Share2, Sparkles, Star, Trash2, Users, X } from 'lucide-react';
+import { BookOpen, Clock, Download, Edit3, Play, Printer, RefreshCw, Share2, Gem, Star, Trash2, Users, X } from 'lucide-react';
 import { EssayReviewModal } from '../components/EssayReviewModal';
 import { PremiumNameTag } from '../components/PremiumNameTag';
 import { getCompletionsByQuizId, getPendingEssayReviews, getQuizTakersUnique } from '../lib/db';
@@ -231,7 +231,7 @@ export function MyQuizzes({
             onClick={() => { window.location.hash = '#/dashboard/create'; }}
             className="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] hover:brightness-110 text-white font-black text-xs transition-all duration-200 active:scale-95 shadow-md shadow-[#EE8361]/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
           >
-            <Sparkles className="w-4 h-4" />
+            <Gem className="w-4 h-4" />
             <span>{isAr ? 'أنشئ اختبارك الأول الآن' : 'Create your first quiz now'}</span>
           </button>
         </div>

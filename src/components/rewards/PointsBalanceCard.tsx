@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Coins, History, Sparkles, Gamepad2, ShoppingBag } from 'lucide-react';
+import { Coins, History, Star, Gamepad2, ShoppingBag } from 'lucide-react';
 
 export interface PointsBalanceCardProps {
   points: number;
@@ -83,7 +83,7 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
           {/* XP Points Card */}
           <div className="relative overflow-hidden rounded-2xl border border-[#007472]/40 bg-[#007472]/20 p-3.5 sm:p-4 text-center shadow-inner">
             <div className="flex items-center justify-center gap-1.5 text-[#2AC3BB]">
-              <Sparkles className="h-4 w-4 text-[#2AC3BB] animate-spin-slow" />
+              <Star className="h-4 w-4 text-[#2AC3BB] animate-spin-slow" />
               <span className="text-xs font-bold tracking-wider">
                 {isAr ? 'نقاط الخبرة (XP)' : 'Experience XP'}
               </span>

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PenTool, Sparkles, Save, Loader2, AlertTriangle, Paperclip, X, Trash2 } from 'lucide-react';
+import { PenTool, Star, Save, Loader2, AlertTriangle, Paperclip, X, Trash2 } from 'lucide-react';
 import { SAMPLE_LESSONS } from '../../lib/whiteboard/sampleLessons';
 import type { WhiteboardLesson } from '../../lib/whiteboard/lessonSchema';
 import { loadSavedLessons, removeSavedLesson, saveReviewedLesson, setLessonLibraryAccount, validateAiLesson, validateBranchStep } from '../../lib/whiteboard/lessonDrafts';
@@ -169,7 +169,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName }: { lang: 'ar'
               <input value={topic} onChange={e => setTopic(e.target.value)} maxLength={400} placeholder={isAr ? 'اكتب موضوع الدرس (مثال: دورة الماء)' : 'Lesson topic (e.g. the water cycle)'}
                 className="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" aria-label={isAr ? 'موضوع الدرس' : 'Lesson topic'} />
               <button type="button" onClick={generate} disabled={busy || (topic.trim().length < 3 && !file)} className="uipro-btn-tactile inline-flex items-center gap-2 bg-primary text-white font-black text-xs px-4 py-2.5 rounded-xl disabled:opacity-50">
-                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}{isAr ? 'ولّد درسًا بالذكاء الاصطناعي' : 'Generate with AI'}
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Star className="w-4 h-4" />}{isAr ? 'ولّد درسًا بالذكاء الاصطناعي' : 'Generate with AI'}
               </button>
               <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} className="hidden" aria-hidden="true"
                 onChange={e => { const f = e.target.files?.[0]; if (f) void pickFile(f); e.target.value = ''; }} />
@@ -186,7 +186,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName }: { lang: 'ar'
             </div>
           ) : (
             <p data-testid="whiteboard-upgrade-note" className="flex items-center gap-2 text-xs rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 px-3 py-2 font-bold">
-              <Sparkles className="w-4 h-4 shrink-0" />{isAr ? 'توليد الدروس بالذكاء الاصطناعي متاح لمشتركي الباقة الذهبية والماسية فقط. الدرس التجريبي أدناه متاح للجميع.' : 'AI lesson generation is available on the Gold and Diamond plans only. The sample lesson below is open to everyone.'}
+              <Star className="w-4 h-4 shrink-0" />{isAr ? 'توليد الدروس بالذكاء الاصطناعي متاح لمشتركي الباقة الذهبية والماسية فقط. الدرس التجريبي أدناه متاح للجميع.' : 'AI lesson generation is available on the Gold and Diamond plans only. The sample lesson below is open to everyone.'}
             </p>
           )}
           {error && <p role="alert" className="flex items-center gap-2 text-xs text-rose-500"><AlertTriangle className="w-4 h-4" />{error}</p>}

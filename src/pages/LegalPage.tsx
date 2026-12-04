@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, FileText, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, FileText, ShieldCheck, Star } from 'lucide-react';
 
 type LegalPageKey = 'terms' | 'privacy' | 'cookies' | 'acceptable-use' | 'contact' | 'portfolio';
 
@@ -136,7 +136,7 @@ export default function LegalPage({ page, lang }: LegalPageProps) {
           ))}
           {page === 'portfolio' && (
             <a href={portfolioUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] to-[#2AC3BB] px-5 text-sm font-black text-white shadow-lg shadow-cyan-500/20 transition hover:-translate-y-0.5">
-              <Sparkles className="h-4 w-4" />
+              <Star className="h-4 w-4" />
               {isAr ? 'فتح البورتفوليو الشخصي' : 'Open personal portfolio'}
               <ExternalLink className="h-4 w-4" />
             </a>

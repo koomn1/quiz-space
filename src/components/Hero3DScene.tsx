@@ -99,7 +99,7 @@ export const Hero3DScene = () => {
           <QuizCards />
         </PresentationControls>
         
-        <Sparkles count={100} scale={12} size={2} speed={0.4} color="#C084FC" opacity={0.5} />
+        <Sparkles count={100} scale={12} size={2} speed={0.4} color="#2AC3BB" opacity={0.5} />
         
         <ContactShadows position={[0, -4, 0]} opacity={0.4} scale={20} blur={2} far={4.5} color="#7C3AED" />
         <Environment preset="city" />

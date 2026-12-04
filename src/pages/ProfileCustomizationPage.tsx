@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, ImagePlus, LayoutTemplate, Loader2, Palette, ShieldCheck, ShoppingBag, Sparkles, User, X } from 'lucide-react';
+import { Check, ImagePlus, LayoutTemplate, Loader2, Palette, ShieldCheck, ShoppingBag, Star, User, X } from 'lucide-react';
 import { AVATAR_PRESETS, FREE_PROFILE_FRAMES, PREMIUM_QUIZ_CARD_FRAMES, resolveFrameAsset, uniqueProfileFrames, type QuizCardFrameOption } from '../constants/profileAssets';
 import {
   activateRewardFrame,

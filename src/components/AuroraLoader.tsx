@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { MainLogo } from './MainLogo';
 
 interface AuroraLoaderProps {

@@ -4,7 +4,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, PieChart, Pie
 } from 'recharts';
 import {
-  Activity, TrendingUp, Users, Award, BookOpen, Clock, BarChart3, CheckCircle2, Star, Calendar, RefreshCw, ChevronRight, Play, GraduationCap, Flame, Sparkles, Target, ShieldCheck
+  Activity, TrendingUp, Users, Award, BookOpen, Clock, BarChart3, CheckCircle2, Star, Calendar, RefreshCw, ChevronRight, Play, GraduationCap, Flame, Gem, Target, ShieldCheck
 } from 'lucide-react';
 
 interface AnalyticsDashboardProps {
@@ -221,7 +221,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                 {
                   label: isAr ? 'خبرة الكوزمو المتراكمة' : 'Accumulated EXP',
                   val: `${totalSolvedExp} XP`,
-                  icon: <Sparkles className="w-5 h-5 text-purple-500" />,
+                  icon: <Gem className="w-5 h-5 text-purple-500" />,
                   bg: 'bg-purple-500/5 border-purple-500/10'
                 }
               ].map((m) => (

@@ -5,7 +5,7 @@ import {
   Layers,
   Award,
   Clock,
-  Sparkles,
+  Star,
   Play,
   Eye,
   ChevronUp,
@@ -121,7 +121,7 @@ export function QuizShowcaseCard({
           className="p-2.5 rounded-xl border flex items-center gap-2"
           style={{ background: theme.INPUT_BG, borderColor: theme.BORDER }}
         >
-          <Sparkles className="w-4 h-4 text-[#EE8361]" />
+          <Star className="w-4 h-4 text-[#EE8361]" />
           <div>
             <span className="block text-xs text-slate-400">{isAr ? 'مكافأة الإنجاز' : 'Reward'}</span>
             <span className="font-bold text-xs text-[#EE8361]">+{quiz.questionCount * 5} XP</span>

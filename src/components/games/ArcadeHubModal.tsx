@@ -10,7 +10,7 @@ import {
   Gift,
   HelpCircle,
   RotateCw,
-  Sparkles,
+  Gem,
   Star,
   Trophy,
   X,
@@ -200,7 +200,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
               <div className="p-4 rounded-3xl bg-[#007472]/30 border border-[#2AC3BB]/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-inner">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-[#007472] border border-[#2AC3BB]/40 flex items-center justify-center text-[#2AC3BB]">
-                    <Sparkles className="w-5 h-5" />
+                    <Gem className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-[#FCF6EE]">

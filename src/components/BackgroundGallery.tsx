@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Sparkles, Check, Heart, Search, Sliders, Play, Pause, RefreshCw, X } from 'lucide-react';
+import { Star, Check, Heart, Search, Sliders, Play, Pause, RefreshCw, X } from 'lucide-react';
 import { PremiumBackground, BackgroundSettings } from './PremiumBackground';
 
 interface BackgroundItem {
@@ -243,7 +243,7 @@ export function BackgroundGallery({
       <div className="text-center relative z-10 space-y-2">
         <h2 className="text-2xl md:text-3xl font-black text-white tracking-tight flex items-center justify-center gap-2">
           {isAr ? 'الخلفيات المتحركة الفاخرة' : 'Animated Backgrounds'}
-          <Sparkles className="w-6 h-6 text-violet-400 animate-pulse" />
+          <Star className="w-6 h-6 text-violet-400 animate-pulse" />
         </h2>
         <p className="text-xs md:text-sm text-slate-400 max-w-lg mx-auto font-medium">
           {isAr

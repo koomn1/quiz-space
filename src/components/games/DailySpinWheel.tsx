@@ -8,7 +8,7 @@ import {
   HelpCircle,
   RotateCw,
   Shield,
-  Sparkles,
+  Star,
   Trophy,
   X,
   Zap,
@@ -387,7 +387,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
               ) : wonPrize.type === 'mystery' ? (
                 <Gift className="w-10 h-10 text-[#FBDFC7]" />
               ) : wonPrize.type === 'xp' ? (
-                <Sparkles className="w-10 h-10 text-[#2AC3BB]" />
+                <Star className="w-10 h-10 text-[#2AC3BB]" />
               ) : (
                 <Trophy className="w-10 h-10 fill-amber-300 text-amber-300" />
               )}

@@ -2,7 +2,7 @@ import { showAppMessage } from './Toast';
 import React from 'react';
 import {
   BadgeCheck, Layers, Clipboard, CheckCircle, Calendar, Play, BookOpen,
-  Star, RefreshCw, UserCheck, ShieldAlert, Sparkles, UploadCloud,
+  Star, RefreshCw, UserCheck, ShieldAlert, Gem, UploadCloud,
   Check, X, Shield, Lock, CreditCard, ThumbsUp, ThumbsDown, Share2,
   MapPin, Mail, Languages, Crown, Globe, Twitter, Instagram, Link as LinkIcon, Trophy,
   Flame, Clock, User, Pencil, Save, Copy
@@ -697,7 +697,7 @@ export default function ProfileStatsView({
                     <div className={`w-full bg-slate-900/90 border rounded-2xl p-3.5 text-white shadow-md transition-all ${isUrgent ? 'border-red-500/50 shadow-red-500/10' : 'border-[#2AC3BB]/30'}`}>
                       <div className="flex items-center justify-between text-xs font-black mb-2">
                         <span className={`flex items-center gap-1.5 ${isUrgent ? 'text-red-400' : 'text-[#2AC3BB]'}`}>
-                          <Sparkles className={`w-3.5 h-3.5 ${isUrgent ? 'text-red-500 animate-bounce' : 'text-amber-400 animate-pulse'}`} />
+                          <Gem className={`w-3.5 h-3.5 ${isUrgent ? 'text-red-500 animate-bounce' : 'text-amber-400 animate-pulse'}`} />
                           <span>{isAr ? (isUrgent ? ` تنبيه: ينتهي العرض قريباً (${totalDays} يوم)` : `فترة تجريبية نشطة (${totalDays} يوم)`) : `Active Trial (${totalDays} Days)`}</span>
                         </span>
                         <span className={`${isUrgent ? 'text-red-400 bg-red-500/10 border-red-500/40 animate-pulse' : 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'} border px-2.5 py-0.5 rounded-full text-xs`}>
@@ -729,7 +729,7 @@ export default function ProfileStatsView({
                 )}
                 {isUserPremium ? (
                   <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 text-xs font-black shadow-md shadow-amber-500/20 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" />
+                    <Gem className="w-3 h-3" />
                     <span>{profileData?.planName || (isAr ? 'عضو مدفوع' : 'Premium Member')}</span>
                   </span>
                 ) : (
@@ -854,7 +854,7 @@ export default function ProfileStatsView({
           {/* Right aligned current space rank block computed dynamically */}
           <div className="bg-white dark:bg-slate-950/80 border border-slate-100 dark:border-slate-800 backdrop-blur-md p-4.5 rounded-2xl flex items-center gap-3 w-full sm:w-auto max-w-sm self-stretch lg:self-auto shadow-sm">
             <div className="p-3 rounded-xl bg-purple-550/10 text-purple-605 dark:text-purple-400 shrink-0">
-              <Sparkles className="w-6 h-6 animate-pulse" />
+              <Gem className="w-6 h-6 animate-pulse" />
             </div>
             <div className="space-y-0.5 text-right flex-1">
               <div className="flex items-center gap-1 justify-end">
@@ -1270,7 +1270,7 @@ export default function ProfileStatsView({
 
               <div className="bg-white dark:bg-[#101424]/40 border border-slate-100 dark:border-[#1f2648]/80 text-slate-805 dark:text-white p-5 rounded-2xl flex items-start gap-4 flex-row-reverse text-right shadow-xs">
                 <div className="p-3 bg-amber-500/10 text-amber-400 rounded-xl">
-                  <Sparkles className="w-6 h-6" />
+                  <Gem className="w-6 h-6" />
                 </div>
                 <div className="space-y-1 flex-1 text-right">
                   <h5 className="font-extrabold text-sm text-slate-800 dark:text-white">{isAr ? 'الأستاذ البارز' : 'Knowledge Maestro'}</h5>

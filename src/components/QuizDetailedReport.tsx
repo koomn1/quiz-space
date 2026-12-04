@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Question } from '../types';
 import { explainQuestionWithAI } from '../services/openrouterService';
-import { Check, X, BookOpen, ThumbsUp, ThumbsDown, Filter, HelpCircle, ArrowDown, Sparkles } from 'lucide-react';
+import { Check, X, BookOpen, ThumbsUp, ThumbsDown, Filter, HelpCircle, ArrowDown, Star } from 'lucide-react';
 import { getApiUrl } from '../lib/origin';
 import QuestionMedia from './QuestionMedia';
 import { fetchWithAuth } from '../lib/authFetch';
@@ -320,7 +320,7 @@ export default function QuizDetailedReport({
                   <div className="mt-4 p-4 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border border-dashed border-slate-200 dark:border-slate-750/80 space-y-3.5 text-xs">
                     <div className="flex items-center justify-between gap-3 flex-wrap">
                       <div className="flex items-center gap-1.5 text-primary font-black">
-                        <Sparkles className="w-3.5 h-3.5 text-primary" />
+                        <Star className="w-3.5 h-3.5 text-primary" />
                         <span>{isAr ? 'الشرح والتحليل المعرفي:' : 'Educational Insight & Explanation:'}</span>
                       </div>
 
@@ -336,7 +336,7 @@ export default function QuizDetailedReport({
                         }`}
                         disabled={aiLoading[qId]}
                       >
-                        <Sparkles className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
+                        <Star className="w-3 h-3 text-purple-600 dark:text-purple-400 shrink-0" />
                         <span>
                           {aiLoading[qId]
                             ? (isAr ? 'جاري استدعاء كوزمو...' : 'Summoning AI AI...')

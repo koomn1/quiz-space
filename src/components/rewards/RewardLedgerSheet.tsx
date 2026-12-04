@@ -6,7 +6,7 @@ import {
   Filter,
   History,
   RefreshCw,
-  Sparkles,
+  Star,
   X,
 } from 'lucide-react';
 import { RewardLedgerEntry } from '../../types';

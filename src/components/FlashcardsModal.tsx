@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, ChevronLeft, ChevronRight, RotateCw, Sparkles, CheckCircle2, HelpCircle } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, RotateCw, Star, CheckCircle2, HelpCircle } from 'lucide-react';
 import type { Question } from '../types';
 
 export interface FlashcardsModalProps {
@@ -86,7 +86,7 @@ export const FlashcardsModal: React.FC<FlashcardsModalProps> = ({
         <div className="flex w-full items-center justify-between text-[#FCF6EE] mb-4 px-2">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#007472]/30 text-[#2AC3BB] border border-[#2AC3BB]/20">
-              <Sparkles className="h-4 w-4" />
+              <Star className="h-4 w-4" />
             </span>
             <div>
               <h3 className="text-sm font-black line-clamp-1">{quizTitle || (isAr ? 'البطاقات التعليمية' : 'Flashcards')}</h3>

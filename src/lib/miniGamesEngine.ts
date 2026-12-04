@@ -317,7 +317,7 @@ export function recordGamePlay(
 // Future Compatibility / Task 4 Helpers (Cosmic Match & Daily Spin Wheel)
 // ---------------------------------------------------------------------------
 
-export type MemoryCardIcon = 'Star' | 'Trophy' | 'Sparkles' | 'BookOpen' | 'Crown' | 'Flame';
+export type MemoryCardIcon = 'Star' | 'Trophy' | 'Star' | 'BookOpen' | 'Crown' | 'Flame';
 
 export interface MemoryCard {
   id: string;
@@ -334,7 +334,7 @@ export const MEMORY_CARD_PAIRS: {
 }[] = [
   { pairId: 'star', label: 'نجم التميز', icon: 'Star' },
   { pairId: 'trophy', label: 'كأس البطولة', icon: 'Trophy' },
-  { pairId: 'sparkles', label: 'بريق المعرفة', icon: 'Sparkles' },
+  { pairId: 'sparkles', label: 'بريق المعرفة', icon: 'Star' },
   { pairId: 'book', label: 'كتاب الحكمة', icon: 'BookOpen' },
   { pairId: 'crown', label: 'تاج الصدارة', icon: 'Crown' },
   { pairId: 'flame', label: 'شعلة النشاط', icon: 'Flame' },

@@ -4,7 +4,7 @@ import {
   FileText,
   ShieldCheck,
   Pencil,
-  Sparkles,
+  Star,
   Check,
   Copy,
   RotateCcw,
@@ -156,7 +156,7 @@ function MessageRowImpl({
                   color: theme.IS_DARK ? '#F3B79B' : '#B4552C',
                 }}
               >
-                <Sparkles className="w-2.5 h-2.5" />
+                <Star className="w-2.5 h-2.5" />
                 {isAr ? 'مساعد دراسي' : 'Study assistant'}
               </span>
             </div>

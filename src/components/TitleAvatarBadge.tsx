@@ -4,7 +4,7 @@ import {
   Compass,
   BookOpen,
   Shield,
-  Sparkles,
+  BadgeCheck,
   Feather,
   Crown,
   Sword,
@@ -39,7 +39,7 @@ export function TitleAvatarIcon({ division, size = 'md' }: { division: DivisionI
     case 'shield':
       return <Shield className={iconSizeClasses} />;
     case 'sparkles':
-      return <Sparkles className={iconSizeClasses} />;
+      return <BadgeCheck className={iconSizeClasses} />;
     case 'feather':
       return <Feather className={iconSizeClasses} />;
     case 'crown':

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Bot, PenTool, Sparkles } from 'lucide-react';
+import { AlertTriangle, Bot, PenTool, Star } from 'lucide-react';
 import { AVATAR_PRESETS } from '../constants/profileAssets';
 import { getUserProfileStats, deleteQuiz } from '../lib/db';
 import { getUserRoleAndPlan } from '../types';
@@ -334,7 +334,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                         }}
                         className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] px-6 py-3 text-sm font-black text-white shadow-lg shadow-[#007472]/20 transition hover:shadow-xl hover:shadow-[#EE8361]/25 hover:scale-[1.02]"
                       >
-                        <Sparkles className="w-4 h-4 text-white" />
+                        <Star className="w-4 h-4 text-white" />
                         <span>{lang === 'ar' ? 'التسجيل أو تسجيل الدخول' : 'Sign up or sign in'}</span>
                       </button>
                     </div>
@@ -463,7 +463,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                     <h2 className="text-2xl font-black text-slate-900 dark:text-white">{lang === 'ar' ? 'كوزمو متاح للأعضاء فقط' : 'Cosmo is for members only'}</h2>
                     <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-slate-600 dark:text-slate-300">{lang === 'ar' ? 'فعّل أي عضوية للوصول إلى المحادثة الذكية وأدوات كوزمو.' : 'Activate any membership to unlock Cosmo AI chat and its tools.'}</p>
                     <button type="button" onClick={() => handleSetTab('billing')} className="mt-7 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] px-6 py-3 text-sm font-black text-white shadow-lg shadow-[#007472]/20 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#EE8361]/25">
-                      <Sparkles className="w-4 h-4 text-white" />
+                      <Star className="w-4 h-4 text-white" />
                       <span>{lang === 'ar' ? 'عرض الباقات وتفعيل العضوية' : 'View plans and activate membership'}</span>
                     </button>
                   </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { XCircle, Sparkles, Award, ExternalLink } from 'lucide-react';
+import { XCircle, Star, Award, ExternalLink } from 'lucide-react';
 
 interface NetworkFailedModalProps {
   isOpen: boolean;
@@ -44,7 +44,7 @@ export default function NetworkFailedModal({
 
         <div className="space-y-4 text-center">
           <div className="mx-auto w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-550 dark:text-indigo-400">
-            <Sparkles className="w-7 h-7 animate-pulse" />
+            <Star className="w-7 h-7 animate-pulse" />
           </div>
           <h3 className="font-display font-black text-xl text-slate-900 dark:text-white leading-tight">
             {isAr

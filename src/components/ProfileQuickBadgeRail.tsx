@@ -1,5 +1,5 @@
 import React from 'react';
-import { Flame, Gauge, GraduationCap, Sparkles, Trophy, type LucideIcon } from 'lucide-react';
+import { Flame, Gauge, GraduationCap, Star, Trophy, type LucideIcon } from 'lucide-react';
 
 export interface ProfileQuickBadgeRailProps {
   isAr: boolean;
@@ -31,7 +31,7 @@ export function ProfileQuickBadgeRail({
     { icon: Trophy, labelAr: 'محترف الاختبارات', labelEn: 'Quiz specialist', active: quizzesTaken >= 5, tone: 'text-amber-200 bg-amber-400/15 border-amber-300/30 shadow-amber-500/20' },
     { icon: Gauge, labelAr: 'دقة مميزة', labelEn: 'High accuracy', active: accuracy >= 80, tone: 'text-cyan-200 bg-cyan-400/15 border-cyan-300/30 shadow-cyan-500/20' },
     { icon: GraduationCap, labelAr: 'صانع معرفة', labelEn: 'Knowledge creator', active: quizzesCreated >= 3, tone: 'text-violet-200 bg-violet-400/15 border-violet-300/30 shadow-violet-500/20' },
-    { icon: Sparkles, labelAr: 'عضو بريميوم', labelEn: 'Premium member', active: isPremium, tone: 'text-fuchsia-200 bg-fuchsia-400/15 border-fuchsia-300/30 shadow-fuchsia-500/20' },
+    { icon: Star, labelAr: 'عضو بريميوم', labelEn: 'Premium member', active: isPremium, tone: 'text-fuchsia-200 bg-fuchsia-400/15 border-fuchsia-300/30 shadow-fuchsia-500/20' },
   ];
 
   return (

@@ -8,7 +8,7 @@ import {
   AlertCircle,
   Loader2,
   Clock,
-  Sparkles,
+  Star,
   BookOpen,
   Send,
   HelpCircle,
@@ -319,7 +319,7 @@ export function EssayReviewModal({
                   {/* Grading Inputs */}
                   <div className="p-4 sm:p-5 rounded-2xl border border-primary/20 dark:border-primary/30 bg-slate-50 dark:bg-slate-900/80 space-y-4">
                     <h5 className="font-black text-xs text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-amber-500" />
+                      <Star className="w-4 h-4 text-amber-500" />
                       <span>{isAr ? 'رصد الدرجة واعتماد النتيجة النهائية:' : 'Final Grade & Creator Remarks:'}</span>
                     </h5>
 

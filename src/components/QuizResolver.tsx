@@ -8,7 +8,7 @@ import { showAppMessage } from './Toast';
 import React from 'react';
 import CosmicLoader from "./CosmicLoader";
 import { Quiz, Question, QuizCompletion } from '../types';
-import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, Star, RefreshCw, FileText, Share2, BadgeCheck, Printer, Heart, Download, Clock, Loader2, ThumbsUp, ThumbsDown, Sparkles, Lock, LayoutGrid, X, Maximize2, Minimize2, BookOpen } from 'lucide-react';
+import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, Star, RefreshCw, FileText, Share2, BadgeCheck, Printer, Heart, Download, Clock, Loader2, ThumbsUp, ThumbsDown, Gem, Lock, LayoutGrid, X, Maximize2, Minimize2, BookOpen } from 'lucide-react';
 import StoryCardModal from './StoryCardModal';
 import FlashcardsModal from './FlashcardsModal';
 import { getQuizById, submitQuizAttempt, submitGuestQuizAttempt, getQuizAnswerReview, getGuestQuizAnswerReview, updateCompletionReview, updateGuestQuizAttemptReview, rateQuestion, getUserRatedQuestions, getBestScoreByQuizId, getUserDailyQuizSlot, planNameToDailyQuizTier, savePdfExport, upsertQuizErrorBankItem, createCommunityPost } from '../lib/db';
@@ -1392,7 +1392,7 @@ export default function QuizResolver({
                     }}
                     className="w-full py-3.5 bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 text-white font-black text-xs rounded-xl hover:brightness-110 shadow-lg shadow-violet-500/35 transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/10"
                   >
-                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    <Gem className="w-4 h-4 text-amber-300" />
                     <span>{isAr ? 'رقّ حسابك للباقة الذهبية أو الماسية لفتح الميزة ' : 'Upgrade to Gold / Diamond Plan Now '}</span>
                   </button>
                   <button
@@ -1541,7 +1541,7 @@ export default function QuizResolver({
                             : 'bg-primary/10 text-primary dark:text-primary-light hover:bg-primary/20 border-primary/20'
                         }`}
                       >
-                        <Sparkles className="w-3 h-3 text-primary" />
+                        <Gem className="w-3 h-3 text-primary" />
                         <span>
                           {aiFlashcardLoading[quiz.questions[currentFlashcardIdx].id]
                             ? (isAr ? 'استحضار كوزمو...' : 'Summoning AI...')
@@ -1849,7 +1849,7 @@ export default function QuizResolver({
                   className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5 text-right sm:pt-6 sm:space-y-3"
                 >
                   <div className="flex items-center gap-2 justify-start text-xs font-semibold tracking-wide text-slate-400 dark:text-slate-500 uppercase">
-                    <Sparkles className="w-4 h-4 text-primary" />
+                    <Gem className="w-4 h-4 text-primary" />
                     <span>توضيح الإجابة</span>
                   </div>
                   <p className="text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed">
@@ -1874,7 +1874,7 @@ export default function QuizResolver({
                   ) : aiFlashcardExplanations[currentQuestion.id] ? (
                     <div className="mt-3 space-y-1.5 rounded-xl border border-primary/20 bg-primary/5 p-3">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-primary">
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Gem className="h-3.5 w-3.5" />
                         <span>{isAr ? 'شرح كوزمو' : "AI's Explanation"}</span>
                       </div>
                       <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-300">
@@ -1888,7 +1888,7 @@ export default function QuizResolver({
                       disabled={!!aiFlashcardLoading[currentQuestion.id]}
                       className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/20 disabled:opacity-60"
                     >
-                      <Sparkles className={`h-3.5 w-3.5 ${aiFlashcardLoading[currentQuestion.id] ? 'animate-pulse' : ''}`} />
+                      <Gem className={`h-3.5 w-3.5 ${aiFlashcardLoading[currentQuestion.id] ? 'animate-pulse' : ''}`} />
                       {aiFlashcardLoading[currentQuestion.id]
                         ? (isAr ? 'كوزمو بيفكر...' : 'AI is thinking...')
                         : (isAr ? ' اشرحلي أكتر مع كوزمو' : ' Explain more with AI')}
@@ -2127,7 +2127,7 @@ export default function QuizResolver({
                 className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] text-[#FCF6EE] font-bold text-xs shadow-md shadow-[#007472]/20 transition-all hover:brightness-110 cursor-pointer active:scale-98"
                 title={isAr ? 'مشاركة النتيجة كـ Story' : 'Share as Story'}
               >
-                <Sparkles className="w-4 h-4 text-[#FCF6EE]" />
+                <Gem className="w-4 h-4 text-[#FCF6EE]" />
                 <span>{isAr ? 'بطاقة الستوري (Story Card)' : 'Share as Story'}</span>
               </button>
             </div>

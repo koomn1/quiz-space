@@ -1,5 +1,5 @@
 import React from 'react';
-import { Calendar, CheckCircle2, Coins, Loader2, RefreshCw, Sparkles, Trophy } from 'lucide-react';
+import { Calendar, CheckCircle2, Coins, Loader2, RefreshCw, Star, Trophy } from 'lucide-react';
 import { WeeklyTask } from '../../types';
 
 export interface WeeklyTasksBoardProps {
@@ -120,7 +120,7 @@ export const WeeklyTasksBoard: React.FC<WeeklyTasksBoardProps> = ({
                 <div className="mt-4 border-t border-[#2AC3BB]/10 pt-3">
                   <div className="mb-2.5 flex items-center justify-between text-xs font-black">
                     <span className="flex items-center gap-1 text-[#2AC3BB]">
-                      <Sparkles className="h-3 w-3" />
+                      <Star className="h-3 w-3" />
                       +{task.pointsReward} XP
                     </span>
                     <span className="flex items-center gap-1 text-[#FBDFC7]">

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Crown, Sparkles, TrendingUp, Zap } from 'lucide-react';
+import { Crown, Star, TrendingUp, Zap } from 'lucide-react';
 import { RewardLevel, VipTier } from '../../types';
 
 export interface LevelProgressRailProps {
@@ -94,7 +94,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
           <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#007472] to-[#2AC3BB] text-xl font-black text-[#FCF6EE] shadow-[0_6px_20px_rgba(42,195,187,0.35)]">
             <span className="font-mono text-2xl">{level}</span>
             <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#EE8361] text-[#072424]">
-              <Sparkles className="h-3 w-3" />
+              <Star className="h-3 w-3" />
             </div>
           </div>
           <div>

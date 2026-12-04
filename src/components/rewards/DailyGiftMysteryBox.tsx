@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Gift, Sparkles, Flame, CheckCircle2, Coins, Loader2 } from 'lucide-react';
+import { Gift, Star, Flame, CheckCircle2, Coins, Loader2 } from 'lucide-react';
 
 export interface DailyGiftMysteryBoxProps {
   dailyStreak: number;
@@ -103,7 +103,7 @@ export const DailyGiftMysteryBox: React.FC<DailyGiftMysteryBoxProps> = ({
             </>
           ) : (
             <>
-              <Sparkles className="h-4 w-4 animate-pulse" />
+              <Star className="h-4 w-4 animate-pulse" />
               <span>{isAr ? 'افتح الصندوق الآن' : 'Open Mystery Chest'}</span>
             </>
           )}
@@ -213,7 +213,7 @@ export const DailyGiftMysteryBox: React.FC<DailyGiftMysteryBoxProps> = ({
             {/* Floating Sparkle Particles */}
             {isReady && (
               <>
-                <Sparkles className="absolute -top-1 -right-2 h-5 w-5 text-[#FBDFC7] animate-pulse" />
+                <Star className="absolute -top-1 -right-2 h-5 w-5 text-[#FBDFC7] animate-pulse" />
                 <Coins className="absolute -bottom-2 -left-2 h-5 w-5 text-[#EE8361] animate-bounce" />
               </>
             )}

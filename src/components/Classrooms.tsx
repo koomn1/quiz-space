@@ -33,7 +33,7 @@ function generateClassroomCode(): string {
 import {
   GraduationCap, Plus, Users, Copy, Check,
   Award, Clock, Star, BookOpen, ShieldCheck,
-  Sparkles, Lock,
+  Gem, Lock,
   FileText, Download, FolderOpen,
   MessageSquare, PlusCircle, Calendar, ClipboardList, Megaphone,
   CheckCircle, BarChart2, Settings, Play, Trash,
@@ -184,7 +184,7 @@ function DecryptedClassMessage({ msg, classId, isAr, onStartQuiz }: { msg: any; 
       >
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-xl bg-purple-500/20 text-purple-400">
-            <Sparkles className="w-5 h-5 animate-pulse" />
+            <Gem className="w-5 h-5 animate-pulse" />
           </div>
           <div>
             <span className="text-xs bg-purple-500/20 text-purple-300 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold uppercase block w-max mb-1">
@@ -1434,7 +1434,7 @@ export default function Classrooms({
               {[
                 { id: 'overview', label: isAr ? 'نظرة عامة' : 'Overview', icon: BookOpen },
                 { id: 'discussion', label: isAr ? 'المناقشة والتواصل' : 'Discussion', icon: MessageSquare },
-                { id: 'quizzes', label: isAr ? 'الاختبارات' : 'Quizzes', icon: Sparkles },
+                { id: 'quizzes', label: isAr ? 'الاختبارات' : 'Quizzes', icon: Gem },
                 { id: 'assignments', label: isAr ? 'التكليفات والواجبات' : 'Assignments', icon: ClipboardList },
                 { id: 'challenges', label: isAr ? 'تحديات الفصل' : 'Challenges', icon: Target },
                 { id: 'files', label: isAr ? 'حقيبة الملفات' : 'Files', icon: FolderOpen },
@@ -1512,7 +1512,7 @@ export default function Classrooms({
 
                     <div className="p-4 bg-slate-900/60 border border-slate-800 rounded-2xl flex items-center gap-4">
                       <div className="p-3 rounded-xl bg-fuchsia-500/10 text-fuchsia-400 shrink-0">
-                        <Sparkles className="w-5 h-5" />
+                        <Gem className="w-5 h-5" />
                       </div>
                       <div>
                         <span className="text-xs text-slate-500 block leading-none mb-1">{isAr ? 'عدد الاختبارات' : 'Quizzes'}</span>
@@ -1785,7 +1785,7 @@ export default function Classrooms({
                         onClick={() => setIsAiQuizOpen(true)}
                         className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black shadow-md cursor-pointer transition-all flex items-center gap-1.5"
                       >
-                        <Sparkles className="w-4 h-4 animate-pulse" />
+                        <Gem className="w-4 h-4 animate-pulse" />
                         <span>{isAr ? 'توليد اختبار بالذكاء الاصطناعي' : 'AI Quiz Generator'}</span>
                       </button>
                     )}
@@ -1797,7 +1797,7 @@ export default function Classrooms({
                     if (classroomQuizzes.length === 0) {
                       return (
                         <div className="text-center py-16 text-slate-600 border border-dashed border-slate-800 rounded-2xl">
-                          <Sparkles className="w-10 h-10 mx-auto text-slate-800 mb-2" />
+                          <Gem className="w-10 h-10 mx-auto text-slate-800 mb-2" />
                           <p className="text-xs">
                             {isAr
                               ? (isTeacher ? 'مفيش اختبارات لسه — استخدم مولّد الذكاء الاصطناعي فوق أو انشر اختبار من "إنشاء اختبار" واختار الفصل ده كوجهة النشر.' : 'لا توجد اختبارات منشورة لهذا الفصل بعد.')

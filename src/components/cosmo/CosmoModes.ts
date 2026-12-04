@@ -6,7 +6,7 @@ import {
   Telescope,
   GraduationCap,
   FlaskConical,
-  Sparkles,
+  Star,
   BarChart3,
 } from 'lucide-react';
 import { type OrbState } from 'thinking-orbs';
@@ -130,7 +130,7 @@ export const COSMO_MODES: CosmoModeConfig[] = [
     labelEn: 'Create',
     descAr: 'اختبارات وملخصات وبطاقات وخطط',
     descEn: 'Quizzes, summaries, flashcards, plans',
-    icon: Sparkles,
+    icon: Star,
     color: '#EE8361',
     bgTint: 'rgba(238,131,97,0.14)',
     borderTint: 'rgba(238,131,97,0.35)',

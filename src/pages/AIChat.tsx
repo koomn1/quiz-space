@@ -33,7 +33,7 @@ import {
   EyeOff,
   ArrowDown,
   RotateCcw,
-  Sparkles,
+  Star,
   Check,
   Copy,
   Paperclip,
@@ -640,7 +640,7 @@ export default function AIChat({
       { id: 'understand', titleAr: 'فهم الطلب وتحديد الهدف', titleEn: 'Understand the request', detailAr: 'تحديد المطلوب واللغة ونوع النتيجة.', detailEn: 'Identify the goal, language, and output.', icon: FileText, color: '#8B5CF6', status: 'done' },
       { id: 'file', titleAr: activeAttachment ? `قراءة الملف: ${activeAttachment.name}` : 'فحص المدخلات', titleEn: activeAttachment ? `Read file: ${activeAttachment.name}` : 'Inspect inputs', detailAr: activeAttachment ? 'تحديد نوع الملف ثم قراءة النص أو المحتوى المرئي المتاح.' : 'تحليل السؤال والسياق قبل التنفيذ.', detailEn: activeAttachment ? 'Detect type, then read available text or visual content.' : 'Analyze the question and context before execution.', icon: FileText, color: '#06B6D4', status: activeAttachment ? 'active' : 'done' },
       { id: 'search', titleAr: 'البحث في الويب', titleEn: 'Search the web', detailAr: wantsWebSearch ? 'سيتم استخدام مصادر حقيقية وذكر روابطها.' : 'غير مطلوب لهذا الطلب.', detailEn: wantsWebSearch ? 'Use real sources and cite their links.' : 'Not needed for this request.', icon: FileText, color: '#14B8A6', status: wantsWebSearch ? 'active' : 'pending' },
-      { id: 'solve', titleAr: 'التحليل والتنفيذ', titleEn: 'Analyze and execute', detailAr: 'اختيار المسار المناسب ثم تنفيذ الأداة المطلوبة.', detailEn: 'Choose the right path and execute the requested tool.', icon: Sparkles, color: '#F59E0B', status: 'pending' },
+      { id: 'solve', titleAr: 'التحليل والتنفيذ', titleEn: 'Analyze and execute', detailAr: 'اختيار المسار المناسب ثم تنفيذ الأداة المطلوبة.', detailEn: 'Choose the right path and execute the requested tool.', icon: Star, color: '#F59E0B', status: 'pending' },
       { id: 'verify', titleAr: 'مراجعة النتيجة', titleEn: 'Verify the result', detailAr: 'التأكد من اكتمال الإجابة وعدم اختلاق معلومات.', detailEn: 'Check completeness and avoid unsupported claims.', icon: ShieldCheck, color: '#10B981', status: 'pending' },
     ];
     setAgentSteps(planSteps);
@@ -1580,7 +1580,7 @@ export default function AIChat({
             style={{ background: theme.OVERLAY_BG, border: `1px solid ${theme.BORDER}`, color: theme.FG }}>
             <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto shadow-xl shadow-[#007472]/25"
               style={{ background: 'linear-gradient(135deg, #007472, #2AC3BB)' }}>
-              <Sparkles className="w-8 h-8 text-white" />
+              <Star className="w-8 h-8 text-white" />
             </div>
             <h3 className="text-lg font-bold" style={{ color: theme.FG }}>
               {isAr ? 'سجل دخولك لبدء التعلم مع كوزمو' : 'Sign in to chat with Cosmo AI'}

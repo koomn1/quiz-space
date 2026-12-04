@@ -29,7 +29,7 @@ import DailyQuizCard from './components/DailyQuizCard';
 import {ToastHost, showAppMessage} from './components/Toast';
 import ProcessingCenterBanner from './components/ProcessingCenterBanner';
 import CommandPalette from './components/CommandPalette';
-import { Sparkles, Edit, Compass, Info, XCircle, Award, Volume2, Globe, Bell, AlertTriangle, ExternalLink, User, Bot, Zap, MessageCircle } from 'lucide-react';
+import { Star, Edit, Compass, Info, XCircle, Award, Volume2, Globe, Bell, AlertTriangle, ExternalLink, User, Bot, Zap, MessageCircle } from 'lucide-react';
 
 import { removeCurrentDevicePushSubscription, resetAdminNotificationCache, saveUserProfile, deleteQuiz, getUserProfileStats, getRecentCompletions, getPlatformSettings } from './lib/db';
 import { playNotificationSound } from './lib/sound';

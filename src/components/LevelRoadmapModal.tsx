@@ -13,7 +13,7 @@ import {
   Trophy,
   CheckCircle2,
   Lock,
-  Sparkles,
+  Star,
   Zap,
   Gift,
   Coins,
@@ -80,7 +80,7 @@ export default function LevelRoadmapModal({
       case 'badge':
         return <Trophy className="h-4 w-4 text-orange-400" />;
       case 'aura':
-        return <Sparkles className="h-4 w-4 text-pink-400" />;
+        return <Star className="h-4 w-4 text-pink-400" />;
       case 'title':
       case 'perk':
       default:
@@ -313,7 +313,7 @@ export default function LevelRoadmapModal({
                       <div className="shrink-0 flex items-center pt-1">
                         {isCurrent ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#2AC3BB]/20 px-2.5 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB]">
-                            <Sparkles className="h-3 w-3 animate-pulse" />
+                            <Star className="h-3 w-3 animate-pulse" />
                             <span>{isAr ? 'المستوى الحالي' : 'Current'}</span>
                           </span>
                         ) : isUnlocked ? (

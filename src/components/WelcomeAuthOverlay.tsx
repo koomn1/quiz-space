@@ -1,5 +1,5 @@
 import React from 'react';
-import { XCircle, Sparkles, Award } from 'lucide-react';
+import { XCircle, Star, Award } from 'lucide-react';
 import { MainLogo } from './MainLogo';
 import OverlayPortal from './OverlayPortal';
 

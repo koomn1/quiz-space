@@ -30,7 +30,7 @@ import {
   Plus,
   Share2,
   ShieldCheck,
-  Sparkles,
+  Gem,
   Star,
   Sun,
   Target,
@@ -1759,7 +1759,7 @@ export default function UserProfile({
                 {/* Advanced Customization shortcut */}
                 <div className="rounded-2xl border border-[#2AC3BB]/25 bg-gradient-to-br from-[#007472]/10 via-[#2AC3BB]/5 to-transparent p-4">
                   <div className="flex items-center gap-2 mb-1.5 text-[#007472] dark:text-[#2AC3BB]">
-                    <Sparkles className="h-4 w-4 text-[#EE8361]" />
+                    <Gem className="h-4 w-4 text-[#EE8361]" />
                     <h4 className="text-xs font-black">
                       {isAr ? 'تخصيص الأفاتار والإطارات المتقدمة' : 'Avatar & Frame Customization'}
                     </h4>

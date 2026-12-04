@@ -8,7 +8,7 @@ import {
   deleteDirectMessage,
   COSMO_ADMIN_UID
 } from '../lib/db';
-import { MessageSquare, Send, Search, Sparkles, User, RefreshCw, Star, ArrowRight, BellRing, Trash2 } from 'lucide-react';
+import { MessageSquare, Send, Search, Gem, User, RefreshCw, Star, ArrowRight, BellRing, Trash2 } from 'lucide-react';
 import { TelegramBadge } from './ProfileStatsView';
 import { playChimeSound } from '../lib/chime';
 import { UserBadge } from './UserBadge';

@@ -9,7 +9,7 @@ import {
   Lightbulb,
   RotateCcw,
   Send,
-  Sparkles,
+  Star,
   Trophy,
   X,
   Zap,
@@ -295,7 +295,7 @@ export const WordMatrixPuzzle: React.FC<WordMatrixPuzzleProps> = ({
       <div className="flex items-center justify-between pb-4 border-b border-[#2AC3BB]/20 relative z-10">
         <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-xl bg-[#007472]/40 border border-[#2AC3BB]/40 flex items-center justify-center text-[#2AC3BB] shadow-[0_0_12px_rgba(42,195,187,0.25)]">
-            <Sparkles className="w-5 h-5 text-[#2AC3BB]" />
+            <Star className="w-5 h-5 text-[#2AC3BB]" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -414,7 +414,7 @@ export const WordMatrixPuzzle: React.FC<WordMatrixPuzzleProps> = ({
             </span>
           ) : (
             <span className="text-xs text-[#FCF6EE]/50 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#2AC3BB]" />
+              <Star className="w-3.5 h-3.5 text-[#2AC3BB]" />
               اسحب أو اضغط الحروف لتكوين كلمة
             </span>
           )}
@@ -572,7 +572,7 @@ export const WordMatrixPuzzle: React.FC<WordMatrixPuzzleProps> = ({
             </div>
 
             <div className="p-3 rounded-2xl bg-[#0C3232] border border-[#2AC3BB]/35 flex flex-col items-center shadow-md">
-              <Sparkles className="w-5 h-5 text-[#2AC3BB] mb-1" />
+              <Star className="w-5 h-5 text-[#2AC3BB] mb-1" />
               <div className="text-xs text-[#FCF6EE]/70">نقاط الخبرة</div>
               <div className="text-lg font-bold text-[#2AC3BB] font-mono mt-0.5">
                 +{rewards?.xp ?? 40} XP

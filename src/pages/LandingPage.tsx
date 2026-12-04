@@ -10,7 +10,7 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Quiz, QuizCompletion } from '../types';
 import {
-  Sparkles,
+  Gem,
   Download,
   Search,
   Play,
@@ -435,7 +435,7 @@ export default function LandingPage({
             className="group relative flex flex-col sm:flex-row items-center gap-2 p-1.5 sm:p-2 rounded-2xl sm:rounded-full bg-white/80 dark:bg-slate-900/80 shadow-xl shadow-black/5 ring-1 ring-black/10 dark:ring-white/15 focus-within:ring-2 focus-within:ring-[#2AC3BB]/50 transition-all duration-300 backdrop-blur-xl"
           >
             <div className="flex items-center gap-3 px-4 py-2 flex-1 w-full text-right">
-              <Sparkles className="w-5 h-5 text-[#2AC3BB] shrink-0 animate-pulse" />
+              <Gem className="w-5 h-5 text-[#2AC3BB] shrink-0 animate-pulse" />
               <input
                 type="text"
                 value={aiPromptInput}
@@ -529,7 +529,7 @@ export default function LandingPage({
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
           <button type="button" onClick={() => onCreateQuizTab()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] via-[#2AC3BB] to-[#EE8361] px-5 text-xs font-black text-white shadow-lg shadow-[#EE8361]/25 transition hover:brightness-110 hover:-translate-y-0.5 active:scale-98 sm:flex-none">
-            <Sparkles className="h-4 w-4 text-white" />
+            <Gem className="h-4 w-4 text-white" />
             {isAr ? 'إنشاء اختبار' : 'Create quiz'}
           </button>
           <button type="button" onClick={() => document.getElementById('dashboard-quiz-search')?.focus()} className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white/70 px-4 text-xs font-black text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-[#2AC3BB] dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-200 sm:flex-none">

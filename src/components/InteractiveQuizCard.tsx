@@ -3,7 +3,7 @@ import React, { useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Quiz } from '../types';
-import { Star, Play, Share2, Trash2, Tag, Sparkles, Users, X, Loader2, Download, FileSpreadsheet, Printer, ChevronDown, Eye, CheckCircle2, Settings2, PenTool } from 'lucide-react';
+import { Star, Play, Share2, Trash2, Tag, Gem, Users, X, Loader2, Download, FileSpreadsheet, Printer, ChevronDown, Eye, CheckCircle2, Settings2, PenTool } from 'lucide-react';
 import { UserBadge } from './UserBadge';
 import { PremiumNameTag } from './PremiumNameTag';
 import ParallaxTiltCard from './ParallaxTiltCard';
@@ -576,7 +576,7 @@ export function InteractiveQuizCard({
         <div className="flex items-center justify-between gap-3 flex-row-reverse" dir="ltr">
           <div className="flex items-center gap-1.5 flex-row-reverse flex-wrap">
             <span className="uipro-pill-badge bg-primary/10 text-primary dark:text-[#2AC3BB] border border-primary/20 dark:border-[#2AC3BB]/30 font-black">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+              <Gem className="w-3.5 h-3.5 text-amber-500" />
               <span>{quiz.questions.length} {t?.questionsCount || (isAr ? 'أسئلة' : 'Questions')}</span>
             </span>
             {quiz.category && (

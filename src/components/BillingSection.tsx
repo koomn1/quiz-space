@@ -14,7 +14,7 @@ import {
   Upload,
   Trash2,
   Smartphone,
-  Sparkles,
+  Star,
   FileCheck,
   Calendar,
   AlertCircle,
@@ -673,7 +673,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       <div className="gsap-hero flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pt-2">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/25 text-primary text-xs font-black mb-2">
-            <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+            <Star className="w-3.5 h-3.5 animate-pulse" />
             <span>{isAr ? 'منظومة الاشتراكات والعضويات الكوزميك' : 'Cosmic Subscriptions & Memberships'}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
@@ -969,7 +969,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                       }}
                       className="mt-4 w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition-all cursor-pointer shadow-md shadow-indigo-600/30 flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Star className="w-3.5 h-3.5" />
                       {isAr ? `طلب تفعيل عرض الـ ${days} يوماً` : `Request ${days}-Day Trial`}
                     </button>
                   </div>

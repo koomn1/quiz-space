@@ -7,7 +7,7 @@ import {
   Lock,
   Medal,
   Pencil,
-  Sparkles,
+  Star,
   Trophy,
 } from 'lucide-react';
 import { RewardBadge } from '../../types';
@@ -15,7 +15,7 @@ import { getBadgeRarityStyle } from '../../lib/rewardPresentation';
 
 const iconMap: Record<string, typeof Award> = {
   award: Award,
-  sparkles: Sparkles,
+  sparkles: Star,
   'book-open': BookOpen,
   trophy: Trophy,
   pencil: Pencil,

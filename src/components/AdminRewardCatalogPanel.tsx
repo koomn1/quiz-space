@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Coins, Eye, EyeOff, Loader2, PackageOpen, PlusCircle, Save, Sparkles } from 'lucide-react';
+import { Coins, Eye, EyeOff, Loader2, PackageOpen, PlusCircle, Save, Star } from 'lucide-react';
 import { profileAssetUrl } from '../constants/profileAssets';
 import { adminSaveRewardFrame, adminSetRewardFrameVisibility, getAdminRewardStoreItems, type AdminRewardFrameInput } from '../lib/db';
 
@@ -159,7 +159,7 @@ export default function AdminRewardCatalogPanel({ lang }: { lang: 'ar' | 'en' })
     <section className="rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 via-white to-fuchsia-50 p-5 dark:border-violet-900/50 dark:from-violet-950/20 dark:via-slate-900 dark:to-fuchsia-950/10">
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="rounded-2xl bg-violet-100 p-3 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"><Sparkles className="h-5 w-5" /></div>
+          <div className="rounded-2xl bg-violet-100 p-3 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300"><Star className="h-5 w-5" /></div>
           <div>
             <h3 className="text-lg font-black text-slate-900 dark:text-white">{isAr ? 'كتالوج متجر المكافآت' : 'Reward store catalog'}</h3>
             <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500 dark:text-slate-400">{isAr ? 'هذا هو مخزن منتجات المتجر: كل المنتجات مخفية افتراضيًا، وأنت تختار يدويًا أي إطار أو باقة أو كوزمتك يظهر للمستخدمين.' : 'This is the storefront inventory: every product starts hidden, and you manually choose which frame, bundle, or cosmetic becomes visible.'}</p>

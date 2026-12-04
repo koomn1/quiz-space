@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, X, ChevronLeft } from 'lucide-react';
+import { Star, X, ChevronLeft } from 'lucide-react';
 
 export interface CosmoDialogueBubbleProps {
   isOpen: boolean;
@@ -42,7 +42,7 @@ export const CosmoDialogueBubble: React.FC<CosmoDialogueBubbleProps> = ({
         <div className="flex items-center justify-between gap-3 mb-2.5 pb-2 border-b border-[#2AC3BB]/15">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-[#007472]/40 border border-[#2AC3BB]/40 flex items-center justify-center text-[#2AC3BB]">
-              <Sparkles className="w-4 h-4 text-[#2AC3BB] animate-pulse" />
+              <Star className="w-4 h-4 text-[#2AC3BB] animate-pulse" />
             </div>
             <h4 className="text-sm sm:text-base font-bold text-[#FCF6EE] tracking-wide">
               {title}

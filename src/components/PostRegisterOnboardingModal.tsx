@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import ArtClip from './ArtClip';
 import { artBg, themePosterUrl, themeVideoUrl } from '../lib/levelArt';
-import { User, Calendar, Sparkles, Check, Crown, Zap, X, ShieldCheck } from 'lucide-react';
+import { User, Calendar, Star, Check, Crown, Zap, X, ShieldCheck } from 'lucide-react';
 import { saveUserProfile } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
 import OverlayPortal from './OverlayPortal';

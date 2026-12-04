@@ -9,7 +9,7 @@ import {
   Mail,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
+  Star,
   User,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -197,7 +197,7 @@ export default function Login() {
 
           <div className="mt-9 grid max-w-lg gap-3 sm:grid-cols-3">
             {[
-              { icon: Sparkles, ar: 'توليد ذكي', en: 'AI generation' },
+              { icon: Star, ar: 'توليد ذكي', en: 'AI generation' },
               { icon: ShieldCheck, ar: 'بيانات محفوظة', en: 'Safe progress' },
               { icon: Check, ar: 'تقدم واضح', en: 'Clear progress' },
             ].map(({ icon: Icon, ar, en }) => (
@@ -217,7 +217,7 @@ export default function Login() {
                 <p className="mt-2 text-sm font-black text-white">{isAr ? 'مساحتك الخاصة للتعلّم' : 'Your personal learning orbit'}</p>
               </div>
               <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-cyan-400 shadow-lg shadow-[#007472]/30">
-                <Sparkles className="h-5 w-5 text-white" aria-hidden="true" />
+                <Star className="h-5 w-5 text-white" aria-hidden="true" />
               </div>
             </div>
             <div className="mt-5 flex items-center gap-2">

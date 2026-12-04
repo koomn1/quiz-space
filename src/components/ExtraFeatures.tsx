@@ -9,7 +9,7 @@ import { LiquidGlassSwitch } from './LiquidGlassSwitch';
 import Security from '../pages/settings/Security';
 import Notifications from '../pages/settings/Notifications';
 import {
-  Compass, Layers, Users, Bookmark, Trophy, Award, Sparkles, Search, MessageSquare,
+  Compass, Layers, Users, Bookmark, Trophy, Award, Gem, Search, MessageSquare,
   Send, ThumbsUp, Trash2, PlusCircle, CheckCircle, Flame, Clock, Heart, Shield, Settings, Pencil,
   Volume2, VolumeX, Eye, BookOpen, Star, HelpCircle, User, Zap, Info, X, Bell, Globe, LockKeyhole
 } from 'lucide-react';
@@ -372,7 +372,7 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
       <div className="space-y-6 pt-2">
         <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-4">
           <h3 className="font-display font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#EE8361]" />
+            <Gem className="w-4 h-4 text-[#EE8361]" />
             <span>{isAr ? 'الاختبارات المتوفرة:' : 'Quizzes in this track:'}</span>
             {activeCategoryObj && (
               <span className="uipro-pill-badge bg-primary/15 text-primary dark:text-primary-light border border-primary/25">
@@ -1300,7 +1300,7 @@ export function BookmarksSection({ quizzes, onStartQuiz, lang, onViewProfile, us
         </div>
         {savedQuizzes.length > 0 && (
           <div className="uipro-pill-badge bg-primary/10 text-primary border-primary/20 text-xs px-3.5 py-1.5 self-start sm:self-auto font-black">
-            <span className="inline-flex items-center gap-1.5"><Sparkles className="w-3.5 h-3.5 text-[#EE8361]" /> {savedQuizzes.length} {isAr ? 'اختبار محفوظ' : 'Saved Quizzes'}</span>
+            <span className="inline-flex items-center gap-1.5"><Gem className="w-3.5 h-3.5 text-[#EE8361]" /> {savedQuizzes.length} {isAr ? 'اختبار محفوظ' : 'Saved Quizzes'}</span>
           </div>
         )}
       </div>
@@ -1359,7 +1359,8 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Solve and fully submit your first interactive exam score globally.',
       unlocked: totalSolved >= 1,
       rewardText: '50 XP',
-      icon: <Sparkles className="w-full h-full" />
+      img: '/badges/badge-ac1.webp',
+      video: '/badges/badge-ac1.webm'
     },
     {
       id: 'ac2',
@@ -1369,7 +1370,8 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Score a perfect 100% correct answer strike on any active quiz.',
       unlocked: maxScore >= 100,
       rewardText: '150 XP',
-      icon: <CheckCircle className="w-full h-full" />
+      img: '/badges/badge-ac2.webp',
+      video: '/badges/badge-ac2.webm'
     },
     {
       id: 'ac3',
@@ -1379,7 +1381,8 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Create & publish at least one public high-fidelity quiz.',
       unlocked: totalCreations >= 1,
       rewardText: '100 XP',
-      icon: <Layers className="w-full h-full" />
+      img: '/badges/badge-ac3.webp',
+      video: '/badges/badge-ac3.webm'
     },
     {
       id: 'ac4',
@@ -1389,7 +1392,8 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Complete any selected exam within the optimal speed records.',
       unlocked: totalSolved >= 3,
       rewardText: '80 XP',
-      icon: <Zap className="w-full h-full" />
+      img: '/badges/badge-ac4.webp',
+      video: '/badges/badge-ac4.webm'
     },
     {
       id: 'ac5',
@@ -1399,7 +1403,8 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Unlock full-spectrum educator superpowers by activating your VIP token.',
       unlocked: hasPrem,
       rewardText: '250 XP',
-      icon: <Trophy className="w-full h-full" />
+      img: '/badges/badge-ac5.webp',
+      video: '/badges/badge-ac5.webm'
     }
   ];
 
@@ -1456,15 +1461,15 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
           onClick={() => triggerCelebration(achievementsList[Math.floor(Math.random() * achievementsList.length)])}
           className="uipro-btn-tactile inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-500 text-slate-950 font-black text-xs cursor-pointer shadow-lg shadow-amber-500/20"
         >
-          <Sparkles className="w-4 h-4" />
+          <Gem className="w-4 h-4" />
           <span>{isAr ? 'محاكاة الفوز بشارة جديدة' : 'Simulate Badge Unlock!'}</span>
         </button>
       </div>
 
       {/* Interactive Suggestion Ticker */}
-      <div className="uipro-glass-panel bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-transparent border border-indigo-500/20 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+      <div className="uipro-glass-panel bg-gradient-to-r from-teal-500/10 via-amber-500/10 to-transparent border border-teal-500/25 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2.5">
-          <Sparkles className="w-5 h-5 text-indigo-500 animate-bounce shrink-0" />
+          <Gem className="w-5 h-5 text-[#2AC3BB] animate-bounce shrink-0" />
           <span className="text-slate-700 dark:text-slate-300 font-extrabold leading-relaxed">
             {isAr ? 'تم دمج حركات غامرة مستقلة! اضغط على أي بطاقة شارة بالأسفل لتجربة لوحة الاحتفال ثلاثية الأبعاد.' : 'Immersive motion integrated! Click any badge below to launch details and celebratory playback.'}
           </span>
@@ -1474,10 +1479,10 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       {/* Visual Stats Row with Scale-in Animations */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: isAr ? 'إجمالي النقاط المكتسبة' : 'Total Knowledge XP', val: `${achievementsList.filter(a => a.unlocked).reduce((sum, a) => sum + parseInt(a.rewardText), 0) + (totalSolved * 10)} XP`, color: 'text-amber-500 dark:text-amber-400', icon: Sparkles },
-          { label: isAr ? 'أعلى علامة مسجلة' : 'Max Score Level', val: `${maxScore}%`, color: 'text-indigo-500 dark:text-indigo-400', icon: Trophy },
+          { label: isAr ? 'إجمالي النقاط المكتسبة' : 'Total Knowledge XP', val: `${achievementsList.filter(a => a.unlocked).reduce((sum, a) => sum + parseInt(a.rewardText), 0) + (totalSolved * 10)} XP`, color: 'text-amber-500 dark:text-amber-400', icon: Gem },
+          { label: isAr ? 'أعلى علامة مسجلة' : 'Max Score Level', val: `${maxScore}%`, color: 'text-[#2AC3BB] dark:text-[#2AC3BB]', icon: Trophy },
           { label: isAr ? 'سرعة الحل المعتمدة' : 'Performance Speed', val: `${maxStreak}%`, color: 'text-emerald-500 dark:text-emerald-400', icon: Zap },
-          { label: isAr ? 'الشارات المفتوحة' : 'Platinum Trophies', val: `${achievementsList.filter(a => a.unlocked).length} / ${achievementsList.length}`, color: 'text-purple-500 dark:text-purple-400', icon: Award }
+          { label: isAr ? 'الشارات المفتوحة' : 'Platinum Trophies', val: `${achievementsList.filter(a => a.unlocked).length} / ${achievementsList.length}`, color: 'text-amber-600 dark:text-amber-300', icon: Award }
         ].map((stat, sIdx) => {
           const StatIcon = stat.icon;
           return (
@@ -1524,7 +1529,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
             onClick={() => triggerCelebration(item)}
             className={`uipro-clay-card p-5 rounded-3xl border text-right transition-all flex flex-col md:flex-row items-center justify-between gap-4 cursor-pointer relative overflow-hidden group ${
               item.unlocked
-                ? 'bg-gradient-to-br from-indigo-50/50 via-white to-purple-50/30 dark:from-indigo-950/30 dark:via-slate-900 dark:to-purple-950/20 border-indigo-200 dark:border-indigo-500/30 shadow-md'
+                ? 'bg-gradient-to-br from-teal-50/60 via-white to-amber-50/30 dark:from-[#072424] dark:via-[#031717] dark:to-[#072424] border-teal-200/70 dark:border-teal-500/25 shadow-md'
                 : 'bg-slate-100/60 dark:bg-[#11131c]/40 border-slate-200 dark:border-slate-900/80 grayscale opacity-60'
             }`}
             dir={isAr ? 'rtl' : 'ltr'}
@@ -1533,8 +1538,16 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
             <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
 
             <div className="flex items-center gap-4 text-right z-10">
-              <div className={`p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0 shadow-sm flex items-center justify-center w-14 h-14 ${item.unlocked ? 'text-amber-500' : 'text-slate-400'}`}>
-                <span className="w-7 h-7 block">{item.icon}</span>
+              <div className="shrink-0 w-14 h-14 rounded-2xl border border-teal-500/20 bg-[#072424] shadow-sm flex items-center justify-center overflow-hidden">
+                <img
+                  src={item.img}
+                  alt={isAr ? item.titleAr : item.titleEn}
+                  width={40}
+                  height={40}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-11 h-11 object-contain"
+                />
               </div>
               <div className="space-y-1 block" style={{ textAlign: isAr ? 'right' : 'left' }}>
                 <h4 className="font-display font-black text-sm text-slate-800 dark:text-white flex items-center gap-2">
@@ -1583,10 +1596,18 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
             <div className="absolute top-12 left-1/2 -translate-x-1/2 w-48 h-48 bg-gradient-to-tr from-amber-500 to-yellow-400 rounded-full opacity-20 blur-3xl" />
 
             <div className="space-y-6 relative z-10">
-              <div
-                className="w-32 h-32 mx-auto bg-gradient-to-tr from-amber-400 via-yellow-500 to-amber-300 rounded-full flex items-center justify-center text-6xl shadow-2xl shadow-amber-500/30 border-4 border-yellow-200 ring-8 ring-amber-500/20 animate-bounce"
-              >
-                <span className="drop-shadow-md select-none w-16 h-16 block text-[#14100c]">{celebrationMedal.icon}</span>
+              <div className="w-44 h-44 mx-auto rounded-[32px] overflow-hidden bg-[#041615] ring-1 ring-amber-400/30 shadow-2xl shadow-amber-500/20">
+                <video
+                  key={celebrationMedal.id}
+                  src={celebrationMedal.video}
+                  poster={celebrationMedal.img}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="none"
+                  className="w-full h-full object-cover"
+                />
               </div>
 
               <div className="space-y-1.5">
@@ -1885,7 +1906,7 @@ export function SettingsSection({
             <p className="mt-2 max-w-xl text-xs font-semibold leading-6 text-slate-500 dark:text-slate-400">{isAr ? 'حدّث بياناتك، أمّن حسابك، واضبط تجربة Quiz Space كما تحب.' : 'Update your details, secure your account, and shape your Quiz Space experience.'}</p>
           </div>
           <div className="inline-flex w-fit items-center gap-2 rounded-2xl border border-sky-200/80 bg-sky-50 px-3.5 py-2 text-xs font-black text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-300">
-            <Sparkles className="h-4 w-4" />
+            <Gem className="h-4 w-4" />
             <span>{isPremium ? (isAr ? `خطة ${userPlanName}` : `${userPlanName} plan`) : (isAr ? 'الخطة المجانية' : 'Free plan')}</span>
           </div>
         </div>

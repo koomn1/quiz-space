@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, ArrowRight, ArrowLeft, X, BookOpen, ImageIcon, HelpCircle } from 'lucide-react';
+import { Star, ArrowRight, ArrowLeft, X, BookOpen, ImageIcon, HelpCircle } from 'lucide-react';
 import { playNotificationSound } from '../lib/sound';
 import OverlayPortal from './OverlayPortal';
 import { MainLogo } from './MainLogo';

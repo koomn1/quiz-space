@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { CreditCard, ArrowUpRight, X, Sparkles, MoveHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
+import { CreditCard, ArrowUpRight, X, Star, MoveHorizontal, ChevronDown, ChevronUp } from 'lucide-react';
 import { PaymentAlertInfo } from '../hooks/useAdminPaymentAlerts';
 
 export interface AdminPaymentNotificationToastProps {
@@ -246,7 +246,7 @@ export function AdminPaymentNotificationToast({
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-black tracking-wide uppercase bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-400/40">
-                  <Sparkles className="w-3 h-3 text-amber-400 animate-spin" style={{ animationDuration: '4s' }} />
+                  <Star className="w-3 h-3 text-amber-400 animate-spin" style={{ animationDuration: '4s' }} />
                   {isAr ? 'طلب دفع واشتراك جديد' : 'New Payment Request'}
                 </span>
                 <span className="relative flex h-2 w-2">

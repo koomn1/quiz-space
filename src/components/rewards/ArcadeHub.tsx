@@ -9,7 +9,7 @@ import {
   Trophy,
   ArrowLeft,
   ShoppingBag,
-  Sparkles,
+  Star,
   Zap,
   Flame,
   Award,

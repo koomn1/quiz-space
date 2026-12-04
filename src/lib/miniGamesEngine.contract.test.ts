@@ -30,12 +30,12 @@ describe('miniGamesEngine Contract Test (Task 4)', () => {
       }
     });
 
-    it('contains the 6 educational icons: Star, Trophy, Sparkles, BookOpen, Crown, Flame', () => {
+    it('contains the 6 educational icons: Star, Trophy, Star, BookOpen, Crown, Flame', () => {
       const cards = generateMemoryCards();
       const icons = new Set(cards.map((c) => c.icon));
       expect(icons).toContain('Star');
       expect(icons).toContain('Trophy');
-      expect(icons).toContain('Sparkles');
+      expect(icons).toContain('Star');
       expect(icons).toContain('BookOpen');
       expect(icons).toContain('Crown');
       expect(icons).toContain('Flame');

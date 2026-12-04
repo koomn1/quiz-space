@@ -1,5 +1,5 @@
 import React from 'react';
-import { Target, CheckCircle2, Coins, Sparkles, Loader2 } from 'lucide-react';
+import { Target, CheckCircle2, Coins, Star, Loader2 } from 'lucide-react';
 import { RewardChallenge } from '../../types';
 
 export interface DailyChallengesListProps {
@@ -110,7 +110,7 @@ export const DailyChallengesList: React.FC<DailyChallengesListProps> = ({
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#2AC3BB]/10 pt-2.5">
                   <div className="flex items-center gap-1.5 text-xs font-black">
                     <span className="flex items-center gap-0.5 text-[#2AC3BB]">
-                      <Sparkles className="h-3 w-3" />
+                      <Star className="h-3 w-3" />
                       +{challenge.pointsReward} XP
                     </span>
                     <span className="text-[#8BAEAD]">·</span>

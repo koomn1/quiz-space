@@ -1,6 +1,6 @@
 import { claimDailyEngagementReward, isCurrentUserAdminForNotifications } from '../lib/db';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Award, Bell, BookOpenCheck, CheckCheck, ChevronLeft, GraduationCap, Loader2, ShieldCheck, Sparkles, Zap } from 'lucide-react';
+import { Award, Bell, BookOpenCheck, CheckCheck, ChevronLeft, GraduationCap, Loader2, ShieldCheck, Star, Zap } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { getNotificationGroup, matchesNotificationFilter, NotificationGroup } from '../lib/notificationPresentation';
 
@@ -275,7 +275,7 @@ export function NotificationDropdown({ userId, lang = 'ar', onNavigate }: { user
           {dailyNotifications.length > 0 && (
             <div className="mt-3 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary via-primary-hover to-accent/80 p-3 text-white shadow-lg shadow-primary/20">
               <div className="flex items-start gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15"><Sparkles className="h-4 w-4" /></div>
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15"><Star className="h-4 w-4" /></div>
                 <div className="min-w-0">
                   <p className="text-xs font-black uppercase tracking-[0.16em] text-white/80">{isAr ? 'تحديثات اليوم' : 'Today’s updates'}</p>
                   <p className="mt-1 text-xs font-bold leading-5 text-white/90">{isAr ? 'أنشطة جديدة جاهزة لك اليوم. اختر نشاطًا وابدأ مباشرة.' : 'Fresh activities are ready for you today. Pick one and start now.'}</p>

@@ -3,7 +3,7 @@ import {
   Check,
   Coins,
   ShieldCheck,
-  Sparkles,
+  Star,
   User,
   X,
   Zap,
@@ -220,7 +220,7 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-[#2AC3BB]/20 bg-[#072424]/60 px-6 py-4 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#007472]/40 border border-[#2AC3BB]/40 shadow-inner">
-              <Sparkles className="h-5 w-5 text-[#2AC3BB] animate-pulse" />
+              <Star className="h-5 w-5 text-[#2AC3BB] animate-pulse" />
             </div>
             <div>
               <h2

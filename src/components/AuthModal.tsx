@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, ArrowRight, Check, Chrome, Lock, Mail, RefreshCw, ShieldCheck, Sparkles, User as UserIcon, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, Chrome, Lock, Mail, RefreshCw, ShieldCheck, Star, User as UserIcon, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { EmailVerificationStep } from './EmailVerificationStep';
 import { MainLogo } from './MainLogo';
@@ -251,7 +251,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
 
           <div className="relative z-10 grid grid-cols-3 gap-2.5">
             {[
-              { icon: Sparkles, label: 'توليد ذكي' },
+              { icon: Star, label: 'توليد ذكي' },
               { icon: ShieldCheck, label: 'تقدم محفوظ' },
               { icon: Check, label: 'نتائج واضحة' },
             ].map(({ icon: Icon, label }) => (
@@ -267,7 +267,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
           <div className="mb-7 flex items-start justify-between gap-4">
             <div>
               <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-black text-primary dark:border-primary/30 dark:bg-primary/20 dark:text-primary-light">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <Star className="h-3.5 w-3.5" aria-hidden="true" />
                 {step === 'email' ? 'تأكيد البريد' : step === '2fa' ? 'حماية الحساب' : step === 'forgot' || step === 'forgot-sent' ? 'استعادة الوصول' : step === 'reset' || step === 'reset-success' ? 'تعيين كلمة المرور' : 'أهلاً بك في Quiz Space'}
               </div>
               <h2 id="auth-dialog-title" className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl dark:text-white">

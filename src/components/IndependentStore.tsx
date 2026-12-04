@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Coins, Crown, Edit3, Loader2, Lock, Sparkles, Store, WalletCards, X } from 'lucide-react';
+import { Check, Coins, Crown, Edit3, Loader2, Lock, Star, Store, WalletCards, X } from 'lucide-react';
 import { showToast } from '../components/Toast';
 import OverlayPortal from '../components/OverlayPortal';
 import { profileAssetUrl, uniqueProfileFrames } from '../constants/profileAssets';
@@ -329,7 +329,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
               <span className="text-emerald-700 dark:text-emerald-400">{lang === 'ar' ? 'مجاني للمشتركين' : 'Free for subscribers'}</span>
             ) : payment.mode === 'free' ? (
               <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-black">
-                <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                <Star className="h-3.5 w-3.5 text-emerald-500" />
                 {item.min_plan && item.min_plan !== 'free'
                   ? (lang === 'ar' ? `هدية باقة ${item.min_plan === 'silver' ? 'الفضية' : item.min_plan === 'gold' ? 'الذهبية' : 'الماسية'}` : `Free for ${item.min_plan}`)
                   : (lang === 'ar' ? 'مجانًا' : 'Free')}
@@ -341,7 +341,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
               </span>
             ) : payment.mode === 'points' ? (
               <span className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                <Star className="h-3.5 w-3.5 text-amber-500" />
                 {payment.amount.toLocaleString()}
               </span>
             ) : (
@@ -378,14 +378,14 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
       {offers.length > 0 && (
         <section>
           <h2 className="mb-4 flex items-center gap-2 text-lg font-black text-slate-900 dark:text-white">
-            <Sparkles className="h-5 w-5 text-rose-500" />
+            <Star className="h-5 w-5 text-rose-500" />
             {lang === 'ar' ? ' عروض وتخفيضات حصرية' : ' Exclusive Flash Offers'}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {offers.map((item: any) => {
               const offerImage = getStoreItemImage(item);
               return <div key={item.id} data-testid="store-item-card" className="relative flex flex-col rounded-3xl border border-rose-200 bg-gradient-to-br from-rose-50 via-white to-amber-50 p-5 shadow-md dark:border-rose-900/50 dark:from-rose-950/30 dark:via-slate-900 dark:to-amber-950/20">
-                {offerImage && <div className="relative mb-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl bg-white/70 p-3 dark:bg-slate-950/30"><Sparkles className="absolute h-8 w-8 text-rose-300" /><img src={offerImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /></div>}
+                {offerImage && <div className="relative mb-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl bg-white/70 p-3 dark:bg-slate-950/30"><Star className="absolute h-8 w-8 text-rose-300" /><img src={offerImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /></div>}
                 {item.badge_text && (
                   <span className="absolute top-4 start-4 rounded-full bg-rose-600 px-3 py-1 text-xs font-black text-white shadow-sm">
                     {item.badge_text}
@@ -443,7 +443,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
                     ? (lang === 'ar' ? 'احصل عليه مجانًا' : 'Get free')
                     : (lang === 'ar' ? 'غير متاح' : 'Unavailable');
             return <div key={item.id} data-testid="store-item-card" className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-2xl bg-teal-50/80 p-2 text-[#007472] dark:bg-[#007472]/20 dark:text-[#2AC3BB]"><Sparkles className="absolute h-6 w-6 opacity-70" />{bundleImage && <img src={bundleImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />}</div>
+              <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-2xl bg-teal-50/80 p-2 text-[#007472] dark:bg-[#007472]/20 dark:text-[#2AC3BB]"><Star className="absolute h-6 w-6 opacity-70" />{bundleImage && <img src={bundleImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />}</div>
               <div className="flex items-center justify-between gap-2 mt-4">
                 <h3 className="text-base font-black text-slate-900 dark:text-white">{lang === 'ar' ? item.name_ar : item.name}</h3>
                 <button type="button" onClick={() => handleOpenEditItem(item)} className="p-1 text-slate-400 hover:text-[#EE8361]" title={lang === 'ar' ? 'تعديل المنتج' : 'Edit item'}><Edit3 className="h-4 w-4" /></button>
@@ -458,7 +458,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
       </section>
 
       {cosmetics.length > 0 && <section>
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-black text-slate-900 dark:text-white"><Sparkles className="h-5 w-5 text-[#2AC3BB]" />{lang === 'ar' ? 'الكوزمتكس والإضافات' : 'Cosmetics & extras'}</h2>
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-black text-slate-900 dark:text-white"><Star className="h-5 w-5 text-[#2AC3BB]" />{lang === 'ar' ? 'الكوزمتكس والإضافات' : 'Cosmetics & extras'}</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{cosmetics.map((item) => {
           const payment = getStorePaymentMode(item);
           const itemImage = getStoreItemImage(item);
@@ -468,7 +468,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
           return <article key={item.id} data-testid="store-item-card" className="flex min-h-48 flex-col rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-start gap-4">
               <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#007472]/10 p-2 shadow-sm dark:bg-[#007472]/25">
-                {itemImage ? <img src={itemImage} alt="" loading="lazy" className="h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /> : <Sparkles className="h-7 w-7 text-[#007472] dark:text-[#2AC3BB]" />}
+                {itemImage ? <img src={itemImage} alt="" loading="lazy" className="h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /> : <Star className="h-7 w-7 text-[#007472] dark:text-[#2AC3BB]" />}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">

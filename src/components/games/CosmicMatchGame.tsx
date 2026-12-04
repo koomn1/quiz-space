@@ -8,7 +8,7 @@ import {
   Crown,
   Flame,
   RotateCcw,
-  Sparkles,
+  Gem,
   Star,
   Trophy,
   X,
@@ -200,8 +200,8 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
         return <Star className="w-9 h-9 text-amber-500 fill-amber-400 drop-shadow" />;
       case 'Trophy':
         return <Trophy className="w-9 h-9 text-amber-500 fill-amber-400 drop-shadow" />;
-      case 'Sparkles':
-        return <Sparkles className="w-9 h-9 text-[#2AC3BB] fill-[#2AC3BB]/40 drop-shadow" />;
+      case 'Gem':
+        return <Gem className="w-9 h-9 text-[#2AC3BB] fill-[#2AC3BB]/40 drop-shadow" />;
       case 'BookOpen':
         return <BookOpen className="w-9 h-9 text-[#007472] fill-[#2AC3BB]/20 drop-shadow" />;
       case 'Crown':
@@ -209,7 +209,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
       case 'Flame':
         return <Flame className="w-9 h-9 text-[#EE8361] fill-[#EE8361]/80 drop-shadow" />;
       default:
-        return <Sparkles className="w-9 h-9 text-[#2AC3BB]" />;
+        return <Gem className="w-9 h-9 text-[#2AC3BB]" />;
     }
   };
 
@@ -226,7 +226,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
       <div className="relative flex items-center justify-between mb-5 pb-4 border-b border-[#2AC3BB]/20">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 rounded-2xl bg-[#007472] border border-[#2AC3BB]/40 flex items-center justify-center text-[#2AC3BB] shadow-inner">
-            <Sparkles className="w-6 h-6 animate-pulse" />
+            <Gem className="w-6 h-6 animate-pulse" />
           </div>
           <div>
             <h2 className="text-xl md:text-2xl font-bold tracking-tight text-[#FCF6EE]">
@@ -330,7 +330,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
                   style={{ backfaceVisibility: 'hidden' }}
                 >
                   <div className="w-10 h-10 rounded-xl bg-[#072424]/40 border border-[#2AC3BB]/30 flex items-center justify-center text-[#2AC3BB]">
-                    <Sparkles className="w-5 h-5 text-[#2AC3BB]/80" />
+                    <Gem className="w-5 h-5 text-[#2AC3BB]/80" />
                   </div>
                   <span className="text-xs text-[#FBDFC7] font-medium mt-1">كويز سبيس</span>
                 </div>

@@ -4,7 +4,7 @@ import {
   PanelLeftClose,
   Search,
   X,
-  Sparkles,
+  Star,
   Copy,
   Pencil,
   Trash2,
@@ -151,7 +151,7 @@ export function CosmoSidebar({
         <div className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-thin">
           {conversations.length === 0 ? (
             <div className="text-center py-10 px-4">
-              <Sparkles className="w-8 h-8 mx-auto mb-2 text-[#2AC3BB]/40" />
+              <Star className="w-8 h-8 mx-auto mb-2 text-[#2AC3BB]/40" />
               <p className="text-xs font-medium" style={{ color: theme.MUTED }}>
                 {convSearchQuery
                   ? isAr

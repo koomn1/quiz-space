@@ -4,7 +4,7 @@ import { SplitText } from 'gsap/SplitText';
 import { TextPlugin } from 'gsap/TextPlugin';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { Sparkles, BookOpen, GraduationCap, Brain, Layers, Target, Trophy } from 'lucide-react';
+import { Star, BookOpen, GraduationCap, Brain, Layers, Target, Trophy } from 'lucide-react';
 
 gsap.registerPlugin(useGSAP, SplitText, ScrollTrigger, TextPlugin);
 
@@ -138,7 +138,7 @@ export function HeroAnimation({ t, isAr, onCreateQuizTab, cosmoAITopics }: HeroA
           >
             <div className="absolute inset-0 bg-white/30 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
             <span className="relative z-10 flex items-center gap-3">
-              <Sparkles className="w-6 h-6 animate-pulse" />
+              <Star className="w-6 h-6 animate-pulse" />
               {t.addQuizBtn}
             </span>
           </button>

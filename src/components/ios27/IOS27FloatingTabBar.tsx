@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, Sparkles, Plus, BookOpen, LayoutGrid, X, GraduationCap, Building2, ShoppingBag, CreditCard, HelpCircle, ShieldAlert } from 'lucide-react';
+import { Home, Star, Plus, BookOpen, LayoutGrid, X, GraduationCap, Building2, ShoppingBag, CreditCard, HelpCircle, ShieldAlert } from 'lucide-react';
 import { Sheet } from '../../ios27/components/Sheet';
 
 export interface IOS27FloatingTabBarProps {
@@ -74,7 +74,7 @@ export default function IOS27FloatingTabBar({
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
-            <Sparkles className={`w-4 h-4 text-cyan-400 ${currentTab === 'aichat' ? 'scale-110 animate-spin' : ''} transition-transform`} />
+            <Star className={`w-4 h-4 text-cyan-400 ${currentTab === 'aichat' ? 'scale-110 animate-spin' : ''} transition-transform`} />
             <span className="text-xs leading-none">{isAr ? 'كوزمو AI' : 'Cosmo'}</span>
           </button>
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, CheckCircle2, CircleDollarSign, Coins, RefreshCw, Sparkles } from 'lucide-react';
+import { Award, CheckCircle2, CircleDollarSign, Coins, RefreshCw, Star } from 'lucide-react';
 import { claimLearningSeasonReward, getActiveLearningSeason } from '../lib/db';
 import type { ActiveLearningSeason } from '../types';
 
@@ -45,7 +45,7 @@ export default function LearningSeasonPanel({ lang }: LearningSeasonPanelProps) 
   };
 
   if (loading) return <div className="flex min-h-64 items-center justify-center text-sm font-bold text-slate-500"><RefreshCw className="me-2 h-5 w-5 animate-spin" />{t.loading}</div>;
-  if (!season?.season) return <section className="rounded-[2rem] border border-dashed border-violet-400/35 bg-violet-500/5 p-8 text-center"><Sparkles className="mx-auto h-8 w-8 text-violet-500" /><p className="mx-auto mt-4 max-w-xl text-sm font-bold leading-7 text-slate-600 dark:text-slate-300">{error || t.empty}</p></section>;
+  if (!season?.season) return <section className="rounded-[2rem] border border-dashed border-violet-400/35 bg-violet-500/5 p-8 text-center"><Star className="mx-auto h-8 w-8 text-violet-500" /><p className="mx-auto mt-4 max-w-xl text-sm font-bold leading-7 text-slate-600 dark:text-slate-300">{error || t.empty}</p></section>;
 
   const required = Math.max(1, ...season.choices.map((choice) => choice.requiredQuizzes));
   const progress = Math.min(100, Math.round((season.completedQuizzes / required) * 100));

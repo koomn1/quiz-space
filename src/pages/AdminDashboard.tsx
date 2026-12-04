@@ -7,7 +7,7 @@ import {
   Settings, Search, Activity, Trash2, Edit2,
   EyeOff, Lock, ShieldCheck, Gift, Coins,
   WalletCards, CheckCircle2, XCircle, Loader2, ArrowUpRight, RefreshCw,
-  UserRoundCheck, BookOpen, Sparkles, X, Check, Copy
+  UserRoundCheck, BookOpen, Star, X, Check, Copy
 } from 'lucide-react';
 import { Quiz } from '../types';
 import {

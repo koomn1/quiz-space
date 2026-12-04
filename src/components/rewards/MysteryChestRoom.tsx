@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { ArrowLeft, Clock, CheckCircle2, Gift, Sparkles, Trophy } from 'lucide-react';
+import { ArrowLeft, Clock, CheckCircle2, Gift, Star, Trophy } from 'lucide-react';
 import { QuizSpacePointsToken, QuizSpaceCoinsToken, QuizSpaceChestToken } from '../brand/QuizSpaceTokens';
 import { claimDailyGift } from '../../lib/db';
 

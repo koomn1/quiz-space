@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  Crown, Gem, Medal, Sparkles, LogOut, Lock, X
+  Crown, Gem, Medal, Star, LogOut, Lock, X
 } from 'lucide-react';
 import { translations } from '../lib/i18n';
 import { AnimatedSidebarIcon } from './AnimatedSidebarIcon';
@@ -172,7 +172,7 @@ export default function Sidebar({
         {isGuest ? (
           <div className="p-2 sm:p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-900/40 border border-slate-200/80 dark:border-primary/20 backdrop-blur-md">
             <div className="flex items-center gap-2 text-[11px] font-black text-slate-700 dark:text-slate-300">
-              <Sparkles aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+              <Star aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
               <span>{isAr ? 'مرحباً بك كطالب زائر!' : 'Welcome Guest!'}</span>
             </div>
           </div>
