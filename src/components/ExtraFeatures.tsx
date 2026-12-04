@@ -2358,9 +2358,9 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
     if (activeCriteria === 'xp') {
       list.sort((a, b) => b.xp - a.xp);
     } else if (activeCriteria === 'accuracy') {
-      list.sort((a, b) => b.accuracy !== a.accuracy ? b.accuracy - a.accuracy : b.xp - a.xp);
+      list.sort((a, b) => (b.accuracy ?? -1) - (a.accuracy ?? -1) || b.xp - a.xp);
     } else {
-      list.sort((a, b) => b.quizzesSolved !== a.quizzesSolved ? b.quizzesSolved - a.quizzesSolved : b.xp - a.xp);
+      list.sort((a, b) => (b.quizzesSolved ?? -1) - (a.quizzesSolved ?? -1) || b.xp - a.xp);
     }
     return list.map((u, i) => ({ ...u, rank: i + 1 }));
   }, [boardUsers, activeCriteria]);
@@ -2527,7 +2527,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
                       <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
                       <div>
                         <span className="text-xs font-black font-mono block text-[#2AC3BB]">
-                          {winner.accuracy}%
+                          {winner.accuracy === null ? '—' : `${winner.accuracy}%`}
                         </span>
                         <span className="text-xs text-slate-400 font-bold block">{isAr ? 'الدقة' : 'Accuracy'}</span>
                       </div>
@@ -2598,10 +2598,18 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
                   <div className="flex items-center gap-4 shrink-0 text-left" style={{ textAlign: isAr ? 'left' : 'right' }}>
                     <div className="text-right">
                       <span className="text-xs font-black text-[#007472] dark:text-[#2AC3BB] font-mono block">
-                        {activeCriteria === 'accuracy' ? `${item.accuracy}%` : `${item.xp.toLocaleString()} XP`}
+                        {activeCriteria === 'solved'
+                          ? (item.quizzesSolved === null ? '—' : `${item.quizzesSolved}`)
+                          : activeCriteria === 'accuracy'
+                            ? (item.accuracy === null ? '—' : `${item.accuracy}%`)
+                            : `${item.xp.toLocaleString()} XP`}
                       </span>
                       <span className="text-xs text-slate-400 font-bold flex items-center gap-1 justify-end">
-                        {isAr ? `${item.accuracy}% دقة` : `${item.accuracy}% Acc`}
+                        {activeCriteria === 'solved'
+                          ? (isAr ? 'اختبار مكتمل' : 'Solved')
+                          : isAr
+                            ? (item.accuracy === null ? 'دقة غير متاحة' : `${item.accuracy}% دقة`)
+                            : (item.accuracy === null ? 'No data' : `${item.accuracy}% Acc`)}
                       </span>
                     </div>
                   </div>

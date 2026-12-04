@@ -514,8 +514,9 @@ export interface GlobalLeaderboardUser {
   photoUrl: string;
   xp: number;
   level: number;
-  accuracy: number;
-  quizzesSolved: number;
+  // null means "no real data yet" - the UI shows a dash instead of inventing a number.
+  accuracy: number | null;
+  quizzesSolved: number | null;
   quizzesCreated: number;
   isPremium: boolean;
   badgeTier: string;
