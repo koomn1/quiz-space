@@ -22,6 +22,12 @@ export interface Env {
   /** Optional server-only key used only by queue consumers; never sent to clients. */
   SUPABASE_SERVICE_ROLE_KEY?: string;
   RESEND_API_KEY?: string;
+  /** '1' sends offer emails to every opted-in user. Anything else limits them to OFFER_EMAIL_TEST_UIDS. */
+  OFFER_EMAIL_BROADCAST?: string;
+  /** Comma-separated user ids that receive offer emails while broadcast is off. */
+  OFFER_EMAIL_TEST_UIDS?: string;
+  /** Cap of offer emails per cron run (daily Resend quota guard). Default 80. */
+  OFFER_EMAIL_MAX_PER_RUN?: string;
   ALLOWED_ORIGIN: string;
   /** Optional Cloudflare Rate Limiting bindings. When absent, the per-isolate in-memory limiter is used. */
   RL_IP?: RateLimitBinding;

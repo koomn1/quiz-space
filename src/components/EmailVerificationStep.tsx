@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2, MailCheck, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, MailCheck } from 'lucide-react';
 import { OtpInput } from './OtpInput';
 import { useAuth } from '../context/AuthContext';
 
@@ -18,7 +18,7 @@ export function EmailVerificationStep({ email, lang = 'ar', onVerified, onBack }
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [otpStatus, setOtpStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle');
   const [isResending, setIsResending] = useState(false);
   const [secondsRemaining, setSecondsRemaining] = useState(RESEND_COOLDOWN_SECONDS);
 
@@ -30,26 +30,31 @@ export function EmailVerificationStep({ email, lang = 'ar', onVerified, onBack }
     return () => window.clearInterval(timer);
   }, [secondsRemaining]);
 
-  const handleVerify = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const verify = async (value: string) => {
     setError('');
     setSuccess('');
 
-    if (!/^\d{6}$/.test(code)) {
+    if (!/^\d{6}$/.test(value)) {
       setError(isAr ? 'أدخل رمز التحقق المكوّن من 6 أرقام.' : 'Enter the 6-digit verification code.');
       return;
     }
 
-    setIsSubmitting(true);
+    setOtpStatus('checking');
     try {
-      await verifyEmailCode(email, code);
+      await verifyEmailCode(email, value);
+      setOtpStatus('success');
       setSuccess(isAr ? 'تم تأكيد بريدك الإلكتروني بنجاح.' : 'Your email has been confirmed successfully.');
-      window.setTimeout(onVerified, 450);
+      window.setTimeout(onVerified, 1100);
     } catch (verificationError: any) {
+      setOtpStatus('error');
       setError(verificationError.message || (isAr ? 'تعذر تأكيد البريد. حاول مرة أخرى.' : 'We could not confirm your email. Please try again.'));
     } finally {
-      setIsSubmitting(false);
     }
+  };
+
+  const handleVerify = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (otpStatus === 'idle') void verify(code);
   };
 
   const handleResend = async () => {
@@ -85,9 +90,11 @@ export function EmailVerificationStep({ email, lang = 'ar', onVerified, onBack }
         <OtpInput
           id="signup-email-code"
           value={code}
-          onChange={setCode}
+          onChange={(v) => { setCode(v); if (v) setError(''); }}
           label={isAr ? 'رمز تأكيد البريد' : 'Email verification code'}
-          invalid={Boolean(error)}
+          status={otpStatus}
+          onComplete={(value) => void verify(value)}
+          onErrorDone={() => setOtpStatus('idle')}
           describedBy={error ? 'signup-email-code-error' : 'signup-email-code-help'}
         />
         <p id="signup-email-code-help" className="text-xs text-slate-500 dark:text-slate-400">
@@ -97,14 +104,6 @@ export function EmailVerificationStep({ email, lang = 'ar', onVerified, onBack }
         {error && <p id="signup-email-code-error" role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">{error}</p>}
         {success && <p role="status" className="flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"><CheckCircle2 className="h-4 w-4" />{success}</p>}
 
-        <button
-          type="submit"
-          disabled={isSubmitting || code.length !== 6}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover shadow-lg shadow-primary/25 px-5 py-3.5 text-sm font-black text-white transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-55"
-        >
-          {isSubmitting ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
-          {isAr ? 'تأكيد الرمز والمتابعة' : 'Verify and continue'}
-        </button>
       </form>
 
       <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800">

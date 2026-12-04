@@ -1,4 +1,5 @@
 import { sendNotificationEmails } from './notificationEmails';
+import { handleUnsubscribe, sendOfferEmails } from './offerEmails';
 import { cors, isAllowedOrigin as checkAllowedOrigin } from './security/cors';
 import {
   checkRateLimitWithBinding,
@@ -159,6 +160,7 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
   if (path === '/healthz' || path === '/health') {
     return json({ status: 'healthy', timestamp: new Date().toISOString() }, 200, headers);
   }
+  if (path === '/unsubscribe') return handleUnsubscribe(request, env);
   if (!isAllowedOrigin(request, env)) {
     return json({ error: 'Origin not allowed.' }, 403, headers);
   }
@@ -376,6 +378,7 @@ export default {
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<void> {
     ctx.waitUntil(checkAiHealthAndAlert(env).catch(error => console.error('AI health check failed', error)));
     ctx.waitUntil(sendNotificationEmails(env).catch(error => console.error('Notification emails failed', error)));
+    ctx.waitUntil(sendOfferEmails(env).catch(error => console.error('Offer emails failed', error)));
     ctx.waitUntil(expireLapsedSubscriptions(env).catch(error => console.error('Subscription expiry sweep failed', error)));
   },
   async queue(

@@ -3461,6 +3461,7 @@ export interface UserNotificationPreferences {
   rankUpdates: boolean;
   weeklyReports: boolean;
   pushEnabled: boolean;
+  offerEmails?: boolean;
 }
 
 const DEFAULT_NOTIFICATION_PREFERENCES: UserNotificationPreferences = {
@@ -3468,6 +3469,7 @@ const DEFAULT_NOTIFICATION_PREFERENCES: UserNotificationPreferences = {
   rankUpdates: true,
   weeklyReports: false,
   pushEnabled: true,
+  offerEmails: true,
 };
 
 export async function getUserNotificationPreferences(userId: string): Promise<UserNotificationPreferences> {
@@ -3475,7 +3477,7 @@ export async function getUserNotificationPreferences(userId: string): Promise<Us
 
   const { data, error } = await supabase
     .from('user_notification_preferences')
-    .select('email_alerts, rank_updates, weekly_reports, push_enabled')
+    .select('email_alerts, rank_updates, weekly_reports, push_enabled, offer_emails')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -3490,6 +3492,7 @@ export async function getUserNotificationPreferences(userId: string): Promise<Us
     rankUpdates: data.rank_updates !== false,
     weeklyReports: data.weekly_reports === true,
     pushEnabled: data.push_enabled !== false,
+    offerEmails: data.offer_emails !== false,
   };
 }
 
@@ -3507,6 +3510,7 @@ export async function updateUserNotificationPreferences(
     rank_updates: preferences.rankUpdates,
     weekly_reports: preferences.weeklyReports,
     push_enabled: preferences.pushEnabled,
+    ...(preferences.offerEmails === undefined ? {} : { offer_emails: preferences.offerEmails }),
     updated_at: new Date().toISOString(),
   }, { onConflict: 'user_id' });
 

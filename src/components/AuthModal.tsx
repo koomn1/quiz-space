@@ -27,6 +27,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
   const [googleLoading, setGoogleLoading] = useState(false);
   const [step, setStep] = useState<'form' | 'email' | '2fa' | 'forgot' | 'forgot-sent' | 'reset' | 'reset-success'>('form');
   const [verificationCode, setVerificationCode] = useState('');
+  const [otpStatus, setOtpStatus] = useState<'idle' | 'checking' | 'success' | 'error'>('idle');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isVerifying2FA, setIsVerifying2FA] = useState(false);
@@ -122,20 +123,30 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
     }
   };
 
-  const handleRecoveryCode = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const submitRecoveryCode = async (code: string) => {
+    if (!/^\d{6}$/.test(code)) return;
     setLoading(true);
     setError('');
+    setOtpStatus('checking');
     try {
-      await verifyRecoveryCode(email.trim().toLowerCase(), verificationCode);
+      await verifyRecoveryCode(email.trim().toLowerCase(), code);
+      setOtpStatus('success');
+      await new Promise((resolve) => window.setTimeout(resolve, 1100));
       setVerificationCode('');
       setSuccess('');
+      setOtpStatus('idle');
       setStep('reset');
     } catch (err: any) {
+      setOtpStatus('error');
       setError(err?.message || 'الرمز غير صحيح أو منتهي الصلاحية.');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleRecoveryCode = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (otpStatus === 'idle') void submitRecoveryCode(verificationCode);
   };
 
   const handlePasswordUpdate = async (event: React.FormEvent) => {
@@ -372,17 +383,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
                 <h3 className="text-lg font-black text-slate-900 dark:text-white">أدخل الرمز اللي وصلك</h3>
                 <p className="mx-auto max-w-sm text-sm leading-7 text-slate-600 dark:text-slate-300">إذا كان البريد مرتبطاً بحساب، أرسلنا رمزاً من 6 أرقام إلى <span className="break-all font-black text-primary dark:text-primary-light" dir="ltr">{email}</span>.</p>
               </div>
-              <OtpInput id="auth-recovery-code" value={verificationCode} onChange={setVerificationCode} label="رمز الاستعادة" invalid={Boolean(error)} />
+              <OtpInput id="auth-recovery-code" value={verificationCode} onChange={(v) => { setVerificationCode(v); if (v) setError(''); }} label="رمز الاستعادة" status={otpStatus} onComplete={(c) => void submitRecoveryCode(c)} onErrorDone={() => setOtpStatus('idle')} />
               {success && <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold leading-5 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">{success}</div>}
               {error && <AuthError message={error} />}
-              <button
-                type="submit"
-                disabled={loading || verificationCode.length !== 6}
-                className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-hover px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/25 transition-all duration-200 hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-55 cursor-pointer"
-              >
-                {loading ? <RefreshCw className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : null}
-                تأكيد الرمز
-              </button>
               <div className="space-y-2">
                 <button
                   type="button"

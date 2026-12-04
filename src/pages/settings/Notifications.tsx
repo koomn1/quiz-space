@@ -16,6 +16,7 @@ export default function Notifications({ lang }: NotificationsProps) {
   const [rankUpdates, setRankUpdates] = useState(true);
   const [weeklyReports, setWeeklyReports] = useState(false);
   const [pushEnabled, setPushEnabled] = useState(true);
+  const [offerEmails, setOfferEmails] = useState(true);
   const [currentUserId, setCurrentUserId] = useState('');
 
   const [isSaving, setIsSaving] = useState(false);
@@ -39,6 +40,7 @@ export default function Notifications({ lang }: NotificationsProps) {
       setRankUpdates(preferences.rankUpdates);
       setWeeklyReports(preferences.weeklyReports);
       setPushEnabled(preferences.pushEnabled);
+      setOfferEmails(preferences.offerEmails !== false);
       const browserPushGranted = typeof window !== 'undefined' && window.Notification?.permission === 'granted';
       setIsLeaderboardPushEnabled(preferences.pushEnabled && browserPushGranted);
     };
@@ -60,6 +62,7 @@ export default function Notifications({ lang }: NotificationsProps) {
         rankUpdates,
         weeklyReports,
         pushEnabled,
+        offerEmails,
       });
 
       setCurrentUserId(userId);
@@ -101,6 +104,7 @@ export default function Notifications({ lang }: NotificationsProps) {
           rankUpdates,
           weeklyReports,
           pushEnabled: true,
+          offerEmails,
         });
         setCurrentUserId(user.id);
         window.dispatchEvent(new CustomEvent('quizspace:notification-preferences-updated', { detail: { pushEnabled: true } }));
@@ -140,6 +144,14 @@ export default function Notifications({ lang }: NotificationsProps) {
       icon: FileSpreadsheet,
       state: weeklyReports,
       setter: setWeeklyReports
+    },
+    {
+      id: 'offerEmails',
+      title: isAr ? 'إيميلات العروض' : 'Offer emails',
+      desc: isAr ? 'استلام إيميل لما ننزل عرض جديد على Quiz Space، وتقدر توقفه في أي وقت' : 'Get an email when a new offer is published on Quiz Space. You can stop it any time',
+      icon: Mail,
+      state: offerEmails,
+      setter: setOfferEmails
     }
   ];
 

@@ -57,3 +57,16 @@ describe('weekly report helpers', () => {
     expect(renderBars(s.days)).toContain('<table');
   });
 });
+
+import { renderOfferEmail } from './offerEmails';
+describe('offer email', () => {
+  it('escapes content, includes unsubscribe and an orange offer button', () => {
+    const { html, subject } = renderOfferEmail({ id: 'i', slug: 'black-friday', title_ar: 'عرض <خاص>', title_en: null, body_ar: 'خصم\nكبير <b>', image_url: null, coupon_id: 'c', status: 'published' }, 'https://w/unsubscribe?u=1&t=2', 50);
+    expect(subject).toBe('عرض <خاص>');
+    expect(html).toContain('&lt;خاص&gt;');
+    expect(html).toContain('خصم 50%');
+    expect(html).toContain('#/offer/black-friday');
+    expect(html).toContain('unsubscribe?u=1&amp;t=2');
+    expect(html).toContain('background:#EE8361;color:#14100c');
+  });
+});

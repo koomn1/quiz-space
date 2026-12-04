@@ -2,15 +2,16 @@ import type { Env } from './platform';
 
 const SITE = 'https://www.quiz-space.live';
 const FROM = 'Quiz Space <noreply@quiz-space.live>';
+export const SITE_URL = SITE;
 export const NEW_QUIZ_WINDOW_MINUTES = 90;
 export const WEEKLY_MIN_GAP_DAYS = 6;
 
-function esc(value: string) {
+export function esc(value: string) {
   return value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
 }
 
 /** Branded, RTL, email-safe layout shared by the feature emails. */
-export function renderEmail(opts: { icon: string; title: string; body: string; buttonText: string; buttonUrl: string; note?: string; secondary?: { text: string; url: string } }) {
+export function renderEmail(opts: { icon: string; title: string; body: string; buttonText: string; buttonUrl: string; note?: string; secondary?: { text: string; url: string }; footer?: string; imageUrl?: string }) {
   const btn = (url: string, text: string) => `<a href="${esc(url)}" style="background:#EE8361;color:#14100c;text-decoration:none;font-weight:700;font-size:17px;padding:16px 40px;border-radius:14px;display:inline-block;border:2px solid #EE8361">${esc(text)}</a>`;
   return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#062c2b;direction:rtl;font-family:Tahoma,'Segoe UI',Arial,sans-serif">
@@ -19,17 +20,17 @@ export function renderEmail(opts: { icon: string; title: string; body: string; b
 <tr><td align="center" style="padding:0 0 18px"><img src="${SITE}/brand/quizspace-email-logo.png" width="76" height="76" alt="Quiz Space" style="display:block;border-radius:20px;margin:0 auto 10px"><div style="color:#ffffff;font-size:24px;font-weight:700">Quiz Space</div><div style="color:#bfe9e6;font-size:13px;padding-top:4px">تعلّم أذكى، خطوة بخطوة</div></td></tr>
 <tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="background:#ffffff;border-radius:24px;overflow:hidden">
 <tr><td height="8" bgcolor="#EE8361" style="background:#EE8361;background-image:linear-gradient(90deg,#007472,#2AC3BB,#EE8361);font-size:0;line-height:0">&nbsp;</td></tr>
-<tr><td align="center" style="padding:30px 28px 4px"><div style="width:72px;height:72px;line-height:72px;border-radius:36px;background:#e3f4f2;font-size:34px;text-align:center;margin:0 auto">${opts.icon}</div></td></tr>
+${opts.imageUrl ? `<tr><td style="padding:0"><img src="${esc(opts.imageUrl)}" width="540" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>` : ''}<tr><td align="center" style="padding:30px 28px 4px"><div style="width:72px;height:72px;line-height:72px;border-radius:36px;background:#e3f4f2;font-size:34px;text-align:center;margin:0 auto">${opts.icon}</div></td></tr>
 <tr><td align="center" style="padding:14px 28px 6px"><h1 style="margin:0;font-size:23px;line-height:1.5;color:#0b2b2a">${esc(opts.title)}</h1></td></tr>
 <tr><td style="padding:6px 32px 22px;text-align:center;font-size:15px;line-height:2;color:#33504e">${opts.body}</td></tr>
 <tr><td align="center" style="padding:6px 28px 26px">${btn(opts.buttonUrl, opts.buttonText)}${opts.secondary ? `<div style="padding-top:12px"><a href="${esc(opts.secondary.url)}" style="background:#ffffff;color:#007472;text-decoration:none;font-weight:700;font-size:14px;padding:11px 22px;border-radius:12px;display:inline-block;border:2px solid #007472">${esc(opts.secondary.text)}</a></div>` : ''}</td></tr>
 <tr><td style="padding:0 28px 24px;text-align:center;font-size:12px;line-height:1.9;color:#6b8583">${opts.note || ''}</td></tr>
 </table></td></tr>
-<tr><td align="center" style="padding:18px 10px 0;font-size:12px;line-height:1.8;color:#bfe9e6">بتوصلك الرسالة دي لأن إشعارات البريد مفعّلة في حسابك.<br>تقدر توقفها من <a href="${SITE}/#/dashboard/settings?tab=settings" style="color:#ffffff;text-decoration:underline">إعدادات الإشعارات</a>.</td></tr>
+<tr><td align="center" style="padding:18px 10px 0;font-size:12px;line-height:1.8;color:#bfe9e6">${opts.footer || `بتوصلك الرسالة دي لأن إشعارات البريد مفعّلة في حسابك.<br>تقدر توقفها من <a href="${SITE}/#/dashboard/settings?tab=settings" style="color:#ffffff;text-decoration:underline">إعدادات الإشعارات</a>.`}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
-async function rest(env: Env, path: string, init: RequestInit = {}) {
+export async function rest(env: Env, path: string, init: RequestInit = {}) {
   const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
   return fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${path}`, {
     ...init,
@@ -37,7 +38,7 @@ async function rest(env: Env, path: string, init: RequestInit = {}) {
   });
 }
 
-async function sendViaResend(env: Env, to: string, subject: string, html: string) {
+export async function sendViaResend(env: Env, to: string, subject: string, html: string) {
   const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
