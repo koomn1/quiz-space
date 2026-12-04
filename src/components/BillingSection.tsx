@@ -88,9 +88,9 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       price: isAr ? '150 ج.م' : '150 EGP',
       priceNum: 150,
       duration: isAr ? 'شهرياً' : '/mo',
-      accentColor: 'indigo',
+      accentColor: 'teal',
       badge: isAr ? 'طالب متميز' : 'Student Pro',
-      badgeColor: 'bg-indigo-600/20 text-indigo-300 border-indigo-500/40',
+      badgeColor: 'bg-teal-600/20 text-teal-300 border-teal-500/40',
       description: isAr
         ? 'للطلاب المتميزين الباحثين عن إجابات تفصيلية ومساعد ذكي لا محدود.'
         : 'For ambitious students needing AI assistance and detailed solutions.',
@@ -142,7 +142,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       duration: isAr ? 'شهرياً' : '/mo',
       accentColor: 'cyan',
       badge: isAr ? 'مدارس ومؤسسات' : 'Schools & VIP',
-      badgeColor: 'bg-gradient-to-r from-cyan-500 to-indigo-500 text-white border-cyan-400 shadow-md shadow-cyan-500/20',
+      badgeColor: 'bg-gradient-to-r from-cyan-500 to-teal-500 text-white border-cyan-400 shadow-md shadow-cyan-500/20',
       description: isAr
         ? 'للمدارس والمراكز التعليمية مع تقارير Excel المباشرة ودعم فني خاص.'
         : 'For schools and academies needing multi-seat access and Excel analytics.',
@@ -169,7 +169,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       title: isAr ? 'إنستاباي (InstaPay)' : 'InstaPay Egypt',
       subtitle: isAr ? 'تحويل فوري ومباشر بالجنيه المصري' : 'Instant IPN bank transfer',
       badge: isAr ? 'الأسرع تفعيلاً' : 'Fastest',
-      icon: <Smartphone className="w-5 h-5 text-purple-400" />,
+      icon: <Smartphone className="w-5 h-5 text-[#2AC3BB]" />,
       details: {
         address: 'jobadawy@instapay',
         link: 'https://ipn.eg/S/jobadawy/instapay/2D5ZTT',
@@ -709,7 +709,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
 
       {/* 2. DEDICATED "حالة الاشتراك" (SUBSCRIPTION STATUS) CARD */}
       <section
-        className="dark gsap-status-card rounded-3xl border border-indigo-500/25 bg-gradient-to-br from-slate-950 via-[#0c0926] to-slate-900 p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden"
+        className="dark gsap-status-card rounded-3xl border border-teal-500/25 bg-gradient-to-br from-slate-950 via-[#031717] to-slate-900 p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden"
         aria-labelledby="subscription-status-heading"
       >
         {/* Cosmic Ambient Glow Behind */}
@@ -719,7 +719,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
         {/* Header row of the Status Card */}
         <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-6 border-b border-white/10">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary to-indigo-500 p-0.5 shadow-lg shadow-primary/25 shrink-0 flex items-center justify-center">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary to-teal-500 p-0.5 shadow-lg shadow-primary/25 shrink-0 flex items-center justify-center">
               <div className="w-full h-full rounded-[14px] bg-slate-950 flex items-center justify-center">
                 {currentIsPremium ? (
                   <Crown className="w-6 h-6 text-amber-400 animate-pulse" />
@@ -899,16 +899,16 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
         };
 
         return (
-          <div className="uipro-glass-surface w-full border border-indigo-400/50 dark:border-indigo-500/30 rounded-3xl p-6 text-slate-900 dark:text-white shadow-xl">
+          <div className="uipro-glass-surface w-full border border-teal-400/50 dark:border-teal-500/30 rounded-3xl p-6 text-slate-900 dark:text-white shadow-xl">
             <div className="flex items-center gap-3 mb-3">
-              <div className="p-2.5 rounded-2xl bg-indigo-500/20 text-indigo-800 dark:text-indigo-300 border border-indigo-500/30">
+              <div className="p-2.5 rounded-2xl bg-teal-500/20 text-teal-800 dark:text-teal-300 border border-teal-500/30">
                 <Gift className="w-6 h-6 animate-pulse" />
               </div>
               <div>
                 <h3 className="font-extrabold text-lg">
                   {isAr ? 'عروض الفترات التجريبية النشطة (مقدمة من الإدارة)' : 'Active Trial Offers'}
                 </h3>
-                <p className="text-xs text-indigo-800 dark:text-indigo-200 mt-0.5">
+                <p className="text-xs text-teal-800 dark:text-teal-200 mt-0.5">
                   {isAr ? 'عروض تجريبية مجانية — اختر العرض لطلب تفعيل فوري ومراجعة من الإدارة' : 'Free trial offers — select and submit for activation'}
                 </p>
               </div>
@@ -918,9 +918,9 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
               {activeTrialOffers.map((days) => {
                 const meta = allOffersMeta[days];
                 return (
-                  <div key={days} className="uipro-glass-surface border border-indigo-200/80 dark:border-indigo-800/70 rounded-2xl p-4 flex flex-col justify-between hover:border-indigo-500/50 transition-all">
+                  <div key={days} className="uipro-glass-surface border border-teal-200/80 dark:border-teal-800/70 rounded-2xl p-4 flex flex-col justify-between hover:border-teal-500/50 transition-all">
                     <div>
-                      <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-800 dark:text-indigo-200 border border-indigo-500/30">
+                      <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-800 dark:text-teal-200 border border-teal-500/30">
                         {isAr ? `عرض ${days} يوم` : `${days}-Day Trial`}
                       </span>
                       <h4 className="font-black text-sm text-slate-900 dark:text-white mt-3">{isAr ? meta.titleAr : meta.titleEn}</h4>
@@ -967,7 +967,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                           setIsSubmitting(false);
                         }
                       }}
-                      className="mt-4 w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition-all cursor-pointer shadow-md shadow-indigo-600/30 flex items-center justify-center gap-1.5 disabled:opacity-50"
+                      className="mt-4 w-full py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-black transition-all cursor-pointer shadow-md shadow-teal-600/30 flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
                       <Star className="w-3.5 h-3.5" />
                       {isAr ? `طلب تفعيل عرض الـ ${days} يوماً` : `Request ${days}-Day Trial`}
@@ -1019,10 +1019,15 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       {/* 5. 4-COLUMN PLANS SHOWCASE GRID */}
       <div id="plans-grid-section" className="space-y-4">
         <div className="flex justify-between items-center">
-          <h3 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <Zap className="w-5 h-5 text-amber-500" />
-            <span>{isAr ? 'اختر باقة الاشتراك المناسبة' : 'Choose Your Subscription Plan'}</span>
-          </h3>
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-black text-primary mb-1">
+              <Zap className="w-4 h-4" />
+              <span>{isAr ? 'الخطوة الأولى' : 'Step 1'}</span>
+            </div>
+            <h3 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <span>{isAr ? 'اختر باقة الاشتراك المناسبة' : 'Choose Your Subscription Plan'}</span>
+            </h3>
+          </div>
           <span className="text-xs text-slate-400 font-bold hidden sm:inline">
             {isAr ? 'تفعيل فوري بالذكاء الاصطناعي' : 'Instant AI unlock'}
           </span>
@@ -1127,7 +1132,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-black text-primary mb-1">
               <CreditCard className="w-4 h-4" />
-              <span>{isAr ? 'الخطوة الأولى' : 'Step 1'}</span>
+              <span>{isAr ? 'الخطوة الثانية' : 'Step 2'}</span>
             </div>
             <h3 className="text-lg font-black text-slate-900 dark:text-white">
               {isAr ? 'طرق تحويل ثمن الاشتراك' : 'Payment Methods'}
@@ -1172,19 +1177,19 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                     <div className="mt-3 pt-3 border-t border-slate-200/60 dark:border-slate-800/60 text-xs space-y-2.5">
                       {m.id === 'instapay' && (
                         <>
-                          <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/20 border border-purple-200/50 dark:border-purple-900/30 flex items-center justify-between gap-2">
+                          <div className="p-3 rounded-xl bg-[#007472]/5 dark:bg-[#2AC3BB]/10 border border-[#007472]/25 dark:border-[#2AC3BB]/30 flex items-center justify-between gap-2">
                             <div>
-                              <span className="text-xs text-purple-700 dark:text-purple-300 font-bold block">
+                              <span className="text-xs text-[#005c5a] dark:text-[#7FE3DA] font-bold block">
                                 {isAr ? 'عنوان إنستاباي للدفع (IPA):' : 'InstaPay IPA Address:'}
                               </span>
-                              <span className="font-mono font-black text-purple-950 dark:text-purple-100 text-xs sm:text-sm select-all">
+                              <span className="font-mono font-black text-[#04211f] dark:text-white text-xs sm:text-sm select-all">
                                 {m.details.address}
                               </span>
                             </div>
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); handleCopy(m.details.address, 'ipa'); }}
-                              className="px-2.5 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-black transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#007472] hover:bg-[#005c5a] text-white text-xs font-black transition-all cursor-pointer flex items-center gap-1 shrink-0"
                             >
                               <Copy className="w-3 h-3" />
                               <span>{copiedText === 'ipa' ? (isAr ? 'تم النسخ!' : 'Copied!') : (isAr ? 'نسخ' : 'Copy')}</span>
@@ -1201,7 +1206,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                               href={m.details.link}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mt-1 w-full py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all shadow-md shadow-purple-600/20"
+                              className="mt-1 w-full py-2 bg-gradient-to-r from-[#007472] to-[#2AC3BB] hover:from-[#005c5a] hover:to-[#22a9a2] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all shadow-md shadow-[#007472]/25"
                             >
                               <span>{isAr ? 'فتح رابط الدفع المباشر في إنستاباي ↗' : 'Open Direct InstaPay Link ↗'}</span>
                             </a>
@@ -1237,7 +1242,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                               href={m.details.link}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="mt-1 w-full py-2 bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all shadow-md shadow-rose-600/20"
+                              className="mt-1 w-full py-2 bg-gradient-to-r from-[#d61f26] to-[#EE8361] hover:from-[#b81a20] hover:to-[#e0714f] text-white rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all shadow-md shadow-rose-600/20"
                             >
                               <span>{isAr ? 'فتح رابط الدفع المباشر في فودافون كاش ↗' : 'Open Direct Vodafone Cash Link ↗'}</span>
                             </a>
@@ -1269,7 +1274,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-500 mb-1">
               <FileCheck className="w-4 h-4" />
-              <span>{isAr ? 'الخطوة الثانية' : 'Step 2'}</span>
+              <span>{isAr ? 'الخطوة الثالثة' : 'Step 3'}</span>
             </div>
             <h3 className="text-lg font-black text-slate-900 dark:text-white">
               {isAr ? 'تأكيد عملية الدفع وإرسال الإيصال' : 'Submit Payment Receipt'}
@@ -1450,7 +1455,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       <div id="activation-history-section" className="bg-white dark:bg-slate-900/60 backdrop-blur-md border border-slate-200/80 dark:border-slate-800 p-6 sm:p-7 rounded-3xl space-y-6 shadow-sm">
         <div className="flex justify-between items-center flex-wrap gap-3">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-black text-indigo-500 mb-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-black text-teal-500 mb-1">
               <Calendar className="w-4 h-4" />
               <span>{isAr ? 'سجل المعاملات والتوثيق' : 'Transaction History'}</span>
             </div>
