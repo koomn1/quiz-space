@@ -187,10 +187,6 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
         </div>
       </div>
 
-      <WhiteboardLessonCard lang={lang} isPremium={isPremium} planName={planName} />
-
-      <MockExamPanel quizzes={quizzes} lang={lang} />
-
       {/* Feed mode + subject chips */}
       <div className="space-y-3" data-testid="explore-feed-controls">
         <div className="inline-flex rounded-2xl border border-slate-200 dark:border-slate-800 p-1 bg-white dark:bg-slate-900" role="tablist">
