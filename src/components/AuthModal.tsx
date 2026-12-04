@@ -131,7 +131,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMo
     try {
       await verifyRecoveryCode(email.trim().toLowerCase(), code);
       setOtpStatus('success');
-      await new Promise((resolve) => window.setTimeout(resolve, 1100));
+      await new Promise((resolve) => window.setTimeout(resolve, 1700));
       setVerificationCode('');
       setSuccess('');
       setOtpStatus('idle');

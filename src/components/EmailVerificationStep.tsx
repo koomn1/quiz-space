@@ -44,7 +44,7 @@ export function EmailVerificationStep({ email, lang = 'ar', onVerified, onBack }
       await verifyEmailCode(email, value);
       setOtpStatus('success');
       setSuccess(isAr ? 'تم تأكيد بريدك الإلكتروني بنجاح.' : 'Your email has been confirmed successfully.');
-      window.setTimeout(onVerified, 1100);
+      window.setTimeout(onVerified, 1700);
     } catch (verificationError: any) {
       setOtpStatus('error');
       setError(verificationError.message || (isAr ? 'تعذر تأكيد البريد. حاول مرة أخرى.' : 'We could not confirm your email. Please try again.'));

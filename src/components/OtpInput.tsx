@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 interface OtpInputProps {
   value: string;
@@ -24,9 +24,9 @@ const OTP_CSS = `
 .qs-otp-char { animation: qs-otp-pop .3s ease-out; }
 .qs-otp-sealed { animation: qs-otp-seal .7s ease-out; }
 .qs-otp-invalid { animation: qs-otp-shake .35s ease-in-out; }
-@keyframes qs-otp-badge { 0% { transform: scale(0); opacity: 0; } 70% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
-.qs-otp-badge { animation: qs-otp-badge .35s cubic-bezier(.2,.9,.25,1.2) both; }
-@media (prefers-reduced-motion: reduce) { .qs-otp-slot, .qs-otp-spark, .qs-otp-char, .qs-otp-sealed, .qs-otp-invalid, .qs-otp-badge { animation: none !important; transition: none !important; } }
+@keyframes qs-otp-merge { 0% { transform: translate(-50%,-50%) scale(.5); opacity: 0; } 65% { transform: translate(-50%,-50%) scale(1.1); opacity: 1; } 100% { transform: translate(-50%,-50%) scale(1); opacity: 1; } }
+.qs-otp-merge { transform: translate(-50%,-50%); animation: qs-otp-merge .45s cubic-bezier(.2,.9,.25,1.2) .4s both; }
+@media (prefers-reduced-motion: reduce) { .qs-otp-slot, .qs-otp-spark, .qs-otp-char, .qs-otp-sealed, .qs-otp-invalid, .qs-otp-merge { animation: none !important; transition: none !important; } }
 `;
 
 // Slot-style one-time-code input. A single real input sits on top of the
@@ -48,9 +48,19 @@ export function OtpInput({ value, onChange, id, length = 6, label, invalid: inva
       onChange('');
       onErrorDone?.();
       window.setTimeout(() => ref.current?.focus(), 30);
-    }, 1200);
+    }, 1600);
     return () => window.clearTimeout(timer);
   }, [status]);
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [dx, setDx] = useState<number[]>([]);
+  const collapse = ok || status === 'error';
+  useLayoutEffect(() => {
+    if (!collapse || !wrapRef.current) return;
+    const center = wrapRef.current.offsetWidth / 2;
+    setDx(slotRefs.current.map((el) => (el ? center - (el.offsetLeft + el.offsetWidth / 2) : 0)));
+  }, [collapse]);
 
   const handle = (raw: string) => {
     if (status !== 'idle') return;
@@ -60,20 +70,21 @@ export function OtpInput({ value, onChange, id, length = 6, label, invalid: inva
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-xs pb-3 pt-2" dir="ltr" onClick={() => ref.current?.focus()}>
+    <div ref={wrapRef} className="relative mx-auto w-full max-w-xs pb-3 pt-2" dir="ltr" onClick={() => ref.current?.focus()}>
       <style>{OTP_CSS}</style>
-      <div className={`flex justify-between gap-2 ${status === 'error' ? 'qs-otp-invalid' : ''}`} aria-hidden="true">
+      <div className={`flex justify-between gap-2 `} aria-hidden="true">
         {Array.from({ length }).map((_, i) => {
           const char = value[i] || '';
           const isActive = focused && i === activeIndex && !disabled && !complete;
           const offset = i - mid;
-          const straight = complete || invalid || ok;
+          const straight = complete || invalid || ok || collapse;
           const angle = straight ? 0 : offset * 4.5;
           const drop = straight ? 0 : offset * offset * 1.6;
           const lift = isActive ? -6 : 0;
           return (
             <div
               key={i}
+              ref={(el) => { slotRefs.current[i] = el; }}
               className={`qs-otp-slot relative flex h-14 w-11 items-center justify-center rounded-2xl border-2 font-mono text-2xl font-black sm:w-12 ${complete && !invalid && status !== 'checking' ? 'qs-otp-sealed' : ''} ${
                 ok ? 'border-[#16a34a] bg-[#16a34a]/10 text-slate-900 dark:text-white'
                 : invalid ? 'border-rose-400 bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-200'
@@ -82,20 +93,9 @@ export function OtpInput({ value, onChange, id, length = 6, label, invalid: inva
                 : isActive ? 'border-[#EE8361] bg-white text-slate-900 ring-4 ring-[#EE8361]/25 dark:bg-slate-900 dark:text-white'
                 : 'border-slate-300 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-900/60'
               }`}
-              style={{ transform: `translateY(${drop + lift}px) rotate(${angle}deg)`, transitionDelay: complete ? `${i * 40}ms` : '0ms' }}
+              style={{ transform: collapse ? `translateX(${dx[i] ?? 0}px) scale(.92)` : `translateY(${drop + lift}px) rotate(${angle}deg)`, transitionDelay: collapse ? `${Math.abs(i - mid) * 25}ms` : (complete ? `${i * 40}ms` : '0ms'), transitionDuration: collapse ? '.5s' : undefined }}
             >
               {char ? <span key={`c${i}${char}`} className="qs-otp-char">{char}</span> : (isActive ? <span className="h-6 w-0.5 rounded bg-[#EE8361] motion-safe:animate-pulse" /> : null)}
-              {(ok || status === 'error') ? (
-                <span
-                  className={`qs-otp-badge absolute -top-2 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-white shadow ${ok ? 'bg-[#16a34a]' : 'bg-rose-500'}`}
-                  style={{ animationDelay: `${i * 70}ms` }}
-                  data-testid={ok ? 'otp-check' : 'otp-x'}
-                >
-                  <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    {ok ? <path d="M2.5 6.5l2.2 2.2L9.5 3.5" /> : <path d="M3 3l6 6M9 3l-6 6" />}
-                  </svg>
-                </span>
-              ) : null}
               {char && status === 'idle' ? (
                 <svg key={`s${i}${char}`} className="pointer-events-none absolute -inset-0.5 h-[calc(100%+4px)] w-[calc(100%+4px)]" viewBox="0 0 48 60" fill="none">
                   <rect className="qs-otp-spark" x="1" y="1" width="46" height="58" rx="14" pathLength="1" stroke="#EE8361" strokeWidth="2.5" strokeLinecap="round" />
@@ -105,6 +105,18 @@ export function OtpInput({ value, onChange, id, length = 6, label, invalid: inva
           );
         })}
       </div>
+      {collapse ? (
+        <div
+          key={status}
+          data-testid={ok ? 'otp-check' : 'otp-x'}
+          className={`qs-otp-merge pointer-events-none absolute left-1/2 top-[calc(50%-6px)] z-10 flex h-20 w-16 items-center justify-center rounded-2xl border-2 shadow-xl ${ok ? 'border-[#16a34a] bg-[#052e16] text-[#4ade80] shadow-[#16a34a]/30' : 'border-rose-500 bg-[#2a0a12] text-rose-400 shadow-rose-500/30'}`}
+          aria-hidden="true"
+        >
+          <svg viewBox="0 0 24 24" className="h-11 w-11" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+            {ok ? <path d="M5 12.5l4.5 4.5L19 7" /> : <path d="M6 6l12 12M18 6L6 18" />}
+          </svg>
+        </div>
+      ) : null}
       <input
         ref={ref}
         id={id}
