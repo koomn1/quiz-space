@@ -26,10 +26,13 @@ export function tokens(text: string): string[] {
   return normalizeArabic(text).split(/\s+/).filter(t => t.length >= 2 && !STOP.has(t));
 }
 
-interface Indexed { file: string; en: string; kw: Set<string> }
+interface Indexed { file: string; en: string; kw: Set<string>; flag: boolean }
+
+const FLAG_FILE = /^(1F1[E-F][0-9A-F]-1F1[E-F][0-9A-F]|1F3F4|1F3F3|1F3C1|1F6A9|1F38C)/;
+const FLAG_INTENT = new Set(['علم', 'اعلام', 'دوله', 'دول', 'لغه', 'لغات', 'بلد', 'بلاد', 'وطن', 'عواصم', 'عاصمه']);
 
 export function buildIndex(rows: LibraryRow[]) {
-  const items: Indexed[] = rows.map(([file, en, ar]) => ({ file, en, kw: new Set(tokens(ar).flatMap(tokenForms)) }));
+  const items: Indexed[] = rows.map(([file, en, ar]) => ({ file, en, flag: FLAG_FILE.test(file), kw: new Set(tokens(ar).flatMap(tokenForms)) }));
   const df = new Map<string, number>();
   for (const it of items) for (const k of it.kw) df.set(k, (df.get(k) ?? 0) + 1);
   return { items, df, n: items.length };
@@ -49,8 +52,9 @@ export function scoreSticker(idx: StickerIndex, it: Indexed, queryTokens: string
   return score / Math.sqrt(1 + it.kw.size / 12);
 }
 
-const MIN_SCORE = 2.6;
-const FALLBACK_FILE = '1F4A1.svg'; // light bulb: a neutral picture for an unresolved sticker
+const MIN_SCORE = 3.0;
+// Neutral concept pictures (idea, gear, laptop, books, puzzle, magnifier, star) for a sentence with no good match.
+const FALLBACK_FILES = ['1F4A1.svg', '2699.svg', '1F4BB.svg', '1F4DA.svg', '1F9E9.svg', '1F50D.svg', '2B50.svg'];
 const AI_PICK_BONUS = 1.8; // the lesson author chose this picture for this sentence // roughly one specific keyword or two common ones
 
 /**
@@ -72,14 +76,16 @@ export function pickStickers(lesson: WhiteboardLesson, idx: StickerIndex): Map<s
       const enWords = (st.name ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
       const aiFile = stickerFileForName(st.name);
       let best: { file: string; score: number } | null = null;
+      const flagOk = [...primary, ...secondary].some(t => FLAG_INTENT.has(t));
       for (const it of idx.items) {
         if (used.has(it.file)) continue;
         const score = scoreSticker(idx, it, primary) * 1.6 + scoreSticker(idx, it, secondary) + (it.file === aiFile ? AI_PICK_BONUS : 0);
         const nameHit = st.unresolved && enWords.some(w => w.length > 2 && new RegExp(`\\b${w}`).test(it.en.toLowerCase())) ? 3 : 0;
         const total = score + nameHit;
+        if (it.flag && !flagOk && total < 7) continue; // flags only when the sentence is about a country or language
         if (total >= (st.unresolved ? 0.8 : MIN_SCORE) && (!best || total > best.score)) best = { file: it.file, score: total };
       }
-      if (!best && st.unresolved && !used.has(FALLBACK_FILE)) best = { file: FALLBACK_FILE, score: 0 };
+      if (!best && st.unresolved) { const f = FALLBACK_FILES.find(x => !used.has(x)); if (f) best = { file: f, score: 0 }; }
       if (best) { used.add(best.file); out.set(`${step.id}:${st.id}`, best.file); }
     }
   }

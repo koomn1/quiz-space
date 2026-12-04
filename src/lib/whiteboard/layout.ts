@@ -6,7 +6,7 @@ import { CANVAS_HEIGHT, CANVAS_WIDTH, type LessonStep, type WhiteboardLesson, ty
  */
 export const SAFE = { left: 24, right: CANVAS_WIDTH - 24, top: 24, bottom: CANVAS_HEIGHT - 20 } as const;
 /** Board text must stay readable on a 390px phone (the 1280px board is shown at ~0.27 scale): never smaller than this. */
-const MIN_TEXT_SIZE = 44;
+const MIN_TEXT_SIZE = 52;
 const GAP = 10;
 
 export interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -117,6 +117,38 @@ export function orderStickersWithText(nodes: WhiteboardNode[], rtl: boolean): Wh
   return out;
 }
 
+/** Put a sticker right next to the text it illustrates (and clear of other text) when the model left it far away. */
+export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNode[] {
+  const texts = nodes.filter(n => n.type === 'text' && n.text);
+  if (!texts.length) return nodes;
+  const boxes = nodes.filter(n => n.type === 'text' || n.type === 'rectangle' || n.type === 'ellipse').map(n => nodeBox(n, rtl)!);
+  const stickerBoxes: Box[] = [];
+  return nodes.map(n => {
+    if (n.type !== 'sticker') return n;
+    const own = nodeBox(n, rtl)!;
+    let tb: Box | null = null; let bd = Infinity;
+    for (const t of texts) { const b = textBox(t, rtl); const d = distBetween(own, b); if (d < bd) { bd = d; tb = b; } }
+    const inShape = nodes.some(x => (x.type === 'rectangle' || x.type === 'ellipse') && own.x0 >= x.x - 4 && own.x1 <= x.x + (x.w ?? 0) + 4 && own.y0 >= x.y - 4 && own.y1 <= x.y + (x.h ?? 0) + 4);
+    if (!tb || bd <= 110 || inShape) { stickerBoxes.push(own); return n; }
+    const w = Math.min(n.w ?? 120, 150); const h = Math.min(n.h ?? 120, 150);
+    const cy = (tb.y0 + tb.y1) / 2;
+    const gap = 24;
+    const cands = [
+      { x: tb.x1 + gap, y: cy - h / 2 }, { x: tb.x0 - gap - w, y: cy - h / 2 },
+      { x: (tb.x0 + tb.x1) / 2 - w / 2, y: tb.y1 + gap }, { x: (tb.x0 + tb.x1) / 2 - w / 2, y: tb.y0 - gap - h },
+    ];
+    for (const c of cands) {
+      const b: Box = { x0: c.x, y0: c.y, x1: c.x + w, y1: c.y + h };
+      if (b.x0 < SAFE.left || b.x1 > SAFE.right || b.y0 < SAFE.top || b.y1 > SAFE.bottom) continue;
+      if (boxes.some(o => intersects(b, o, 6)) || stickerBoxes.some(o => intersects(b, o, 6))) continue;
+      stickerBoxes.push(b);
+      return { ...n, x: Math.round(c.x), y: Math.round(c.y), w, h };
+    }
+    stickerBoxes.push(own);
+    return n;
+  });
+}
+
 const EDGE_GAP = 10;
 const SNAP_RANGE = 170;
 function edgePoint(b: Box, from: { x: number; y: number }) {
@@ -185,7 +217,7 @@ export function enforceReadableText(nodes: WhiteboardNode[], rtl: boolean, fixes
 
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[]): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
-  const nodes: WhiteboardNode[] = snapArrows(orderStickersWithText(enforceReadableText(step.nodes.map(n => ({ ...n })), rtl, fixes, where), rtl), rtl);
+  const nodes: WhiteboardNode[] = snapArrows(placeStickersNearText(orderStickersWithText(enforceReadableText(step.nodes.map(n => ({ ...n })), rtl, fixes, where), rtl), rtl), rtl);
   // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {
     if (n.type !== 'text') return;
