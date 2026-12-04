@@ -759,7 +759,7 @@ export default function UserProfile({
             >
               {isPremium && !isOwnProfile && !seenCardHint && !isLanyardOpen && (
                 <div
-                  className="absolute bottom-full end-0 z-40 mb-1 flex w-44 flex-col items-center gap-0.5 sm:w-52"
+                  className="absolute bottom-full start-0 z-40 mb-1 flex w-44 flex-col items-start gap-0.5 sm:w-52"
                   onClick={(event) => event.stopPropagation()}
                   role="note"
                 >
@@ -767,7 +767,7 @@ export default function UserProfile({
                     {isAr ? 'اضغط هنا لإظهار ما هو جديد' : 'Tap here to see what\'s new'}
                     <button type="button" onClick={dismissCardHint} aria-label={isAr ? 'إغلاق' : 'Dismiss'} className="absolute -end-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-slate-700 text-[10px] text-white">✕</button>
                   </div>
-                  <span aria-hidden="true" className="text-xl font-black leading-none text-[#EE8361]">↓</span>
+                  <span aria-hidden="true" className="ms-12 text-xl font-black leading-none text-[#EE8361]">↓</span>
                 </div>
               )}
               <div className="relative h-24 w-24 sm:h-32 sm:w-32 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl dark:border-[#031717] dark:bg-[#072424]">
