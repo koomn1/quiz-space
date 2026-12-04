@@ -71,7 +71,7 @@ const getBadgesForPlan = (planId: string | undefined, isPremium: boolean): { ico
 
   const silverBadges = [
     { icon: '', nameAr: 'علامة تحقق فضية تليجرام', nameEn: 'Silver Checked Star', color: 'text-sky-400 bg-sky-500/10' },
-    { icon: '', nameAr: 'درع الفضاء الفضي', nameEn: 'Silver Cosmic Shield', color: 'bg-indigo-600 shadow-indigo-600/20' },
+    { icon: '', nameAr: 'درع الفضاء الفضي', nameEn: 'Silver Cosmic Shield', color: 'bg-indigo-600 shadow-[#007472]/20' },
     { icon: '⭐', nameAr: 'نجمة الطالب الفضي', nameEn: 'Student Star', color: 'bg-cyan-500 shadow-cyan-500/20' },
     ...freeBadges
   ];
@@ -86,9 +86,9 @@ const getBadgesForPlan = (planId: string | undefined, isPremium: boolean): { ico
 
   const diamondBadges = [
     { icon: '', nameAr: 'الماس الكوني الثمين', nameEn: 'Cosmic Diamond', color: 'bg-pink-500 shadow-pink-500/20' },
-    { icon: '', nameAr: 'حكيم الكواكب والمدارات', nameEn: 'Planet Master', color: 'bg-violet-600 shadow-violet-600/20' },
+    { icon: '', nameAr: 'حكيم الكواكب والمدارات', nameEn: 'Planet Master', color: 'bg-violet-600 shadow-[#007472]/20' },
     { icon: '', nameAr: 'شرارة السديم المضيئة', nameEn: 'Nebula Sparkle', color: 'bg-emerald-500 shadow-emerald-500/20' },
-    { icon: '', nameAr: 'صاعقة البرق الفضائية', nameEn: 'Superbolt', color: 'bg-purple-600 shadow-purple-600/20' },
+    { icon: '', nameAr: 'صاعقة البرق الفضائية', nameEn: 'Superbolt', color: 'bg-[#007472] shadow-[#007472]/20' },
     ...goldBadges
   ];
 
@@ -123,7 +123,7 @@ export const backgroundOptions: BackgroundOption[] = [
     classes: 'bg-[#050507] border-slate-800/95',
     glowingSphere1: 'bg-gradient-to-br from-[#7c3aed]/15 via-transparent to-transparent',
     glowingSphere2: 'bg-gradient-to-tr from-pink-600/10 to-transparent',
-    iconBg: 'from-violet-600 to-indigo-650'
+    iconBg: 'from-violet-600 to-[#031717]'
   },
   {
     id: 'aurora',
@@ -141,7 +141,7 @@ export const backgroundOptions: BackgroundOption[] = [
     classes: 'bg-gradient-to-br from-[#120024] via-[#05001c] to-black border-purple-900/60',
     glowingSphere1: 'bg-gradient-to-br from-purple-600/20 to-transparent',
     glowingSphere2: 'bg-gradient-to-tr from-fuchsia-600/10 to-transparent',
-    iconBg: 'from-purple-600 to-fuchsia-700'
+    iconBg: 'from-purple-600 to-[#2AC3BB]'
   },
   {
     id: 'midnight_sun',
@@ -176,8 +176,8 @@ export const backgroundOptions: BackgroundOption[] = [
     nameEn: 'Future Dawn',
     classes: 'bg-gradient-to-br from-[#180e25] via-[#0a0718] to-[#040108] border-indigo-900/40',
     glowingSphere1: 'bg-gradient-to-br from-pink-500/15 to-transparent',
-    glowingSphere2: 'bg-gradient-to-tr from-violet-600/15 to-transparent',
-    iconBg: 'from-pink-600 to-indigo-600'
+    glowingSphere2: 'bg-gradient-to-tr from-[#007472]/15 to-transparent',
+    iconBg: 'from-pink-600 to-[#2AC3BB]'
   },
   {
     id: 'total_eclipse',
@@ -195,7 +195,7 @@ export const backgroundOptions: BackgroundOption[] = [
     classes: 'bg-gradient-to-br from-[#150d35] via-[#000d24] to-black border-blue-900/50',
     glowingSphere1: 'bg-gradient-to-br from-cyan-400/20 to-transparent',
     glowingSphere2: 'bg-gradient-to-tr from-indigo-500/20 to-transparent',
-    iconBg: 'from-cyan-550 to-indigo-650'
+    iconBg: 'from-cyan-550 to-[#031717]'
   },
   {
     id: 'solar',
@@ -222,7 +222,7 @@ export const backgroundOptions: BackgroundOption[] = [
     classes: 'bg-gradient-to-br from-[#171833] via-[#0f0f22] to-[#030308] border-purple-900/30',
     glowingSphere1: 'bg-gradient-to-br from-violet-400/15 to-transparent',
     glowingSphere2: 'bg-gradient-to-tr from-pink-400/15 to-transparent',
-    iconBg: 'from-violet-500 to-fuchsia-600'
+    iconBg: 'from-violet-500 to-[#EE8361]'
   },
   {
     id: 'ocean_star',
@@ -240,7 +240,7 @@ export const backgroundOptions: BackgroundOption[] = [
     classes: 'bg-gradient-to-br from-[#000914] via-[#000308] to-black border-slate-900',
     glowingSphere1: 'bg-gradient-to-br from-blue-600/10 to-transparent',
     glowingSphere2: 'bg-gradient-to-tr from-indigo-950/15 to-transparent',
-    iconBg: 'from-blue-800 to-indigo-950'
+    iconBg: 'from-blue-800 to-[#031717]'
   },
   {
     id: 'lost_dimension',
@@ -604,7 +604,7 @@ export default function ProfileStatsView({
         <div className={`absolute -bottom-10 -left-10 w-64 h-64 rounded-full filter blur-2xl pointer-events-none transition-all duration-500 ${customBg.glowingSphere2}`} />
 
         {/* Glowing Planet in background */}
-        <div className="absolute top-8 right-16 w-14 h-14 rounded-full bg-gradient-to-tr from-purple-800 to-indigo-950 opacity-20 blur-[1px]" />
+        <div className="absolute top-8 right-16 w-14 h-14 rounded-full bg-gradient-to-tr from-purple-800 to-[#031717] opacity-20 blur-[1px]" />
         <div className="absolute top-[52px] right-[40px] w-24 h-4 rounded-full border border-purple-500/10 rotate-12 pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
@@ -631,7 +631,7 @@ export default function ProfileStatsView({
 
                 {isUploadingPhoto && (
                   <div className="absolute inset-0 bg-black/75 flex items-center justify-center">
-                    <RefreshCw className="w-5 h-5 animate-spin text-purple-400" />
+                    <RefreshCw className="w-5 h-5 animate-spin text-[#2AC3BB]" />
                   </div>
                 )}
 
@@ -786,7 +786,7 @@ export default function ProfileStatsView({
                 {isOwnProfile && (
                   <button
                     onClick={handleOpenEditInfo}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-purple-400 hover:text-purple-300 font-extrabold cursor-pointer transition-all shrink-0 mt-1 sm:mt-0"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs text-[#2AC3BB] hover:text-[#2AC3BB] font-extrabold cursor-pointer transition-all shrink-0 mt-1 sm:mt-0"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>{isAr ? 'تعديل معلوماتي' : 'Modify My Info'}</span>
@@ -804,9 +804,9 @@ export default function ProfileStatsView({
                   className="inline-flex items-center gap-1 bg-slate-900/80 border border-slate-800/80 hover:bg-slate-800 hover:border-slate-700 hover:text-white transition-all text-xs font-bold text-slate-300 px-2 py-0.5 rounded-lg cursor-pointer pb-1 w-fit mx-auto md:mx-0"
                   title={isAr ? "معرّف التفعيل السريع - اضغط للنسخ والإرسال للمعلم" : "Activation ID - Click to Copy"}
                 >
-                  <Copy className="w-2.5 h-2.5 text-purple-400" />
+                  <Copy className="w-2.5 h-2.5 text-[#2AC3BB]" />
                   <span>{isAr ? "معرّف التفعيل الخاص بك:" : "Copy Activation ID:"}</span>
-                  <span className="font-mono text-purple-400 bg-purple-500/10 px-1 rounded select-all">{profileData?.userId || 'N/A'}</span>
+                  <span className="font-mono text-[#2AC3BB] bg-[#007472]/10 px-1 rounded select-all">{profileData?.userId || 'N/A'}</span>
                 </div>
               </div>
 
@@ -820,19 +820,19 @@ export default function ProfileStatsView({
               {/* Dynamic Location, Email and Joined Date block */}
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 pt-2 text-xs text-slate-400 font-bold">
                 <span className="flex items-center gap-1.5 bg-slate-900/40 border border-slate-800 px-2 py-0.5 rounded-lg">
-                  <MapPin className="w-3.5 h-3.5 text-purple-400" />
+                  <MapPin className="w-3.5 h-3.5 text-[#2AC3BB]" />
                   <span>{actualLocationDisplay || (isAr ? 'القاهرة، مصر' : 'Cairo, Egypt')}</span>
                 </span>
 
                 {profileData?.email && (
                   <span className="flex items-center gap-1.5 bg-slate-900/40 border border-slate-800 px-2 py-0.5 rounded-lg">
-                    <Mail className="w-3.5 h-3.5 text-purple-400" />
+                    <Mail className="w-3.5 h-3.5 text-[#2AC3BB]" />
                     <span className="font-mono">{profileData.email}</span>
                   </span>
                 )}
 
                 <span className="flex items-center gap-1.5 bg-slate-900/40 border border-slate-800 px-2 py-0.5 rounded-lg">
-                  <Calendar className="w-3.5 h-3.5 text-purple-400" />
+                  <Calendar className="w-3.5 h-3.5 text-[#2AC3BB]" />
                   <span>
                     {profileData?.joinedDate
                       ? `${isAr ? 'انضم في ' : 'Joined '}${new Date(profileData.joinedDate).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { year: 'numeric', month: 'long' })}`
@@ -843,22 +843,22 @@ export default function ProfileStatsView({
 
               {/* Social icons row */}
               <div className="flex items-center justify-center md:justify-start gap-3 mt-3">
-                <Globe className="w-4 h-4 text-slate-550 hover:text-purple-400 cursor-pointer transition-colors" />
-                <Twitter className="w-4 h-4 text-slate-550 hover:text-purple-400 cursor-pointer transition-colors" />
-                <Instagram className="w-4 h-4 text-slate-550 hover:text-purple-400 cursor-pointer transition-colors" />
-                <LinkIcon className="w-4 h-4 text-slate-550 hover:text-purple-400 cursor-pointer transition-colors" />
+                <Globe className="w-4 h-4 text-slate-550 hover:text-[#2AC3BB] cursor-pointer transition-colors" />
+                <Twitter className="w-4 h-4 text-slate-550 hover:text-[#2AC3BB] cursor-pointer transition-colors" />
+                <Instagram className="w-4 h-4 text-slate-550 hover:text-[#2AC3BB] cursor-pointer transition-colors" />
+                <LinkIcon className="w-4 h-4 text-slate-550 hover:text-[#2AC3BB] cursor-pointer transition-colors" />
               </div>
             </div>
           </div>
 
           {/* Right aligned current space rank block computed dynamically */}
           <div className="bg-white dark:bg-slate-950/80 border border-slate-100 dark:border-slate-800 backdrop-blur-md p-4.5 rounded-2xl flex items-center gap-3 w-full sm:w-auto max-w-sm self-stretch lg:self-auto shadow-sm">
-            <div className="p-3 rounded-xl bg-purple-550/10 text-purple-605 dark:text-purple-400 shrink-0">
+            <div className="p-3 rounded-xl bg-purple-550/10 text-[#007472] dark:text-[#2AC3BB] dark:text-[#2AC3BB] shrink-0">
               <Gem className="w-6 h-6 animate-pulse" />
             </div>
             <div className="space-y-0.5 text-right flex-1">
               <div className="flex items-center gap-1 justify-end">
-                <span className="text-xs text-purple-600 dark:text-purple-300 font-extrabold block">{isAr ? 'الترتيب الحالي في الفضاء' : 'Star Rank In Galaxies'}</span>
+                <span className="text-xs text-[#007472] dark:text-[#2AC3BB] dark:text-[#2AC3BB] font-extrabold block">{isAr ? 'الترتيب الحالي في الفضاء' : 'Star Rank In Galaxies'}</span>
               </div>
               <strong className="text-xl font-black text-slate-800 dark:text-white block font-display">
                 {completions.length > 0 ? (completions.length > 5 ? 'Top 1%' : 'Top 5%') : 'Top 100%'}
@@ -873,8 +873,8 @@ export default function ProfileStatsView({
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
 
         {/* Card 1: Quizzes Taken */}
-        <div className="bg-white dark:bg-slate-950 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-white rounded-2xl p-4.5 flex flex-col items-center text-center space-y-1 relative group hover:border-purple-500/40 transition-colors shadow-lg">
-          <div className="p-2 bg-purple-500/10 rounded-xl text-purple-400 mb-1">
+        <div className="bg-white dark:bg-slate-950 border border-slate-100 dark:border-slate-800 text-slate-800 dark:text-white rounded-2xl p-4.5 flex flex-col items-center text-center space-y-1 relative group hover:border-[#007472]/40 transition-colors shadow-lg">
+          <div className="p-2 bg-[#007472]/10 rounded-xl text-[#2AC3BB] mb-1">
             <Trophy className="w-5 h-5" />
           </div>
           <span className="text-xs text-slate-500 dark:text-slate-400 font-extrabold block">{isAr ? 'الاختبارات المجتازة' : 'Quizzes Taken'}</span>
@@ -951,7 +951,7 @@ export default function ProfileStatsView({
             onClick={() => setActiveTab(tab.id as any)}
             className={`px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
               activeTab === tab.id
-                ? 'bg-purple-600 text-white shadow-md shadow-purple-600/15'
+                ? 'bg-[#007472] text-white shadow-md shadow-[#007472]/15'
                 : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 bg-white/5 border border-transparent hover:bg-white/10 dark:hover:bg-slate-800'
             }`}
           >
@@ -979,7 +979,7 @@ export default function ProfileStatsView({
               <div className="bg-white dark:bg-slate-950 border border-slate-100 dark:border-slate-800 text-slate-805 dark:text-white p-5 rounded-2xl space-y-4 shadow-xl">
                 <div className="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3 justify-end text-right">
                   <span className="font-extrabold text-sm text-slate-800 dark:text-white">{isAr ? 'عنّي وتخصصاتي' : 'About Me'}</span>
-                  <UserCheck className="w-4 h-4 text-purple-400" />
+                  <UserCheck className="w-4 h-4 text-[#2AC3BB]" />
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed text-right">
                   {profileData?.bio || (isAr
@@ -1018,7 +1018,7 @@ export default function ProfileStatsView({
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 flex-row-reverse text-right">
                   <div className="flex items-center gap-2">
                     <span className="font-extrabold text-sm text-slate-800 dark:text-white">{isAr ? 'شارات التوثيق المفعلة' : 'My Verification Badges'}</span>
-                    <BadgeCheck className="w-4 h-4 text-purple-400" />
+                    <BadgeCheck className="w-4 h-4 text-[#2AC3BB]" />
                   </div>
                 </div>
 
@@ -1061,9 +1061,9 @@ export default function ProfileStatsView({
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 flex-row-reverse text-right">
                   <div className="flex items-center gap-2">
                     <span className="font-extrabold text-sm text-slate-800 dark:text-white">{isAr ? 'النشاط الفعلي والحلول' : 'Recent Activity'}</span>
-                    <RefreshCw className="w-4 h-4 text-purple-400" />
+                    <RefreshCw className="w-4 h-4 text-[#2AC3BB]" />
                   </div>
-                  <span onClick={() => setActiveTab('activity')} className="text-xs text-purple-400 font-bold hover:underline cursor-pointer">{isAr ? 'عرض السجل الكامل' : 'View all'}</span>
+                  <span onClick={() => setActiveTab('activity')} className="text-xs text-[#2AC3BB] font-bold hover:underline cursor-pointer">{isAr ? 'عرض السجل الكامل' : 'View all'}</span>
                 </div>
 
                 <div className="space-y-4 text-right">
@@ -1076,7 +1076,7 @@ export default function ProfileStatsView({
                       <div className="flex-1 space-y-0.5 text-right">
                         <div className="flex justify-between items-center flex-row-reverse">
                           <p className="text-xs font-bold text-white leading-normal text-right">{act.title}</p>
-                          <span className="text-xs bg-purple-900/40 text-purple-300 font-black px-2 py-0.5 rounded-lg shrink-0 mr-2">{act.points} VIP</span>
+                          <span className="text-xs bg-purple-900/40 text-[#2AC3BB] font-black px-2 py-0.5 rounded-lg shrink-0 mr-2">{act.points} VIP</span>
                         </div>
                         <p className="text-xs text-slate-400">{act.time} • {isAr ? 'الدرجة:' : 'Score:'} <strong className="text-white">{act.score}</strong></p>
                       </div>
@@ -1090,7 +1090,7 @@ export default function ProfileStatsView({
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 flex-row-reverse text-right">
                   <div className="flex items-center gap-2">
                     <span className="font-extrabold text-sm text-slate-800 dark:text-white">{isAr ? 'أعلى فئات ومستويات الدقة' : 'Top Categories'}</span>
-                    <Layers className="w-4 h-4 text-purple-400" />
+                    <Layers className="w-4 h-4 text-[#2AC3BB]" />
                   </div>
                 </div>
 
@@ -1099,7 +1099,7 @@ export default function ProfileStatsView({
                   {/* Left component: Categories bars */}
                   <div className="space-y-3.5 order-2 md:order-1 text-right">
                     {[
-                      { category: isAr ? 'العلوم العامة والرياضيات' : 'Science & Math', accuracy: Math.max(10, Math.min(100, Math.round(overallAccuracy * 1.1) || 94)), color: 'bg-purple-600' },
+                      { category: isAr ? 'العلوم العامة والرياضيات' : 'Science & Math', accuracy: Math.max(10, Math.min(100, Math.round(overallAccuracy * 1.1) || 94)), color: 'bg-[#007472]' },
                       { category: isAr ? 'التاريخ والثقافة العامة' : 'History & Culture', accuracy: Math.max(10, Math.min(100, Math.round(overallAccuracy * 1.05) || 88)), color: 'bg-cyan-500' },
                       { category: isAr ? 'البرمجة وفضاء التقنية' : 'Technology & Coding', accuracy: Math.max(10, Math.min(100, Math.round(overallAccuracy * 0.95) || 82)), color: 'bg-emerald-500' },
                       { category: isAr ? 'اللغات والآداب العالمية' : 'Languages & Literature', accuracy: Math.max(10, Math.min(100, Math.round(overallAccuracy * 0.85) || 76)), color: 'bg-orange-500' }
@@ -1129,7 +1129,7 @@ export default function ProfileStatsView({
                           d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
                         />
                         <path
-                          className="text-purple-500 stroke-current"
+                          className="text-[#007472] dark:text-[#2AC3BB] stroke-current"
                           strokeWidth="3"
                           strokeDasharray={`${overallAccuracy}, 100`}
                           strokeLinecap="round"
@@ -1158,14 +1158,14 @@ export default function ProfileStatsView({
                 <div className="absolute top-0 left-0 w-32 h-32 bg-purple-500/5 rounded-full blur-2xl pointer-events-none" />
 
                 <div className="flex items-start gap-3 flex-row-reverse text-right">
-                  <span className="text-4xl text-purple-500/40 font-serif leading-none select-none">“</span>
+                  <span className="text-4xl text-[#007472] dark:text-[#2AC3BB]/40 font-serif leading-none select-none">“</span>
                   <div className="space-y-1 text-right flex-1">
                     <p className="text-xs sm:text-sm text-slate-750 dark:text-slate-200 font-bold italic leading-relaxed">
                       {isAr
                         ? '«الشيء الجميل في التعلم هو أنه لا يمكن لأحد أن يأخذه منك.»'
                         : '"The beautiful thing about learning is that no one can take it away from you."'}
                     </p>
-                    <span className="text-xs text-purple-400 font-extrabold block">– B.B. King</span>
+                    <span className="text-xs text-[#2AC3BB] font-extrabold block">– B.B. King</span>
                   </div>
                 </div>
 
@@ -1209,14 +1209,14 @@ export default function ProfileStatsView({
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             onClick={() => onStartQuiz(quiz.id)}
-                            className="p-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-600/20 text-purple-400 hover:scale-105 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg bg-[#007472]/10 hover:bg-[#007472]/20 text-[#2AC3BB] hover:scale-105 transition-all cursor-pointer"
                             title={isAr ? 'حل الاختبار' : 'Play'}
                           >
                             <Play className="w-3.5 h-3.5 fill-current" />
                           </button>
                           <button
                             onClick={() => onShareQuiz(quiz.id, quiz.title, quiz.description)}
-                            className="p-1.5 rounded-lg bg-purple-500/10 hover:bg-purple-600/20 text-purple-400 hover:scale-105 transition-all cursor-pointer"
+                            className="p-1.5 rounded-lg bg-[#007472]/10 hover:bg-[#007472]/20 text-[#2AC3BB] hover:scale-105 transition-all cursor-pointer"
                             title={isAr ? 'مشاركة' : 'Share'}
                           >
                             <Share2 className="w-3.5 h-3.5" />
@@ -1236,7 +1236,7 @@ export default function ProfileStatsView({
                         <span className="mx-1">•</span>
                         <span>{isAr ? `حلّه ${quiz.totalPlays || 0} طالباً` : `Completed ${quiz.totalPlays || 0} times`}</span>
                       </div>
-                      <span className="px-2 py-0.5 rounded bg-purple-600/10 text-purple-400 font-bold">
+                      <span className="px-2 py-0.5 rounded bg-[#007472]/10 text-[#2AC3BB] font-bold">
                         {quiz.timeLimit ? `${quiz.timeLimit}s` : (isAr ? 'مفتوح' : 'Open')}
                       </span>
                     </div>
@@ -1258,7 +1258,7 @@ export default function ProfileStatsView({
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="bg-white dark:bg-[#101424]/40 border border-slate-100 dark:border-[#1f2648]/80 text-slate-805 dark:text-white p-5 rounded-2xl flex items-start gap-4 flex-row-reverse text-right shadow-xs">
-                <div className="p-3 bg-purple-500/10 text-purple-400 rounded-xl">
+                <div className="p-3 bg-[#007472]/10 text-[#2AC3BB] rounded-xl">
                   <BadgeCheck className="w-6 h-6" />
                 </div>
                 <div className="space-y-1 flex-1 text-right">
@@ -1365,10 +1365,10 @@ export default function ProfileStatsView({
                       </div>
 
                       <div className="flex items-center gap-4">
-                        <div className="px-2.5 py-1 text-xs font-black rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                        <div className="px-2.5 py-1 text-xs font-black rounded-lg bg-[#007472]/10 text-[#007472] dark:text-[#2AC3BB] dark:text-[#2AC3BB]">
                           {percent}%
                         </div>
-                        <div className="text-left font-display font-extrabold text-sm sm:text-base text-purple-600 dark:text-purple-400 shrink-0">
+                        <div className="text-left font-display font-extrabold text-sm sm:text-base text-[#007472] dark:text-[#2AC3BB] dark:text-[#2AC3BB] shrink-0">
                           {comp.score} <span className="text-slate-500 text-xs">/ {comp.totalQuestions}</span>
                         </div>
                       </div>
@@ -1404,7 +1404,7 @@ export default function ProfileStatsView({
               </button>
 
               <div className="flex items-center gap-2 mb-6">
-                <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-400">
+                <div className="p-2.5 rounded-xl bg-[#007472]/10 text-[#2AC3BB]">
                   <Pencil className="w-5 h-5 animate-pulse" />
                 </div>
                 <div>
@@ -1424,7 +1424,7 @@ export default function ProfileStatsView({
                     maxLength={35}
                     value={infoName}
                     onChange={(e) => setInfoName(e.target.value)}
-                    className="w-full bg-[#0a0a0c] border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500 text-right font-bold transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)]"
+                    className="w-full bg-[#0a0a0c] border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-[#007472] text-right font-bold transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)]"
                     placeholder={isAr ? 'مثال: أحمد محمد' : 'e.g. John Doe'}
                   />
                 </div>
@@ -1445,7 +1445,7 @@ export default function ProfileStatsView({
                         if (customIdError) setCustomIdError('');
                       }}
                       className={`w-full bg-[#0a0a0c] border rounded-xl pl-7 pr-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none text-right font-mono transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)] ${
-                        customIdError ? 'border-red-500 focus:border-red-500' : 'border-slate-800 focus:border-purple-500'
+                        customIdError ? 'border-red-500 focus:border-red-500' : 'border-slate-800 focus:border-[#007472]'
                       }`}
                       placeholder="ahmed_dev"
                       dir="ltr"
@@ -1470,7 +1470,7 @@ export default function ProfileStatsView({
                     required
                     value={infoEmail}
                     onChange={(e) => setInfoEmail(e.target.value)}
-                    className="w-full bg-[#0a0a0c] border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500 text-right font-mono transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)]"
+                    className="w-full bg-[#0a0a0c] border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-[#007472] text-right font-mono transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)]"
                     placeholder="student@example.com"
                   />
                 </div>
@@ -1483,7 +1483,7 @@ export default function ProfileStatsView({
                     maxLength={40}
                     value={infoLocation}
                     onChange={(e) => setInfoLocation(e.target.value)}
-                    className="w-full bg-[#0a0a0c] border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500 text-right font-bold transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)]"
+                    className="w-full bg-[#0a0a0c] border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-[#007472] text-right font-bold transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)]"
                     placeholder={isAr ? 'مثال: القاهرة، مصر' : 'e.g. Cairo, Egypt'}
                   />
                 </div>
@@ -1496,7 +1496,7 @@ export default function ProfileStatsView({
                     maxLength={150}
                     value={infoBio}
                     onChange={(e) => setInfoBio(e.target.value)}
-                    className="w-full bg-[#0a0a0c] border border-slate-800 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-purple-500 text-right leading-relaxed font-semibold transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)] resize-none"
+                    className="w-full bg-[#0a0a0c] border border-slate-800 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-[#007472] text-right leading-relaxed font-semibold transition-all shadow-[inset_0_1px_3px_rgba(0,0,0,0.4)] resize-none"
                     placeholder={isAr ? 'اكتب نبذة قصيرة عن طموحاتك المعرفية...' : 'Write something inspiring about your academic ambitions...'}
                   />
                 </div>
@@ -1553,7 +1553,7 @@ export default function ProfileStatsView({
                             onClick={() => { setInfoBadgeTier(tier); if (tier !== 'none') setSelectedVerificationBadgeId(null); }}
                             className={`flex flex-col items-center justify-center p-2 rounded-xl transition-all border text-center gap-1 ${
                               infoBadgeTier === tier
-                                ? 'bg-purple-500/10 border-purple-500 text-white'
+                                ? 'bg-[#007472]/10 border-purple-500 text-white'
                                 : 'bg-slate-950/40 border-slate-800 hover:bg-slate-900 text-slate-400'
                             }`}
                           >
@@ -1669,7 +1669,7 @@ export default function ProfileStatsView({
                   <button
                     type="submit"
                     disabled={isSavingInfo}
-                    className="px-5 py-2 rounded-xl bg-[#EE8361] hover:from-[#005e5c] hover:to-[#22a19b] text-[#14100c] text-xs font-black shadow-md shadow-purple-650/15 cursor-pointer disabled:opacity-50 transition-all flex items-center gap-1.5"
+                    className="px-5 py-2 rounded-xl bg-[#EE8361] hover:from-[#005e5c] hover:to-[#22a19b] text-[#14100c] text-xs font-black shadow-md shadow-[#007472]/15 cursor-pointer disabled:opacity-50 transition-all flex items-center gap-1.5"
                   >
                     {isSavingInfo ? (
                       <>
