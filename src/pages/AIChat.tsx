@@ -246,7 +246,7 @@ export default function AIChat({
   onNavigate,
 }: AIChatProps) {
   const isAr = lang === 'ar';
-  // Effort levels per plan: Diamond (and a live free trial) all three, Gold medium + low, Silver/Free low only.
+  // Effort levels per plan: Diamond all three, Gold and a live free trial medium + low, Silver/Free low only.
   type EffortKey = 'low' | 'medium' | 'high';
   const effortKeys: EffortKey[] = ['low', 'medium', 'high'];
   const effortLabels: Record<EffortKey, string> = isAr
@@ -255,9 +255,9 @@ export default function AIChat({
   const isTrialPlan = /تجريب|trial/i.test(planName);
   const maxEffort: EffortKey = !isPremium
     ? 'low'
-    : (/diamond|الماسي|الماسية/i.test(planName) || isTrialPlan)
+    : /diamond|الماسي|الماسية/i.test(planName)
       ? 'high'
-      : /gold|الذهبي|الذهبية/i.test(planName)
+      : (/gold|الذهبي|الذهبية/i.test(planName) || isTrialPlan)
         ? 'medium'
         : 'low';
   const allowedEfforts = effortKeys.slice(0, effortKeys.indexOf(maxEffort) + 1);

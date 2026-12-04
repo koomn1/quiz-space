@@ -22,8 +22,10 @@ describe('resolveAccountReasoningEffort with a client request', () => {
     expect(resolveAccountReasoningEffort(plan('diamond', 'Diamond', past), Date.now(), 'high')).toBe('low');
     expect(resolveAccountReasoningEffort(null, Date.now(), 'high')).toBe('low');
   });
-  it('a live free trial counts like a paid plan', () => {
-    expect(resolveAccountReasoningEffort(plan('trial_7d', 'باقة تجريبية 7 يوماً'), Date.now(), 'high')).toBe('high');
+  it('a live free trial counts like Gold', () => {
+    const t = plan('trial_7d', 'باقة تجريبية 7 يوماً');
+    expect(resolveAccountReasoningEffort(t, Date.now(), 'high')).toBe('medium');
+    expect(resolveAccountReasoningEffort(t, Date.now(), 'low')).toBe('low');
   });
   it('ignores junk requests', () => {
     expect(resolveAccountReasoningEffort(plan('gold', 'Gold'), Date.now(), 'ultra')).toBe('medium');

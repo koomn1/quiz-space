@@ -91,7 +91,7 @@ export type AccountReasoningEffort = 'low' | 'medium' | 'high';
 
 const EFFORT_RANK: Record<AccountReasoningEffort, number> = { low: 0, medium: 1, high: 2 };
 
-/** Highest effort the server-verified membership unlocks. A live free trial counts like a paid (Diamond) plan. */
+/** Highest effort the server-verified membership unlocks. A live free trial counts like Gold. */
 export function maxAccountReasoningEffort(
   profile: Record<string, unknown> | null,
   now = Date.now(),
@@ -100,7 +100,8 @@ export function maxAccountReasoningEffort(
   const planId = String(profile?.plan_id || '').trim().toLowerCase();
   const planName = String(profile?.plan_name || '').trim().toLowerCase();
   if (planId === 'diamond' || /diamond|الماسي|الماسية/.test(planName)) return 'high';
-  if (planId.startsWith('trial') || /تجريب|trial/.test(planName)) return 'high';
+  // A live free trial is capped like Gold (medium and low); high stays locked.
+  if (planId.startsWith('trial') || /تجريب|trial/.test(planName)) return 'medium';
   if (planId === 'gold' || /gold|الذهبي|الذهبية/.test(planName)) return 'medium';
   // Silver and unrecognised plans cannot unlock medium or high reasoning.
   return 'low';
