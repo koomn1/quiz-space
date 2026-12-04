@@ -11,3 +11,6 @@ All pictograms in this folder are from **OpenMoji**, the open-source emoji and i
 
 Required attribution (satisfied by this file and any in-app credits line):
 "All emojis designed by OpenMoji – the open-source emoji and icon project. License: CC BY-SA 4.0"
+
+Extended library (library.json, ~1970 pictograms): same OpenMoji source and license. Arabic keywords come from Unicode CLDR Arabic annotations (Unicode License v3) plus a small hand-written dictionary (scripts/sticker_ar_dict.py). Built by scripts/build-sticker-index.py. Brand logos and subdivision flags are excluded.
+In-app credit: shown under every whiteboard lesson ("Graphics: OpenMoji, CC BY-SA 4.0").

@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { gsap } from 'gsap';
 import { Pause, Play, Pencil, SkipBack, SkipForward, Target, Trash2, Volume2, VolumeX, Captions, Info, Send, Loader2, ZoomIn, ZoomOut, Maximize, FileDown, PenLine, Mic, Square } from 'lucide-react';
 import type { LessonStep, NodeColor, WhiteboardLesson, WhiteboardNode } from '../../lib/whiteboard/lessonSchema';
+import { loadStickerLibrary, pickStickers } from '../../lib/whiteboard/stickerPicker';
 import { buildTimeline, nodeProgress, stepDurationMs } from '../../lib/whiteboard/timeline';
 import { penTipForNode, curvePoint } from '../../lib/whiteboard/penTip';
 import { appendPoint, boardPoint, pointsToPath, type FreehandPoint, type FreehandStroke } from '../../lib/whiteboard/freehand';
 import { captureBoardPng } from '../../lib/whiteboard/boardSnapshot';
-import { loadStickerInner } from '../../lib/whiteboard/stickers';
+import { loadStickerFile, loadStickerInner } from '../../lib/whiteboard/stickers';
 import { speakWithMunsit, prefetchMunsitClip } from '../../lib/whiteboard/munsitVoice';
 import { requestLessonStt } from '../../services/aiWorkerClient';
 import { stripDiacritics } from '../../lib/whiteboard/lessonSchema';
@@ -188,9 +189,10 @@ function StickerNode({ node, progress }: { node: WhiteboardNode; progress: numbe
   const [inner, setInner] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    if (node.name) void loadStickerInner(node.name).then(m => { if (live) setInner(m); });
+    const load = node.file ? loadStickerFile(node.file).then(m => m ?? (node.name ? loadStickerInner(node.name) : null)) : node.name ? loadStickerInner(node.name) : null;
+    if (load) void load.then(m => { if (live) setInner(m); });
     return () => { live = false; };
-  }, [node.name]);
+  }, [node.name, node.file]);
   const w = node.w ?? 160; const h = node.h ?? 160;
   const t = Math.min(1, Math.max(0, progress));
   const c1 = 1.70158; const c3 = c1 + 1;
@@ -585,8 +587,18 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
     return out;
   };
 
+  // Pick the best-matching picture from the ~2000 sticker library for each sticker slot (once per lesson, no repeats).
+  const [stickerPicks, setStickerPicks] = useState<Map<string, string>>(() => new Map());
+  useEffect(() => {
+    let live = true;
+    void loadStickerLibrary().then(idx => { if (live && idx) setStickerPicks(pickStickers(lesson, idx)); });
+    return () => { live = false; };
+  }, [lesson]);
+
   const renderStep = (s: typeof step, idx: number) =>
-    fitLabelsIntoBoxes(s.nodes).map((node, ni) => {
+    fitLabelsIntoBoxes(s.nodes).map((n0, ni) => {
+      const pick = n0.type === 'sticker' ? stickerPicks.get(`${s.id}:${n0.id}`) : undefined;
+      const node = pick ? { ...n0, file: pick } : n0;
       const progress = idx < stepIndex || reduced
         ? 1
         : nodeProgress(s, ni, tInStep, duration);
@@ -736,7 +748,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
           <g data-testid="board-viewport" transform={`translate(${view.x} ${view.y}) scale(${view.s})`}>
           <rect width={lesson.canvas.width} height={lesson.canvas.height} fill="url(#wb-grid)" />
           <g key={stepIndex}>
-            {carriedSteps().map(cs => <g key={`carry-${cs.id}`}>{fitLabelsIntoBoxes(cs.nodes).map(n => <BoardNode key={`${cs.id}-${n.id}`} node={n} progress={1} rtl={(cs.lang ?? lesson.lang) === 'ar'} />)}</g>)}
+            {carriedSteps().map(cs => <g key={`carry-${cs.id}`}>{fitLabelsIntoBoxes(cs.nodes).map(n0 => { const pk = n0.type === 'sticker' ? stickerPicks.get(`${cs.id}:${n0.id}`) : undefined; const n = pk ? { ...n0, file: pk } : n0; return <BoardNode key={`${cs.id}-${n.id}`} node={n} progress={1} rtl={(cs.lang ?? lesson.lang) === 'ar'} />; })}</g>)}
             {renderStep(step, stepIndex)}
           </g>
           {tryPending === stepIndex && (
@@ -882,6 +894,12 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
       {voiceInfo.supported && !voiceInfo.hasVoiceForLang && (stepLang !== 'ar' || providerVoiceFailed) && (
         <p className="flex items-center gap-2 text-[11px] text-amber-600 dark:text-amber-400"><Info className="w-3.5 h-3.5" />{isAr ? 'تعذّر تشغيل الصوت على هذا الجهاز؛ سيُعرض الدرس مكتوبًا على السبورة دون صوت.' : 'No voice for this language on this device; the lesson plays silently on the board.'}</p>
       )}
+      <p className="text-center text-[10px] text-slate-400" data-testid="whiteboard-graphics-credit">
+        {isAr ? 'حقوق الرسومات: ' : 'Graphics: '}
+        <a href="https://openmoji.org" target="_blank" rel="noopener noreferrer" className="underline decoration-dotted">OpenMoji</a>
+        {' · '}
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline decoration-dotted">CC BY-SA 4.0</a>
+      </p>
     </div>
   );
 }

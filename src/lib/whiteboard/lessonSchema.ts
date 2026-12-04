@@ -41,6 +41,8 @@ export interface WhiteboardNode {
   d?: string;
   /** Illustration name for icon nodes; sticker id from the sticker catalog for sticker nodes. */
   name?: string;
+  /** Runtime only: library sticker file chosen by the sticker picker for this node. */
+  file?: string;
   /** Labels pinned to an icon's named anchors. */
   labels?: { anchor: string; text: string; teaser?: boolean }[];
   text?: string;
