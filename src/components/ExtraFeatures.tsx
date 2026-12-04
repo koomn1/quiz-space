@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabaseClient';
 import { getApiUrl } from '../lib/origin';
 import gsap from 'gsap';
@@ -1358,7 +1359,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Solve and fully submit your first interactive exam score globally.',
       unlocked: totalSolved >= 1,
       rewardText: '50 XP',
-      icon: ''
+      icon: <Sparkles className="w-full h-full" />
     },
     {
       id: 'ac2',
@@ -1368,7 +1369,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Score a perfect 100% correct answer strike on any active quiz.',
       unlocked: maxScore >= 100,
       rewardText: '150 XP',
-      icon: ''
+      icon: <CheckCircle className="w-full h-full" />
     },
     {
       id: 'ac3',
@@ -1378,7 +1379,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Create & publish at least one public high-fidelity quiz.',
       unlocked: totalCreations >= 1,
       rewardText: '100 XP',
-      icon: ''
+      icon: <Layers className="w-full h-full" />
     },
     {
       id: 'ac4',
@@ -1388,7 +1389,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Complete any selected exam within the optimal speed records.',
       unlocked: totalSolved >= 3,
       rewardText: '80 XP',
-      icon: ''
+      icon: <Zap className="w-full h-full" />
     },
     {
       id: 'ac5',
@@ -1398,11 +1399,17 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       descEn: 'Unlock full-spectrum educator superpowers by activating your VIP token.',
       unlocked: hasPrem,
       rewardText: '250 XP',
-      icon: ''
+      icon: <Trophy className="w-full h-full" />
     }
   ];
 
   const [celebrationMedal, setCelebrationMedal] = useState<any | null>(null);
+
+  // Level ladder derived from the same XP the stats row shows (500 XP per level)
+  const totalXp = achievementsList.filter(a => a.unlocked).reduce((sum, a) => sum + parseInt(a.rewardText), 0) + totalSolved * 10;
+  const LEVEL_STEP = 500;
+  const level = Math.floor(totalXp / LEVEL_STEP) + 1;
+  const xpIntoLevel = totalXp % LEVEL_STEP;
 
   // Stagger animation definitions
   const containerVariants = {
@@ -1490,6 +1497,25 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
         })}
       </div>
 
+      {/* Level ladder derived from XP */}
+      <div className="uipro-clay-card p-4.5 rounded-2xl">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-amber-400 text-[#14100c] flex items-center justify-center font-black text-base shrink-0">{level}</span>
+            <div>
+              <div className="text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'المستوى الحالي' : 'Current Level'}</div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
+                {isAr ? `${xpIntoLevel} / ${LEVEL_STEP} XP للمستوى ${level + 1}` : `${xpIntoLevel} / ${LEVEL_STEP} XP to level ${level + 1}`}
+              </div>
+            </div>
+          </div>
+          <span className="text-xs font-black text-amber-700 dark:text-amber-200 shrink-0">{totalXp} XP</span>
+        </div>
+        <div className="mt-3 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.round((xpIntoLevel / LEVEL_STEP) * 100)}%` }} />
+        </div>
+      </div>
+
       {/* Achievements Cards list with Stagger Revealing */}
       <div className="space-y-4">
         {achievementsList.map(item => (
@@ -1507,14 +1533,14 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
             <div className="absolute inset-0 bg-gradient-to-r from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
 
             <div className="flex items-center gap-4 text-right z-10">
-              <div className="text-3xl p-3.5 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0 shadow-sm flex items-center justify-center w-14 h-14">
-                {item.icon}
+              <div className={`p-3 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shrink-0 shadow-sm flex items-center justify-center w-14 h-14 ${item.unlocked ? 'text-amber-500' : 'text-slate-400'}`}>
+                <span className="w-7 h-7 block">{item.icon}</span>
               </div>
               <div className="space-y-1 block" style={{ textAlign: isAr ? 'right' : 'left' }}>
                 <h4 className="font-display font-black text-sm text-slate-800 dark:text-white flex items-center gap-2">
                   <span>{isAr ? item.titleAr : item.titleEn}</span>
                   {item.unlocked ? (
-                    <span className="text-xs uipro-gold-shimmer bg-indigo-500 text-white font-bold px-2.5 py-0.5 rounded-full select-none shadow-xs">
+                    <span className="text-xs bg-amber-400 text-[#14100c] font-bold px-2.5 py-0.5 rounded-full select-none shadow-xs border border-amber-500/40">
                        {isAr ? 'تم الفتح' : 'Unlocked'}
                     </span>
                   ) : (
@@ -1532,7 +1558,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
             <div className="flex items-center gap-3 shrink-0 z-10">
               <span className={`text-xs font-black px-3.5 py-1.5 rounded-xl border ${
                 item.unlocked
-                  ? 'uipro-gold-shimmer bg-amber-500/10 text-amber-600 dark:text-amber-300 border-amber-500/30'
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-200 border-amber-500/40'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
               }`}>
                  {item.rewardText}
@@ -1543,7 +1569,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       </div>
 
       {/* Holographic Fullscreen Medal Unlocked Celebration Modal */}
-      {celebrationMedal && (
+      {celebrationMedal && createPortal(
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xl animate-in fade-in duration-200">
           <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-amber-500/10 rounded-full blur-[140px] animate-pulse" />
@@ -1560,7 +1586,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
               <div
                 className="w-32 h-32 mx-auto bg-gradient-to-tr from-amber-400 via-yellow-500 to-amber-300 rounded-full flex items-center justify-center text-6xl shadow-2xl shadow-amber-500/30 border-4 border-yellow-200 ring-8 ring-amber-500/20 animate-bounce"
               >
-                <span className="drop-shadow-md select-none">{celebrationMedal.icon}</span>
+                <span className="drop-shadow-md select-none w-16 h-16 block text-[#14100c]">{celebrationMedal.icon}</span>
               </div>
 
               <div className="space-y-1.5">
@@ -1593,7 +1619,8 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
