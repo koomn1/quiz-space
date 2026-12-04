@@ -169,7 +169,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
             }`}
           >
             <GraduationCap className="w-4 h-4" />
-            <span>{isAr ? 'مسيرتي التعليمية' : 'Personal Study'}</span>
+            <span>{isAr ? 'نتائجي وتقدمي' : 'My progress'}</span>
           </button>
 
           <button
@@ -182,7 +182,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
             }`}
           >
             <BookOpen className="w-4 h-4" />
-            <span>{isAr ? 'أداء اختباراتي' : 'Authoring reach'}</span>
+            <span>{isAr ? 'أداء اختباراتي المنشورة' : 'My published quizzes'}</span>
           </button>
         </div>
         </div>
@@ -201,16 +201,16 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               {[
                 {
-                  label: isAr ? 'الاختبارات المنجزة' : 'Quizzes Completed',
-                  val: totalQuizzesSolved,
-                  icon: <CheckCircle2 className="w-5 h-5 text-emerald-500" />,
-                  bg: 'bg-emerald-500/5 border-emerald-500/10'
-                },
-                {
                   label: isAr ? 'معدل الدقة الإجمالي' : 'Overall Accuracy',
                   val: `${avgSolvingPercentage}%`,
                   icon: <Activity className="w-5 h-5 text-[#007472] dark:text-[#2AC3BB]" />,
                   bg: 'bg-[#007472]/5 border-[#007472]/10 dark:bg-[#2AC3BB]/5 dark:border-[#2AC3BB]/10'
+                },
+                {
+                  label: isAr ? 'الاختبارات المنجزة' : 'Quizzes Completed',
+                  val: totalQuizzesSolved,
+                  icon: <CheckCircle2 className="w-5 h-5 text-emerald-500" />,
+                  bg: 'bg-emerald-500/5 border-emerald-500/10'
                 },
                 {
                   label: isAr ? 'الدرجات الكاملة (١٠٠٪)' : 'Perfect Matches',
@@ -221,8 +221,8 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                 {
                   label: isAr ? 'خبرة الكوزمو المتراكمة' : 'Accumulated EXP',
                   val: `${totalSolvedExp} XP`,
-                  icon: <Gem className="w-5 h-5 text-purple-500" />,
-                  bg: 'bg-purple-500/5 border-purple-500/10'
+                  icon: <Gem className="w-5 h-5 text-[#EE8361]" />,
+                  bg: 'bg-[#EE8361]/5 border-[#EE8361]/10'
                 }
               ].map((m) => (
                 <div key={m.label} className="uipro-glass-surface flex items-center justify-between rounded-3xl border border-slate-200 p-5 shadow-sm transition-colors hover:border-[#007472]/40 dark:border-slate-800 dark:hover:border-[#2AC3BB]/50">
@@ -430,8 +430,8 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                 {
                   label: isAr ? 'إجمالي لعب الطلاب والمحاولات' : 'Global Student Plays',
                   val: totalPlays,
-                  icon: <Users className="w-5 h-5 text-purple-500" />,
-                  bg: 'bg-purple-500/5 border-purple-500/10'
+                  icon: <Users className="w-5 h-5 text-[#2AC3BB]" />,
+                  bg: 'bg-[#2AC3BB]/5 border-[#2AC3BB]/10'
                 },
                 {
                   label: isAr ? 'متوسط تقييم اختباراتي' : 'Average Rating',
@@ -498,7 +498,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                 {/* Creator Category Breakdown (Pie) */}
                 <div className="uipro-glass-surface lg:col-span-5 border border-slate-200/80 dark:border-slate-800 p-6 rounded-[28px] shadow-xs">
                   <h3 className="text-sm font-black text-slate-700 dark:text-slate-200 mb-6 flex items-center gap-2">
-                    <BarChart3 className="w-4.5 h-4.5 text-purple-500" />
+                    <BarChart3 className="w-4.5 h-4.5 text-[#2AC3BB]" />
                     <span>{isAr ? 'توزيع الاختبارات حسب الفئات' : 'Category Authored Ratios'}</span>
                   </h3>
                   <div className="h-[250px] w-full flex items-center justify-center relative">
@@ -586,7 +586,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                           <td className="px-6 py-4.5 font-bold text-slate-800 dark:text-slate-200 max-w-[200px] truncate">{q.title}</td>
                           <td className="px-6 py-4.5 font-mono text-slate-500 dark:text-slate-400 font-bold">{q.questions.length}</td>
                           <td className="px-6 py-4.5">
-                            <span className="px-2 py-1 rounded-md bg-purple-500/10 text-purple-500 font-black font-mono">{q.totalPlays || 0}</span>
+                            <span className="px-2 py-1 rounded-md bg-[#2AC3BB]/10 text-[#007472] dark:text-[#2AC3BB] font-black font-mono">{q.totalPlays || 0}</span>
                           </td>
                           <td className="px-6 py-4.5">
                             <div className="flex items-center text-amber-500 font-bold gap-0.5">
