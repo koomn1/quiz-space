@@ -2711,7 +2711,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
         {/* Scrim: dissolves content into the fixed header without touching the top bar. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-[72px] z-30 h-7 bg-gradient-to-b from-[#f8fafc] to-transparent dark:from-[#031717]"
+          className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[100px] bg-gradient-to-b from-[#f8fafc] via-[#f8fafc] to-transparent dark:from-[#031717] dark:via-[#031717]"
         />
 
       {/* Visual Title Header */}
