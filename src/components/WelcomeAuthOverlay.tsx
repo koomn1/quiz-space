@@ -122,15 +122,15 @@ export default function WelcomeAuthOverlay({
           </h4>
           <ul className="space-y-2 text-xs sm:text-xs text-slate-600 dark:text-slate-300">
             <li className="flex items-start gap-2.5">
-              <span className="text-indigo-500 font-bold text-xs"></span>
+              <span className="text-[#007472] dark:text-[#2AC3BB] font-bold text-xs"></span>
               <span><strong>{isAr ? 'حفظ وحماية تقدمك الفردي:' : 'Preserve Progress:'}</strong> {isAr ? 'أرشفة شاملة وسجل أكاديمي كامل لجميع حلولك وتفاصيل محاولاتك.' : 'Keep a full academic transcript of all your interactive quiz attempts.'}</span>
             </li>
             <li className="flex items-start gap-2.5">
-              <span className="text-indigo-500 font-bold text-xs"></span>
+              <span className="text-[#007472] dark:text-[#2AC3BB] font-bold text-xs"></span>
               <span><strong>{isAr ? 'شهادات تخرج باسمك الحقيقي:' : 'Verified PDF Certificates:'}</strong> {isAr ? 'توليد شهادات مهارية حية باسمك الشخصي فوراً لطباعتها ومشاركتها.' : 'Instantly compose and print certified mastery diplomas featuring your chosen real name.'}</span>
             </li>
             <li className="flex items-start gap-2.5">
-              <span className="text-indigo-500 font-bold text-xs"></span>
+              <span className="text-[#007472] dark:text-[#2AC3BB] font-bold text-xs"></span>
               <span><strong>صعود لوحات الشرف والترتيب الحية:</strong> {isAr ? 'تمثيل اسمك الحقيقي في صدارة منجزات الطلاب وتحدي المنافسين.' : 'Securely bind your scores to lock in the absolute highest streaks on live lists.'}</span>
             </li>
           </ul>
@@ -170,7 +170,7 @@ export default function WelcomeAuthOverlay({
                 onClose();
                 window.open(window.location.href, '_blank');
               }}
-              className="text-indigo-500 hover:text-indigo-600 underline font-black cursor-pointer bg-transparent border-none p-0 inline"
+              className="text-[#007472] dark:text-[#2AC3BB] hover:text-[#007472] dark:text-[#2AC3BB] underline font-black cursor-pointer bg-transparent border-none p-0 inline"
             >
               {isAr ? 'اضغط هنا لفتح التطبيق في نافذة مستقلة ومتابعة الدخول بأمان' : 'click here to open in a new tab & continue login securely'}
             </button>

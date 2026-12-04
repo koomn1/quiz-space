@@ -143,20 +143,20 @@ export function NativeAppUpdatePrompt() {
 
   return (
     <aside className="fixed inset-0 z-[200] flex items-end justify-center bg-slate-950/65 p-4 backdrop-blur-sm sm:items-center" dir="rtl" aria-live="polite">
-      <section className="w-full max-w-md rounded-[2rem] border border-violet-300/25 bg-[#0d1328] p-5 text-white shadow-2xl shadow-violet-950/40">
+      <section className="w-full max-w-md rounded-[2rem] border border-[#007472]/25 bg-[#0d1328] p-5 text-white shadow-2xl shadow-[#007472]/40">
         <div className="flex items-start gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-500/20 text-violet-200"><DownloadCloud className="h-6 w-6" aria-hidden="true" /></div>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#007472]/20 text-[#007472] dark:text-[#2AC3BB]"><DownloadCloud className="h-6 w-6" aria-hidden="true" /></div>
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-black">تحديث إجباري متاح</h2>
             <p className="mt-1 text-sm leading-6 text-slate-300">الإصدار الجديد سيضم كل وظائف QuizSpace داخل التطبيق. نزّله الآن، ويمكنك قفل التطبيق أثناء التنزيل.</p>
           </div>
-          <span className="rounded-full bg-white/10 px-2 py-1 text-xs font-black text-violet-200">{release.version}</span>
+          <span className="rounded-full bg-white/10 px-2 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB]">{release.version}</span>
         </div>
 
         {downloading && (
           <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
             <div className="flex items-center justify-between text-xs font-bold"><span>التنزيل شغال في الخلفية</span><span>{progress}%</span></div>
-            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-l from-cyan-300 to-violet-400 transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-l from-cyan-300 to-[#2AC3BB] transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
             <p className="mt-2 text-xs leading-5 text-slate-400">اقفل التطبيق عادي. Android هيكمل التنزيل، ولما ترجع هتلاقي الحالة محفوظة.</p>
           </div>
         )}
@@ -168,7 +168,7 @@ export function NativeAppUpdatePrompt() {
 
         <div className="mt-5 flex gap-2">
           {!download || status?.state === 'failed' ? (
-            <button type="button" onClick={startDownload} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-violet-400 px-4 text-sm font-black text-slate-950 transition-transform active:scale-[0.98]"><Download className="h-4 w-4" aria-hidden="true" />ابدأ التنزيل</button>
+            <button type="button" onClick={startDownload} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#007472] px-4 text-sm font-black text-slate-950 transition-transform active:scale-[0.98]"><Download className="h-4 w-4" aria-hidden="true" />ابدأ التنزيل</button>
           ) : ready ? (
             <button type="button" onClick={installUpdate} disabled={installing} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-300 px-4 text-sm font-black text-emerald-950 disabled:opacity-60">{installing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}تثبيت التحديث</button>
           ) : (

@@ -204,12 +204,12 @@ export default function DrivePicker({ isOpen, onClose, onFileSelected, lang }: D
 
 
 
-            className="uipro-glass-surface bg-[#0c071e]/90 backdrop-blur-2xl border border-violet-400/25 rounded-[28px] shadow-[0_0_50px_rgba(155,81,224,0.2)] w-full max-w-lg p-6 relative overflow-hidden text-start font-sans text-white"
+            className="uipro-glass-surface bg-[#0c071e]/90 backdrop-blur-2xl border border-[#007472]/25 rounded-[28px] shadow-[0_0_50px_rgba(155,81,224,0.2)] w-full max-w-lg p-6 relative overflow-hidden text-start font-sans text-white"
             dir={isAr ? 'rtl' : 'ltr'}
           >
             {/* Ambient glows */}
             <div className="absolute top-0 right-0 w-32 h-32 bg-primary/10 rounded-full blur-[40px] pointer-events-none" />
-            <div className="absolute bottom-0 left-0 w-32 h-32 bg-violet-500/10 rounded-full blur-[40px] pointer-events-none" />
+            <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#007472]/10 rounded-full blur-[40px] pointer-events-none" />
 
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-800/80 pb-4 mb-4">
@@ -263,7 +263,7 @@ export default function DrivePicker({ isOpen, onClose, onFileSelected, lang }: D
 
                 {/* Progress bar */}
                 <div className="w-full max-w-xs bg-slate-800 h-2 rounded-full overflow-hidden">
-                  <div className="bg-gradient-to-r from-primary to-violet-500 h-full rounded-full transition-all duration-300" style={{ width: `${downloadProgress}%` }} />
+                  <div className="bg-gradient-to-r from-primary to-[#2AC3BB] h-full rounded-full transition-all duration-300" style={{ width: `${downloadProgress}%` }} />
                 </div>
               </div>
             ) : !accessToken ? (
@@ -296,7 +296,7 @@ export default function DrivePicker({ isOpen, onClose, onFileSelected, lang }: D
                 <button
                   onClick={handleConnect}
                   disabled={isLoading}
-                  className="px-6 py-3 bg-gradient-to-r from-primary to-violet-600 hover:from-primary-hover hover:to-violet-700 text-white text-xs font-black rounded-xl shadow-lg shadow-primary/20 transition-all flex items-center gap-2 mx-auto cursor-pointer"
+                  className="px-6 py-3 bg-gradient-to-r from-primary to-[#2AC3BB] hover:from-primary-hover hover:to-[#2AC3BB] text-white text-xs font-black rounded-xl shadow-lg shadow-primary/20 transition-all flex items-center gap-2 mx-auto cursor-pointer"
                 >
                   {isLoading ? (
                     <RefreshCw className="w-4 h-4 animate-spin" />

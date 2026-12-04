@@ -83,14 +83,14 @@ export const PostRegisterOnboardingModal: React.FC<PostRegisterOnboardingModalPr
       <div className="relative w-full max-w-xl bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl overflow-hidden my-8 text-right">
         {/* Background glow */}
         <div className="absolute top-0 right-0 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-purple-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#007472]/10 rounded-full blur-3xl pointer-events-none" />
 
         <ArtClip poster={themePosterUrl('welcome')} video={themeVideoUrl('welcome')} bg={artBg('welcome')} fit="contain" className="-mx-6 -mt-6 mb-3 h-44 md:-mx-8 md:-mt-8 md:h-48" />
 
         {/* Top Header */}
         <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary/20 to-purple-500/20 text-white shadow-lg shadow-primary/20 border border-white/10 flex items-center justify-center">
+            <div className="p-2.5 w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary/20 to-[#2AC3BB]/20 text-white shadow-lg shadow-primary/20 border border-white/10 flex items-center justify-center">
               <MainLogo size="sm" showText={false} />
             </div>
             <div>
@@ -153,7 +153,7 @@ export const PostRegisterOnboardingModal: React.FC<PostRegisterOnboardingModalPr
                   onClick={() => setGender('female')}
                   className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                     gender === 'female'
-                      ? 'bg-purple-500/20 border-purple-500 text-purple-400 shadow-sm'
+                      ? 'bg-[#007472]/20 border-[#007472] text-[#007472] dark:text-[#2AC3BB] shadow-sm'
                       : 'bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800'
                   }`}
                 >
@@ -242,7 +242,7 @@ export const PostRegisterOnboardingModal: React.FC<PostRegisterOnboardingModalPr
             <button
               type="submit"
               disabled={isSaving}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-primary to-purple-600 hover:from-primary-hover hover:to-purple-700 text-white font-black text-sm rounded-xl shadow-lg shadow-primary/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-primary to-[#2AC3BB] hover:from-primary-hover hover:to-[#2AC3BB] text-white font-black text-sm rounded-xl shadow-lg shadow-primary/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
             >
               {isSaving ? (
                 <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

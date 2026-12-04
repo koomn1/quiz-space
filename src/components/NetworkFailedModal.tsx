@@ -29,7 +29,7 @@ export default function NetworkFailedModal({
         dir={isAr ? 'rtl' : 'ltr'}
         style={{ textAlign: isAr ? 'right' : 'left' }}
       >
-        <div className="absolute top-0 right-0 w-40 h-40 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-40 h-40 bg-[#007472]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-40 h-40 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className={`flex ${isAr ? 'justify-start' : 'justify-end'}`}>
@@ -43,7 +43,7 @@ export default function NetworkFailedModal({
         </div>
 
         <div className="space-y-4 text-center">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-550 dark:text-indigo-400">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-[#007472]/10 border border-[#007472]/20 flex items-center justify-center text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB]">
             <Star className="w-7 h-7 animate-pulse" />
           </div>
           <h3 className="font-display font-black text-xl text-slate-900 dark:text-white leading-tight">
@@ -59,12 +59,12 @@ export default function NetworkFailedModal({
         </div>
 
         {/* Super Bypass - Active Sandbox mode with Premium status */}
-        <div className="bg-gradient-to-br from-indigo-500/10 via-primary/5 to-transparent border border-indigo-100 dark:border-indigo-950 p-5 rounded-2.5xl space-y-3.5 relative overflow-hidden">
+        <div className="bg-gradient-to-br from-[#2AC3BB]/10 via-primary/5 to-transparent border border-[#007472] dark:border-[#007472] p-5 rounded-2.5xl space-y-3.5 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-full blur-xl" />
 
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-            <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">
+            <span className="text-xs font-black text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB]">
               {isAr ? 'تجاوز ذكي متاح حالياً (موصى به):' : 'Instant Bypass Available (Recommended):'}
             </span>
           </div>
@@ -77,7 +77,7 @@ export default function NetworkFailedModal({
 
           <button
             onClick={onActivateLocalSandboxMode}
-            className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer hover:-translate-y-0.5"
+            className="w-full py-3 rounded-2xl bg-[#007472] hover:bg-[#007472] text-white font-black text-xs sm:text-sm shadow-lg shadow-[#007472]/20 transition-all flex items-center justify-center gap-2 cursor-pointer hover:-translate-y-0.5"
           >
             <Award className="w-4 h-4 text-amber-300 animate-bounce" />
             <span>{isAr ? 'تفعيل الوضع المحلي الفائق والبدء فوراً ' : 'Activate Local Premium Sandbox Mode '}</span>

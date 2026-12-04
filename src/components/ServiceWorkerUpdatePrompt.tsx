@@ -93,11 +93,11 @@ export function ServiceWorkerUpdatePrompt() {
   return (
     <>
       {installEvent && !isInstalled && (
-        <aside aria-live="polite" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[100] mx-auto max-w-md rounded-2xl border border-violet-300/30 bg-slate-950/95 p-4 text-right text-sm text-slate-100 shadow-2xl backdrop-blur-xl" dir="rtl">
+        <aside aria-live="polite" className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[100] mx-auto max-w-md rounded-2xl border border-[#007472]/30 bg-slate-950/95 p-4 text-right text-sm text-slate-100 shadow-2xl backdrop-blur-xl" dir="rtl">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-lg">⌂</div>
-            <div className="min-w-0 flex-1"><p className="font-black text-violet-100">ثبّت QuizSpace على جهازك</p><p className="mt-1 text-xs leading-5 text-slate-300">وصول أسرع وتجربة كاملة حتى عند ضعف الإنترنت.</p></div>
-            <button type="button" onClick={() => void installApp()} className="min-h-10 shrink-0 rounded-xl bg-violet-400 px-3 text-xs font-black text-slate-950 transition-transform active:scale-[0.97]">تثبيت</button>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#007472]/15 text-lg">⌂</div>
+            <div className="min-w-0 flex-1"><p className="font-black text-[#007472] dark:text-[#2AC3BB]">ثبّت QuizSpace على جهازك</p><p className="mt-1 text-xs leading-5 text-slate-300">وصول أسرع وتجربة كاملة حتى عند ضعف الإنترنت.</p></div>
+            <button type="button" onClick={() => void installApp()} className="min-h-10 shrink-0 rounded-xl bg-[#007472] px-3 text-xs font-black text-slate-950 transition-transform active:scale-[0.97]">تثبيت</button>
           </div>
         </aside>
       )}
