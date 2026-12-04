@@ -1561,19 +1561,17 @@ function summarizeCompletions(rows: any[]): { solved: number | null; accuracy: n
 
 async function loadEnhancedProfiles(uids: string[]): Promise<Map<string, any>> {
   const out = new Map<string, any>();
-  for (let i = 0; i < uids.length; i += 8) {
-    const chunk = uids.slice(i, i + 8);
-    const rows = await Promise.all(chunk.map(async (uid) => {
-      try {
-        const { data } = await supabase.rpc('get_enhanced_public_profile', { p_user_id: uid });
-        const row = Array.isArray(data) ? data[0] : null;
-        return row && row.uid ? row : null;
-      } catch {
-        return null;
-      }
-    }));
-    rows.forEach((row) => { if (row?.uid) out.set(row.uid, row); });
-  }
+  // One parallel burst: the API multiplexes these, so the board loads in a single round trip.
+  const rows = await Promise.all(uids.map(async (uid) => {
+    try {
+      const { data } = await supabase.rpc('get_enhanced_public_profile', { p_user_id: uid });
+      const row = Array.isArray(data) ? data[0] : null;
+      return row && row.uid ? row : null;
+    } catch {
+      return null;
+    }
+  }));
+  rows.forEach((row) => { if (row?.uid) out.set(row.uid, row); });
   return out;
 }
 
@@ -1588,12 +1586,9 @@ async function loadUserCompletions(uid: string): Promise<any[]> {
 
 async function loadUserStats(uids: string[]): Promise<Map<string, { solved: number | null; accuracy: number | null }>> {
   const out = new Map<string, { solved: number | null; accuracy: number | null }>();
-  for (let i = 0; i < uids.length; i += 6) {
-    const chunk = uids.slice(i, i + 6);
-    await Promise.all(chunk.map(async (uid) => {
-      out.set(uid, summarizeCompletions(await loadUserCompletions(uid)));
-    }));
-  }
+  await Promise.all(uids.map(async (uid) => {
+    out.set(uid, summarizeCompletions(await loadUserCompletions(uid)));
+  }));
   return out;
 }
 
