@@ -261,6 +261,7 @@ export default function AppRoutes(props: AppRoutesProps) {
               {activeTab === 'my-quizzes' && (
                 <LazyMyQuizzes
                   quizzes={quizzes}
+                  isLoading={isLoadingQuizzes}
                   userId={userId}
                   lang={lang}
                   isAdmin={isAdminUser}

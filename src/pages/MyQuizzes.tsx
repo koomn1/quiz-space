@@ -25,6 +25,7 @@ interface MyQuizzesProps {
   onShareQuiz: (id: string, title: string, desc?: string) => void;
   fetchQuizzesList: () => void;
   userEmail: string | null;
+  isLoading?: boolean;
 }
 
 export function MyQuizzes({
@@ -37,6 +38,7 @@ export function MyQuizzes({
   onShareQuiz,
   fetchQuizzesList,
   isAdmin = false,
+  isLoading = false,
 }: MyQuizzesProps) {
   const isAr = lang === 'ar';
   // The library is personal for every account, including the super admin.
@@ -166,7 +168,7 @@ export function MyQuizzes({
               <span>{isAr ? 'اختباراتي الخاصة' : 'My Personal Quizzes'}</span>
             </h2>
             <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-              {myQuizzes.length}
+              {isLoading && myQuizzes.length === 0 ? '…' : myQuizzes.length}
             </span>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
@@ -214,7 +216,19 @@ export function MyQuizzes({
         </div>
       )}
 
-      {myQuizzes.length === 0 ? (
+      {isLoading && myQuizzes.length === 0 && (
+        <div className="uipro-clay-card rounded-[32px] border border-slate-200 dark:border-slate-800 max-w-xl mx-auto p-8 space-y-4 animate-pulse" aria-busy="true" aria-live="polite">
+          <div className="h-40 w-40 mx-auto rounded-3xl bg-slate-200/70 dark:bg-white/10" />
+          <div className="h-5 w-56 mx-auto rounded-full bg-slate-200/70 dark:bg-white/10" />
+          <div className="h-3 w-72 mx-auto rounded-full bg-slate-200/50 dark:bg-white/5" />
+          <div className="h-11 w-52 mx-auto rounded-2xl bg-slate-200/60 dark:bg-white/10" />
+          <p className="text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+            {isAr ? 'جارٍ تحميل اختباراتك...' : 'Loading your quizzes...'}
+          </p>
+        </div>
+      )}
+
+      {!isLoading && myQuizzes.length === 0 ? (
         <div className="uipro-clay-card text-center py-20 rounded-[32px] border-dashed border-2 border-slate-200 dark:border-slate-800 max-w-xl mx-auto flex flex-col items-center justify-center space-y-4 p-8">
           <ArtClip poster={themePosterUrl('create')} video={themeVideoUrl('create')} bg={artBg('create')} fade className="h-48 w-40" />
 
