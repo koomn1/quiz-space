@@ -63,7 +63,7 @@ export default function Support({ lang }: SupportProps) {
   ];
 
   return (
-    <div ref={containerRef} className="min-h-screen bg-transparent text-slate-900 dark:text-slate-100 p-6 md:p-12 transition-colors duration-500 relative overflow-hidden">
+    <div ref={containerRef} className="bg-transparent text-slate-900 dark:text-slate-100 p-6 md:p-12 transition-colors duration-500 relative overflow-hidden">
       {/* Background glowing ambient effects */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 rounded-full blur-[120px] pointer-events-none" />
@@ -125,7 +125,7 @@ export default function Support({ lang }: SupportProps) {
         </div>
 
         {/* Contact Channels Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-20">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
           {contactChannels.map((channel, idx) => (
             <a
               key={idx}

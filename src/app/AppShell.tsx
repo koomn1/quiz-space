@@ -208,7 +208,17 @@ export default function AppShell(props: AppShellProps) {
           {/* Footer copyright — hidden on the Cosmo chat page so the chat
               surface stays edge-to-edge under the fixed header */}
           <footer className={`theme-surface w-full border-t py-6 text-center text-xs theme-muted font-medium print:hidden transition-colors ${isCosmoTab ? 'hidden' : ''}`}>
-            <p>{lang === 'ar' ? 'جميع الحقوق محفوظة لموقع Quiz Space © 2026 - بواسطة يوسف بدوي' : 'All rights reserved © 2026 Quiz Space - Built by Youssef Badawy'}</p>
+            <p>
+              {lang === 'ar' ? 'جميع الحقوق محفوظة لموقع Quiz Space © 2026 - بواسطة ' : 'All rights reserved © 2026 Quiz Space - Built by '}
+              <a
+                href="https://jo-badawy.lovable.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-cyan-600 underline-offset-2 hover:underline dark:text-cyan-400"
+              >
+                {lang === 'ar' ? 'يوسف بدوي' : 'Youssef Badawy'}
+              </a>
+            </p>
             <nav className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-4" aria-label={lang === 'ar' ? 'روابط قانونية' : 'Legal links'}>
               {[
                 ['terms', lang === 'ar' ? 'الشروط' : 'Terms'],
@@ -226,7 +236,6 @@ export default function AppShell(props: AppShellProps) {
                   {label}
                 </button>
               ))}
-              <a href="https://jo-badawy.lovable.app/" target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-cyan-500">{lang === 'ar' ? 'البورتفوليو' : 'Portfolio'}</a>
             </nav>
           </footer>
         </div>
