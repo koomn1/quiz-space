@@ -81,8 +81,83 @@ export function segmentHitsBox(n: WhiteboardNode, b: Box, pad = 0): boolean {
   return false;
 }
 
+
+const nodeBox = (n: WhiteboardNode, rtl: boolean): Box | null => {
+  if (n.type === 'text') return textBox(n, rtl);
+  if (n.type === 'rectangle' || n.type === 'ellipse' || n.type === 'sticker' || n.type === 'icon') return shapeBox(n);
+  return null;
+};
+const centre = (b: Box) => ({ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 });
+const distBetween = (a: Box, b: Box) => {
+  const dx = Math.max(0, a.x0 - b.x1, b.x0 - a.x1); const dy = Math.max(0, a.y0 - b.y1, b.y0 - a.y1);
+  return Math.hypot(dx, dy);
+};
+
+/**
+ * A sticker must appear together with the sentence it illustrates. The model often lists all
+ * stickers last, so they pop in after the whole step has been written. Move each sticker/icon right
+ * after the nearest text, keeping every other node in its original order.
+ */
+export function orderStickersWithText(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNode[] {
+  const isPic = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
+  const texts = nodes.filter(n => n.type === 'text' && n.text);
+  if (!texts.length || !nodes.some(isPic)) return nodes;
+  const after = new Map<WhiteboardNode, WhiteboardNode[]>();
+  const rest: WhiteboardNode[] = [];
+  for (const n of nodes) {
+    if (!isPic(n)) { rest.push(n); continue; }
+    const nb = nodeBox(n, rtl)!;
+    let best = texts[0]; let bestD = Infinity;
+    for (const t of texts) { const d = distBetween(nb, textBox(t, rtl)); if (d < bestD) { bestD = d; best = t; } }
+    after.set(best, [...(after.get(best) ?? []), n]);
+  }
+  const out: WhiteboardNode[] = [];
+  for (const n of rest) { out.push(n); const pics = after.get(n); if (pics) out.push(...pics); }
+  return out;
+}
+
+const EDGE_GAP = 10;
+const SNAP_RANGE = 170;
+function edgePoint(b: Box, from: { x: number; y: number }) {
+  const c = centre(b); let dx = from.x - c.x; let dy = from.y - c.y;
+  if (dx === 0 && dy === 0) dx = 1;
+  const hw = (b.x1 - b.x0) / 2 + EDGE_GAP; const hh = (b.y1 - b.y0) / 2 + EDGE_GAP;
+  const k = Math.min(hw / Math.abs(dx || 1e-9), hh / Math.abs(dy || 1e-9));
+  return { x: c.x + dx * k, y: c.y + dy * k };
+}
+const insideBox = (p: { x: number; y: number }, b: Box, pad = 0) => p.x >= b.x0 - pad && p.x <= b.x1 + pad && p.y >= b.y0 - pad && p.y <= b.y1 + pad;
+
+/**
+ * Arrows point at something. Snap each end to the edge of the nearest element (text, shape, sticker)
+ * so the arrow starts at one thing and lands on another instead of floating in empty space.
+ */
+export function snapArrows(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNode[] {
+  const targets = nodes.map(n => (n.type === 'arrow' ? null : nodeBox(n, rtl))).filter((b): b is Box => !!b);
+  if (targets.length < 2) return nodes;
+  return nodes.map(n => {
+    if (n.type !== 'arrow') return n;
+    const start = { x: n.x, y: n.y }; const end = { x: n.x2 ?? n.x, y: n.y2 ?? n.y };
+    const nearest = (p: { x: number; y: number }, skip?: Box) => {
+      let best: Box | null = null; let bd = Infinity;
+      for (const b of targets) {
+        if (b === skip) continue;
+        const d = distBetween({ x0: p.x, y0: p.y, x1: p.x, y1: p.y }, b);
+        if (d < bd) { bd = d; best = b; }
+      }
+      return bd <= SNAP_RANGE ? best : null;
+    };
+    const tail = nearest(start);
+    const head = nearest(end, tail ?? undefined);
+    if (!tail && !head) return n;
+    const tailC = tail ? centre(tail) : start; const headC = head ? centre(head) : end;
+    const ns = tail && !insideBox(start, tail, 0) ? edgePoint(tail, headC) : tail ? edgePoint(tail, headC) : start;
+    const ne = head ? edgePoint(head, tailC) : end;
+    return { ...n, x: Math.round(ns.x), y: Math.round(ns.y), x2: Math.round(ne.x), y2: Math.round(ne.y) };
+  });
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[]): { step: LessonStep; boxes: Box[] } {
-  const nodes: WhiteboardNode[] = step.nodes.map(n => ({ ...n }));
+  const nodes: WhiteboardNode[] = snapArrows(orderStickersWithText(step.nodes.map(n => ({ ...n })), rtl), rtl);
   const where = `step ${si + 1}`;
   // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {

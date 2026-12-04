@@ -53,6 +53,12 @@ function popTransform(progress: number, cx: number, cy: number): string | undefi
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** Latin words, commands and numbers inside an Arabic line keep their own left-to-right order (bidi isolates). */
+export function isolateLatinRuns(text: string): string {
+  if (!/[\u0600-\u06FF]/.test(text)) return text;
+  return text.replace(/[A-Za-z0-9][A-Za-z0-9_.:\/\\=+*<>()\[\]{}"'`#@%&,;!?$|~^ -]*[A-Za-z0-9)\]}"'`]|[A-Za-z0-9]/g, m => `\u2066${m}\u2069`);
+}
+
 function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; progress: number; rtl: boolean; vcenter?: boolean }) {
   const ref = useRef<SVGTextElement>(null);
   const [width, setWidth] = useState(() => (node.text?.length ?? 1) * (node.fontSize ?? 32) * 0.55);
@@ -94,7 +100,7 @@ function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; pr
         clipPath={`url(#${clipId})`}
         style={{ fontFamily: size >= 44 ? "'Aref Ruqaa', 'Molhim', 'Cairo', serif" : "'Molhim', 'Aref Ruqaa', 'Cairo', serif" }}
       >
-        {node.text}
+        {rtl && !/[\u0600-\u06FF]/.test(node.text ?? '') ? `\u2066${node.text ?? ''}\u2069` : isolateLatinRuns(node.text ?? '')}
       </text>
       {progress > 0 && progress < 1 && <PenTip x={penX} y={vcenter ? node.y + size * 0.35 : node.y - size * 0.3} color={COLORS[node.color]} wiggle={progress} />}
     </g>

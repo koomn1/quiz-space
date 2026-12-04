@@ -124,3 +124,24 @@ describe('AI lesson repair', () => {
     expect(r.ok).toBe(false);
   });
 });
+
+describe('sticker order and arrow snapping', () => {
+  const t = (id: string, x: number, y: number, text: string) => ({ id, type: 'text', x, y, text, fontSize: 32, color: 'ink', align: 'start' }) as never;
+  it('moves a sticker right after the nearest text', async () => {
+    const { orderStickersWithText } = await import('./layout');
+    const nodes = [t('a', 900, 100, 'one'), t('b', 900, 400, 'two'), { id: 's1', type: 'sticker', name: 'x', x: 900, y: 340, w: 80, h: 80 } as never];
+    expect(orderStickersWithText(nodes, true).map((n: { id: string }) => n.id)).toEqual(['a', 'b', 's1']);
+    const nodes2 = [t('a', 900, 100, 'one'), t('b', 900, 400, 'two'), { id: 's1', type: 'sticker', name: 'x', x: 900, y: 120, w: 80, h: 80 } as never];
+    expect(orderStickersWithText(nodes2, true).map((n: { id: string }) => n.id)).toEqual(['a', 's1', 'b']);
+  });
+  it('snaps arrow ends onto nearby elements', async () => {
+    const { snapArrows } = await import('./layout');
+    const nodes = [
+      { id: 'r1', type: 'rectangle', x: 100, y: 100, w: 200, h: 80, color: 'ink' },
+      { id: 'r2', type: 'rectangle', x: 600, y: 100, w: 200, h: 80, color: 'ink' },
+      { id: 'ar', type: 'arrow', x: 340, y: 150, x2: 560, y2: 150, color: 'ink' },
+    ] as never[];
+    const a = snapArrows(nodes, false).find((n: { id: string }) => n.id === 'ar') as { x: number; x2: number };
+    expect(a.x).toBe(310); expect(a.x2).toBe(590);
+  });
+});
