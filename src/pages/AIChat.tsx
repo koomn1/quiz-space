@@ -1255,6 +1255,12 @@ export default function AIChat({
           style={{ paddingBottom: composerHeight + 16 }}
           dir={isAr ? 'rtl' : 'ltr'}
         >
+          {/* Scrim: dissolves messages into the header edge without touching the top bar. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none sticky top-0 z-20 -mb-7 h-7 w-full"
+            style={{ backgroundImage: `linear-gradient(to bottom, ${theme.IS_DARK ? '#031717' : '#f8fafc'}, transparent)` }}
+          />
           {/* React Bits Reactive Waves Thinking Background */}
           <div
             className={`pointer-events-none absolute inset-0 z-0 overflow-hidden transition-opacity duration-700 ease-out ${

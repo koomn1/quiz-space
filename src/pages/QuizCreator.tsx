@@ -2708,6 +2708,11 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           ['--theme-primary-dark' as string]: '#004847',
         } as React.CSSProperties}
       >
+        {/* Scrim: dissolves content into the fixed header without touching the top bar. */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 top-[72px] z-30 h-7 bg-gradient-to-b from-[#f8fafc] to-transparent dark:from-[#031717]"
+        />
 
       {/* Visual Title Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
