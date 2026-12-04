@@ -1372,7 +1372,7 @@ export default function Classrooms({
           </div>
         </div>
       ) : (
-        <div className="flex flex-col md:flex-row gap-6 w-full flex-1 overflow-hidden h-[calc(100vh-160px)]">
+        <div className="flex flex-col md:flex-row gap-6 w-full flex-1 overflow-hidden h-[calc(100dvh-88px)] md:h-[calc(100vh-160px)]">
           {renderSidebar()}
 
           {/* Active Workspace */}
@@ -1454,10 +1454,11 @@ export default function Classrooms({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    onClick={() => {
+                    onClick={(event) => {
                       if (classroomTabsScroll.shouldSuppressClick()) return;
                       playChimeSound('click');
                       setActiveWorkspaceTab(tab.id as any);
+                      event.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
                     }}
                     className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
                       isSelected
