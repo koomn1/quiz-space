@@ -413,6 +413,25 @@ function buildQuestionTypeInstruction(types: PreferredQuestionType[], isAr = tru
     : `Allowed question types only: ${labels.join(' + ')}. Do not use any other type. ${distribution}\n[QUESTION_TYPES_ALLOWED:${machineTypes}]`;
 }
 
+/** Fades scrolled page content into the fixed header. The top bar itself is untouched. */
+function HeaderScrim() {
+  const [visible, setVisible] = React.useState(false);
+  React.useEffect(() => {
+    const onScroll = () => setVisible(window.scrollY > 8);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none fixed inset-x-0 top-0 z-30 h-[140px] transition-opacity duration-200 ${
+        visible ? 'opacity-100' : 'opacity-0'
+      } bg-[linear-gradient(to_bottom,#f8fafc_0%,#f8fafc_60px,rgba(248,250,252,0)_140px)] dark:bg-[linear-gradient(to_bottom,#031717_0%,#031717_60px,rgba(3,23,23,0)_140px)]`}
+    />
+  );
+}
+
 export default function QuizCreator({
   userId,
   userName,
@@ -2698,10 +2717,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
       {/* Scrim: dissolves content into the fixed header without touching the top bar.
           Portalled to <body> so the page's animated wrapper cannot become its containing block. */}
       <OverlayPortal>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[140px] bg-[linear-gradient(to_bottom,#f8fafc_0%,#f8fafc_60px,rgba(248,250,252,0)_140px)] dark:bg-[linear-gradient(to_bottom,#031717_0%,#031717_60px,rgba(3,23,23,0)_140px)]"
-        />
+        <HeaderScrim />
       </OverlayPortal>
 
       <div
