@@ -2070,7 +2070,7 @@ export function SettingsSection({
               <button
                 onClick={handleSaveBasicDetails}
                 disabled={isSavingBasic}
-                className="px-8 py-3 bg-gradient-to-r from-violet-600 to-primary hover:from-violet-700 hover:to-primary/90 text-white text-xs font-black rounded-xl transition-all cursor-pointer shadow-lg shadow-primary/20 hover:-translate-y-0.5"
+                className="px-8 py-3 bg-[#EE8361] hover:brightness-110 text-[#14100c] text-xs font-black rounded-xl transition-all cursor-pointer shadow-lg shadow-[#EE8361]/25 hover:-translate-y-0.5"
               >
                 {isSavingBasic ? (isAr ? 'جاري الحفظ...' : 'Saving...') : (isAr ? 'حفظ التعديلات الأساسية ' : 'Save Profile Details ')}
               </button>
