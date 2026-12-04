@@ -1605,7 +1605,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
                   muted
                   loop
                   playsInline
-                  preload="none"
+                  preload="metadata"
                   className="w-full h-full object-cover"
                 />
               </div>
