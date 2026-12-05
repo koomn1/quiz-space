@@ -60,7 +60,7 @@ const PAGES = {
 const APP_ROUTE_PREFIXES = new Set(['dashboard', 'quiz', 'profile', 'legal', 'offer', 'join', 'main-content', 'apps']);
 const APP_ROUTE_TABS = new Set([
   'landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard',
-  'analytics', 'billing', 'notifications', 'create', 'customization', 'aichat', 'my-quizzes', 'settings',
+  'analytics', 'billing', 'notifications', 'create', 'customization', 'aichat', 'whiteboard', 'my-quizzes', 'settings',
   'support', 'admin', 'store', 'rewards', 'offers',
 ]);
 

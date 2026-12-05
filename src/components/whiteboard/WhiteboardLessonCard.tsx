@@ -9,10 +9,10 @@ import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFr
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
-export function WhiteboardLessonCard({ lang, isPremium, planName }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string }) {
+export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = false }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string; defaultOpen?: boolean }) {
   const isAr = lang === 'ar';
   const canGenerate = canGenerateWhiteboardLesson(isPremium, planName);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [saved, setSaved] = useState<WhiteboardLesson[]>(() => { try { return loadSavedLessons(); } catch { return []; } });
   const [selectedId, setSelectedId] = useState(SAMPLE_LESSONS[0].id);
   const [topic, setTopic] = useState(() => {

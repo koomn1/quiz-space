@@ -68,6 +68,7 @@ const LazyAchievementsSection = lazyWithRetry(() => import('../components/ExtraF
 const LazySettingsSection = lazyWithRetry(() => import('../components/ExtraFeatures').then(module => ({ default: module.SettingsSection })), 'settings');
 const LazyLeaderboardSection = lazyWithRetry(() => import('../components/ExtraFeatures').then(module => ({ default: module.LeaderboardSection })), 'leaderboard');
 const LazyAIChat = lazyWithRetry(() => import('../pages/AIChat'), 'ai-chat');
+const LazyWhiteboardPage = lazyWithRetry(() => import('../pages/WhiteboardPage'), 'whiteboard');
 const LazyClassrooms = lazyWithRetry(() => import('../components/Classrooms'), 'classrooms');
 const LazyOffers = lazyWithRetry(() => import('../pages/Offers'), 'offers');
 const LazyStorePage = lazyWithRetry(() => import('../pages/StorePage'), 'store');
@@ -103,6 +104,8 @@ export interface AppRoutesProps {
   darkMode: boolean;
   colorTheme: string;
   hasActiveMembership: boolean;
+  /** Server-verified Gold/Diamond entitlement for the AI whiteboard page. */
+  hasWhiteboardAccess: boolean;
   authIsAuthenticated: boolean;
   handleSetTab: (tab: string, bypassAuth?: boolean, overrideProfileId?: string | null) => void;
   handleStartQuiz: (quizId: string) => void;
@@ -131,7 +134,7 @@ export default function AppRoutes(props: AppRoutesProps) {
     mainContainerRef, activeQuizId, activeTab, userId, userName, quizToEdit, userEmail, userPhoto, userPlanName,
     isUserPremium, isAdminUser, isGuestSandbox, isGuestCreateRoute,
     isCosmoTab, isNotFoundTab, offerSlug, handleOpenOffer, usesSharedFrame, isLoadingQuizzes, navKey, quizzes, completions, userStats,
-    urlProfileId, viewMode, lang, darkMode, colorTheme, hasActiveMembership, authIsAuthenticated, handleSetTab,
+    urlProfileId, viewMode, lang, darkMode, colorTheme, hasActiveMembership, hasWhiteboardAccess, authIsAuthenticated, handleSetTab,
     handleStartQuiz, handleExitQuiz, handleShareQuiz, handleToggleViewMode, fetchQuizzesList, removeQuizFromCatalog, setIsQuizLocked,
     setQuizToEdit, setAuthModalMode, setIsAuthModalOpen, setLoginRedirectTab, setColorTheme, setDarkMode, setUserName, setUserPhoto, setUserCustomId,
     setIsUserPremium, setUserPlanName, normalizeUserPhoto,
@@ -469,6 +472,16 @@ export default function AppRoutes(props: AppRoutesProps) {
                     </button>
                   </div>
                 </section>
+              )}
+
+              {activeTab === 'whiteboard' && (
+                <LazyWhiteboardPage
+                  lang={lang}
+                  isPremium={isUserPremium}
+                  planName={userPlanName}
+                  hasAccess={hasWhiteboardAccess}
+                  onOpenBilling={() => handleSetTab('billing')}
+                />
               )}
 
               {activeTab === 'categories' && (

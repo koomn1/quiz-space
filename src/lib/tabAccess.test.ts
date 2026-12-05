@@ -24,3 +24,16 @@ describe('decideTabAccess', () => {
     expect(decideTabAccess({ ...base, tab: 'aichat' })).toBe('allow');
   });
 });
+
+describe('decideTabAccess whiteboard', () => {
+  it('requires the server-verified Gold/Diamond entitlement for the AI whiteboard', () => {
+    expect(decideTabAccess({ ...base, tab: 'whiteboard' })).toBe('billing-required');
+    expect(decideTabAccess({ ...base, tab: 'whiteboard', hasWhiteboardAccess: false })).toBe('billing-required');
+    expect(decideTabAccess({ ...base, tab: 'whiteboard', hasWhiteboardAccess: true })).toBe('allow');
+  });
+
+  it('sends guests to sign in before the whiteboard guard runs', () => {
+    const guest = { ...base, userId: '', isAuthenticated: false };
+    expect(decideTabAccess({ ...guest, tab: 'whiteboard', hasWhiteboardAccess: true })).toBe('login-required');
+  });
+});

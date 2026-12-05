@@ -54,6 +54,7 @@ import AppRoutes from './app/AppRoutes';
 import AppShell from './app/AppShell';
 import SEO from './components/SEO';
 import { decideTabAccess } from './lib/tabAccess';
+import { hasWhiteboardAccess } from './lib/whiteboard/access';
 import { useDelayedUnmount } from './hooks/useDelayedUnmount';
 import { resolveAppBasePath, resolveActiveTab, resolveActiveQuizId, resolveUrlProfileId, resolveOfferSlug, usesSharedFrameTab, readLocationParams } from './lib/appRoute';
 
@@ -328,6 +329,27 @@ export default function App() {
   // Keep this check centralized so navigation, direct links, and rendering agree.
   const hasActiveMembership = isUserPremium || ['gold', 'diamond', 'premium'].includes((userPlanName || '').trim().toLowerCase());
 
+  // The AI whiteboard is a Gold/Diamond feature. Decide it from the server-verified users row (plan,
+  // renewal date, suspension) instead of a cached client flag, so the page cannot be opened by editing
+  // the app code; the Worker re-checks the same row before it generates or stores a lesson. Before the
+  // row lands, the cached plan is the only answer available, exactly like the Cosmo guard.
+  const whiteboardAccess = React.useMemo(
+    () => hasWhiteboardAccess(
+      userStats
+        ? {
+            isPremium: userStats.isPremium,
+            planId: userStats.planId,
+            planName: userStats.planName,
+            renewalDate: userStats.renewalDate,
+            isLifetime: userStats.isLifetime,
+            isFounder: userStats.isFounder,
+            isSuspended: userStats.isSuspended,
+          }
+        : (isUserPremium ? { isPremium: true, planName: userPlanName } : null),
+    ),
+    [userStats, isUserPremium, userPlanName],
+  );
+
   // Cosmo (AIChat) is a full-height app shell only for active members.
   // Guests and free accounts are redirected to the plans page before the chat opens.
   const isCosmoTab = activeTab === 'aichat' && !activeQuizId && hasActiveMembership;
@@ -534,6 +556,7 @@ export default function App() {
       isAuthenticated: authContext.isAuthenticated,
       isAdminUser,
       hasActiveMembership,
+      hasWhiteboardAccess: whiteboardAccess,
     });
     if (access === 'admin-denied') {
       const basePath = getAppBasePath();
@@ -780,6 +803,7 @@ export default function App() {
           darkMode={darkMode}
           colorTheme={colorTheme}
           hasActiveMembership={hasActiveMembership}
+          hasWhiteboardAccess={whiteboardAccess}
           authIsAuthenticated={authContext.isAuthenticated}
           handleSetTab={handleSetTab}
           handleStartQuiz={handleStartQuiz}
@@ -954,6 +978,7 @@ export default function App() {
                 unreadMessagesCount={unreadMessagesCount} 
                 isPremium={isUserPremium}
                 planName={userPlanName}
+                canUseWhiteboard={whiteboardAccess}
                 userEmail={userEmail}
                 photoUrl={userPhoto}
                 isAdmin={isAdminUser}

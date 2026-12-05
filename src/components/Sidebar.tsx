@@ -26,6 +26,8 @@ interface SidebarProps {
   avatar_url?: string | null;
   isAdmin?: boolean;
   pendingPaymentCount?: number;
+  /** Server-verified Gold/Diamond entitlement for the AI whiteboard page. */
+  canUseWhiteboard?: boolean;
   badgeTier?: BadgeTier;
   nameColor?: NameColorKey;
   badgeColor?: BadgeColorKey;
@@ -46,6 +48,7 @@ export default function Sidebar({
   avatar_url = null,
   isAdmin = false,
   pendingPaymentCount = 0,
+  canUseWhiteboard = false,
   badgeTier = 'none',
   nameColor = 'default',
   badgeColor = 'blue',
@@ -88,6 +91,7 @@ export default function Sidebar({
     { id: 'customization', label: isAr ? 'تخصيص الملف' : 'Profile Customization' },
     { id: 'store', label: isAr ? 'المتجر' : 'Store' },
     { id: 'aichat', label: isAr ? 'المساعد كوزمو' : 'Cosmo Assistant' },
+    { id: 'whiteboard', label: isAr ? 'السبورة الذكية' : 'AI Whiteboard' },
     { id: 'community', label: isAr ? 'المجتمع' : 'Community' },
     { id: 'billing', label: isAr ? 'باقات الاشتراك' : 'Subscription Plans' },
     { id: 'settings', label: isAr ? 'الإعدادات' : 'Settings' },
@@ -137,6 +141,8 @@ export default function Sidebar({
         return <SugaryIcon name="coins" size={size} className={className} />;
       case 'aichat':
         return <SugaryIcon name="chatbot" size={size} className={className} />;
+      case 'whiteboard':
+        return <SugaryIcon name="presentation" size={size} className={className} />;
       case 'support':
         return <SugaryIcon name="support" size={size} className={className} />;
       case 'community':
@@ -225,7 +231,7 @@ export default function Sidebar({
       <nav aria-label={isAr ? 'أقسام المنصة' : 'Platform sections'} className="flex-1 space-y-0.5 py-1 pr-0.5 overflow-y-auto scrollbar-none">
         {menuItems.map((item) => {
           const isActive = currentTab === item.id;
-          const isLocked = (item.isPremiumOnly && activePlanId === 'free') || (item.id === 'aichat' && !hasActiveMembership);
+          const isLocked = (item.isPremiumOnly && activePlanId === 'free') || (item.id === 'aichat' && !hasActiveMembership) || (item.id === 'whiteboard' && !canUseWhiteboard);
 
           if (item.isLink) {
             return (
@@ -258,7 +264,9 @@ export default function Sidebar({
                 if (isLocked) {
                   showToast('info', item.id === 'aichat'
                     ? (isAr ? 'شات كوزمو متاح بعد تفعيل أي عضوية.' : 'Cosmo Chat is available after activating a membership.')
-                    : (isAr ? 'هذه الميزة متاحة فقط للباقات الفضية فأعلى. يرجى الترقية.' : 'This feature is only available for Silver plans and above. Please upgrade.'));
+                    : item.id === 'whiteboard'
+                      ? (isAr ? 'السبورة الذكية متاحة لمشتركي الباقة الذهبية والماسية فقط.' : 'The AI whiteboard is available on the Gold and Diamond plans only.')
+                      : (isAr ? 'هذه الميزة متاحة فقط للباقات الفضية فأعلى. يرجى الترقية.' : 'This feature is only available for Silver plans and above. Please upgrade.'));
                   setTab('billing');
                 } else {
                   setTab(item.id);
@@ -287,7 +295,7 @@ export default function Sidebar({
                 {isLocked && (
                   <span className="ml-auto inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-[#EE8361] to-amber-500 px-1.5 py-0.5 text-[9px] font-black text-white shadow-xs" style={{ marginRight: isAr ? 'auto' : 0, marginLeft: isAr ? 0 : 'auto' }}>
                     <Lock size={10} />
-                    {item.id === 'aichat' ? (isAr ? 'عضوية' : 'MEMBERS') : (isAr ? 'برو' : 'PRO')}
+                    {item.id === 'aichat' ? (isAr ? 'عضوية' : 'MEMBERS') : item.id === 'whiteboard' ? (isAr ? 'ذهبي' : 'GOLD') : (isAr ? 'برو' : 'PRO')}
                   </span>
                 )}
               </div>
