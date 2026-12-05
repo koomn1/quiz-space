@@ -76,7 +76,17 @@ describe('unknown dashboard routes', () => {
   it('keeps valid and internal dashboard sub-routes', () => {
     expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/dashboard/bookmarks' })).toBe('bookmarks');
     expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/dashboard/legal-privacy' })).toBe('legal-privacy');
-    expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/dashboard/solving' })).toBe('solving');
+    // "solving" is a sub-tab inside analytics, not a dashboard screen: it used to render nothing.
+    expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/dashboard/solving' })).toBe('my-quizzes');
+  });
+  it('never returns a tab that has no screen', () => {
+    expect(resolveActiveTab(sp('tab=activity'), { pathname: '/', hash: '' })).toBe('profile');
+    expect(resolveActiveTab(sp('tab=overview'), { pathname: '/', hash: '' })).toBe('landing');
+    expect(resolveActiveTab(sp('tab=membership'), { pathname: '/', hash: '' })).toBe('billing');
+    expect(resolveActiveTab(sp('tab=definitely-not-a-tab'), { pathname: '/', hash: '' })).toBe('not-found');
+    // "quiz" is only a screen while a quiz is open.
+    expect(resolveActiveTab(sp('tab=quiz'), { pathname: '/', hash: '' })).toBe('landing');
+    expect(resolveActiveTab(sp('tab=quiz&quizId=q1'), { pathname: '/', hash: '' })).toBe('quiz');
   });
 });
 

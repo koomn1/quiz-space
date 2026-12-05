@@ -9,20 +9,41 @@ type SearchParamsLike = { get(name: string): string | null };
 // Pure route parsing extracted from App.tsx. Behavior is unchanged.
 
 export const KNOWN_TABS = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'whiteboard', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards', 'offers']);
-// Tabs that AppRoutes also renders but that are not top-level paths.
-const INTERNAL_TABS = new Set(['quiz', 'activity', 'creating', 'membership', 'overview', 'quizzes', 'solving', 'not-found']);
+// Routes that are not dashboard screens but are still real: the quiz resolver renders from the
+// quiz id, and not-found has its own screen.
+const INTERNAL_TABS = new Set(['quiz', 'not-found']);
+
+// Names that reach the URL from places that are not dashboard screens: the sub-tabs inside the
+// profile and analytics pages, and older dashboard aliases. None of them has a screen of its own,
+// so passing one through used to render the header over an empty page. Each now resolves to the
+// screen that shows the same thing.
+const TAB_ALIASES: Record<string, string> = {
+  overview: 'landing',
+  activity: 'profile',
+  quizzes: 'my-quizzes',
+  solving: 'my-quizzes',
+  creating: 'create',
+  membership: 'billing',
+};
 
 /** Unknown dashboard sub-routes (for example #/dashboard/saved) must show the not-found page, not an empty one. */
 export function normalizeDashboardTab(tab: string): string {
   if (tab === 'saved') return 'bookmarks';
   if (KNOWN_TABS.has(tab) || INTERNAL_TABS.has(tab) || tab.startsWith('legal-')) return tab;
-  return 'not-found';
+  return TAB_ALIASES[tab] || 'not-found';
+}
+
+/** The quiz tab is only a screen while a quiz is open; on its own it falls back to the dashboard. */
+function resolveDashboardTab(tab: string, hasQuiz = false): string {
+  const normalized = normalizeDashboardTab(tab);
+  return normalized === 'quiz' && !hasQuiz ? 'landing' : normalized;
 }
 
 export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocation): string {
-  // Check search params first
+  // Check search params first. The value comes from the address bar, so it is validated the same
+  // way a dashboard sub-route is: an unknown tab must not leave the app on an empty screen.
   const tabParam = searchParams.get('tab');
-  if (tabParam) return tabParam;
+  if (tabParam) return resolveDashboardTab(tabParam, Boolean(searchParams.get('quizId')));
 
   // Check pathname
   const path = loc.pathname;
@@ -32,7 +53,7 @@ export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocat
     pathParts = pathParts.slice(1);
   }
   if (pathParts[0] === 'dashboard' && pathParts[1]) {
-    return normalizeDashboardTab(pathParts[1]);
+    return resolveDashboardTab(pathParts[1]);
   }
   if (pathParts[0] === 'quiz' && pathParts[1]) {
     return 'quiz';
@@ -60,7 +81,7 @@ export function resolveActiveTab(searchParams: SearchParamsLike, loc: RouteLocat
     const hashClean = hash.replace(/^#\/?/, '').split('?')[0];
     const parts = hashClean.split('/');
     if (parts[0] === 'dashboard' && parts[1]) {
-      return normalizeDashboardTab(parts[1]);
+      return resolveDashboardTab(parts[1]);
     }
     if (parts[0] === 'quiz' && parts[1]) {
       return 'quiz';

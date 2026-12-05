@@ -7,6 +7,7 @@ import { playNotificationSound } from '../lib/sound';
 import CosmicLoader from '../components/CosmicLoader';
 import {showToast, showAppMessage} from '../components/Toast';
 import PageSkeleton from '../components/PageSkeleton';
+import { KNOWN_TABS } from '../lib/appRoute';
 import { hardReload, isChunkLoadError, reloadOnceForNewVersion } from '../lib/chunkReload';
 
 
@@ -589,6 +590,13 @@ export default function AppRoutes(props: AppRoutesProps) {
                     />
                   </React.Suspense>
                 </LazyAdminGuard>
+              )}
+
+              {/* Safety net: a tab that has no screen of its own must never leave the header sitting
+                  over an empty page. Unknown tabs resolve to not-found in lib/appRoute, so this only
+                  catches a tab that was added to the known list without a screen. */}
+              {!KNOWN_TABS.has(activeTab) && activeTab !== 'offer' && activeTab !== 'not-found' && !activeTab.startsWith('legal-') && (
+                <LazyNotFound lang={lang} onGoHome={() => handleSetTab('landing')} />
               )}
                 </React.Suspense>
               </LazyRouteErrorBoundary>

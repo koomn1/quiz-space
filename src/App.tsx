@@ -56,7 +56,7 @@ import SEO from './components/SEO';
 import { decideTabAccess } from './lib/tabAccess';
 import { hasWhiteboardAccess } from './lib/whiteboard/access';
 import { useDelayedUnmount } from './hooks/useDelayedUnmount';
-import { resolveAppBasePath, resolveActiveTab, resolveActiveQuizId, resolveUrlProfileId, resolveOfferSlug, usesSharedFrameTab, readLocationParams } from './lib/appRoute';
+import { resolveAppBasePath, resolveActiveTab, resolveActiveQuizId, resolveUrlProfileId, resolveOfferSlug, usesSharedFrameTab, readLocationParams, KNOWN_TABS } from './lib/appRoute';
 
 function normalizeUserPhoto(value: unknown): string | null {
   const raw = String(value || '').trim();
@@ -527,13 +527,20 @@ export default function App() {
       setIsUserPremium(false);
       setUserPlanName('');
       playNotificationSound('delete');
-      // Delay slightly for the sound to finish playing, then hard redirect / reload back to home/dashboard
-      setTimeout(() => {
-        const basePath = getAppBasePath();
-        window.location.href = `${basePath}/#/dashboard/landing`;
-      }, 400);
     } catch (e: any) {
       console.error('Google Sign Out Error:', e);
+    } finally {
+      // Leave nothing of the old session on screen: reload the app at the logged-out home. The
+      // previous target was `${basePath}/#/dashboard/landing`, which on the primary host builds
+      // "//#/dashboard/landing". That is not a valid URL, so the browser never navigated: the
+      // signed-out user kept looking at the previous page until they refreshed by hand.
+      // The extra query param makes this a real document load instead of a hash-only change.
+      window.setTimeout(() => {
+        const target = new URL(getAppBasePath(), window.location.origin);
+        target.searchParams.set('signed-out', String(Date.now()));
+        target.hash = '#/dashboard/landing';
+        window.location.replace(target.toString());
+      }, 400);
     }
   };
 
@@ -694,6 +701,21 @@ export default function App() {
     setAuthModalMode('register');
     setIsAuthModalOpen(true);
   }, [isGuestCreateRoute]);
+
+  // Signing in has to land on a screen the router can render. A stale guest URL (an unknown tab,
+  // or a query left behind by the OAuth callback) used to paint the header over an empty page
+  // until the user refreshed by hand. Only the moment of signing in is corrected here, so normal
+  // browsing of an unknown link still shows the not-found page.
+  const wasAuthenticatedRef = React.useRef(authContext.isAuthenticated);
+  React.useEffect(() => {
+    const wasAuthenticated = wasAuthenticatedRef.current;
+    wasAuthenticatedRef.current = authContext.isAuthenticated;
+    if (wasAuthenticated || !authContext.isAuthenticated || activeQuizId) return;
+    if (KNOWN_TABS.has(activeTab) || activeTab === 'offer' || activeTab.startsWith('legal-')) return;
+    const basePath = getAppBasePath();
+    window.history.replaceState(null, '', `${basePath}#/dashboard/landing`);
+    setSearchParams(new URLSearchParams());
+  }, [authContext.isAuthenticated, activeTab, activeQuizId, getAppBasePath, setSearchParams]);
 
   const handleShareQuiz = (id: string, title: string, desc?: string) => {
     const isSuperAdmin = isAdminUser;
