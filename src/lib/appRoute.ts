@@ -8,7 +8,7 @@ type SearchParamsLike = { get(name: string): string | null };
 
 // Pure route parsing extracted from App.tsx. Behavior is unchanged.
 
-const KNOWN_TABS = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards', 'offers']);
+export const KNOWN_TABS = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards', 'offers']);
 // Tabs that AppRoutes also renders but that are not top-level paths.
 const INTERNAL_TABS = new Set(['quiz', 'activity', 'creating', 'membership', 'overview', 'quizzes', 'solving', 'not-found']);
 

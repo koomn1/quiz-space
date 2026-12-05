@@ -54,6 +54,23 @@ const PAGES = {
   },
 };
 
+// Routes the app itself renders. A direct hit on one of these (for example /dashboard/billing, which used to
+// fall through to the 404 page and show an empty redirect screen) must return the app shell so the router can
+// read the tab from the pathname. Anything else still gets the real 404 page.
+const APP_ROUTE_PREFIXES = new Set(['dashboard', 'quiz', 'profile', 'legal', 'offer', 'join', 'main-content', 'apps']);
+const APP_ROUTE_TABS = new Set([
+  'landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard',
+  'analytics', 'billing', 'notifications', 'create', 'customization', 'aichat', 'my-quizzes', 'settings',
+  'support', 'admin', 'store', 'rewards', 'offers',
+]);
+
+function isAppRoute(path) {
+  const parts = path.split('/').filter(Boolean);
+  if (parts.length === 0) return false;
+  if (APP_ROUTE_PREFIXES.has(parts[0])) return true;
+  return parts.length === 1 && APP_ROUTE_TABS.has(parts[0]);
+}
+
 const esc = value => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function staticBlock(page, path) {
@@ -90,6 +107,19 @@ async function renderPage(request, env, path) {
   return new Response(request.method === 'HEAD' ? null : rewritten.body, { status: 200, headers });
 }
 
+async function renderAppShell(request, env) {
+  const shellUrl = new URL(request.url);
+  shellUrl.pathname = '/index.html';
+  shellUrl.search = '';
+  const shell = await env.ASSETS.fetch(new Request(shellUrl.toString(), { method: 'GET', headers: request.headers }));
+  if (!shell.ok) return shell;
+  const headers = new Headers(shell.headers);
+  headers.set('Content-Type', 'text/html; charset=utf-8');
+  headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  headers.delete('Content-Length');
+  return new Response(request.method === 'HEAD' ? null : shell.body, { status: 200, headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -107,6 +137,9 @@ export default {
       const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
       if (Object.prototype.hasOwnProperty.call(PAGES, path)) {
         return renderPage(request, env, path);
+      }
+      if (isAppRoute(path)) {
+        return renderAppShell(request, env);
       }
     }
     return env.ASSETS.fetch(request);

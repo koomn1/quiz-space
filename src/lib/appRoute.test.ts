@@ -13,6 +13,10 @@ describe('resolveActiveTab', () => {
   it('reads dashboard tabs from the pathname, ignoring the /quiz-space base', () => {
     expect(resolveActiveTab(sp(), { pathname: '/quiz-space/dashboard/analytics', hash: '' })).toBe('analytics');
   });
+  it('reads a direct /dashboard/billing hit from the pathname', () => {
+    expect(resolveActiveTab(sp(), { pathname: '/dashboard/billing', hash: '' })).toBe('billing');
+    expect(resolveActiveTab(sp(), { pathname: '/billing', hash: '' })).toBe('billing');
+  });
   it('maps quiz, profile, legal and join routes', () => {
     expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/quiz/abc' })).toBe('quiz');
     expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/profile/u1' })).toBe('profile');
