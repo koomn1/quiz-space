@@ -29,7 +29,8 @@ import {
   ArrowUpRight,
   Copy,
   Info,
-  ChevronDown
+  ChevronDown,
+  PenTool
 } from 'lucide-react';
 import {
   createPremiumRequest,
@@ -66,6 +67,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       accentColor: 'slate',
       badge: isAr ? 'البداية الذكية' : 'Starter',
       badgeColor: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600',
+      spotlight: null,
       description: isAr
         ? 'مثالية لاستكشاف المنصة والمشاركة في الاختبارات العامة.'
         : 'Perfect for exploring and participating in public community quizzes.',
@@ -91,6 +93,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       accentColor: 'teal',
       badge: isAr ? 'طالب متميز' : 'Student Pro',
       badgeColor: 'bg-teal-600/10 text-teal-700 border-teal-600/30 dark:bg-teal-600/20 dark:text-teal-300 dark:border-teal-500/40',
+      spotlight: null,
       description: isAr
         ? 'للطلاب المتميزين الباحثين عن إجابات تفصيلية ومساعد ذكي لا محدود.'
         : 'For ambitious students needing AI assistance and detailed solutions.',
@@ -116,6 +119,14 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       accentColor: 'amber',
       badge: isAr ? 'الأكثر طلباً' : 'Most Popular',
       badgeColor: 'bg-amber-500 text-slate-950 font-black border-amber-400 shadow-md shadow-amber-500/20',
+      spotlight: {
+        badge: isAr ? 'ميزة جديدة' : 'New',
+        title: isAr ? 'السبورة الذكية بالذكاء الاصطناعي' : 'AI Whiteboard lessons',
+        desc: isAr
+          ? 'شرح أي ملف أو موضوع على سبورة تفاعلية بالكتابة والرسم والصوت.'
+          : 'Any file or topic explained on an interactive board with handwriting, drawing and voice.',
+        classes: 'border-amber-500/40 bg-amber-500/10 text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-100',
+      },
       description: isAr
         ? 'الحل الأمثل للمعلمين والمعلمات لإدارة الفصول وإصدار الشهادات.'
         : 'The complete toolkit for teachers to manage classes and certify students.',
@@ -143,6 +154,14 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       accentColor: 'cyan',
       badge: isAr ? 'مدارس ومؤسسات' : 'Schools & VIP',
       badgeColor: 'bg-gradient-to-r from-cyan-500 to-teal-500 text-white border-cyan-400 shadow-md shadow-cyan-500/20',
+      spotlight: {
+        badge: isAr ? 'ميزة حصرية' : 'Exclusive',
+        title: isAr ? 'السبورة الذكية بالذكاء الاصطناعي' : 'AI Whiteboard lessons',
+        desc: isAr
+          ? 'السبورة التفاعلية متاحة لكل مقاعد مؤسستك، بالكتابة والرسم والصوت.'
+          : 'Interactive whiteboard lessons for every seat in your institution, with handwriting, drawing and voice.',
+        classes: 'border-cyan-500/40 bg-cyan-500/10 text-cyan-900 dark:border-cyan-400/40 dark:bg-cyan-400/10 dark:text-cyan-100',
+      },
       description: isAr
         ? 'للمدارس والمراكز التعليمية مع تقارير Excel المباشرة ودعم فني خاص.'
         : 'For schools and academies needing multi-seat access and Excel analytics.',
@@ -1092,6 +1111,18 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                   </div>
 
                   <div className="h-px bg-slate-200/70 dark:bg-slate-800/80 mb-4" />
+
+                  {/* Top feature spotlight */}
+                  {p.spotlight && (
+                    <div className={`mb-3 rounded-2xl border p-3 ${p.spotlight.classes}`}>
+                      <div className="mb-1 flex items-center gap-1.5">
+                        <PenTool className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="text-xs font-black">{p.spotlight.badge}</span>
+                      </div>
+                      <p className="text-xs font-black leading-snug">{p.spotlight.title}</p>
+                      <p className="mt-0.5 text-xs leading-snug opacity-90">{p.spotlight.desc}</p>
+                    </div>
+                  )}
 
                   {/* Features list */}
                   <ul className="space-y-2.5">
