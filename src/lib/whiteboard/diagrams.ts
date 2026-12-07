@@ -22,6 +22,26 @@ const circle = (cx: number, cy: number, r: number): Prim => ({ k: 'circle', cx, 
 const rect = (x: number, y: number, w: number, h: number, rx = 0): Prim => ({ k: 'rect', x, y, w, h, rx });
 const arc = (cx: number, cy: number, r: number, a0: number, a1: number): Prim => ({ k: 'arc', cx, cy, r, a0, a1 });
 
+/** A cloud outline: three bumps over one flat bottom, sampled into a single closed stroke so the
+ *  pen draws it in one motion and no arc ends float above the base line. */
+function cloudOutline(): [number, number][] {
+  const bumps: [number, number, number, number, number][] = [
+    [35.1, 67.8, 22, 163.6, 277.6],
+    [52, 60.3, 20, 225.6, 314.4],
+    [68.3, 66.9, 21, 263.7, 379.8],
+  ];
+  const pts: [number, number][] = [];
+  for (const [cx, cy, r, a0, a1] of bumps) {
+    for (let a = a0; a <= a1; a += 10) {
+      const rad = (a * Math.PI) / 180;
+      pts.push([+(cx + r * Math.cos(rad)).toFixed(1), +(cy + r * Math.sin(rad)).toFixed(1)]);
+    }
+    const end = (a1 * Math.PI) / 180;
+    pts.push([+(cx + r * Math.cos(end)).toFixed(1), +(cy + r * Math.sin(end)).toFixed(1)]);
+  }
+  return pts;
+}
+
 const GLYPHS: Record<string, Glyph> = {
   /** A device: phone or tablet. */
   phone: {
@@ -101,8 +121,8 @@ const GLYPHS: Record<string, Glyph> = {
     ],
   },
   cloud: {
-    // Bumpy top, flat closed bottom, drawn the way a teacher draws a cloud: three humps on a line.
-    parts: [arc(32, 74, 20, 180, 0), arc(56, 74, 26, 180, 0), arc(76, 74, 16, 180, 0), line(12, 74, 92, 74)],
+    // Bumpy top, flat closed bottom, drawn the way a teacher draws a cloud: one outline, one stroke.
+    parts: [poly(cloudOutline(), true)],
   },
   tree: {
     parts: [
