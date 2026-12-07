@@ -370,11 +370,29 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
     const nodes = out.steps[0].nodes;
     const body = nodes.filter(n => n.align === 'start');
     const heading = nodes.find(n => n.align === 'center')!;
-    expect(Math.max(...body.map(n => n.fontSize!))).toBeLessThanOrEqual(52);
-    expect(Math.min(...body.map(n => n.fontSize!))).toBeGreaterThanOrEqual(28);
-    expect(heading.fontSize!).toBeGreaterThanOrEqual(body[0].fontSize! * 1.3);
+    expect(Math.max(...body.map(n => n.fontSize!))).toBeLessThanOrEqual(34);
+    expect(heading.fontSize!).toBeGreaterThan(48);
     const gap = Math.abs(body[1].y - body[0].y);
-    expect(gap).toBeLessThan(130);
-    expect(Math.max(...body.map(n => n.x))).toBeGreaterThan(1000);
+    expect(gap).toBeLessThan(100);
+  });
+
+  it('sizes a generated step from how many lines it has and puts the block on the reading margin', () => {
+    const four = validateAiLesson({
+      schema_version: 1, id: 'x', title: 'دورة الماء', lang: 'ar',
+      steps: [{ id: 's', title: 'التبخر', narration: 'شرح', nodes: [
+        { id: 'h', type: 'text', x: 640, y: 100, text: 'التبخر', fontSize: 96, color: 'primary', align: 'center' },
+        { id: 'a', type: 'text', x: 700, y: 200, text: 'الشمس تسخن الماء', fontSize: 96, color: 'ink', align: 'start' },
+        { id: 'b', type: 'text', x: 700, y: 300, text: 'يتحول إلى بخار ماء', fontSize: 96, color: 'ink', align: 'start' },
+        { id: 'c', type: 'text', x: 700, y: 400, text: 'يصعد البخار ويبرد', fontSize: 96, color: 'ink', align: 'start' },
+        { id: 'd', type: 'text', x: 700, y: 500, text: 'تتكون الغيوم من قطرات', fontSize: 96, color: 'ink', align: 'start' },
+      ] }],
+    }, 'model-x');
+    expect(four.ok).toBe(true);
+    const nodes = four.lesson!.steps[0].nodes;
+    const body = nodes.filter(n => n.align === 'start');
+    const heading = nodes.find(n => n.align === 'center')!;
+    expect(Math.max(...body.map(n => n.fontSize!))).toBe(52);
+    expect(heading.fontSize).toBe(72);
+    expect(Math.min(...body.map(n => n.x))).toBe(1180);
   });
 });

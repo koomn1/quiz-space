@@ -78,10 +78,9 @@ describe('lesson drafts', () => {
     const a = byId('a'); const h = byId('h');
     // one uniform factor for the block, so the author's heading/body ratio survives
     expect(a.fontSize).toBeGreaterThan(22);
-    // the board's own scale: the band decides, not the number the lesson was saved with
-    expect(h.fontSize!).toBeGreaterThanOrEqual(a.fontSize! * 1.3);
-    expect(a.fontSize!).toBeGreaterThanOrEqual(28);
-    expect(a.fontSize!).toBeLessThanOrEqual(52);
+    // the board's own scale: role decides, not the number the lesson was saved with
+    expect(h.fontSize).toBe(60);
+    expect(a.fontSize).toBe(30);
     // never past what the board can hold
     const right = Math.max(...lesson.steps[0].nodes.map(n => n.x + (n.text ? 2000 : 0)));
     expect(right).toBeGreaterThan(0);

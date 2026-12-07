@@ -85,7 +85,7 @@ export function validateAiLesson(raw: unknown, model?: string): ValidationResult
     }
   }
   // Layout: repair what can be repaired, reject lessons that would still overlap or clip.
-  const layout = layoutLesson(checked.lesson);
+  const layout = layoutLesson(checked.lesson, { generated: Boolean(model) });
   if (layout.problems.length > 0) {
     return { ok: false, errors: layout.problems, warnings: [...checked.warnings, ...layout.fixes] };
   }
