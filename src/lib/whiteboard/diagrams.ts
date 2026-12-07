@@ -321,7 +321,7 @@ export function glyphsInText(text: string): string[] {
 const RELATION = new Set(['cycle']);
 
 /** Every glyph the words name, most specific first, relationships last. */
-function glyphCandidates(raw: (string | undefined)[]): string[] {
+export function glyphCandidates(raw: (string | undefined)[]): string[] {
   const found: string[] = [];
   for (const source of raw) {
     if (!source || !source.trim()) continue;
@@ -373,25 +373,27 @@ export function glyphBounds(glyph: Glyph): { x0: number; y0: number; x1: number;
 }
 
 /** The glyphs that actually draw a thing, best first: used when the step's words name nothing specific. */
-const CONCRETE = ['cloud', 'drop', 'sun', 'tree', 'leaf', 'heart', 'cell', 'atom', 'flask', 'gear', 'cycle', 'book', 'graph', 'star'];
+export const CONCRETE = 'cloud', 'drop', 'sun', 'tree', 'leaf', 'heart', 'cell', 'atom', 'flask', 'gear', 'cycle', 'book', 'graph', 'star'];
 
 /**
  * Pick the drawing for one step from that step's own words, never from the lesson topic, and never a
  * glyph the lesson has already used. A repeated drawing is a resolver failure, so the fallback picks
  * another concrete glyph rather than returning the same one again.
  */
-export function resolveStepGlyph(sources: string[], used: Set<string>, seed: string): string {
+export function resolveStepGlyph(sources: string[], used: Set<string>, seed: string, family: string[] = []): string {
+  void seed;
   const candidates = glyphCandidates(sources);
   const sequence = sources.some(t => /←|ثم.+ثم|يستمر|لا يتوقف|بلا توقف|دوره|دورة/.test(t));
   if (sequence && !used.has('cycle') && GLYPHS.cycle) return 'cycle';
   const free = candidates.find(g => !used.has(g));
   if (free) return free;
-  const start = hashOf(seed) % CONCRETE.length;
-  const rotated = [...CONCRETE.slice(start), ...CONCRETE.slice(0, start)];
-  const spare = rotated.find(g => GLYPHS[g] && !used.has(g));
-  if (spare) return spare;
-  const neutral = NEUTRAL.find(g => GLYPHS[g] && !used.has(g));
-  return neutral ?? NEUTRAL[0];
+  // Before an unrelated object, a glyph from the lesson's own subject: a water lesson must never
+  // answer with a flask or a cross just because a step's words named nothing drawable.
+  const inSubject = family.find(g => GLYPHS[g] && !used.has(g));
+  if (inSubject) return inSubject;
+  // Nothing in the step's words, nothing in the lesson's subject, no relationship: draw nothing.
+  // A clean text board teaches; an object from another domain teaches the wrong thing.
+  return '';
 }
 
 export function primPath(p: Prim): string {

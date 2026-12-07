@@ -1,5 +1,5 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, type LessonStep, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
-import { resolveStepGlyph } from './diagrams';
+import { glyphCandidates, resolveStepGlyph } from './diagrams';
 import {
   boardLineStep, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines, wrappedLines,
 } from './textMetrics';
@@ -838,6 +838,8 @@ export interface LayoutOptions {
  */
 export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): WhiteboardLesson {
   const used = new Set<string>();
+  // The lesson's own subject is the pool a step may fall back to.
+  const family = glyphCandidates([lesson.title]);
   const steps = lesson.steps.map((s, i) => {
     const isDraw = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
     if (!s.nodes.some(isDraw)) return s;
@@ -845,14 +847,16 @@ export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): Whi
     const heading = texts.find(n => n.align === 'center') ?? texts[0];
     const sources = [heading?.text ?? '', ...texts.filter(n => n !== heading).map(n => n.text ?? '')];
     const chosen: string[] = [];
-    const nodes = s.nodes.map(n => {
-      if (!isDraw(n)) return n;
-      const glyph = resolveStepGlyph(sources, used, `${s.id}:${n.id}`);
+    const nodes = s.nodes.flatMap(n => {
+      if (!isDraw(n)) return [n];
+      const glyph = resolveStepGlyph(sources, used, `${s.id}:${n.id}`, family);
+      // A step whose words name nothing in the lesson's subject keeps no drawing at all.
+      if (!glyph) return [];
       used.add(glyph);
       chosen.push(glyph);
-      return { ...n, name: glyph, keyword: glyph };
+      return [{ ...n, name: glyph, keyword: glyph }];
     });
-    fixes.push(`step ${i + 1}: drawing from this step's words (${chosen.join(', ')}).`);
+    fixes.push(`step ${i + 1}: drawing from this step's words (${chosen.join(', ') || 'none, text only'}).`);
     return { ...s, nodes };
   });
   return { ...lesson, steps };
