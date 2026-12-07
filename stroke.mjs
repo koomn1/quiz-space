@@ -1,0 +1,15 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ channel: 'chrome', args: ['--no-sandbox','--disable-dev-shm-usage'] });
+const page = await browser.newPage({ viewport: { width: 1000, height: 300 }, deviceScaleFactor: 2 });
+const errs = []; page.on('pageerror', e => errs.push(String(e)));
+await page.goto('http://localhost:5199/wb-stroke.html', { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => window.__ink || document.querySelector('#pen line[opacity="1"]'), null, { timeout: 20000 }).catch(()=>{});
+await page.waitForTimeout(900);
+const mid = await page.evaluate(() => ({ ink: window.__ink, visible: document.querySelectorAll('#pen line[opacity="1"]').length }));
+await page.screenshot({ path: '/downloads/wb-stroke-mid.png', clip: { x: 0, y: 0, width: 1000, height: 300 } });
+await page.waitForTimeout(5000);
+const done = await page.evaluate(() => ({ ink: window.__ink, visible: document.querySelectorAll('#pen line[opacity="1"]').length, tip: document.querySelector('#tip').getAttribute('opacity') }));
+const box = await page.evaluate(() => { const s = document.querySelector('svg').getBoundingClientRect(); return { x: Math.round(s.x), y: Math.round(s.y), w: Math.round(s.width), h: Math.round(s.height) }; });
+await page.screenshot({ path: '/downloads/wb-stroke-done.png', clip: { x: box.x, y: box.y, width: box.w, height: box.h } });
+console.log(JSON.stringify({ mid, done, box, errs: errs.slice(0,3) }));
+await browser.close();
