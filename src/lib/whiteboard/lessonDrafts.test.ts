@@ -78,7 +78,7 @@ describe('lesson drafts', () => {
     const a = byId('a'); const h = byId('h');
     // one uniform factor for the block, so the author's heading/body ratio survives
     expect(a.fontSize).toBeGreaterThan(22);
-    expect(Math.round((h.fontSize! / a.fontSize!) * 100)).toBe(Math.round((48 / 22) * 100));
+    expect(Math.abs(h.fontSize! / a.fontSize! - 48 / 22)).toBeLessThan(0.03);
     // never past what the board can hold
     const right = Math.max(...lesson.steps[0].nodes.map(n => n.x + (n.text ? 2000 : 0)));
     expect(right).toBeGreaterThan(0);

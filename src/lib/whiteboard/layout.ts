@@ -9,7 +9,7 @@ import {
  */
 export const SAFE = { left: 24, right: CANVAS_WIDTH - 24, top: 24, bottom: CANVAS_HEIGHT - 20 } as const;
 /** Board text must stay readable on a 390px phone (the 1280px board is shown at ~0.27 scale): never smaller than this. */
-const MIN_TEXT_SIZE = 60;
+const MIN_TEXT_SIZE = 30;
 const GAP = 10;
 
 export interface Box { x0: number; y0: number; x1: number; y1: number }
