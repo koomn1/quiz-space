@@ -764,7 +764,7 @@ export function InteractiveQuizCard({
             title={isAr ? 'تحويل إلى PDF أو طباعة' : 'Export PDF or print'}
           >
             <Printer className="w-4 h-4 text-[#007472] dark:text-[#2AC3BB]" />
-            <span className="hidden sm:inline">{isAr ? 'PDF / طباعة' : 'PDF'}</span>
+            <span className="sm:hidden">PDF</span><span className="hidden sm:inline">{isAr ? 'PDF / طباعة' : 'PDF'}</span>
             <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
           </button>
           {exportMenuOpen && (

@@ -14,6 +14,26 @@ const IMAGE_HEIGHT: Record<OfferSize, string> = {
   large: 'h-56 sm:h-72',
 };
 
+// Offer copy is written in Arabic with Latin brand names, numbers and punctuation inline. Left to
+// the browser, those runs drag the sentence end to the wrong side and strand "!" or "%" away from
+// the word they belong to. Each Latin/number run is isolated so it keeps its own direction and the
+// Arabic around it stays in reading order.
+const LATIN_RUN = /[A-Za-z0-9][A-Za-z0-9%.,:/#@&+_!?=-]*/g;
+function isolateLatinRuns(text: string): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  let key = 0;
+  LATIN_RUN.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = LATIN_RUN.exec(text)) !== null) {
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    parts.push(<bdi key={key++} dir="ltr">{match[0]}</bdi>);
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
 interface OfferCardProps {
   offer: Pick<PublicOffer, 'title_ar' | 'title_en' | 'body_ar' | 'body_en' | 'image_url' | 'size' | 'discount_percent' | 'has_coupon'>;
   lang: 'ar' | 'en';
@@ -45,8 +65,8 @@ export function OfferCard({ offer, lang, onOpen, badge }: OfferCardProps) {
         )}
       </div>
       <div className="space-y-1.5 p-4">
-        <h3 className="text-base font-black text-slate-900 dark:text-white">{title}</h3>
-        {body && <p className="whitespace-pre-wrap text-sm font-semibold leading-relaxed text-slate-600 dark:text-slate-300">{body}</p>}
+        <h3 dir={lang === 'ar' ? 'rtl' : 'ltr'} className="text-base font-black text-slate-900 dark:text-white">{isolateLatinRuns(title)}</h3>
+        {body && <p dir={lang === 'ar' ? 'rtl' : 'ltr'} className="whitespace-pre-wrap text-sm font-semibold leading-relaxed text-slate-600 dark:text-slate-300">{isolateLatinRuns(body)}</p>}
       </div>
     </Wrapper>
   );
