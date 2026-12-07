@@ -68,7 +68,8 @@ export default function AppShell(props: AppShellProps) {
           userId={userId}
           photoURL={userPhoto || undefined}
           onLogin={() => {
-            setAuthModalMode('register');
+            // The header button says "Sign in"; it must open the sign-in form, not the sign-up form.
+            setAuthModalMode('login');
             setIsAuthModalOpen(true);
           }}
           onLogout={handleGoogleLogout}

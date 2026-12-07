@@ -8,7 +8,10 @@ interface ThreeDIconProps {
 
 export default function ThreeDIcon({ name, className = "w-5 h-5", size }: ThreeDIconProps) {
   const normName = name.toLowerCase().trim();
-  const [imgFailed, setImgFailed] = useState(false);
+  // The PNG path below (/src/assets/images/...) only ever existed in development; the production
+  // build ships no such folder, so requesting it produced a 404 and an icon flash on every render.
+  // Start on the vector fallback and only try the image when one is actually present.
+  const [imgFailed, setImgFailed] = useState(true);
 
   // Map the application's icon keys directly to the exact file names uploaded by the user
   let filename = normName;
