@@ -70,8 +70,8 @@ async function boot() {
         // Ease in and out at the ends of a stroke: a pen lands light and lifts light.
         const fromStart = travelled;
         const fromEnd = stroke.len - travelled;
-        const ease = Math.min(1, 0.45 + Math.min(fromStart, fromEnd) / 10);
-        const w = (3.0 + slow * 4.6 + wobble) * ease;
+        const ease = Math.min(1, 0.28 + Math.min(fromStart, fromEnd) / 13);
+        const w = (2.3 + slow * 6.2 + wobble) * ease;
         segs.push({ a, b, w, start: cursor });
         cursor += Math.hypot(b[0] - a[0], b[1] - a[1]);
         travelled += Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -110,16 +110,21 @@ async function boot() {
       if (segs[i].start <= penPos) { els[i].setAttribute('opacity', '1'); lastVisible = els[i]; }
     }
     if (lastVisible) {
+      // The nib leads the ink by a few units, the way a real pen tip sits ahead of the line it lays.
+      const x1 = Number(lastVisible.getAttribute('x1')), y1 = Number(lastVisible.getAttribute('y1'));
+      const x2 = Number(lastVisible.getAttribute('x2')), y2 = Number(lastVisible.getAttribute('y2'));
+      const dx = x2 - x1, dy = y2 - y1;
+      const n = Math.hypot(dx, dy) || 1;
       tip.setAttribute('opacity', '1');
-      tip.setAttribute('cx', lastVisible.getAttribute('x2')!);
-      tip.setAttribute('cy', lastVisible.getAttribute('y2')!);
+      tip.setAttribute('cx', String(x2 + (dx / n) * 4));
+      tip.setAttribute('cy', String(y2 + (dy / n) * 4));
     }
     if (penPos < total) requestAnimationFrame(frame);
     else tip.setAttribute('opacity', '0');
   };
   requestAnimationFrame(frame);
 
-  (window as unknown as Record<string, unknown>).__ink = { strokes: ink.strokes.length, dots: ink.dots.length, total: Math.round(total), segs: segs.length };
+  (window as unknown as Record<string, unknown>).__ink = { strokes: ink.strokes.length, closed: ink.strokes.filter(s => s.closed).length, dots: ink.dots.length, total: Math.round(total), segs: segs.length };
 }
 
 boot().catch(err => { document.body.innerHTML = `<pre style="color:#f88">${String(err)}</pre>`; });

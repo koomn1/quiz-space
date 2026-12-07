@@ -199,9 +199,24 @@ export function splitDots(mask: Uint8Array, w: number, h: number, dotMax: number
     const bw = maxX - minX + 1;
     const bh = maxY - minY + 1;
     if (Math.max(bw, bh) <= dotMax) {
-      let sx = 0, sy = 0;
-      for (const [cx, cy] of cells) { sx += cx; sy += cy; }
-      dots.push({ x: sx / cells.length, y: sy / cells.length, r: Math.max(bw, bh) / 2 });
+      // Two dots of a letter like ت touch after antialiasing, so one blob can hold two marks.
+      const along = bw >= bh ? 'x' : 'y';
+      const span = Math.max(bw, bh);
+      const thick = Math.min(bw, bh);
+      const count = Math.max(1, Math.round(span / Math.max(1, thick)));
+      const r = thick / 2;
+      if (count > 1) {
+        for (let k = 0; k < count; k++) {
+          const t = (k + 0.5) / count;
+          dots.push(along === 'x'
+            ? { x: minX + span * t, y: (minY + maxY) / 2, r }
+            : { x: (minX + maxX) / 2, y: minY + span * t, r });
+        }
+      } else {
+        let sx = 0, sy = 0;
+        for (const [cx, cy] of cells) { sx += cx; sy += cy; }
+        dots.push({ x: sx / cells.length, y: sy / cells.length, r });
+      }
       for (const [cx, cy] of cells) body[cy * w + cx] = 0;
     }
   }
@@ -234,14 +249,53 @@ export function rasterizeLine(text: string, fontFamily: string, fontSize: number
   return { mask, w: canvas.width, h: canvas.height, originX: 0, originY: 0, scale: superSample };
 }
 
+
+/** Distance from a point to a polyline. */
+function distToPolyline(p: Pt, line: Pt[]): number {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, ay] = line[i - 1];
+    const [bx, by] = line[i];
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    let t = l2 ? ((p[0] - ax) * dx + (p[1] - ay) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(p[0] - (ax + t * dx), p[1] - (ay + t * dy));
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/**
+ * A wide bowl thins into two walls, which the pen would never draw twice. Drop a stroke that runs
+ * alongside a longer one: it is the second wall of the same bowl.
+ */
+export function dropParallelDuplicates<T extends { points: Pt[]; len: number }>(strokes: T[], tolerance: number): T[] {
+  const kept: T[] = [];
+  for (const stroke of [...strokes].sort((a, b) => b.len - a.len)) {
+    const shadowed = kept.some(other => {
+      if (other.len < stroke.len * 1.15) return false;
+      let sum = 0;
+      for (const p of stroke.points) sum += distToPolyline(p, other.points);
+      return sum / stroke.points.length < tolerance;
+    });
+    if (!shadowed) kept.push(stroke);
+  }
+  return kept;
+}
+
 /** Full pipeline: a line of text in, ordered pen strokes out. */
 export function lineToInk(line: RasterLine, fontSize: number): LineInk {
   const { mask, w, h, scale } = line;
-  const dotMax = Math.round(fontSize * scale * 0.22);
+  const dotMax = Math.round(fontSize * scale * 0.35);
   const { body, dots } = splitDots(mask, w, h, dotMax);
   const skel = pruneSpurs(thin(body, w, h), w, h, 6);
   const raw = trace(skel, w, h, 6).map(p => simplify(p, 1.1 * scale));
-  const strokes: StrokeStroke[] = raw
+  const deduped = dropParallelDuplicates(
+    raw.map(points => ({ points })),
+    fontSize * 0.22,
+  ).map(s => s.points);
+  const strokes: StrokeStroke[] = deduped
     .map(points => {
       const board = points.map(([x, y]) => [x / scale, y / scale] as Pt);
       const head = board[0];

@@ -7,6 +7,10 @@ import { penTipForNode, curvePoint } from '../../lib/whiteboard/penTip';
 import { appendPoint, boardPoint, pointsToPath, type FreehandPoint, type FreehandStroke } from '../../lib/whiteboard/freehand';
 import { captureBoardPng } from '../../lib/whiteboard/boardSnapshot';
 import { BOARD_FONT_STACK } from '../../lib/whiteboard/textMetrics';
+import StrokeText from './StrokeText';
+
+/** ?strokes=1 draws the line as pen strokes instead of revealing the glyph through a clip. */
+const STROKE_REVEAL = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('strokes') === '1';
 import { diagramGlyph, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
 import { speakWithMunsit, prefetchMunsitClip } from '../../lib/whiteboard/munsitVoice';
 import { requestLessonStt } from '../../services/aiWorkerClient';
@@ -93,6 +97,11 @@ interface CharRun { edges: number[]; weights: number[]; start: number; end: numb
  * a clip that walks its real character positions (right to left for Arabic, left to right for Latin).
  */
 function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; progress: number; rtl: boolean; vcenter?: boolean }) {
+  if (STROKE_REVEAL) return <StrokeText node={node} progress={progress} rtl={rtl} color={COLORS[node.color]} />;
+  return <RevealTextClip node={node} progress={progress} rtl={rtl} vcenter={vcenter} />;
+}
+
+function RevealTextClip({ node, progress, rtl, vcenter }: { node: WhiteboardNode; progress: number; rtl: boolean; vcenter?: boolean }) {
   const ref = useRef<SVGTextElement>(null);
   const [run, setRun] = useState<CharRun | null>(null);
   const [epoch, setEpoch] = useState(0);
