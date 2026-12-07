@@ -337,7 +337,10 @@ export function fitLabelsIntoBoxes(nodes: WhiteboardNode[]): WhiteboardNode[] {
     if ((INK_ASCENT + INK_DESCENT) * fs > bh - 8) fs = Math.max(18, Math.floor((bh - 8) / (INK_ASCENT + INK_DESCENT)));
     const minY = box.y + 4 + INK_ASCENT * fs;
     const maxY = box.y + bh - 4 - INK_DESCENT * fs;
-    const y = minY > maxY ? box.y + bh / 2 + ((INK_ASCENT - INK_DESCENT) * fs) / 2 : Math.min(maxY, Math.max(minY, n.y));
+    // Sit the label in the middle of its box: a label pinned to the bottom border reads as a mistake,
+    // and when the box has room the ink has to be centred, not merely kept inside.
+    const centred = box.y + bh / 2 + ((INK_ASCENT - INK_DESCENT) * fs) / 2;
+    const y = minY > maxY ? centred : Math.min(maxY, Math.max(minY, centred));
     if (fs === size && y === n.y) return n;
     return { ...n, y: Math.round(y), fontSize: fs };
   });

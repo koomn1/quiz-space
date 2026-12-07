@@ -59,7 +59,7 @@ const raw = {
         { id: 'b', type: 'text', x: 640, y: 300, text: '2/5 + 1/5 ≠ 3/10', fontSize: 64, color: 'danger', align: 'center' },
         { id: 'c', type: 'line', x: 380, y: 255, x2: 900, y2: 345, color: 'danger' },
         { id: 'd', type: 'text', x: 640, y: 470, text: 'الصحيح: 2/5 + 1/5 = 3/5', fontSize: 56, color: 'success', align: 'center' },
-        { id: 'e', type: 'rectangle', x: 280, y: 400, w: 720, h: 100, color: 'success' },
+        { id: 'e', type: 'rectangle', x: 280, y: 390, w: 720, h: 130, color: 'success' },
       ],
     },
   ],
