@@ -22,23 +22,19 @@ const circle = (cx: number, cy: number, r: number): Prim => ({ k: 'circle', cx, 
 const rect = (x: number, y: number, w: number, h: number, rx = 0): Prim => ({ k: 'rect', x, y, w, h, rx });
 const arc = (cx: number, cy: number, r: number, a0: number, a1: number): Prim => ({ k: 'arc', cx, cy, r, a0, a1 });
 
-/** A cloud outline: three bumps over one flat bottom, sampled into a single closed stroke so the
- *  pen draws it in one motion and no arc ends float above the base line. */
+/** A cloud outline: the top edge of a few overlapping circles standing on one flat base, so the
+ *  bumps meet in dips instead of stacking as separate arcs. Drawn as one closed stroke. */
 function cloudOutline(): [number, number][] {
-  const bumps: [number, number, number, number, number][] = [
-    [35.1, 67.8, 22, 163.6, 277.6],
-    [52, 60.3, 20, 225.6, 314.4],
-    [68.3, 66.9, 21, 263.7, 379.8],
-  ];
+  const circles: [number, number, number][] = [[24, 56, 16], [44, 44, 22], [66, 52, 20], [82, 62, 10]];
   const pts: [number, number][] = [];
-  for (const [cx, cy, r, a0, a1] of bumps) {
-    for (let a = a0; a <= a1; a += 10) {
-      const rad = (a * Math.PI) / 180;
-      pts.push([+(cx + r * Math.cos(rad)).toFixed(1), +(cy + r * Math.sin(rad)).toFixed(1)]);
-    }
-    const end = (a1 * Math.PI) / 180;
-    pts.push([+(cx + r * Math.cos(end)).toFixed(1), +(cy + r * Math.sin(end)).toFixed(1)]);
+  for (let x = 8; x <= 92; x += 2) {
+    const tops = circles
+      .filter(([cx, , r]) => Math.abs(x - cx) <= r)
+      .map(([cx, cy, r]) => cy - Math.sqrt(Math.max(0, r * r - (x - cx) ** 2)));
+    if (!tops.length) continue;
+    pts.push([x, +Math.min(72, Math.min(...tops)).toFixed(1)]);
   }
+  pts.push([92, 72], [8, 72]);
   return pts;
 }
 

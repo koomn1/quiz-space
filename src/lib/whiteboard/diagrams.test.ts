@@ -55,3 +55,27 @@ describe('drawn board diagrams', () => {
     expect(a).not.toBe('bulb');
   });
 });
+
+describe('the cloud drawing', () => {
+  it('is one closed outline with a bumpy top and a flat base', () => {
+    const g = diagramGlyph('cloud');
+    expect(g.parts).toHaveLength(1);
+    const part = g.parts[0] as { k: string; pts: [number, number][]; close?: boolean };
+    expect(part.k).toBe('poly');
+    expect(part.close).toBe(true);
+    const xs = part.pts.map(p => p[0]);
+    const ys = part.pts.map(p => p[1]);
+    expect(Math.min(...xs)).toBeLessThan(12);
+    expect(Math.max(...xs)).toBeGreaterThan(88);
+    expect(Math.max(...ys)).toBe(72);
+    expect(Math.min(...ys)).toBeLessThan(30);
+    const n = part.pts.length;
+    expect(part.pts[n - 1]).toEqual([8, 72]);
+    expect(part.pts[n - 2]).toEqual([92, 72]);
+    // a dip between two bumps: the outline goes back down somewhere in the middle of the top
+    const top = part.pts.slice(0, n - 2).map(p => p[1]);
+    const lowest = Math.max(...top);
+    const dip = top.some((y, i) => i > 2 && i < top.length - 3 && y > top[i - 1] && y > top[i + 1] && y < lowest - 4);
+    expect(dip).toBe(true);
+  });
+});
