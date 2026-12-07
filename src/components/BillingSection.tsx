@@ -148,7 +148,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       id: 'diamond',
       name: isAr ? 'الباقة الماسية للمؤسسات' : 'Diamond Elite VIP',
       tierLabel: isAr ? 'Diamond' : 'Diamond',
-      price: isAr ? '1500 ج.م' : '1500 EGP',
+      price: isAr ? '1,500 ج.م' : '1,500 EGP',
       priceNum: 1500,
       duration: isAr ? 'شهرياً' : '/mo',
       accentColor: 'cyan',
@@ -790,7 +790,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                           {p.price}
                         </span>
                         <span className="text-3xl sm:text-4xl font-black font-mono text-emerald-500 dark:text-emerald-400">
-                          {Math.floor(p.priceNum * (1 - promoDiscount / 100))} <span className="text-sm font-bold">{isAr ? 'ج.م' : 'EGP'}</span>
+                          {Math.floor(p.priceNum * (1 - promoDiscount / 100)).toLocaleString('en-US')} <span className="text-sm font-bold">{isAr ? 'ج.م' : 'EGP'}</span>
                         </span>
                       </div>
                     ) : (
