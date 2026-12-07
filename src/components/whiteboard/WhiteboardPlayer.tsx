@@ -11,7 +11,7 @@ import StrokeText from './StrokeText';
 
 /** ?strokes=1 draws the line as pen strokes instead of revealing the glyph through a clip. */
 const STROKE_REVEAL = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('strokes') === '1';
-import { diagramGlyph, glyphBounds, glyphsInText, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
+import { diagramGlyph, glyphBounds, glyphsInText, inkScale, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
 import { speakWithMunsit, prefetchMunsitClip } from '../../lib/whiteboard/munsitVoice';
 import { requestLessonStt } from '../../services/aiWorkerClient';
 import { stripDiacritics } from '../../lib/whiteboard/lessonSchema';
@@ -300,7 +300,7 @@ function DiagramNode({ node, progress, family }: { node: WhiteboardNode; progres
   const ink = glyphBounds(glyph);
   const inkW = Math.max(1, ink.x1 - ink.x0);
   const inkH = Math.max(1, ink.y1 - ink.y0);
-  const scale = Math.min((w * 0.85) / inkW, (h * 0.85) / inkH);
+  const scale = inkScale(ink, w, h);
   // Hand-drawn, not stamped: the same diagram drawn twice leans, sits and sizes a little differently.
   const seed = nodeSeed(node.id);
   const lean = (seed % 7) - 3;                       // -3..3 degrees

@@ -38,7 +38,7 @@ function cloudOutline(): [number, number][] {
   return pts;
 }
 
-const GLYPHS: Record<string, Glyph> = {
+export const GLYPHS: Record<string, Glyph> = {
   /** A device: phone or tablet. */
   phone: {
     parts: [
@@ -384,6 +384,22 @@ export function diagramGlyph(key: string): Glyph {
 /** SVG path data for a primitive, in the 100x100 glyph box. */
 /** The ink bounds of a glyph in its 100-unit box, so the player can size the drawing rather than
  *  the box: a droplet that uses half its box should still read at the size the layout asked for. */
+/** How much of the space a drawing is given its ink should fill. */
+export const INK_FILL = 0.85;
+
+export interface InkBounds { x0: number; y0: number; x1: number; y1: number }
+
+/**
+ * The scale that makes a glyph's ink, not its 100-unit box, fill the space it was given. A glyph that
+ * draws small inside its box (a drop uses about two thirds of it) therefore comes out the same
+ * visual size as one that fills its box edge to edge, so no drawing reads as a stray mark.
+ */
+export function inkScale(ink: InkBounds, w: number, h: number): number {
+  const inkW = Math.max(1, ink.x1 - ink.x0);
+  const inkH = Math.max(1, ink.y1 - ink.y0);
+  return Math.min((w * INK_FILL) / inkW, (h * INK_FILL) / inkH);
+}
+
 export function glyphBounds(glyph: Glyph): { x0: number; y0: number; x1: number; y1: number } {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x: number, y: number) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };

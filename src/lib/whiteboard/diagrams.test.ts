@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diagramGlyph, glyphsInText, primPath, primTip, resolveDiagramGlyph } from './diagrams';
+import { GLYPHS, INK_FILL, diagramGlyph, glyphBounds, glyphsInText, inkScale, primPath, primTip, resolveDiagramGlyph } from './diagrams';
 
 describe('drawn board diagrams', () => {
   it('picks a diagram from the model keyword, then from the catalog name', () => {
@@ -77,5 +77,40 @@ describe('the cloud drawing', () => {
     const lowest = Math.max(...top);
     const dip = top.some((y, i) => i > 2 && i < top.length - 3 && y > top[i - 1] && y > top[i + 1] && y < lowest - 4);
     expect(dip).toBe(true);
+  });
+});
+
+describe('every drawing reads the same size', () => {
+  const box = 240;
+
+  it('sizes the ink of every glyph, not its box, to the same share of the space', () => {
+    const keys = Object.keys(GLYPHS);
+    expect(keys.length).toBeGreaterThan(10);
+    for (const key of keys) {
+      const glyph = GLYPHS[key];
+      const ink = glyphBounds(glyph);
+      const inkW = Math.max(1, ink.x1 - ink.x0);
+      const inkH = Math.max(1, ink.y1 - ink.y0);
+      const scale = inkScale(ink, box, box);
+      const drawn = Math.max(inkW, inkH) * scale;
+      // the longer side of the ink lands on INK_FILL of the box, whatever the glyph's own box use
+      expect(drawn).toBeCloseTo(box * INK_FILL, 5);
+      // and nothing spills outside the space it was given
+      expect(inkW * scale).toBeLessThanOrEqual(box * INK_FILL + 1e-6);
+      expect(inkH * scale).toBeLessThanOrEqual(box * INK_FILL + 1e-6);
+    }
+  });
+
+  it('scales a glyph that draws small in its box up more than one that fills its box', () => {
+    const small = inkScale({ x0: 25, y0: 25, x1: 75, y1: 75 }, box, box);
+    const full = inkScale({ x0: 0, y0: 0, x1: 100, y1: 100 }, box, box);
+    expect(small).toBeGreaterThan(full);
+    expect(small / full).toBeCloseTo(2, 5);
+  });
+
+  it('keeps a wide drawing inside a tall box without stretching it', () => {
+    const scale = inkScale({ x0: 0, y0: 0, x1: 100, y1: 40 }, 300, 120);
+    expect(100 * scale).toBeCloseTo(300 * INK_FILL, 5);
+    expect(40 * scale).toBeLessThanOrEqual(120 * INK_FILL);
   });
 });
