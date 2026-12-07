@@ -68,6 +68,22 @@ export function validateAiLesson(raw: unknown, model?: string): ValidationResult
     }
   }
   if (!checked.ok || !checked.lesson) return checked;
+  // A body step is a heading plus an explanation. Exactly one line under the heading is a caption, not
+  // a lesson, so a generated lesson that does it is rejected. Steps with no body line at all are left
+  // to the layout rules: that shape is a diagram or a fixture, not a thin explanation.
+  if (checked.lesson.steps.length >= 3) {
+    const thin = checked.lesson.steps
+      .map((st, i) => {
+        const texts = st.nodes.filter(n => n.type === 'text' && n.text && /[\p{L}]{2,}/u.test(n.text));
+        const heading = texts.filter(n => n.align === 'center').sort((a, b) => a.y - b.y)[0];
+        if (!heading) return 0;
+        return texts.length - 1 === 1 ? i + 1 : 0;
+      })
+      .filter(n => n > 0);
+    if (thin.length > 0) {
+      return { ok: false, errors: thin.map(n => `step ${n}: a body step needs at least two lines of explanation.`), warnings: checked.warnings };
+    }
+  }
   // Layout: repair what can be repaired, reject lessons that would still overlap or clip.
   const layout = layoutLesson(checked.lesson);
   if (layout.problems.length > 0) {

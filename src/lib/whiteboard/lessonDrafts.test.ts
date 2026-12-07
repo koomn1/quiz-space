@@ -92,4 +92,30 @@ describe('lesson drafts', () => {
     const pick = (l: typeof lesson) => l.steps[0].nodes.map(n => [n.id, Math.round(n.x), Math.round(n.y), n.fontSize]);
     expect(pick(again)).toEqual(pick(lesson));
   });
+
+
+describe('a thin generated step', () => {
+  const body = (id: string, y: number, text: string) => ({ id, type: 'text', x: 1180, y, text, fontSize: 30, color: 'ink', align: 'start' });
+  const head = (id: string, text: string) => ({ id, type: 'text', x: 640, y: 100, text, fontSize: 60, color: 'primary', align: 'center' });
+  const lesson = (steps: unknown[]) => ({ schema_version: 1, id: 'x', title: 'دورة الماء', lang: 'ar', steps });
+
+  it('rejects a generated lesson whose step is a heading and one line', () => {
+    const r = validateAiLesson(lesson([
+      { id: 's1', narration: 'شرح', nodes: [head('h1', 'التبخر'), body('b1', 200, 'الشمس تسخن الماء'), body('b2', 280, 'يتحول إلى بخار')] },
+      { id: 's2', narration: 'شرح', nodes: [head('h2', 'التكثف'), body('b3', 200, 'البخار يصبح قطيرات')] },
+      { id: 's3', narration: 'شرح', nodes: [head('h3', 'الهطول'), body('b4', 200, 'الغيوم تسقط مطرا'), body('b5', 280, 'الماء يعود للأنهار')] },
+    ]));
+    expect(r.ok).toBe(false);
+    expect(r.errors.join(' ')).toContain('step 2');
+  });
+
+  it('accepts the same lesson when every step explains in two lines', () => {
+    const r = validateAiLesson(lesson([
+      { id: 's1', narration: 'شرح', nodes: [head('h1', 'التبخر'), body('b1', 200, 'الشمس تسخن الماء'), body('b2', 280, 'يتحول إلى بخار')] },
+      { id: 's2', narration: 'شرح', nodes: [head('h2', 'التكثف'), body('b3', 200, 'البخار يصبح قطيرات'), body('b6', 280, 'تتكون منها الغيوم')] },
+      { id: 's3', narration: 'شرح', nodes: [head('h3', 'الهطول'), body('b4', 200, 'الغيوم تسقط مطرا'), body('b5', 280, 'الماء يعود للأنهار')] },
+    ]));
+    expect(r.ok).toBe(true);
+  });
+});
 });
