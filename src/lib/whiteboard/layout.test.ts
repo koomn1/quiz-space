@@ -386,7 +386,7 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
         { id: 'c', type: 'text', x: 700, y: 400, text: 'يصعد البخار ويبرد', fontSize: 96, color: 'ink', align: 'start' },
         { id: 'd', type: 'text', x: 700, y: 500, text: 'تتكون الغيوم من قطرات', fontSize: 96, color: 'ink', align: 'start' },
       ] }],
-    }, 'model-x');
+    }, 'model-x', { generated: true });
     expect(four.ok).toBe(true);
     const nodes = four.lesson!.steps[0].nodes;
     const body = nodes.filter(n => n.align === 'start');

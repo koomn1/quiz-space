@@ -64,7 +64,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     const stableId = `ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     let header: Record<string, unknown> = {};
     const rawSteps: unknown[] = [];
-    const build = (model?: string) => validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: rawSteps }, model);
+    const build = (model?: string) => validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: rawSteps }, model, { generated: true });
     const show = (model?: string) => {
       const checked = build(model);
       if (checked.ok && checked.lesson) { setDraft({ ...checked.lesson, id: stableId }); return true; }
@@ -75,7 +75,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
         onHeader: h => { header = h; },
         onStep: st => {
           // Only keep a step that passes on its own, so one bad step never blocks the others.
-          const alone = validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: [st] });
+          const alone = validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: [st] }, undefined, { generated: true });
           if (alone.ok) { rawSteps.push(st); show(); }
         },
       });
@@ -100,7 +100,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       // The model sometimes produces overlapping layouts or unknown node/icon names; the checker rejects those and we retry with the exact problems fed back.
       for (let attempt = 0; attempt < 3; attempt++) {
         const res = await generateWhiteboardLesson(topic.trim(), lang, 5, lastProblems.length ? lastProblems : undefined, file?.attachment);
-        const checked = validateAiLesson(res.lesson, res.model);
+        const checked = validateAiLesson(res.lesson, res.model, { generated: true });
         if (checked.ok && checked.lesson) {
           // The teacher voice needs diacritized narration; regenerate when the model skipped the tashkeel, but never fail the lesson on the last attempt.
           const weakTashkeel = checked.lesson.lang === 'ar'

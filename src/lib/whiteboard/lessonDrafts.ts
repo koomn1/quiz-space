@@ -50,7 +50,7 @@ function recordTombstone(id: string, storage: Pick<Storage, 'getItem' | 'setItem
 }
 
 /** AI output is always forced to an unreviewed draft before validation, whatever the model claims. */
-export function validateAiLesson(raw: unknown, model?: string): ValidationResult {
+export function validateAiLesson(raw: unknown, model?: string, opts?: { generated?: boolean }): ValidationResult {
   const obj = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   // Every draft gets a fresh id: the player keys on it, and two drafts with the model's canned id would show a stale board.
   const wrap = (o: Record<string, unknown>) => ({
@@ -85,7 +85,7 @@ export function validateAiLesson(raw: unknown, model?: string): ValidationResult
     }
   }
   // Layout: repair what can be repaired, reject lessons that would still overlap or clip.
-  const layout = layoutLesson(checked.lesson, { generated: Boolean(model) });
+  const layout = layoutLesson(checked.lesson, { generated: Boolean(opts?.generated) });
   if (layout.problems.length > 0) {
     return { ok: false, errors: layout.problems, warnings: [...checked.warnings, ...layout.fixes] };
   }
