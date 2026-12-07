@@ -11,7 +11,7 @@ import StrokeText from './StrokeText';
 
 /** ?strokes=1 draws the line as pen strokes instead of revealing the glyph through a clip. */
 const STROKE_REVEAL = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('strokes') === '1';
-import { diagramGlyph, glyphsInText, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
+import { diagramGlyph, glyphBounds, glyphsInText, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
 import { speakWithMunsit, prefetchMunsitClip } from '../../lib/whiteboard/munsitVoice';
 import { requestLessonStt } from '../../services/aiWorkerClient';
 import { stripDiacritics } from '../../lib/whiteboard/lessonSchema';
@@ -295,14 +295,19 @@ function DiagramNode({ node, progress, family }: { node: WhiteboardNode; progres
   const glyph = diagramGlyph(resolveDiagramGlyph(node.name, node.keyword, node.text, node.id, family));
   const color = COLORS[node.color];
   const w = node.w ?? 160; const h = node.h ?? 160;
-  const scale = Math.min(w, h) / 100;
+  // Size the ink, not the box: a glyph that uses half of its 100-unit box is scaled up until its
+  // drawing fills most of the space the layout gave it.
+  const ink = glyphBounds(glyph);
+  const inkW = Math.max(1, ink.x1 - ink.x0);
+  const inkH = Math.max(1, ink.y1 - ink.y0);
+  const scale = Math.min((w * 0.85) / inkW, (h * 0.85) / inkH);
   // Hand-drawn, not stamped: the same diagram drawn twice leans, sits and sizes a little differently.
   const seed = nodeSeed(node.id);
   const lean = (seed % 7) - 3;                       // -3..3 degrees
   const grow = 0.95 + ((seed >> 3) % 11) / 100;      // 0.95..1.05
   const drift = ((seed >> 7) % 5) - 2;               // -2..2 units
-  const ox = node.x + (w - 100 * scale * grow) / 2 + drift;
-  const oy = node.y + (h - 100 * scale * grow) / 2;
+  const ox = node.x + (w - inkW * scale * grow) / 2 - ink.x0 * scale + drift;
+  const oy = node.y + (h - inkH * scale * grow) / 2 - ink.y0 * scale;
   const parts = glyph.parts;
   let tip: { x: number; y: number } | null = null;
   const strokes = parts.map((part, i) => {

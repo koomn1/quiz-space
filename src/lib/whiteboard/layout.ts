@@ -727,6 +727,25 @@ export function fitBodyToBand(nodes: WhiteboardNode[], rtl: boolean, fixes: stri
   return out;
 }
 
+/** Two lines that say the same thing are a defect: the heading already carries it. A body line that
+ *  repeats the step heading (the writer sometimes answers the title by copying it) is dropped. */
+export function dropHeadingEcho(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  const norm = (t: string) => t.replace(/[\u064B-\u0652\u0670]/g, '').replace(/[\s\u00A0]+/g, ' ').replace(/[.،,؛;:!?؟«»"'()]/g, '').trim();
+  const heading = nodes.filter(n => n.type === 'text' && n.align === 'center' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y)[0];
+  if (!heading) return nodes;
+  const key = norm(heading.text ?? '');
+  if (!key) return nodes;
+  let dropped = 0;
+  const out = nodes.filter(n => {
+    if (n.type !== 'text' || (n.align ?? 'start') !== 'start') return true;
+    if (norm(n.text ?? '') !== key) return true;
+    dropped += 1;
+    return false;
+  });
+  if (dropped) fixes.push(`${where}: ${dropped} body line(s) repeating the heading removed.`);
+  return out;
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[], opts: LayoutOptions): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
@@ -737,7 +756,8 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const separated = separateSharedBaseline(capped, fixes, where);
   const centred = snapCentredHeadings(separated, fixes, where);
   const aligned = alignBodyMargin(centred, rtl, fixes, where);
-  const readable = opts.generated ? fitBodyToBand(aligned, rtl, fixes, where) : centreBodyBlock(aligned, rtl, fixes, where);
+  const deduped = opts.generated ? dropHeadingEcho(aligned, fixes, where) : aligned;
+  const readable = opts.generated ? fitBodyToBand(deduped, rtl, fixes, where) : centreBodyBlock(deduped, rtl, fixes, where);
   // A generated step is laid out in two fixed zones; the legacy heuristics below are only for
   // lessons authored before the zones existed, where the writer's own coordinates still matter.
   const ordered = opts.generated ? applyTwoZoneLayout(readable, rtl, fixes, where) : orderStickersWithText(readable, rtl);

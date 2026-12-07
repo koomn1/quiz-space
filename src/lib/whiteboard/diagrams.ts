@@ -319,6 +319,26 @@ export function diagramGlyph(key: string): Glyph {
 }
 
 /** SVG path data for a primitive, in the 100x100 glyph box. */
+/** The ink bounds of a glyph in its 100-unit box, so the player can size the drawing rather than
+ *  the box: a droplet that uses half its box should still read at the size the layout asked for. */
+export function glyphBounds(glyph: Glyph): { x0: number; y0: number; x1: number; y1: number } {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x: number, y: number) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  for (const p of glyph.parts) {
+    if (p.k === 'line') { add(p.x1, p.y1); add(p.x2, p.y2); }
+    else if (p.k === 'poly') { for (const [x, y] of p.pts) add(x, y); }
+    else if (p.k === 'circle') { add(p.cx - p.r, p.cy - p.r); add(p.cx + p.r, p.cy + p.r); }
+    else if (p.k === 'rect') { add(p.x, p.y); add(p.x + p.w, p.y + p.h); }
+    else if (p.k === 'arc') {
+      const rad = (d: number) => (d * Math.PI) / 180;
+      for (let a = p.a0; a <= p.a1; a += 5) add(p.cx + p.r * Math.cos(rad(a)), p.cy + p.r * Math.sin(rad(a)));
+      add(p.cx + p.r * Math.cos(rad(p.a1)), p.cy + p.r * Math.sin(rad(p.a1)));
+    }
+  }
+  if (!Number.isFinite(x0)) return { x0: 0, y0: 0, x1: 100, y1: 100 };
+  return { x0, y0, x1, y1 };
+}
+
 export function primPath(p: Prim): string {
   switch (p.k) {
     case 'line':
