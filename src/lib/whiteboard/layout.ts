@@ -1,6 +1,6 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, type LessonStep, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
 import {
-  boardLineStep, isUnbreakableRun, measureTextInk, measureTextWidth, wrappedLines,
+  boardLineStep, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines, wrappedLines,
 } from './textMetrics';
 
 /**
@@ -246,7 +246,12 @@ export function enforceReadableText(nodes: WhiteboardNode[], rtl: boolean, fixes
     const maxW = Math.max(320, Math.min(1180, room));
     const requested = n.fontSize ?? 32;
     let size = Math.max(MIN_TEXT_SIZE, requested);
-    const wrap = (s: number) => (isUnbreakableRun(n.text!) ? [n.text!] : wrappedLines(n.text!, s, maxW));
+    // A newline in the source is a line break, not a space: two items or two bullets stay two lines even
+    // when they would fit together. Break at the item boundary first, then at spaces inside an item, then
+    // shrink the font - never inside a word.
+    const sourceLines = splitSourceLines(n.text);
+    if (!sourceLines.length) sourceLines.push(n.text.trim());
+    const wrap = (s: number) => sourceLines.flatMap(line => (isUnbreakableRun(line) ? [line] : wrappedLines(line, s, maxW)));
     let lines = wrap(size);
     // Too wide even after wrapping (a long word, an equation, a crowded half of the board): shrink, never break.
     while (Math.max(...lines.map(l => textWidth(l, size))) > maxW && size > MIN_TEXT_SIZE) {

@@ -34,6 +34,24 @@ describe('whiteboard layout checker', () => {
     expect(box.x0).toBeGreaterThanOrEqual(0);
     expect(box.x1).toBeLessThanOrEqual(1280);
   });
+  it('never joins two source lines onto one line', () => {
+    const two = 'زيادة المقاومة ← نقص التيار\nزيادة الجهد ← زيادة التيار';
+    const r = validateAiLesson(lesson([t('a', 640, 320, two, { fontSize: 56 })]));
+    expect(r.ok).toBe(true);
+    const nodes = r.lesson!.steps[0].nodes;
+    expect(nodes.map(n => n.text)).toEqual(['زيادة المقاومة ← نقص التيار', 'زيادة الجهد ← زيادة التيار']);
+    expect(nodes[1].y).toBeGreaterThan(nodes[0].y + 40);
+  });
+  it('keeps bullet lines apart and shrinks a single long item instead of merging', () => {
+    const items = ['• الجهد يقاس بالفولت', '• التيار يقاس بالأمبير', '• المقاومة تقاس بالأوم'].join('\n');
+    const r = validateAiLesson(lesson([t('a', 1200, 200, items, { align: 'start', fontSize: 60 })]));
+    expect(r.ok).toBe(true);
+    const nodes = r.lesson!.steps[0].nodes;
+    expect(nodes).toHaveLength(3);
+    const ys = nodes.map(n => n.y);
+    expect(ys[1]).toBeGreaterThan(ys[0]);
+    expect(ys[2]).toBeGreaterThan(ys[1]);
+  });
   it('rejects lessons that cannot be separated', () => {
     const nodes = Array.from({ length: 9 }, (_, i) => t(`n${i}`, 640, 640, `سطر رقم ${i} طويل نوعا ما`, { fontSize: 60 }));
     const r = validateAiLesson(lesson(nodes));

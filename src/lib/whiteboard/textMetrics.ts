@@ -150,6 +150,18 @@ export function measureTextInk(text: string, fontSize: number): TextInk {
   return ink;
 }
 
+/**
+ * Split board text into the lines the author actually wrote. A newline in the model's text is a line
+ * break, never a space: two comparison items or two bullets must stay on two lines even when they
+ * would fit together on one.
+ */
+export function splitSourceLines(text: string): string[] {
+  return text
+    .split(/\r?\n+/)
+    .map(line => line.replace(/[ \t\u00a0]+/g, ' ').trim())
+    .filter(Boolean);
+}
+
 /** Width of the widest line once `text` is wrapped at spaces to `maxWidth`; used to pick a font size. */
 export function wrappedLines(text: string, fontSize: number, maxWidth: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
