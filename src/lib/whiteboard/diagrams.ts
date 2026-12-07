@@ -125,6 +125,10 @@ const GLYPHS: Record<string, Glyph> = {
     // Bumpy top, flat closed bottom, drawn the way a teacher draws a cloud: one outline, one stroke.
     parts: [poly(cloudOutline(), true)],
   },
+  rain: {
+    // A cloud with rain falling out of it, for the step where the water comes down.
+    parts: [poly(cloudOutline(), true), line(34, 76, 29, 90), line(50, 78, 45, 92), line(66, 76, 61, 90)],
+  },
   tree: {
     parts: [
       line(50, 92, 50, 54),
@@ -226,7 +230,7 @@ const AR_TOKENS: Record<string, string> = {
   كسر: 'ruler', كسور: 'ruler', مقام: 'ruler', بسط: 'ruler', طرح: 'ruler', معادله: 'ruler', معادلات: 'ruler',
   قوه: 'gear', قوي: 'gear', حركه: 'car', تسارع: 'car', نيوتن: 'gear', قانون: 'gear', قوانين: 'gear',
   ضوء: 'sun', شمس: 'sun', شمسي: 'sun', حراره: 'sun', اشعه: 'sun', نهار: 'sun',
-  ماء: 'drop', مياه: 'drop', قطره: 'drop', مطر: 'drop', نهر: 'drop', بحر: 'drop', بحيره: 'drop', تبخر: 'drop', هطول: 'drop', سائل: 'drop',
+  ماء: 'drop', مياه: 'drop', قطره: 'drop', مطر: 'rain', هطول: 'rain', امطار: 'rain', ثلج: 'rain', برد: 'rain', شتاء: 'rain', نهر: 'drop', بحر: 'drop', بحيره: 'drop', تبخر: 'drop', هطول: 'drop', سائل: 'drop',
   سحاب: 'cloud', سحابه: 'cloud', بخار: 'cloud', تكثف: 'cloud', غيوم: 'cloud', سماء: 'cloud',
   قلب: 'heart', دم: 'heart', دموي: 'heart', دمويه: 'heart', شرايين: 'heart', نبض: 'heart', دوران: 'heart',
   كهرباء: 'plug', تيار: 'plug', جهد: 'plug', مقبس: 'plug', قابس: 'plug', سلك: 'plug', توصيل: 'plug', شحن: 'plug',
@@ -251,7 +255,7 @@ const AR_TOKENS: Record<string, string> = {
   بيانات: 'graph', احصاء: 'graph', زياده: 'graph', نقص: 'graph', احصاءات: 'graph', نسبه: 'graph', مخطط: 'graph',
   ميزان: 'scale', وزن: 'scale', كتله: 'scale', توازن: 'scale', مقارنه: 'scale',
   رياح: 'wave', ريح: 'wave', هواء: 'wave', نسيم: 'wave', عاصفه: 'wave',
-  ثلج: 'drop', برد: 'drop', جليد: 'drop', برق: 'plug', رعد: 'wave',
+  جليد: 'rain', برق: 'plug', رعد: 'wave',
   ارض: 'house', تربه: 'tree', جبل: 'house', سهول: 'house', صحراء: 'sun',
   محيط: 'drop', شلال: 'drop', فيضان: 'drop',
   قمر: 'star', نجم: 'star', فضاء: 'star', كوكب: 'star', مدار: 'cycle',
@@ -378,6 +382,8 @@ const CONCRETE = ['cloud', 'drop', 'sun', 'tree', 'leaf', 'heart', 'cell', 'atom
  */
 export function resolveStepGlyph(sources: string[], used: Set<string>, seed: string): string {
   const candidates = glyphCandidates(sources);
+  const sequence = sources.some(t => /←|ثم.+ثم|يستمر|لا يتوقف|بلا توقف|دوره|دورة/.test(t));
+  if (sequence && !used.has('cycle') && GLYPHS.cycle) return 'cycle';
   const free = candidates.find(g => !used.has(g));
   if (free) return free;
   const start = hashOf(seed) % CONCRETE.length;
