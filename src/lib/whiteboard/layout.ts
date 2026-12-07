@@ -124,7 +124,7 @@ export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): Wh
     // A heading is not the item a drawing illustrates, even when the writer put the drawing after it.
     const isHeading = (x: WhiteboardNode) => (x.align ?? 'start') === 'center' && x.y <= 150;
     const preceding = nodes.slice(0, index).reverse().filter(x => x.type === 'text' && x.text);
-    let ownLine = preceding.find(x => !isHeading(x)) ?? preceding[0] ?? null;
+    let ownLine = preceding.find(x => !isHeading(x)) ?? null;
     // The writer normally emits a drawing right after the line it illustrates, but when it lists the
     // drawings at the end of the step, the y it gave them is the only record of which line they belong to.
     // Compare the drawing's top with each line's baseline: both are in the same space, so this holds
