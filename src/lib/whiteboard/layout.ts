@@ -609,6 +609,56 @@ export function capBodyType(nodes: WhiteboardNode[], fixes: string[], where: str
   return out;
 }
 
+/**
+ * Two zones, no search. A generated step with a drawing puts every drawing in a fixed left column
+ * and every word in the right column: nothing is placed by nearest-neighbour heuristics, so a
+ * second drawing cannot land on the text and a shape cannot drift up beside the heading.
+ */
+export const ZONE_TEXT = { left: 470, right: 1180 } as const;
+export const ZONE_DRAW = { left: 40, right: 470 } as const;
+const ZONE_BAND = { top: 170, bottom: 640 } as const;
+
+export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const isDraw = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
+  const allDraws = nodes.filter(isDraw);
+  // The writer should never emit three; if it does, the first two stay and the rest go.
+  const draws = allDraws.slice(0, 2);
+  const dropped = allDraws.slice(2);
+  const kept = new Set(draws.map(n => n.id));
+  // The board mirrors with the reading direction: in Arabic the drawing column is on the left.
+  const drawZone = rtl ? ZONE_DRAW : { left: 1280 - ZONE_DRAW.right, right: 1280 - ZONE_DRAW.left };
+  const textZone = rtl ? ZONE_TEXT : { left: 1280 - ZONE_TEXT.right, right: 1280 - ZONE_TEXT.left };
+  const drawWidth = drawZone.right - drawZone.left;
+  const bandHeight = ZONE_BAND.bottom - ZONE_BAND.top;
+  const centre = (drawZone.left + drawZone.right) / 2;
+  const heading = nodes.filter(n => n.type === 'text' && n.align === 'center' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y)[0] ?? null;
+  const headingX = draws.length ? Math.round((textZone.left + textZone.right) / 2) : Math.round(1280 / 2);
+  let changed = 0;
+  const out: WhiteboardNode[] = [];
+  for (const n of nodes) {
+    if (isDraw(n) && !kept.has(n.id)) { changed += 1; continue; }
+    if (isDraw(n)) {
+      const index = draws.findIndex(d => d.id === n.id);
+      if (draws.length === 1) {
+        const w = Math.round(drawWidth * 0.77);
+        const h = Math.min(w, Math.round(bandHeight * 0.85));
+        out.push({ ...n, w, h, x: Math.round(centre - w / 2), y: Math.round(ZONE_BAND.top + (bandHeight - h) / 2) });
+      } else {
+        const gap = 26;
+        const h = Math.round((bandHeight - gap * 3) / 2);
+        const w = Math.min(h, drawWidth);
+        out.push({ ...n, w, h, x: Math.round(centre - w / 2), y: Math.round(ZONE_BAND.top + gap + index * (h + gap)) });
+      }
+      changed += 1;
+      continue;
+    }
+    if (heading && n.id === heading.id && n.x !== headingX) { changed += 1; out.push({ ...n, x: headingX }); continue; }
+    out.push(n);
+  }
+  if (changed) fixes.push(`${where}: two-zone layout (${draws.length} drawing(s) in the left column${dropped.length ? `, ${dropped.length} extra dropped` : ''}).`);
+  return out;
+}
+
 /** A picture has to read at a glance: at least DRAW_MIN units wide, never more than DRAW_MAX. */
 const DRAW_MIN = 140;
 const DRAW_MAX = 320;
@@ -688,10 +738,12 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const centred = snapCentredHeadings(separated, fixes, where);
   const aligned = alignBodyMargin(centred, rtl, fixes, where);
   const readable = opts.generated ? fitBodyToBand(aligned, rtl, fixes, where) : centreBodyBlock(aligned, rtl, fixes, where);
-  const ordered = orderStickersWithText(readable, rtl);
-  const near = placeStickersNearText(ordered, rtl);
-  const cleared = nudgeIllustrationsOffText(near, rtl, fixes, where);
-  const sizedDrawings = enforceDrawingSize(cleared, fixes, where);
+  // A generated step is laid out in two fixed zones; the legacy heuristics below are only for
+  // lessons authored before the zones existed, where the writer's own coordinates still matter.
+  const ordered = opts.generated ? applyTwoZoneLayout(readable, rtl, fixes, where) : orderStickersWithText(readable, rtl);
+  const near = opts.generated ? ordered : placeStickersNearText(ordered, rtl);
+  const cleared = opts.generated ? near : nudgeIllustrationsOffText(near, rtl, fixes, where);
+  const sizedDrawings = opts.generated ? cleared : enforceDrawingSize(cleared, fixes, where);
   const mirrored = rtlGutter(sizedDrawings, rtl, fixes, where);
   const nodes: WhiteboardNode[] = snapArrows(dropLeaderArrows(mirrored, rtl, fixes, where), rtl);  // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {

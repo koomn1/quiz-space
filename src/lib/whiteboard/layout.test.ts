@@ -27,6 +27,37 @@ describe('whiteboard layout checker', () => {
     const bad = validateAiLesson(lesson([box, t('c', 640, 350, 'نص طويل يعبر حافة الإطار تماما', { align: 'center' })]));
     expect(bad.ok).toBe(false);
   });
+  it('lays a generated step out in two zones: drawings left, words on the right margin', () => {
+    const sticker = { id: 's', type: 'sticker', x: 900, y: 300, w: 150, h: 150, name: 'cloud', keyword: 'cloud', color: 'ink' };
+    const r = validateAiLesson(lesson([
+      t('h', 640, 100, 'كيف يتكون السحاب؟', { fontSize: 72, color: 'primary' }),
+      t('a', 1180, 360, 'البخار يبرد في السماء', { align: 'start' }),
+      t('b', 1180, 430, 'يتكثف حول ذرات الغبار', { align: 'start' }),
+      sticker,
+    ]), undefined, { generated: true });
+    expect(r.ok).toBe(true);
+    const nodes = r.lesson!.steps[0].nodes;
+    const s = nodes.find(n => n.type === 'sticker')!;
+    expect(s.w!).toBeGreaterThanOrEqual(300);
+    expect(s.x).toBeGreaterThanOrEqual(40);
+    expect(s.x + s.w!).toBeLessThanOrEqual(470);
+    expect(nodes.find(n => n.id === 'h')!.x).toBe(825);
+    for (const b of nodes.filter(n => n.type === 'text' && n.align === 'start')) expect(b.x).toBe(1180);
+  });
+  it('stacks two drawings in the left column and keeps only two', () => {
+    const mk = (id: string, y: number) => ({ id, type: 'sticker', x: 900, y, w: 150, h: 150, name: 'cloud', keyword: 'cloud', color: 'ink' });
+    const r = validateAiLesson(lesson([
+      t('h', 640, 100, 'دورة الماء', { fontSize: 72, color: 'primary' }),
+      t('a', 1180, 360, 'البخار يبرد في السماء', { align: 'start' }),
+      t('b', 1180, 430, 'يتكثف حول ذرات الغبار', { align: 'start' }),
+      mk('s1', 200), mk('s2', 400), mk('s3', 600),
+    ]), undefined, { generated: true });
+    expect(r.ok).toBe(true);
+    const draws = r.lesson!.steps[0].nodes.filter(n => n.type === 'sticker');
+    expect(draws).toHaveLength(2);
+    for (const d of draws) expect(d.x + d.w!).toBeLessThanOrEqual(470);
+    expect(draws[0].y + draws[0].h!).toBeLessThan(draws[1].y);
+  });
   it('drops a pointer that runs from a drawing to a line of text', () => {
     const nodes = [
       t('h', 640, 100, 'كيف يتكون السحاب؟', { fontSize: 72, color: 'primary' }),
