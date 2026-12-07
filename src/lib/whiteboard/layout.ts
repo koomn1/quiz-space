@@ -539,8 +539,9 @@ export function snapCentredHeadings(nodes: WhiteboardNode[], fixes: string[], wh
   return out;
 }
 
-/** The board's body scale: below this the text reads at page size, above it a board holds three lines. */
+/** The board's own type scale. The writer's numbers are ignored: role decides the size. */
 const BODY_TARGET = 30;
+const HEADING_TARGET = 60;
 const BODY_MAX = 34;
 
 /**
@@ -551,18 +552,51 @@ const BODY_MAX = 34;
  */
 export function capBodyType(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
   const wordy = (t: string) => /[\p{L}]{2,}/u.test(t);
-  const body = nodes.filter(n => n.type === 'text' && n.text && wordy(n.text) && (n.align ?? 'start') === 'start');
-  if (body.length < 2) return nodes;
-  const maxFs = Math.max(...body.map(n => n.fontSize ?? BODY_TARGET));
-  if (maxFs <= BODY_MAX) return nodes;
-  const factor = BODY_TARGET / maxFs;
-  const top = Math.min(...body.map(n => n.y));
-  const ids = new Set(body.map(n => n.id));
+  const texts = nodes.filter(n => n.type === 'text' && n.text && wordy(n.text));
+  if (texts.length === 0) return nodes;
+  // Role decides the size: the step's top centred line is the heading, the rest is body. The writer's
+  // own fontSize is only a starting point; it has already proven it picks the schema maximum.
+  const heading = texts.filter(n => n.align === 'center').sort((a, b) => a.y - b.y)[0];
+  const body = texts.filter(n => n !== heading);
+  if (body.length === 0 && !heading) return nodes;
+  const ids = new Set([...body, ...(heading ? [heading] : [])].map(n => n.id));
+  const maxFs = Math.max(...body.map(n => n.fontSize ?? BODY_TARGET), 0);
+  const factor = maxFs > BODY_TARGET ? BODY_TARGET / maxFs : 1;
+  const top = body.length ? Math.min(...body.map(n => n.y)) : 0;
+  let changed = 0;
   const out = nodes.map(n => {
     if (!ids.has(n.id)) return n;
-    return { ...n, fontSize: Math.max(MIN_TEXT_SIZE, Math.round((n.fontSize ?? BODY_TARGET) * factor)), y: Math.round(top + (n.y - top) * factor) };
+    if (heading && n.id === heading.id) {
+      if ((n.fontSize ?? 0) === HEADING_TARGET) return n;
+      changed += 1;
+      return { ...n, fontSize: HEADING_TARGET };
+    }
+    const y = factor < 1 ? Math.round(top + (n.y - top) * factor) : n.y;
+    if ((n.fontSize ?? 0) === BODY_TARGET && y === n.y) return n;
+    changed += 1;
+    return { ...n, fontSize: BODY_TARGET, y };
   });
-  fixes.push(`${where}: body type brought down to the board scale (${maxFs} -> ${BODY_TARGET}).`);
+  if (changed) fixes.push(`${where}: type set to the board scale (heading ${HEADING_TARGET}, body ${BODY_TARGET}).`);
+  return out;
+}
+
+/** A picture has to read at a glance: at least DRAW_MIN units wide, never more than DRAW_MAX. */
+const DRAW_MIN = 140;
+const DRAW_MAX = 320;
+
+export function enforceDrawingSize(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  let changed = 0;
+  const out = nodes.map(n => {
+    if (n.type !== 'sticker' && n.type !== 'icon') return n;
+    const w = n.w ?? 0;
+    if (w >= DRAW_MIN && w <= DRAW_MAX) return n;
+    const target = Math.min(DRAW_MAX, Math.max(DRAW_MIN, w || DRAW_MIN));
+    const h = n.h ?? target;
+    const ratio = target / (w || target);
+    changed += 1;
+    return { ...n, w: target, h: Math.round(h * ratio) };
+  });
+  if (changed) fixes.push(`${where}: ${changed} picture(s) resized to the board scale.`);
   return out;
 }
 
@@ -572,7 +606,7 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   // Place-only is for a lesson saved before layout was computed on read: its sizes were fitted once
   // already, so re-fitting them is what inflated the type. Placement still runs.
   const sized = opts.placeOnly ? scaleLegacyBlock(prepared, rtl, fixes, where) : enforceReadableText(prepared, rtl, fixes, where);
-  const capped = opts.placeOnly ? sized : capBodyType(sized, fixes, where);
+  const capped = capBodyType(sized, fixes, where);
   const separated = separateSharedBaseline(capped, fixes, where);
   const centred = snapCentredHeadings(separated, fixes, where);
   const aligned = alignBodyMargin(centred, rtl, fixes, where);
@@ -580,7 +614,8 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const ordered = orderStickersWithText(readable, rtl);
   const near = placeStickersNearText(ordered, rtl);
   const cleared = nudgeIllustrationsOffText(near, rtl, fixes, where);
-  const mirrored = rtlGutter(cleared, rtl, fixes, where);
+  const sizedDrawings = enforceDrawingSize(cleared, fixes, where);
+  const mirrored = rtlGutter(sizedDrawings, rtl, fixes, where);
   const nodes: WhiteboardNode[] = snapArrows(mirrored, rtl);  // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {
     if (n.type !== 'text') return;
