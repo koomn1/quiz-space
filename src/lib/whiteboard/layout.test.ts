@@ -480,3 +480,30 @@ describe('assignStepGlyphs', () => {
     expect(fixes.length).toBe(5);
   });
 });
+
+describe('a water lesson stays in its own subject', () => {
+  it('never answers a water step with a chemistry flask, a book or a gear', () => {
+    const mk = (id: string, heading: string, lines: string[]) => ({
+      id, continues: false, nodes: [
+        { id: `${id}-h`, type: 'text' as const, text: heading, x: 640, y: 120, w: 600, h: 60, align: 'center' as const },
+        ...lines.map((t, i) => ({ id: `${id}-b${i}`, type: 'text' as const, text: t, x: 470, y: 220 + i * 60, w: 700, h: 50 })),
+        { id: `${id}-d`, type: 'sticker' as const, name: 'flask', keyword: 'flask', x: 200, y: 300, w: 200, h: 200 },
+        { id: `${id}-e`, type: 'sticker' as const, name: 'gear', keyword: 'gear', x: 200, y: 520, w: 120, h: 120 },
+      ],
+    });
+    const lesson = {
+      schema_version: 1 as const, lang: 'ar' as const, title: 'دورة الماء في الطبيعة',
+      steps: [
+        mk('s1', 'ما دورة الماء؟', ['رحلة مستمرة بين الأرض والسماء', 'تبدأ بحرارة الشمس']),
+        mk('s2', 'التبخر والتكثف', ['الحرارة تحول الماء إلى بخار', 'البرودة تحول البخار إلى غيوم']),
+        mk('s3', 'مثال محلول: رحلة قطرة', ['قطرة في البحيرة تسخنها الشمس', 'تسقط المطر وتعود إلى البحيرة']),
+        mk('s4', 'خلاصة دورة الماء', ['تبخر ثم تكثف ثم الهطول ثم تدفق', 'دورة مستمرة بلا نهاية']),
+      ],
+    };
+    const out = assignStepGlyphs(lesson as never, []);
+    const glyphs = out.steps.flatMap(s => s.nodes.filter(n => n.type === 'sticker').map(n => n.name));
+    const water = ['drop', 'rain', 'cloud', 'sun', 'cycle', 'tree'];
+    for (const g of glyphs) expect(water).toContain(g);
+    expect(new Set(glyphs).size).toBe(glyphs.length);
+  });
+});

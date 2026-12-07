@@ -317,6 +317,36 @@ export function glyphsInText(text: string): string[] {
   return out;
 }
 
+/** Glyphs that belong with a subject glyph: the fence around a lesson's own domain, not a single word. */
+const RELATIVES: Record<string, string[]> = {
+  drop: ['rain', 'cloud', 'sun', 'cycle', 'tree'],
+  rain: ['cloud', 'drop', 'sun', 'cycle'],
+  cloud: ['rain', 'drop', 'sun', 'cycle'],
+  sun: ['cloud', 'drop', 'tree', 'leaf'],
+  tree: ['leaf', 'sun', 'drop'],
+  leaf: ['tree', 'sun', 'drop'],
+  heart: ['person', 'wave'],
+  wave: ['heart', 'gear', 'plug'],
+  cell: ['heart', 'flask'],
+  flask: ['cell', 'gear'],
+  gear: ['wave', 'plug', 'battery'],
+  plug: ['battery', 'bulb', 'gear'],
+  battery: ['plug', 'bulb'],
+  graph: ['ruler', 'scale'],
+  ruler: ['graph', 'scale'],
+};
+
+/** Widen a lesson's subject to the glyphs that belong with it, so a water lesson may draw rain and sun. */
+export function subjectFamily(seed: string[]): string[] {
+  const out: string[] = [];
+  for (const glyph of seed) {
+    for (const g of [glyph, ...(RELATIVES[glyph] ?? [])]) {
+      if (GLYPHS[g] && !out.includes(g)) out.push(g);
+    }
+  }
+  return out;
+}
+
 /** A relationship mark answers an abstract step; it is not the first answer to a topic that names a thing. */
 const RELATION = new Set(['cycle']);
 
@@ -382,7 +412,10 @@ export const CONCRETE = ['cloud', 'drop', 'sun', 'tree', 'leaf', 'heart', 'cell'
  */
 export function resolveStepGlyph(sources: string[], used: Set<string>, seed: string, family: string[] = []): string {
   void seed;
-  const candidates = glyphCandidates(sources);
+  // The step's words are only allowed to name something inside the lesson's own subject: a water
+  // lesson must not answer "محلول" with a chemistry flask just because that word is in the table.
+  const allowed = new Set([...family, ...RELATION]);
+  const candidates = glyphCandidates(sources).filter(g => !family.length || allowed.has(g));
   const sequence = sources.some(t => /←|ثم.+ثم|يستمر|لا يتوقف|بلا توقف|دوره|دورة/.test(t));
   if (sequence && !used.has('cycle') && GLYPHS.cycle) return 'cycle';
   const free = candidates.find(g => !used.has(g));

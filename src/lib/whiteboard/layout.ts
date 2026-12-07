@@ -1,5 +1,5 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, type LessonStep, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
-import { glyphCandidates, resolveStepGlyph } from './diagrams';
+import { glyphCandidates, resolveStepGlyph, subjectFamily } from './diagrams';
 import {
   boardLineStep, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines, wrappedLines,
 } from './textMetrics';
@@ -839,7 +839,7 @@ export interface LayoutOptions {
 export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): WhiteboardLesson {
   const used = new Set<string>();
   // The lesson's own subject is the pool a step may fall back to.
-  const family = glyphCandidates([lesson.title]);
+  const family = subjectFamily(glyphCandidates([lesson.title]));
   const steps = lesson.steps.map((s, i) => {
     const isDraw = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
     if (!s.nodes.some(isDraw)) return s;
