@@ -67,7 +67,12 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     const build = (model?: string) => validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: rawSteps }, model, { generated: true });
     const show = (model?: string) => {
       const checked = build(model);
-      if (checked.ok && checked.lesson) { setDraft({ ...checked.lesson, id: stableId }); return true; }
+      if (checked.ok && checked.lesson) {
+        // Diagnostic while the band fit is being verified on the live board: the draft the player gets.
+        (window as unknown as { __draft?: unknown }).__draft = checked.lesson;
+        setDraft({ ...checked.lesson, id: stableId });
+        return true;
+      }
       return false;
     };
     try {
