@@ -17,6 +17,7 @@ import { requestLessonStt } from '../../services/aiWorkerClient';
 import { stripDiacritics } from '../../lib/whiteboard/lessonSchema';
 import { exportLessonPdf } from '../../lib/whiteboard/lessonPdf';
 import { ICONS, type IconName } from '../../lib/whiteboard/icons';
+import { tableCells, tableGeometryOf, tableRules } from '../../lib/whiteboard/tableLayout';
 import {
   defaultNarrationEngine as engine, genderForStep, getNarrationSupport, loadVoicePreference, saveVoicePreference,
   sentenceAtProgress, splitSentences, type VoiceOption, type VoicePreference,
@@ -366,6 +367,51 @@ export function fitLabelsIntoBoxes(nodes: WhiteboardNode[]): WhiteboardNode[] {
   });
 }
 
+/**
+ * A table on the board: its rules are drawn as strokes with the same pen as the writing, and its cells
+ * are board text, so it writes in with the lesson. In Arabic the first column of the content is drawn
+ * at the right edge, and a header is centred over its own column.
+ */
+function TableNode({ node, progress, rtl }: { node: WhiteboardNode; progress: number; rtl: boolean }) {
+  const color = COLORS[node.color];
+  const geom = tableGeometryOf(node);
+  if (!geom.width || !geom.height) return null;
+  const rules = tableRules(node, geom, rtl);
+  const cells = tableCells(node, geom, rtl);
+  return (
+    <g>
+      {rules.map((r, i) => {
+        const p = Math.max(0, Math.min(1, (progress - i * 0.03) / 0.3));
+        if (p <= 0) return null;
+        return (
+          <line
+            key={`rule-${i}`}
+            x1={r.x1} y1={r.y1}
+            x2={r.x1 + (r.x2 - r.x1) * p} y2={r.y1 + (r.y2 - r.y1) * p}
+            stroke={color} strokeWidth={r.header ? 5 : 3} strokeLinecap="round"
+          />
+        );
+      })}
+      {cells.map((cell, i) => {
+        if (!cell.text.trim()) return null;
+        const start = 0.3 + Math.min(0.4, i * 0.015);
+        const p = Math.max(0, Math.min(1, (progress - start) / Math.max(0.05, 1 - start)));
+        if (p <= 0) return null;
+        return (
+          <RevealText
+            key={`cell-${i}`}
+            node={{
+              id: `${node.id}-c${i}`, type: 'text', x: cell.anchorX, y: cell.baseline, text: cell.text,
+              fontSize: geom.fontSize, color: cell.header ? node.color : 'ink', align: cell.align,
+            }}
+            progress={p} rtl={rtl}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
 export function BoardNode({ node, progress, rtl, family }: { node: WhiteboardNode; progress: number; rtl: boolean; family?: string[] }) {
   if (progress <= 0) return null;
   const color = COLORS[node.color];
@@ -426,6 +472,8 @@ export function BoardNode({ node, progress, rtl, family }: { node: WhiteboardNod
       return <IconNode node={node} progress={progress} rtl={rtl} />;
     case 'sticker':
       return <DiagramNode node={node} progress={progress} family={family} />;
+    case 'table':
+      return <TableNode node={node} progress={progress} rtl={rtl} />;
     default:
       return null;
   }

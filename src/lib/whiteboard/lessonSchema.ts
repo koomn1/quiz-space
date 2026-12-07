@@ -7,8 +7,16 @@ export const LESSON_SCHEMA_VERSION = 1 as const;
 export const CANVAS_WIDTH = 1280;
 export const CANVAS_HEIGHT = 720;
 
-export const NODE_TYPES = ['text', 'rectangle', 'ellipse', 'line', 'arrow', 'highlight', 'path', 'curve', 'icon', 'sticker'] as const;
+export const NODE_TYPES = ['text', 'rectangle', 'ellipse', 'line', 'arrow', 'highlight', 'path', 'curve', 'icon', 'sticker', 'table'] as const;
 export type NodeType = (typeof NODE_TYPES)[number];
+
+/**
+ * How a step's content is arranged on the board. The writer picks it per step, because a comparison is
+ * two columns, a set of parallel attributes is a table, and a plain explanation is text; one layout for
+ * every step is what made every board look the same.
+ */
+export const STEP_LAYOUTS = ['text', 'text+drawing', 'table', 'columns', 'diagram'] as const;
+export type StepLayout = (typeof STEP_LAYOUTS)[number];
 
 export const NODE_COLORS = ['ink', 'primary', 'accent', 'success', 'danger', 'muted'] as const;
 export type NodeColor = (typeof NODE_COLORS)[number];
@@ -17,6 +25,9 @@ export const LIMITS = {
   maxSteps: 30,
   maxNodesPerStep: 24,
   maxTextLength: 200,
+  maxTableRows: 8,
+  maxTableColumns: 5,
+  maxTableCellLength: 48,
   maxNarrationLength: 700,
   maxTitleLength: 120,
   minFontSize: 14,
@@ -47,6 +58,11 @@ export interface WhiteboardNode {
   unresolved?: boolean;
   /** English word(s) the model gives for what the sticker should show (e.g. "download", "cloud"); helps the picker. */
   keyword?: string;
+  /**
+   * Table cells, first row is the header. Columns are in reading order, so in an Arabic lesson the first
+   * column is drawn at the right edge of the table.
+   */
+  rows?: string[][];
   /** Labels pinned to an icon's named anchors. */
   labels?: { anchor: string; text: string; teaser?: boolean }[];
   text?: string;
@@ -73,6 +89,8 @@ export interface LessonStep {
   branch?: boolean;
   /** Try-it-yourself prompt: in try mode the player pauses before revealing this step so the learner can attempt it on the draw layer. */
   tryIt?: string;
+  /** The arrangement the writer chose for this step; omitted means the renderer decides from the content. */
+  layout?: StepLayout;
 }
 
 export interface WhiteboardLesson {
@@ -294,6 +312,23 @@ export function validateLesson(input: unknown): ValidationResult {
           node.h = clamp(rawNode.h, 24, Math.min(400, CANVAS_HEIGHT - node.y));
         }
       }
+      if (type === 'table') {
+        const rawRows = Array.isArray(rawNode.rows) ? rawNode.rows : [];
+        const rows = rawRows
+          .slice(0, LIMITS.maxTableRows)
+          .map(r => (Array.isArray(r) ? r : []).slice(0, LIMITS.maxTableColumns).map(c => cleanBoardText(c, LIMITS.maxTableCellLength)));
+        const cols = Math.max(0, ...rows.map(r => r.length));
+        const filled = rows.map(r => [...r, ...Array(Math.max(0, cols - r.length)).fill('')]);
+        const hasHeader = filled.length > 0 && filled[0].some(c => c.trim() !== '');
+        if (filled.length < 2 || cols < 2 || !hasHeader) {
+          warnings.push(`${nw}: a table needs a header row, one data row and at least two columns; dropped.`);
+          return;
+        }
+        if (rawRows.length > LIMITS.maxTableRows) warnings.push(`${nw}: only the first ${LIMITS.maxTableRows} table rows are kept.`);
+        node.rows = filled;
+        node.w = clamp(finite(rawNode.w) && rawNode.w > 0 ? rawNode.w : 900, 120, CANVAS_WIDTH);
+        node.h = clamp(finite(rawNode.h) && rawNode.h > 0 ? rawNode.h : 70 * filled.length, 60, CANVAS_HEIGHT);
+      }
       if (type === 'text' || type === 'rectangle' || type === 'ellipse') {
         const text = cleanBoardText(rawNode.text, LIMITS.maxTextLength);
         if (type === 'text' && !text) { errors.push(`${nw}: text node needs text.`); return; }
@@ -313,8 +348,12 @@ export function validateLesson(input: unknown): ValidationResult {
       }
       nodes.push(node);
     });
+    if (rawStep.layout !== undefined && !STEP_LAYOUTS.includes(rawStep.layout as StepLayout)) {
+      warnings.push(`${where}: unknown layout "${String(rawStep.layout).slice(0, 20)}" ignored.`);
+    }
     steps.push({
       id, title: cleanBoardText(rawStep.title, LIMITS.maxTitleLength) || undefined, narration, nodes,
+      ...(STEP_LAYOUTS.includes(rawStep.layout as StepLayout) ? { layout: rawStep.layout as StepLayout } : {}),
       ...(rawStep.lang === 'ar' || rawStep.lang === 'en' ? { lang: rawStep.lang } : {}),
       ...(rawStep.continues === true ? { continues: true } : {}),
       ...(rawStep.branch === true ? { branch: true } : {}),

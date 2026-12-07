@@ -1,8 +1,10 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, type LessonStep, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, type LessonStep, type StepLayout, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
 import { glyphCandidates, resolveStepGlyph, subjectFamily } from './diagrams';
 import {
-  boardLineStep, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines, wrappedLines,
+  boardLineStep, INK_ABOVE_EM, INK_BELOW_EM, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines,
+  textInkHeight, wrappedLines,
 } from './textMetrics';
+import { tableFontSize, tableGeometry } from './tableLayout';
 
 /**
  * Layout checker for AI lessons. The model cannot measure text, so we estimate each text box,
@@ -619,7 +621,7 @@ export const ZONE_TEXT = { left: 470, right: 1180 } as const;
 export const ZONE_DRAW = { left: 40, right: 470 } as const;
 const ZONE_BAND = { top: 170, bottom: 640 } as const;
 
-export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string, opts: { drawShare?: number } = {}): WhiteboardNode[] {
   const isDraw = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
   const allDraws = nodes.filter(isDraw);
   // The writer should never emit three; if it does, the first two stay and the rest go.
@@ -627,8 +629,12 @@ export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes:
   const dropped = allDraws.slice(2);
   const kept = new Set(draws.map(n => n.id));
   // The board mirrors with the reading direction: in Arabic the drawing column is on the left.
-  const drawZone = rtl ? ZONE_DRAW : { left: 1280 - ZONE_DRAW.right, right: 1280 - ZONE_DRAW.left };
-  const textZone = rtl ? ZONE_TEXT : { left: 1280 - ZONE_TEXT.right, right: 1280 - ZONE_TEXT.left };
+  // A diagram step hands the drawing a wider column, because there the picture is the explanation.
+  const share = opts.drawShare;
+  const drawRtl = share ? { left: 40, right: Math.round(40 + CANVAS_WIDTH * share) } : ZONE_DRAW;
+  const textRtl = share ? { left: drawRtl.right + 20, right: ZONE_TEXT.right } : ZONE_TEXT;
+  const drawZone = rtl ? drawRtl : { left: 1280 - drawRtl.right, right: 1280 - drawRtl.left };
+  const textZone = rtl ? textRtl : { left: 1280 - textRtl.right, right: 1280 - textRtl.left };
   const drawWidth = drawZone.right - drawZone.left;
   const bandHeight = ZONE_BAND.bottom - ZONE_BAND.top;
   const centre = (drawZone.left + drawZone.right) / 2;
@@ -660,6 +666,83 @@ export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes:
   return out;
 }
 
+/**
+ * Two columns on one baseline grid: a comparison or a cause/effect pair fills the board instead of
+ * stacking into one tall column. The first column of the content is the reading column, so in Arabic
+ * it sits on the right. Both columns start on the same first baseline and step by the same amount,
+ * which is what makes two blocks read as one page.
+ */
+export const COLUMN_GUTTER = 72;
+const COLUMN_ZONE = { left: 80, right: 1200 } as const;
+
+export function layoutTwoColumns(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const texts = nodes.filter(n => n.type === 'text' && (n.text ?? '').trim() !== '');
+  const heading = texts.filter(n => n.align === 'center').sort((a, b) => a.y - b.y)[0] ?? null;
+  const body = texts.filter(t => t !== heading);
+  if (body.length < 2) return nodes;
+  const colWidth = Math.floor((COLUMN_ZONE.right - COLUMN_ZONE.left - COLUMN_GUTTER) / 2);
+  const size = body[0].fontSize ?? BODY_TARGET;
+  // One grid for both columns, spaced for the ink rather than the em box, so no line is nudged later.
+  const step = Math.ceil(textInkHeight(size)) + 14;
+  // Wrap each line into the column measure first, so both columns hold the same width.
+  const lines: { node: WhiteboardNode; text: string; id: string }[] = [];
+  body.forEach(b => wrappedLines(b.text ?? '', size, colWidth).forEach((t, i) => lines.push({ node: b, text: t, id: i === 0 ? b.id : `${b.id}-w${i}` })));
+  const half = Math.ceil(lines.length / 2);
+  const first = lines.slice(0, half);
+  const second = lines.slice(half);
+  const colX = rtl
+    ? [COLUMN_ZONE.right, COLUMN_ZONE.right - colWidth - COLUMN_GUTTER]
+    : [COLUMN_ZONE.left, COLUMN_ZONE.left + colWidth + COLUMN_GUTTER];
+  const headingSize = heading?.fontSize ?? HEADING_TARGET;
+  const headingBaseline = BAND.top + Math.round(headingSize);
+  const top = Math.round(headingBaseline + INK_BELOW_EM * headingSize + 26 + INK_ABOVE_EM * size);
+  const out: WhiteboardNode[] = nodes.filter(n => n.type !== 'text');
+  if (heading) out.push({ ...heading, x: Math.round((COLUMN_ZONE.left + COLUMN_ZONE.right) / 2), y: headingBaseline, align: 'center' });
+  const place = (list: typeof first, x: number) => list.forEach((l, i) => {
+    out.push({ ...l.node, id: l.id, text: l.text, x, y: top + i * step, align: 'start', fontSize: size });
+  });
+  place(first, colX[0]);
+  place(second, colX[1]);
+  fixes.push(`${where}: two columns (${first.length} + ${second.length} lines) on one baseline grid.`);
+  return out;
+}
+
+/** A table step: heading, then the table itself across the board, with any lead line above it. */
+export function layoutTableStep(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const table = nodes.find(n => n.type === 'table');
+  if (!table || !table.rows || table.rows.length === 0) return nodes;
+  const texts = nodes.filter(n => n.type === 'text' && (n.text ?? '').trim() !== '');
+  const heading = texts.filter(n => n.align === 'center').sort((a, b) => a.y - b.y)[0] ?? texts[0] ?? null;
+  const body = texts.filter(t => t !== heading);
+  const left = COLUMN_ZONE.left;
+  const right = COLUMN_ZONE.right;
+  const width = right - left;
+  const out: WhiteboardNode[] = nodes.filter(n => n.type !== 'text' && n !== table);
+  let cursor = BAND.top;
+  if (heading) {
+    const size = heading.fontSize ?? HEADING_TARGET;
+    cursor += Math.round(size);
+    out.push({ ...heading, x: Math.round((left + right) / 2), y: cursor, align: 'center' });
+    cursor += 26;
+  }
+  const bodySize = BODY_TARGET;
+  const lineStep = Math.ceil(textInkHeight(bodySize)) + 14;
+  for (const line of body) {
+    const parts = wrappedLines(line.text ?? '', bodySize, width);
+    parts.forEach((t, i) => {
+      cursor += lineStep;
+      out.push({ ...line, id: i === 0 ? line.id : `${line.id}-w${i}`, text: t, x: rtl ? right : left, y: cursor, align: 'start', fontSize: bodySize });
+    });
+  }
+  const tableTop = Math.round(cursor + INK_BELOW_EM * bodySize + 30);
+  const available = BAND.bottom - tableTop;
+  let geom = tableGeometry(table.rows, tableFontSize(BODY_TARGET), width);
+  while (geom.height > available && geom.fontSize > 20) geom = tableGeometry(table.rows, geom.fontSize - 1, width);
+  out.push({ ...table, x: left, y: tableTop, w: geom.width, h: Math.min(available, geom.height), fontSize: geom.fontSize });
+  fixes.push(`${where}: table (${table.rows.length} rows, ${geom.colWidths.length} columns, cells at ${geom.fontSize}) drawn across the board.`);
+  return out;
+}
+
 /** A picture has to read at a glance: at least DRAW_MIN units wide, never more than DRAW_MAX. */
 const DRAW_MIN = 140;
 const DRAW_MAX = 320;
@@ -678,6 +761,17 @@ export function enforceDrawingSize(nodes: WhiteboardNode[], fixes: string[], whe
   });
   if (changed) fixes.push(`${where}: ${changed} picture(s) resized to the board scale.`);
   return out;
+}
+
+/**
+ * Which arrangement a step gets. The writer chooses it per step; when it says nothing the content
+ * decides, so an older lesson still lays out the way it did before the field existed.
+ */
+export function inferStepLayout(step: LessonStep): StepLayout {
+  if (step.layout) return step.layout;
+  if (step.nodes.some(n => n.type === 'table')) return 'table';
+  if (step.nodes.some(n => n.type === 'sticker' || n.type === 'icon')) return 'text+drawing';
+  return 'text';
 }
 
 /** The band a generated step has to fill, and the type scale that fills it. */
@@ -761,7 +855,14 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const readable = opts.generated ? fitBodyToBand(deduped, rtl, fixes, where) : centreBodyBlock(deduped, rtl, fixes, where);
   // A generated step is laid out in two fixed zones; the legacy heuristics below are only for
   // lessons authored before the zones existed, where the writer's own coordinates still matter.
-  const ordered = opts.generated ? applyTwoZoneLayout(readable, rtl, fixes, where) : orderStickersWithText(readable, rtl);
+  const layout = inferStepLayout(step);
+  const arranged = !opts.generated ? readable
+    : layout === 'columns' ? layoutTwoColumns(readable, rtl, fixes, where)
+      : layout === 'table' ? layoutTableStep(readable, rtl, fixes, where)
+        : readable;
+  const ordered = opts.generated
+    ? (layout === 'columns' || layout === 'table' ? arranged : applyTwoZoneLayout(arranged, rtl, fixes, where, layout === 'diagram' ? { drawShare: 0.46 } : {}))
+    : orderStickersWithText(arranged, rtl);
   const near = opts.generated ? ordered : placeStickersNearText(ordered, rtl);
   const cleared = opts.generated ? near : nudgeIllustrationsOffText(near, rtl, fixes, where);
   const sizedDrawings = opts.generated ? cleared : enforceDrawingSize(cleared, fixes, where);
@@ -842,6 +943,17 @@ export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): Whi
   const family = subjectFamily(glyphCandidates([lesson.title]));
   const steps = lesson.steps.map((s, i) => {
     const isDraw = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
+    // A text, table or two-column step carries no drawing: the picture would have nowhere to sit, and
+    // a table already says what the step is about.
+    const layout = inferStepLayout(s);
+    if (layout === 'text' || layout === 'table' || layout === 'columns') {
+      const without = s.nodes.filter(n => !isDraw(n));
+      if (without.length !== s.nodes.length) {
+        fixes.push(`step ${i + 1}: ${layout} layout, drawing removed (${s.nodes.length - without.length}).`);
+        return { ...s, nodes: without };
+      }
+      return s;
+    }
     if (!s.nodes.some(isDraw)) return s;
     const texts = s.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
     const heading = texts.find(n => n.align === 'center') ?? texts[0];
