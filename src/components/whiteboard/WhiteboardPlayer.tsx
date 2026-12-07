@@ -829,6 +829,8 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
               <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e7e5df" strokeWidth="1" />
             </pattern>
           </defs>
+          <clipPath id="wb-board-clip"><rect width={lesson.canvas.width} height={lesson.canvas.height} /></clipPath>
+          <g clipPath="url(#wb-board-clip)" data-testid="board-bounds">
           <g data-testid="board-viewport" transform={`translate(${view.x} ${view.y}) scale(${view.s})`}>
           <rect width={lesson.canvas.width} height={lesson.canvas.height} fill="url(#wb-grid)" />
           <g key={stepIndex}>
@@ -845,6 +847,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
           <g data-testid="freehand-layer" pointerEvents="none">
             {strokes.map(st => <path key={st.id} d={pointsToPath(st.points)} fill="none" stroke={st.color} strokeWidth={st.width} strokeLinecap="round" strokeLinejoin="round" />)}
             {activeStroke.current && <path d={pointsToPath(activeStroke.current.points)} fill="none" stroke={activeStroke.current.color} strokeWidth={activeStroke.current.width} strokeLinecap="round" strokeLinejoin="round" />}
+          </g>
           </g>
           </g>
         </svg>
