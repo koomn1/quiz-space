@@ -1967,7 +1967,7 @@ export default function QuizResolver({
                 <div className="relative mx-auto w-32 h-32 flex items-center justify-center rounded-full bg-amber-500/10 dark:bg-amber-950/20 border-4 border-amber-500">
                   <div className="text-center">
                     <span className="font-display font-black text-2xl text-amber-500 block">
-                      {isDisplayedScoreReady ? <CountUp to={displayedScore} duration={1.2} /> : '—'} / {quiz.questions.filter(q => q.type !== 'essay').length}
+                      {isDisplayedScoreReady ? <CountUp to={displayedScore} duration={1.2} separator="," /> : '—'} / {quiz.questions.filter(q => q.type !== 'essay').length}
                     </span>
                     <span className="text-xs text-slate-400 font-medium block">
                       {isAr ? 'درجة الموضوعي' : 'Objective Score'}
@@ -1997,7 +1997,7 @@ export default function QuizResolver({
                     <span className="text-xs text-slate-400 font-medium">
                       {isDisplayedScoreReady ? (
                         <>
-                          <CountUp to={displayedScore} duration={1} /> {isAr ? `من أصل ${quiz.questions.length} صحيح` : `of ${quiz.questions.length} correct`}
+                          <CountUp to={displayedScore} duration={1} separator="," /> {isAr ? `من أصل ${quiz.questions.length} صحيح` : `of ${quiz.questions.length} correct`}
                         </>
                       ) : (isAr ? 'جارٍ اعتماد الدرجة من الخادم' : 'Final score is being verified by the server')}
                     </span>

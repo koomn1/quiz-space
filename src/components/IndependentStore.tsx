@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Coins, Crown, Edit3, Loader2, Lock, Star, Store, WalletCards, X } from 'lucide-react';
+import { Check, Coins, Crown, Edit3, Loader2, Lock, Package, Star, Store, WalletCards, X } from 'lucide-react';
 import { showToast } from '../components/Toast';
 import OverlayPortal from '../components/OverlayPortal';
 import { profileAssetUrl, uniqueProfileFrames } from '../constants/profileAssets';
@@ -87,12 +87,12 @@ function RewardPill({ rewards, lang }: { rewards: StoreRewards; lang: 'ar' | 'en
     <div className="flex flex-wrap items-center gap-2.5">
       <div className="flex min-h-10 items-center gap-2 rounded-2xl border border-amber-300/80 bg-amber-50/90 dark:border-amber-900/60 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-black text-amber-900 dark:text-amber-200 shadow-xs">
         <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-        <span><CountUp to={rewards.points} duration={1.2} /> {t.points}</span>
+        <span><CountUp to={rewards.points} duration={1.2} separator="," /> {t.points}</span>
       </div>
       {rewards.coins > 0 && (
         <div className="flex min-h-10 items-center gap-2 rounded-2xl border border-sky-300/80 bg-sky-50/90 dark:border-sky-900/60 dark:bg-sky-950/40 px-3.5 py-2 text-xs font-black text-sky-900 dark:text-sky-200 shadow-xs">
           <WalletCards className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-          <span><CountUp to={rewards.coins} duration={1.2} /> {t.coins}</span>
+          <span><CountUp to={rewards.coins} duration={1.2} separator="," /> {t.coins}</span>
         </div>
       )}
     </div>
@@ -400,7 +400,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
             {offers.map((item: any) => {
               const offerImage = getStoreItemImage(item);
               return <div key={item.id} data-testid="store-item-card" className="relative flex flex-col rounded-3xl border border-rose-200 bg-gradient-to-br from-rose-50 via-white to-amber-50 p-5 shadow-md dark:border-rose-900/50 dark:from-rose-950/30 dark:via-slate-900 dark:to-amber-950/20">
-                {offerImage && <div className="relative mb-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl bg-white/70 p-3 dark:bg-slate-950/30"><Star className="absolute h-8 w-8 text-rose-300" /><img src={offerImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /></div>}
+                {offerImage && <div className="relative mb-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl bg-white/70 p-3 dark:bg-slate-950/30"><img src={offerImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /></div>}
                 {item.badge_text && (
                   <span className="absolute top-4 start-4 rounded-full bg-rose-600 px-3 py-1 text-xs font-black text-white shadow-sm">
                     {item.badge_text}
@@ -458,7 +458,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
                     ? (lang === 'ar' ? 'احصل عليه مجانًا' : 'Get free')
                     : (lang === 'ar' ? 'غير متاح' : 'Unavailable');
             return <div key={item.id} data-testid="store-item-card" className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-2xl bg-teal-50/80 p-2 text-[#007472] dark:bg-[#007472]/20 dark:text-[#2AC3BB]"><Star className="absolute h-6 w-6 opacity-70" />{bundleImage && <img src={bundleImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />}</div>
+              <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-2xl bg-teal-50/80 p-2 text-[#007472] dark:bg-[#007472]/20 dark:text-[#2AC3BB]">{bundleImage && <img src={bundleImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />}</div>
               <div className="flex items-center justify-between gap-2 mt-4">
                 <h3 className="text-base font-black text-slate-900 dark:text-white">{lang === 'ar' ? item.name_ar : item.name}</h3>
                 <button type="button" onClick={() => handleOpenEditItem(item)} className="p-1 text-slate-400 hover:text-[#EE8361]" title={lang === 'ar' ? 'تعديل المنتج' : 'Edit item'}><Edit3 className="h-4 w-4" /></button>
@@ -483,7 +483,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
           return <article key={item.id} data-testid="store-item-card" className="flex min-h-48 flex-col rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-start gap-4">
               <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#007472]/10 p-2 shadow-sm dark:bg-[#007472]/25">
-                {itemImage ? <img src={itemImage} alt="" loading="lazy" className="h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /> : <Star className="h-7 w-7 text-[#007472] dark:text-[#2AC3BB]" />}
+                {itemImage ? <img src={itemImage} alt="" loading="lazy" className="h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /> : <Package className="h-7 w-7 text-[#007472]/60 dark:text-[#2AC3BB]/60" />}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">

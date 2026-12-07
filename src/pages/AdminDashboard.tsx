@@ -576,7 +576,7 @@ export default function AdminDashboard({
                           <div>
                             <p className="text-xs font-bold text-slate-700 dark:text-slate-300">{stat.label}</p>
                             <h4 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white tabular-nums">
-                              <CountUp to={stat.count} duration={1.5} suffix={stat.isSuffixPercent ? '%' : ''} />
+                              <CountUp to={stat.count} duration={1.5} separator="," suffix={stat.isSuffixPercent ? '%' : ''} />
                             </h4>
                           </div>
                           <div className={`rounded-2xl p-3 ${stat.color}`}><stat.icon className="h-6 w-6" /></div>
