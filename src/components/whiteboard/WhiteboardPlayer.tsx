@@ -284,13 +284,25 @@ function IconNode({ node, progress, rtl }: { node: WhiteboardNode; progress: num
 }
 
 /** A diagram the teacher draws: primitives (line, arc, circle, box) stroked in order with the pen. */
+/** A small stable number per node, so the same drawing twice is never the identical picture. */
+function nodeSeed(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i += 1) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+
 function DiagramNode({ node, progress }: { node: WhiteboardNode; progress: number }) {
-  const glyph = diagramGlyph(resolveDiagramGlyph(node.name, node.keyword, node.text));
+  const glyph = diagramGlyph(resolveDiagramGlyph(node.name, node.keyword, node.text, node.id));
   const color = COLORS[node.color];
   const w = node.w ?? 160; const h = node.h ?? 160;
   const scale = Math.min(w, h) / 100;
-  const ox = node.x + (w - 100 * scale) / 2;
-  const oy = node.y + (h - 100 * scale) / 2;
+  // Hand-drawn, not stamped: the same diagram drawn twice leans, sits and sizes a little differently.
+  const seed = nodeSeed(node.id);
+  const lean = (seed % 7) - 3;                       // -3..3 degrees
+  const grow = 0.95 + ((seed >> 3) % 11) / 100;      // 0.95..1.05
+  const drift = ((seed >> 7) % 5) - 2;               // -2..2 units
+  const ox = node.x + (w - 100 * scale * grow) / 2 + drift;
+  const oy = node.y + (h - 100 * scale * grow) / 2;
   const parts = glyph.parts;
   let tip: { x: number; y: number } | null = null;
   const strokes = parts.map((part, i) => {
@@ -300,7 +312,7 @@ function DiagramNode({ node, progress }: { node: WhiteboardNode; progress: numbe
   });
   return (
     <g>
-      <g transform={`translate(${ox} ${oy}) scale(${scale})`}>
+      <g transform={`translate(${ox} ${oy}) scale(${scale * grow}) rotate(${lean} 50 50)`}>
         {strokes.map(({ part, pp }, i) => (pp <= 0 ? null : (
           <path key={i} d={primPath(part)} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - pp} />
         )))}

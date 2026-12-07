@@ -148,6 +148,19 @@ const GLYPHS: Record<string, Glyph> = {
   scale: {
     parts: [line(50, 16, 50, 78), line(16, 30, 84, 30), poly([[16, 30], [8, 52]]), poly([[16, 30], [24, 52]]), arc(16, 52, 8, 0, 180), poly([[84, 30], [76, 52]]), poly([[84, 30], [92, 52]]), arc(84, 52, 8, 0, 180), line(34, 84, 66, 84)],
   },
+  leaf: {
+    parts: [
+      poly([[50, 12], [70, 32], [76, 56], [58, 80], [50, 92], [42, 80], [24, 56], [30, 32]], true),
+      line(50, 20, 50, 86),
+      poly([[50, 40], [36, 32]]), poly([[50, 56], [66, 48]]), poly([[50, 70], [38, 64]]),
+    ],
+  },
+  heart: {
+    parts: [
+      poly([[50, 88], [24, 62], [14, 44], [20, 28], [36, 22], [50, 34], [64, 22], [80, 28], [86, 44], [76, 62]], true),
+      line(50, 44, 50, 76),
+    ],
+  },
 };
 
 /** Keyword tokens (English) mapped to a glyph. Longest match wins, so "mobile phone" beats "phone". */
@@ -183,20 +196,94 @@ const TOKENS: Record<string, string> = {
 /** Split a sticker name/keyword into lowercase tokens ("mobile-phone" -> ["mobile","phone"]). */
 const tokensOf = (value: string) => value.toLowerCase().split(/[^a-z]+/).filter(Boolean);
 
+/** Arabic keywords carry the lesson's real subject; the sticker catalog is English, so map both. */
+const AR_TOKENS: Record<string, string> = {
+  نبات: 'tree', نباتات: 'tree', نبته: 'leaf', ورقه: 'leaf', ورق: 'leaf', شجر: 'tree', شجره: 'tree', بذره: 'tree', نمو: 'tree', زرع: 'tree',
+  ضوئي: 'leaf', ضوئيه: 'leaf', بناء: 'leaf', خليه: 'cell', خلايا: 'cell', عضيه: 'cell', عضيات: 'cell',
+  حيوان: 'tree', حيوانيه: 'tree', حيوانات: 'tree', فقاريات: 'tree', لافقاريات: 'tree', تصنيف: 'tree',
+  كسر: 'ruler', كسور: 'ruler', مقام: 'ruler', بسط: 'ruler', طرح: 'ruler', معادله: 'ruler', معادلات: 'ruler',
+  قوه: 'gear', قوي: 'gear', حركه: 'car', تسارع: 'car', نيوتن: 'gear', قانون: 'gear', قوانين: 'gear',
+  ضوء: 'sun', شمس: 'sun', شمسي: 'sun', حراره: 'sun', اشعه: 'sun', نهار: 'sun',
+  ماء: 'drop', مياه: 'drop', قطره: 'drop', مطر: 'drop', نهر: 'drop', بحر: 'drop', بحيره: 'drop', تبخر: 'drop', هطول: 'drop', سائل: 'drop',
+  سحاب: 'cloud', سحابه: 'cloud', بخار: 'cloud', تكثف: 'cloud', غيوم: 'cloud', سماء: 'cloud',
+  قلب: 'heart', دم: 'heart', دموي: 'heart', دمويه: 'heart', شرايين: 'heart', نبض: 'heart', دوران: 'heart',
+  كهرباء: 'plug', تيار: 'plug', جهد: 'plug', مقبس: 'plug', قابس: 'plug', سلك: 'plug', توصيل: 'plug', شحن: 'plug',
+  لمبه: 'bulb', مصباح: 'bulb', فكره: 'bulb', افكار: 'bulb', اضواء: 'bulb', اضاءه: 'bulb',
+  بطاريه: 'battery', طاقه: 'battery', مصدر: 'battery', وقود: 'battery',
+  مغناطيس: 'magnet', مغناطيسي: 'magnet', قطب: 'magnet', جذب: 'magnet',
+  مقاومه: 'resistor', دائره: 'resistor', مقاوم: 'resistor',
+  كتاب: 'book', درس: 'book', تعلم: 'book', قراءه: 'book', ملاحظات: 'book', مرجع: 'book', صفحه: 'book',
+  وقت: 'clock', ساعه: 'clock', زمن: 'clock', دقيقه: 'clock', ثانيه: 'clock', سرعه_زمن: 'clock',
+  كيمياء: 'flask', تجربه: 'flask', محلول: 'flask', تفاعل: 'flask', مختبر: 'flask', تفاعلات: 'flask',
+  رياضيات: 'ruler', هندسه: 'ruler', مسطره: 'ruler', قياس: 'ruler', طول: 'ruler', مثلث: 'ruler', زاويه: 'ruler',
+  حاسوب: 'laptop', كمبيوتر: 'laptop', شاشه: 'laptop', انترنت: 'laptop', برمجه: 'laptop', تطبيق: 'laptop', رقمي: 'laptop',
+  شخص: 'person', انسان: 'person', طالب: 'person', معلم: 'person', جسم: 'person', بشر: 'person', طفل: 'person',
+  بيت: 'house', منزل: 'house', مدرسه: 'house', مدينه: 'house', مبنى: 'house', فصل: 'house',
+  سياره: 'car', مركبه: 'car', نقل: 'car', طريق: 'car', سرعه: 'car', مواصلات: 'car',
+  اله: 'gear', محرك: 'gear', ترس: 'gear', اداه: 'gear', عمل: 'gear', ماكينه: 'gear',
+  صح: 'check', صحيح: 'check', نجاح: 'check', اجابه: 'check', تاكيد: 'check',
+  خطا: 'cross', غلط: 'cross', خطأ: 'cross', رفض: 'cross',
+  سوال: 'question', لماذا: 'question', ماذا: 'question', كيف: 'question', استفهام: 'question',
+  صوت: 'wave', موجه: 'wave', تردد: 'wave', اشاره: 'wave', اهتزاز: 'wave', موجات: 'wave',
+  نجمه: 'star', مهم: 'star', هدف: 'star', جائزه: 'star', نجوم: 'star',
+  بيانات: 'graph', احصاء: 'graph', زياده: 'graph', نقص: 'graph', احصاءات: 'graph', نسبه: 'graph', مخطط: 'graph',
+  ميزان: 'scale', وزن: 'scale', كتله: 'scale', توازن: 'scale', مقارنه: 'scale',
+};
+
+const arNormalise = (s: string) => s
+  .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  .replace(/[أإآٱ]/g, 'ا')
+  .replace(/ى/g, 'ي')
+  .replace(/ة/g, 'ه');
+
+const arTokensOf = (value: string) => arNormalise(value).split(/[^\u0621-\u064A]+/).filter(Boolean);
+
+/** Arabic carries the article and suffixes the catalog does not, so try the bare word and its stem too. */
+function arMatch(token: string): string | undefined {
+  const bare = token.replace(/^ال/, '');
+  if (AR_TOKENS[bare]) return AR_TOKENS[bare];
+  const stem = bare.replace(/(يه|ات|ين|ون|ان|ي|ه)$/, '');
+  if (stem && stem !== bare && AR_TOKENS[stem]) return AR_TOKENS[stem];
+  if (bare.length >= 4) {
+    let best: string | undefined; let bestLen = 0;
+    for (const [key, glyph] of Object.entries(AR_TOKENS)) {
+      if (key.length >= 4 && bare.includes(key) && key.length > bestLen) { bestLen = key.length; best = glyph; }
+    }
+    return best;
+  }
+  return undefined;
+}
+
+/** Marks used when the content names nothing the board can draw. The light bulb is deliberately absent:
+ *  it is an idea mark, not the answer to every unmatched illustration, and using it everywhere is what
+ *  made a lesson look like one pasted picture repeated. */
+const NEUTRAL = ['question', 'star', 'graph', 'book', 'gear', 'check'];
+
+const hashOf = (value: string) => {
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i += 1) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+};
+
 /**
- * Choose the drawn diagram for a sticker/illustration node. The model's `keyword` wins over its
- * catalog `name`; an unmatched illustration falls back to the light bulb, which reads as
- * "here is the idea being explained" rather than as a random picture.
+ * Choose the drawn diagram for a sticker/illustration node. The model's keyword wins over its catalog
+ * name, in English or Arabic, and the node's own text is the last resort. When nothing matches, the
+ * mark is picked from the node itself rather than being the same lamp every time, so two unmatched
+ * illustrations in one lesson do not look identical.
  */
-export function resolveDiagramGlyph(name?: string, keyword?: string, text?: string): string {
+export function resolveDiagramGlyph(name?: string, keyword?: string, text?: string, seed?: string): string {
   const sources = [keyword, name, text].filter((s): s is string => !!s && !!s.trim());
   for (const source of sources) {
     for (const token of tokensOf(source)) {
       if (GLYPHS[token]) return token;
       if (TOKENS[token] && GLYPHS[TOKENS[token]]) return TOKENS[token];
     }
+    for (const token of arTokensOf(source)) {
+      const glyph = arMatch(token);
+      if (glyph && GLYPHS[glyph]) return glyph;
+    }
   }
-  return 'bulb';
+  return NEUTRAL[hashOf(`${seed ?? ''}|${sources.join('|')}`) % NEUTRAL.length];
 }
 
 export function diagramGlyph(key: string): Glyph {
