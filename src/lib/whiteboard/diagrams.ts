@@ -230,7 +230,7 @@ const AR_TOKENS: Record<string, string> = {
   كسر: 'ruler', كسور: 'ruler', مقام: 'ruler', بسط: 'ruler', طرح: 'ruler', معادله: 'ruler', معادلات: 'ruler',
   قوه: 'gear', قوي: 'gear', حركه: 'car', تسارع: 'car', نيوتن: 'gear', قانون: 'gear', قوانين: 'gear',
   ضوء: 'sun', شمس: 'sun', شمسي: 'sun', حراره: 'sun', اشعه: 'sun', نهار: 'sun',
-  ماء: 'drop', مياه: 'drop', قطره: 'drop', مطر: 'rain', هطول: 'rain', امطار: 'rain', ثلج: 'rain', برد: 'rain', شتاء: 'rain', نهر: 'drop', بحر: 'drop', بحيره: 'drop', تبخر: 'drop', هطول: 'drop', سائل: 'drop',
+  ماء: 'drop', مياه: 'drop', قطره: 'drop', مطر: 'rain', هطول: 'rain', امطار: 'rain', ثلج: 'rain', برد: 'rain', شتاء: 'rain', نهر: 'drop', بحر: 'drop', بحيره: 'drop', تبخر: 'drop', سائل: 'drop',
   سحاب: 'cloud', سحابه: 'cloud', بخار: 'cloud', تكثف: 'cloud', غيوم: 'cloud', سماء: 'cloud',
   قلب: 'heart', دم: 'heart', دموي: 'heart', دمويه: 'heart', شرايين: 'heart', نبض: 'heart', دوران: 'heart',
   كهرباء: 'plug', تيار: 'plug', جهد: 'plug', مقبس: 'plug', قابس: 'plug', سلك: 'plug', توصيل: 'plug', شحن: 'plug',
