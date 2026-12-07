@@ -145,3 +145,51 @@ describe('sticker order and arrow snapping', () => {
     expect(a.x).toBe(310); expect(a.x2).toBe(590);
   });
 });
+
+describe('Arabic line breaking, formulas and correction strokes', () => {
+  const step = (nodes: object[]) => ({ schema_version: 1, id: 'l', title: 'T', lang: 'ar', steps: [{ id: 's1', narration: 'شرح', nodes }] });
+
+  it('wraps only between words: no Arabic word is ever cut', () => {
+    const long = 'زيادة الجهد تزيد التيار عندما تبقى المقاومة ثابتة والمقاومة الصحيح الأمبير';
+    const r = validateAiLesson(step([{ id: 'a', type: 'text', x: 1200, y: 300, text: long, fontSize: 88, color: 'ink', align: 'start' }]));
+    expect(r.ok).toBe(true);
+    const lines = r.lesson!.steps[0].nodes.filter(n => n.type === 'text').map(n => n.text);
+    expect(lines.length).toBeGreaterThan(1);
+    // Same words, in the same order, nothing split.
+    expect(lines.join(' ')).toBe(long);
+    const words = new Set(long.split(' '));
+    for (const line of lines) for (const word of line.split(' ')) expect(words.has(word)).toBe(true);
+  });
+
+  it('keeps a formula on one line instead of breaking it', () => {
+    const r = validateAiLesson(step([{ id: 'a', type: 'text', x: 640, y: 120, text: 'قانون أوم: V = I × R', fontSize: 88, color: 'primary', align: 'center' }]));
+    expect(r.ok).toBe(true);
+    const texts = r.lesson!.steps[0].nodes.filter(n => n.type === 'text');
+    expect(texts).toHaveLength(1);
+    expect(texts[0].text).toContain('V = I × R');
+  });
+
+  it('draws a stroke that crosses words along the baseline it marks', () => {
+    const line = { id: 'l', type: 'line', x: 300, y: 250, x2: 1000, y2: 400, color: 'danger' };
+    const r = validateAiLesson(step([{ id: 'a', type: 'text', x: 640, y: 300, text: 'المقاومة الصحيح: الأمبير', fontSize: 60, color: 'ink', align: 'center' }, line]));
+    expect(r.ok).toBe(true);
+    const drawn = r.lesson!.steps[0].nodes.find(n => n.id === 'l') as { x: number; y: number; x2: number; y2: number };
+    expect(drawn).toBeTruthy();
+    expect(drawn.y).toBe(drawn.y2);
+    expect(drawn.y).toBeGreaterThan(300);
+    expect(drawn.y).toBeLessThan(300 + 60 * 0.6);
+    expect(Math.abs(drawn.x2 - drawn.x)).toBeGreaterThan(200);
+  });
+
+  it('draws a lone arrow character as a real arrow', () => {
+    const r = validateAiLesson(step([
+      { id: 'a', type: 'text', x: 900, y: 300, text: 'زيادة', fontSize: 60, color: 'ink', align: 'start' },
+      { id: 'b', type: 'text', x: 770, y: 300, text: '→', fontSize: 60, color: 'ink', align: 'start' },
+      { id: 'c', type: 'text', x: 740, y: 300, text: 'التيار', fontSize: 60, color: 'ink', align: 'start' },
+    ]));
+    expect(r.ok).toBe(true);
+    const nodes = r.lesson!.steps[0].nodes;
+    expect(nodes.some(n => n.type === 'arrow')).toBe(true);
+    expect(nodes.some(n => n.type === 'text' && n.text === '→')).toBe(false);
+  });
+});

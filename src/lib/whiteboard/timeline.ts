@@ -21,7 +21,14 @@ export interface Timeline {
 
 /** Pure drawing time a step needs so every node can be drawn without rushing. */
 export function minDrawMs(step: LessonStep) {
-  return 600 + step.nodes.length * 650;
+  return 600 + step.nodes.reduce((sum, node) => sum + nodeWorkMs(node), 0);
+}
+
+/** How long a single node takes to draw on its own: text is written letter by letter, shapes in one stroke. */
+export function nodeWorkMs(node: WhiteboardNode): number {
+  if (node.type === 'text') return 300 + 45 * (node.text?.length ?? 0);
+  if (node.type === 'sticker' || node.type === 'icon') return 900;
+  return 620;
 }
 
 export function stepDurationMs(step: LessonStep, rate = 1) {
@@ -55,7 +62,9 @@ export function nodeProgress(step: LessonStep, nodeIndex: number, tInStepMs: num
   const window = durationMs * 0.8;
   const slot = window / n;
   const start = slot * nodeIndex;
-  const drawMs = Math.min(1600, Math.max(500, slot * 1.1));
+  const node = step.nodes[nodeIndex];
+  // Long lines of text take longer than a short label, so every line is written at a readable pace.
+  const drawMs = Math.min(3400, Math.max(520, Math.min(nodeWorkMs(node), slot * 1.9)));
   return Math.min(1, Math.max(0, (tInStepMs - start) / drawMs));
 }
 

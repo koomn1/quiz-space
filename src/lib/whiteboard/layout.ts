@@ -1,4 +1,7 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, type LessonStep, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
+import {
+  boardLineStep, isUnbreakableRun, measureTextInk, measureTextWidth, wrappedLines,
+} from './textMetrics';
 
 /**
  * Layout checker for AI lessons. The model cannot measure text, so we estimate each text box,
@@ -11,27 +14,17 @@ const GAP = 10;
 
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
-const AR = /[\u0600-\u06FF]/;
-/** Rough advance width per character in em for the board font (bold). Slightly generous so we never under-estimate. */
+/** Width of board text, measured with the real font in the browser (see textMetrics). */
 export function textWidth(text: string, fontSize: number): number {
-  let em = 0;
-  for (const ch of text) {
-    if (ch === ' ') em += 0.28;
-    else if (AR.test(ch)) em += 0.52;
-    else if (/[0-9]/.test(ch)) em += 0.6;
-    else if (/[A-Z]/.test(ch)) em += 0.68;
-    else if (/[a-z]/.test(ch)) em += 0.56;
-    else em += 0.6;
-  }
-  return em * fontSize;
+  return measureTextWidth(text, fontSize);
 }
 
 export function textBox(node: WhiteboardNode, rtl: boolean): Box {
   const size = node.fontSize ?? 32;
-  const w = textWidth(node.text ?? '', size);
+  const ink = measureTextInk(node.text ?? '', size);
   const align = node.align ?? 'start';
-  const left = align === 'center' ? node.x - w / 2 : (align === 'start') === rtl ? node.x - w : node.x;
-  return { x0: left, x1: left + w, y0: node.y - size * 0.95, y1: node.y + size * 0.3 };
+  const left = align === 'center' ? node.x - ink.width / 2 : (align === 'start') === rtl ? node.x - ink.width : node.x;
+  return { x0: left, x1: left + ink.width, y0: node.y - ink.ascent, y1: node.y + ink.descent };
 }
 
 const intersects = (a: Box, b: Box, pad = 0) => a.x0 < b.x1 + pad && b.x0 < a.x1 + pad && a.y0 < b.y1 + pad && b.y0 < a.y1 + pad;
@@ -42,10 +35,10 @@ const shapeBox = (n: WhiteboardNode): Box => ({ x0: n.x, y0: n.y, x1: n.x + (n.w
 export function shapeTextBox(node: WhiteboardNode): Box | null {
   if (!node.text) return null;
   const size = node.fontSize ?? 32;
-  const w = textWidth(node.text, size);
+  const ink = measureTextInk(node.text, size);
   const cx = node.x + (node.w ?? 0) / 2;
   const cy = node.y + (node.h ?? 0) / 2 + size / 3;
-  return { x0: cx - w / 2, x1: cx + w / 2, y0: cy - size * 0.95, y1: cy + size * 0.3 };
+  return { x0: cx - ink.width / 2, x1: cx + ink.width / 2, y0: cy - ink.ascent, y1: cy + ink.descent };
 }
 
 function fitInto(node: WhiteboardNode, rtl: boolean) {
@@ -121,7 +114,7 @@ export function orderStickersWithText(nodes: WhiteboardNode[], rtl: boolean): Wh
 export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNode[] {
   const texts = nodes.filter(n => n.type === 'text' && n.text);
   if (!texts.length) return nodes;
-  const boxes = nodes.filter(n => n.type === 'text' || n.type === 'rectangle' || n.type === 'ellipse').map(n => nodeBox(n, rtl)!);
+  const boxes = nodes.filter(n => n.type === 'text' || n.type === 'rectangle' || n.type === 'ellipse' || n.type === 'icon').map(n => nodeBox(n, rtl)!);
   const stickerBoxes: Box[] = [];
   return nodes.map(n => {
     if (n.type !== 'sticker') return n;
@@ -145,6 +138,54 @@ export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): Wh
       return { ...n, x: Math.round(c.x), y: Math.round(c.y), w, h };
     }
     stickerBoxes.push(own);
+    return n;
+  });
+}
+
+/**
+ * A drawing must not sit on top of a sentence. When an illustration lands on text (the model often
+ * parks it "somewhere in the middle"), move it to the nearest free slot above, below or beside that
+ * text instead of leaving a picture covering the words.
+ */
+export function nudgeIllustrationsOffText(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const isIllustration = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
+  const texts = nodes.filter(n => n.type === 'text' && n.text);
+  if (!texts.length || !nodes.some(isIllustration)) return nodes;
+  const textBoxes = texts.map(t => textBox(t, rtl));
+  const taken: Box[] = nodes.filter(n => n.type === 'rectangle' || n.type === 'ellipse').map(shapeBox);
+  const placed: Box[] = [];
+  return nodes.map((n, i) => {
+    if (!isIllustration(n)) return n;
+    const own = shapeBox(n);
+    const w = own.x1 - own.x0; const h = own.y1 - own.y0;
+    const hit = textBoxes.find(tb => intersects(own, tb, 6));
+    if (!hit) { placed.push(own); return n; }
+    const gap = 18;
+    const cx = (hit.x0 + hit.x1) / 2; const cy = (hit.y0 + hit.y1) / 2;
+    const cands: { x: number; y: number }[] = [
+      { x: own.x0, y: hit.y0 - gap - h },
+      { x: own.x0, y: hit.y1 + gap },
+      { x: hit.x0 - gap - w, y: own.y0 },
+      { x: hit.x1 + gap, y: own.y0 },
+    ];
+    // Crowded board: scan for the free slot nearest the sentence instead of leaving the drawing on top of it.
+    for (let gy = SAFE.top; gy + h <= SAFE.bottom; gy += 40) {
+      for (let gx = SAFE.left; gx + w <= SAFE.right; gx += 40) cands.push({ x: gx, y: gy });
+    }
+    const scored = cands
+      .map(c => ({ c, d: Math.hypot(c.x + w / 2 - cx, c.y + h / 2 - cy) }))
+      .sort((a, b) => a.d - b.d)
+      .map(s => s.c);
+    for (const c of scored) {
+      const b: Box = { x0: c.x, y0: c.y, x1: c.x + w, y1: c.y + h };
+      if (b.x0 < SAFE.left || b.x1 > SAFE.right || b.y0 < SAFE.top || b.y1 > SAFE.bottom) continue;
+      if (textBoxes.some(tb => intersects(b, tb, 6))) continue;
+      if (taken.some(o => intersects(b, o, 6)) || placed.some(o => intersects(b, o, 6))) continue;
+      fixes.push(`${where}, illustration ${i + 1}: moved off the text so it does not cover the words.`);
+      placed.push(b);
+      return { ...n, x: Math.round(c.x), y: Math.round(c.y) };
+    }
+    placed.push(own);
     return n;
   });
 }
@@ -190,35 +231,94 @@ export function snapArrows(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNod
 }
 
 /**
- * Raise too-small text to the readable minimum and wrap lines that would not fit at that size,
- * instead of shrinking them. Extra lines become extra text nodes right below.
+ * Raise too-small text to the readable minimum, then fit it to the space it has without ever
+ * cutting inside a word:
+ *  - lines break at spaces only (an Arabic word is one unit; splitting it destroys the joined script);
+ *  - a formula or a run of Latin/digits is one object and stays on one line;
+ *  - when the text still does not fit, the font shrinks before anything is broken or dropped.
  */
 export function enforceReadableText(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
   const out: WhiteboardNode[] = [];
   for (const n of nodes) {
     if (n.type !== 'text' || !n.text) { out.push(n); continue; }
-    const size = Math.max(MIN_TEXT_SIZE, n.fontSize ?? 32);
     const align = n.align ?? 'start';
     const room = align === 'center' ? Math.min(n.x - SAFE.left, SAFE.right - n.x) * 2 : (align === 'start') === rtl ? n.x - SAFE.left : SAFE.right - n.x;
-    const maxW = Math.max(420, Math.min(1180, room));
-    const words = n.text.split(/\s+/).filter(Boolean);
-    const lines: string[] = [];
-    let cur = '';
-    for (const w of words) {
-      const next = cur ? `${cur} ${w}` : w;
-      if (cur && textWidth(next, size) > maxW) { lines.push(cur); cur = w; } else cur = next;
+    const maxW = Math.max(320, Math.min(1180, room));
+    const requested = n.fontSize ?? 32;
+    let size = Math.max(MIN_TEXT_SIZE, requested);
+    const wrap = (s: number) => (isUnbreakableRun(n.text!) ? [n.text!] : wrappedLines(n.text!, s, maxW));
+    let lines = wrap(size);
+    // Too wide even after wrapping (a long word, an equation, a crowded half of the board): shrink, never break.
+    while (Math.max(...lines.map(l => textWidth(l, size))) > maxW && size > MIN_TEXT_SIZE) {
+      size -= 2;
+      lines = wrap(size);
     }
-    if (cur) lines.push(cur);
-    if (size !== (n.fontSize ?? 32) || lines.length > 1) fixes.push(`${where}, text "${n.id}": raised to a readable size${lines.length > 1 ? ` and wrapped to ${lines.length} lines` : ''}.`);
-    lines.slice(0, 3).forEach((line, i) => out.push({ ...n, id: i === 0 ? n.id : `${n.id}-l${i + 1}`, text: line, fontSize: size, y: n.y + Math.round(i * size * 1.3) }));
+    if (size !== requested || lines.length > 1) {
+      fixes.push(`${where}, text "${n.id}": ${size !== requested ? 'shrunk to fit' : 'kept at a readable size'}${lines.length > 1 ? ` and wrapped to ${lines.length} lines` : ''}.`);
+    }
+    const step = boardLineStep(size);
+    lines.forEach((line, i) => out.push({ ...n, id: i === 0 ? n.id : `${n.id}-l${i + 1}`, text: line, fontSize: size, y: n.y + Math.round(i * step) }));
   }
   return out;
 }
 
+/**
+ * A stroke drawn across words is a correction mark, not a connection: put it along the baseline of
+ * the line it marks instead of slashing diagonally through the letters. Arrows keep pointing at
+ * things, so an arrow that runs through text is still dropped.
+ */
+export function alignCorrectionStrokes(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const texts = nodes.filter(n => n.type === 'text' && n.text);
+  if (!texts.length) return nodes;
+  return nodes.flatMap((n, i) => {
+    if (n.type !== 'line' && n.type !== 'arrow') return [n];
+    const marked = texts
+      .map(t => ({ t, box: textBox(t, rtl) }))
+      .find(({ box }) => segmentHitsBox(n, box, 4));
+    if (!marked) return [n];
+    if (n.type === 'arrow') {
+      fixes.push(`${where}, arrow ${i + 1}: removed because it crossed text.`);
+      return [];
+    }
+    const y = Math.round(marked.t.y + (marked.t.fontSize ?? 32) * 0.34);
+    fixes.push(`${where}, line ${i + 1}: drawn along the baseline of the text it marks.`);
+    return [{ ...n, x: Math.round(marked.box.x0 - 10), y, x2: Math.round(marked.box.x1 + 10), y2: y }];
+  });
+}
+
+const ARROW_ONLY = /^[\u2190-\u21ff\u27f5-\u27ff\u2794\u279c\u2b05-\u2b07\u27a1\u2b06]+$/;
+const ARROW_DIRS: Record<string, { dx: number; dy: number }> = {
+  '\u2192': { dx: 1, dy: 0 }, '\u27f6': { dx: 1, dy: 0 }, '\u2794': { dx: 1, dy: 0 }, '\u279c': { dx: 1, dy: 0 }, '\u21d2': { dx: 1, dy: 0 }, '\u27a1': { dx: 1, dy: 0 },
+  '\u2190': { dx: -1, dy: 0 }, '\u27f5': { dx: -1, dy: 0 }, '\u21d0': { dx: -1, dy: 0 }, '\u2b05': { dx: -1, dy: 0 },
+  '\u2191': { dx: 0, dy: -1 }, '\u2b06': { dx: 0, dy: -1 },
+  '\u2193': { dx: 0, dy: 1 }, '\u2b07': { dx: 0, dy: 1 },
+};
+
+/**
+ * Models often write an arrow as a text character. A printed "->" between two ideas is not a drawing,
+ * so a text node that is nothing but arrow glyphs becomes a real arrow that can be snapped to the
+ * things it connects.
+ */
+export function convertTextArrows(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  return nodes.map((n, i) => {
+    if (n.type !== 'text' || !n.text) return n;
+    const glyphs = n.text.trim();
+    if (!ARROW_ONLY.test(glyphs)) return n;
+    const dir = ARROW_DIRS[glyphs[0]] ?? { dx: 1, dy: 0 };
+    const length = 96;
+    fixes.push(`${where}, text ${i + 1}: an arrow character was drawn as a real arrow.`);
+    return { ...n, type: 'arrow' as const, text: undefined, x2: n.x + dir.dx * length, y2: n.y + dir.dy * length };
+  });
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[]): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
-  const nodes: WhiteboardNode[] = snapArrows(placeStickersNearText(orderStickersWithText(enforceReadableText(step.nodes.map(n => ({ ...n })), rtl, fixes, where), rtl), rtl), rtl);
-  // 1) Keep every text inside the board.
+  const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
+  const readable = enforceReadableText(prepared, rtl, fixes, where);
+  const ordered = orderStickersWithText(readable, rtl);
+  const near = placeStickersNearText(ordered, rtl);
+  const cleared = nudgeIllustrationsOffText(near, rtl, fixes, where);
+  const nodes: WhiteboardNode[] = snapArrows(cleared, rtl);  // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {
     if (n.type !== 'text') return;
     const before = JSON.stringify([n.x, n.y, n.fontSize]);
@@ -267,15 +367,10 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
       if (intersects(tb, sb, 0) && !contains(sb, tb) && !centreInside) problems.push(`${where}, text ${i + 1} crosses shape ${j + 1}.`);
     });
   });
-  // 5) Lines and arrows never cross text: drop the ones that do (they only connect things, the narration still explains).
-  const textBoxes = nodes.map(n => (n.type === 'text' ? textBox(n, rtl) : shapeTextBox(n)));
-  const keep = nodes.filter((n, i) => {
-    if (n.type !== 'line' && n.type !== 'arrow') return true;
-    const hits = textBoxes.some(tb => tb && segmentHitsBox(n, tb, 4));
-    if (hits) fixes.push(`${where}, ${n.type} ${i + 1}: removed because it crossed text.`);
-    return !hits;
-  });
-  return { step: { ...step, nodes: keep }, boxes: placed };
+  // 5) Strokes that run through words: a line becomes a correction mark along that text's baseline,
+  //    an arrow (which only connects things) is dropped.
+  const kept = alignCorrectionStrokes(nodes, rtl, fixes, where);
+  return { step: { ...step, nodes: kept }, boxes: placed };
 }
 
 export function layoutLesson(lesson: WhiteboardLesson): LayoutReport {

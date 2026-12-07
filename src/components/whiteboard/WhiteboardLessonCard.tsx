@@ -7,6 +7,7 @@ import { tashkeelDensity } from '../../lib/whiteboard/lessonSchema';
 import { askWhiteboardQuestion, generateWhiteboardLesson, streamWhiteboardLesson, type LessonAttachment } from '../../services/aiWorkerClient';
 import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFromServer } from '../../services/whiteboardLibrary';
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
+import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
 export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = false }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string; defaultOpen?: boolean }) {
@@ -23,7 +24,6 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<WhiteboardLesson | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
   const [file, setFile] = useState<{ name: string; attachment: LessonAttachment } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -67,7 +67,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     const build = (model?: string) => validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: rawSteps }, model);
     const show = (model?: string) => {
       const checked = build(model);
-      if (checked.ok && checked.lesson) { setDraft({ ...checked.lesson, id: stableId }); setWarnings(checked.warnings); return true; }
+      if (checked.ok && checked.lesson) { setDraft({ ...checked.lesson, id: stableId }); return true; }
       return false;
     };
     try {
@@ -84,7 +84,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       if (e?.status === 401 || e?.status === 403 || e?.status === 422 || e?.status === 400) throw e;
       if (rawSteps.length >= 3 && show()) { setFile(null); return true; }
     }
-    setDraft(null); setWarnings([]);
+    setDraft(null);
     return false;
   };
 
@@ -92,6 +92,8 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     if (!canGenerate) return;
     setBusy(true); setError(null);
     try {
+      // Layout measures the real board font, so make sure it is in before the lesson is checked.
+      await ensureBoardFonts();
       // Stream first: the board starts playing as soon as step 1 is valid. Any stream failure falls back to the one-shot call below.
       if (await streamGenerate()) return;
       let lastProblems: string[] = [];
@@ -108,14 +110,13 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             continue;
           }
           setDraft(checked.lesson);
-          setWarnings(weakTashkeel ? [...checked.warnings, 'narration without full tashkeel'] : checked.warnings);
           setFile(null); // the file was consumed into this draft; a next generate starts clean
           return;
         }
         lastProblems = checked.errors;
       }
       setDraft(null);
-      setError((isAr ? 'الدرس المُولَّد لم يجتز فحص التنسيق ولم يُعرض. جرّب موضوعًا آخر أو أعد المحاولة. ' : 'The generated lesson failed the layout check and was not shown. Try again or change the topic. ') + lastProblems.slice(0, 2).join(' '));
+      setError(isAr ? 'تعذر تجهيز الدرس على السبورة. جرّب موضوعًا آخر أو أعد المحاولة.' : 'Could not lay the lesson out on the board. Try again or change the topic.');
     } catch (e: any) {
       setError(e?.message || (isAr ? 'تعذر توليد الدرس.' : 'Could not generate the lesson.'));
     } finally { setBusy(false); }
@@ -137,7 +138,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
   const confirmAndSave = () => {
     if (!draft) return;
     const next = saveReviewedLesson(draft);
-    setSaved(next); setSelectedId(draft.id); setDraft(null); setWarnings([]);
+    setSaved(next); setSelectedId(draft.id); setDraft(null);
     void syncLessonToServer(draft);
   };
 
@@ -207,10 +208,10 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
           {draft && !busy && (
             <div className="rounded-2xl border border-amber-300/60 bg-amber-50 dark:bg-amber-500/10 p-3 text-xs space-y-2" data-testid="whiteboard-draft-banner">
               <p className="font-black text-amber-700 dark:text-amber-300">{isAr ? 'مسودة مولّدة بالذكاء الاصطناعي: راجع الشرح والرسوم قبل الاعتماد. قد تحتوي أخطاء في المعلومة أو التنسيق.' : 'AI-generated draft: review the explanation and drawings before approving. It may contain factual or layout mistakes.'}</p>
-              {warnings.length > 0 && <ul className="list-disc ps-5 text-amber-700/80 dark:text-amber-200/80">{warnings.slice(0, 5).map((w, i) => <li key={i}>{w}</li>)}</ul>}
+              <p className="text-amber-700/80 dark:text-amber-200/80">{isAr ? 'شاهد الدرس كاملًا قبل الاعتماد، ولا تعتمد شرحًا لا تفهمه.' : 'Watch the whole lesson before approving, and do not approve an explanation you do not understand.'}</p>
               <div className="flex gap-2">
                 <button type="button" onClick={confirmAndSave} className="inline-flex items-center gap-1.5 bg-primary text-white font-black px-3 py-2 rounded-xl"><Save className="w-4 h-4" />{isAr ? 'راجعته، احفظه في حسابي' : 'Reviewed, save to my account'}</button>
-                <button type="button" onClick={() => { setDraft(null); setWarnings([]); }} className="border border-slate-300 dark:border-slate-600 font-black px-3 py-2 rounded-xl">{isAr ? 'تجاهل' : 'Discard'}</button>
+                <button type="button" onClick={() => setDraft(null)} className="border border-slate-300 dark:border-slate-600 font-black px-3 py-2 rounded-xl">{isAr ? 'تجاهل' : 'Discard'}</button>
               </div>
             </div>
           )}

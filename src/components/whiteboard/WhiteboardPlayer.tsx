@@ -2,12 +2,12 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { gsap } from 'gsap';
 import { Pause, Play, Pencil, SkipBack, SkipForward, Target, Trash2, Volume2, VolumeX, Captions, Info, Send, Loader2, ZoomIn, ZoomOut, Maximize, FileDown, PenLine, Mic, Square } from 'lucide-react';
 import type { LessonStep, NodeColor, WhiteboardLesson, WhiteboardNode } from '../../lib/whiteboard/lessonSchema';
-import { loadStickerLibrary, pickStickers } from '../../lib/whiteboard/stickerPicker';
 import { buildTimeline, nodeProgress, stepDurationMs } from '../../lib/whiteboard/timeline';
 import { penTipForNode, curvePoint } from '../../lib/whiteboard/penTip';
 import { appendPoint, boardPoint, pointsToPath, type FreehandPoint, type FreehandStroke } from '../../lib/whiteboard/freehand';
 import { captureBoardPng } from '../../lib/whiteboard/boardSnapshot';
-import { loadStickerFile, loadStickerInner } from '../../lib/whiteboard/stickers';
+import { BOARD_FONT_STACK } from '../../lib/whiteboard/textMetrics';
+import { diagramGlyph, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
 import { speakWithMunsit, prefetchMunsitClip } from '../../lib/whiteboard/munsitVoice';
 import { requestLessonStt } from '../../services/aiWorkerClient';
 import { stripDiacritics } from '../../lib/whiteboard/lessonSchema';
@@ -54,13 +54,17 @@ function popTransform(progress: number, cx: number, cy: number): string | undefi
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/** Latin words, commands and numbers inside an Arabic line keep their own left-to-right order (bidi isolates). */
+/**
+ * Latin words, commands and formulas inside an Arabic line keep their own left-to-right order (bidi
+ * isolates). A formula such as "V = I × R" must be isolated as ONE run: isolating each fragment
+ * separately lets the right-to-left paragraph reorder the fragments and prints "R × V = I".
+ */
 export function isolateLatinRuns(text: string): string {
   if (!/[\u0600-\u06FF]/.test(text)) return text;
-  return text.replace(/[A-Za-z0-9][A-Za-z0-9_.:\/\\=+*<>()\[\]{}"'`#@%&,;!?$|~^ -]*[A-Za-z0-9)\]}"'`]|[A-Za-z0-9]/g, m => `\u2066${m}\u2069`);
+  return text.replace(LATIN_RUN, m => `\u2066${m}\u2069`);
 }
 
-const LATIN_RUN = /[A-Za-z0-9][A-Za-z0-9_.:\/\\=+*<>()\[\]{}"'`#@%&,;!?$|~^ -]*[A-Za-z0-9)\]}"'`]|[A-Za-z0-9]/g;
+const LATIN_RUN = /[A-Za-z0-9](?:[A-Za-z0-9\s=+\-\u00d7\u00f7*/^<>\u2264\u2265\u2248().,%:;!?'"[\]]*[A-Za-z0-9)\]%])?/g;
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace";
 /** Latin words, commands and digits get a clear monospace face and their own LTR run inside Arabic text
  *  (the handwriting Arabic font draws them tiny and turns digits into Arabic-Indic forms). */
@@ -80,34 +84,98 @@ function renderMixedText(text: string, rtl: boolean): React.ReactNode {
   return parts;
 }
 
+/** Where every character of a rendered line sits on its baseline, so the reveal can follow the glyphs. */
+interface CharRun { edges: number[]; weights: number[]; start: number; end: number; rtl: boolean }
+
+/**
+ * Board text is written the way a hand writes: one letter at a time, in the direction the script runs.
+ * Arabic joins letters as they appear, so the line is always ONE shaped text element and the reveal is
+ * a clip that walks its real character positions (right to left for Arabic, left to right for Latin).
+ */
 function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; progress: number; rtl: boolean; vcenter?: boolean }) {
   const ref = useRef<SVGTextElement>(null);
-  const [width, setWidth] = useState(() => (node.text?.length ?? 1) * (node.fontSize ?? 32) * 0.55);
+  const [run, setRun] = useState<CharRun | null>(null);
+  const [epoch, setEpoch] = useState(0);
+  const text = node.text ?? '';
+  const size = node.fontSize ?? 32;
+
   useLayoutEffect(() => {
-    const len = ref.current?.getComputedTextLength?.();
-    if (len && Number.isFinite(len) && len > 0) setWidth(len);
-  }, [node.text, node.fontSize]);
+    const el = ref.current;
+    if (!el || !text) { setRun(null); return; }
+    let cancelled = false;
+    const read = () => {
+      if (cancelled || !ref.current) return;
+      const node2 = ref.current;
+      try {
+        const count = node2.getNumberOfChars();
+        if (!count) { setRun(null); return; }
+        const chars = (node2.textContent ?? '').split('');
+        const edges: number[] = [];
+        const weights: number[] = [];
+        for (let i = 0; i < count; i++) {
+          edges.push(node2.getStartPositionOfChar(i).x);
+          const ch = chars[i] ?? '';
+          // A space is a pen lift, not a letter: it takes a fraction of the time.
+          weights.push(/\s/.test(ch) ? 0.22 : 1);
+        }
+        const lastEnd = node2.getEndPositionOfChar(count - 1).x;
+        edges.push(lastEnd);
+        setRun({ edges, weights, start: edges[0], end: lastEnd, rtl: edges[0] > lastEnd });
+      } catch {
+        setRun(null);
+      }
+    };
+    read();
+    // The board font may still be loading on the first paint; measure again when it lands.
+    let alive = true;
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => { if (alive) read(); });
+    return () => { alive = false; cancelled = true; };
+  }, [text, size, epoch]);
+
+  // One re-measure once the fonts are in, so a lesson validated against a fallback face still lines up.
+  useEffect(() => {
+    let alive = true;
+    void (document.fonts?.ready ?? Promise.resolve()).then(() => { if (alive) setEpoch(e => e + 1); });
+    return () => { alive = false; };
+  }, []);
 
   const align = node.align ?? 'start';
-  const size = node.fontSize ?? 32;
   const anchor = align === 'center' ? 'middle' : align;
-  // Left edge of the full text box in board coordinates.
-  const left = align === 'center'
-    ? node.x - width / 2
-    : (align === 'start') === rtl ? node.x - width : node.x;
+  const p = Math.min(1, Math.max(0, progress));
   const clipId = `clip-${node.id}-${Math.round(node.x)}-${Math.round(node.y)}`;
-  const reveal = width * progress + (progress >= 1 ? size : 0);
-  // Reveal in the direction the text is actually written: Arabic right-to-left, digits and Latin left-to-right.
-  const revealRtl = rtl && /[\u0600-\u06FF]/.test(node.text ?? '');
-  const clipX = revealRtl ? left + width - width * progress : left;
-  const penX = revealRtl ? clipX : clipX + width * progress;
+
+  // Walk the weighted characters to find where the pen is right now.
+  let edge = run ? run.end : 0;
+  let penAt = edge;
+  if (run && p < 1) {
+    const total = run.weights.reduce((a, b) => a + b, 0) || 1;
+    let target = p * total;
+    let i = 0;
+    while (i < run.weights.length && target > run.weights[i]) { target -= run.weights[i]; i++; }
+    const idx = Math.min(i, run.weights.length - 1);
+    const f = Math.min(1, Math.max(0, target / (run.weights[idx] || 1)));
+    const from = run.edges[idx];
+    const to = run.edges[idx + 1];
+    edge = from + (to - from) * f;
+    penAt = edge;
+  }
+
+  const pad = size * 0.12;
+  const clip = run && p < 1
+    ? run.rtl
+      ? { x: edge, width: Math.max(0, run.start - edge) + pad }
+      : { x: run.start - pad, width: Math.max(0, edge - run.start) + pad }
+    : null;
+
   return (
     <g>
-      <defs>
-        <clipPath id={clipId}>
-          <rect x={revealRtl ? clipX - (progress >= 1 ? size : 0) : clipX} y={vcenter ? node.y - size : node.y - size * 1.2} width={Math.max(0, reveal)} height={size * 2} />
-        </clipPath>
-      </defs>
+      {clip && (
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={clip.x} y={node.y - size * 1.35} width={clip.width} height={size * 2.2} />
+          </clipPath>
+        </defs>
+      )}
       <text
         ref={ref}
         x={node.x}
@@ -118,12 +186,14 @@ function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; pr
         fill={COLORS[node.color]}
         textAnchor={anchor}
         direction={rtl ? 'rtl' : 'ltr'}
-        clipPath={`url(#${clipId})`}
-        style={{ fontFamily: size >= 44 ? "'Aref Ruqaa', 'Molhim', 'Cairo', serif" : "'Molhim', 'Aref Ruqaa', 'Cairo', serif" }}
+        clipPath={clip ? `url(#${clipId})` : undefined}
+        style={{ fontFamily: BOARD_FONT_STACK }}
       >
-        {renderMixedText(node.text ?? '', rtl)}
+        {renderMixedText(text, rtl)}
       </text>
-      {progress > 0 && progress < 1 && <PenTip x={penX} y={vcenter ? node.y + size * 0.35 : node.y - size * 0.3} color={COLORS[node.color]} wiggle={progress} />}
+      {run && p > 0 && p < 1 && (
+        <PenTip x={penAt} y={vcenter ? node.y + size * 0.2 : node.y - size * 0.18} color={COLORS[node.color]} wiggle={p} />
+      )}
     </g>
   );
 }
@@ -204,25 +274,29 @@ function IconNode({ node, progress, rtl }: { node: WhiteboardNode; progress: num
   );
 }
 
-/** A catalog pictogram, stamped in with an overshoot bounce. OpenMoji art is 72x72. */
-function StickerNode({ node, progress }: { node: WhiteboardNode; progress: number }) {
-  const [inner, setInner] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = node.file ? loadStickerFile(node.file).then(m => m ?? (node.name ? loadStickerInner(node.name) : null)) : node.name ? loadStickerInner(node.name) : null;
-    if (load) void load.then(m => { if (live) setInner(m); });
-    return () => { live = false; };
-  }, [node.name, node.file]);
+/** A diagram the teacher draws: primitives (line, arc, circle, box) stroked in order with the pen. */
+function DiagramNode({ node, progress }: { node: WhiteboardNode; progress: number }) {
+  const glyph = diagramGlyph(resolveDiagramGlyph(node.name, node.keyword, node.text));
+  const color = COLORS[node.color];
   const w = node.w ?? 160; const h = node.h ?? 160;
-  const t = Math.min(1, Math.max(0, progress));
-  const c1 = 1.70158; const c3 = c1 + 1;
-  const ease = 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); // easeOutBack
-  const s = Math.max(0.001, ease);
-  const cx = node.x + w / 2; const cy = node.y + h / 2;
-  if (!inner) return null;
+  const scale = Math.min(w, h) / 100;
+  const ox = node.x + (w - 100 * scale) / 2;
+  const oy = node.y + (h - 100 * scale) / 2;
+  const parts = glyph.parts;
+  let tip: { x: number; y: number } | null = null;
+  const strokes = parts.map((part, i) => {
+    const pp = Math.min(1, Math.max(0, progress * parts.length - i));
+    if (pp > 0 && pp < 1 && !tip) { const t = primTip(part, pp); tip = { x: ox + t.x * scale, y: oy + t.y * scale }; }
+    return { part, pp };
+  });
   return (
-    <g transform={`translate(${cx} ${cy}) scale(${s}) translate(${-cx} ${-cy})`} opacity={Math.min(1, t * 2)}>
-      <g transform={`translate(${node.x} ${node.y}) scale(${w / 72} ${h / 72})`} dangerouslySetInnerHTML={{ __html: inner }} />
+    <g>
+      <g transform={`translate(${ox} ${oy}) scale(${scale})`}>
+        {strokes.map(({ part, pp }, i) => (pp <= 0 ? null : (
+          <path key={i} d={primPath(part)} fill="none" stroke={color} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} strokeDashoffset={1 - pp} />
+        )))}
+      </g>
+      {tip && <PenTip x={tip.x} y={tip.y} color={color} wiggle={progress} />}
     </g>
   );
 }
@@ -319,7 +393,7 @@ export function BoardNode({ node, progress, rtl }: { node: WhiteboardNode; progr
     case 'icon':
       return <IconNode node={node} progress={progress} rtl={rtl} />;
     case 'sticker':
-      return <StickerNode node={node} progress={progress} />;
+      return <DiagramNode node={node} progress={progress} />;
     default:
       return null;
   }
@@ -607,18 +681,8 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
     return out;
   };
 
-  // Pick the best-matching picture from the ~2000 sticker library for each sticker slot (once per lesson, no repeats).
-  const [stickerPicks, setStickerPicks] = useState<Map<string, string>>(() => new Map());
-  useEffect(() => {
-    let live = true;
-    void loadStickerLibrary().then(idx => { if (live && idx) setStickerPicks(pickStickers(lesson, idx)); });
-    return () => { live = false; };
-  }, [lesson]);
-
   const renderStep = (s: typeof step, idx: number) =>
-    fitLabelsIntoBoxes(s.nodes).map((n0, ni) => {
-      const pick = n0.type === 'sticker' ? stickerPicks.get(`${s.id}:${n0.id}`) : undefined;
-      const node = pick ? { ...n0, file: pick } : n0;
+    fitLabelsIntoBoxes(s.nodes).map((node, ni) => {
       const progress = idx < stepIndex || reduced
         ? 1
         : nodeProgress(s, ni, tInStep, duration);
@@ -758,7 +822,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
     <div className="space-y-3" dir={isAr ? 'rtl' : 'ltr'} onKeyDown={onKeyDown} tabIndex={0} aria-label={lesson.title} data-testid="whiteboard-player">
       {step.title && <div className="text-xs font-black text-teal-600" data-testid="whiteboard-step-title">{`${step.branch ? (isAr ? 'سؤالك: ' : 'Your question: ') : `${stepIndex + 1}. `}${step.title}`}</div>}
       <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-sm bg-[#fdfcf8]">
-        <svg ref={svgRef} viewBox={`0 0 ${lesson.canvas.width} ${lesson.canvas.height}`} className={`w-full h-auto block touch-none${drawMode ? ' cursor-crosshair' : ' cursor-grab active:cursor-grabbing'}`} role="img" aria-label={step.title || lesson.title} style={{ fontFamily: "'Molhim', 'Aref Ruqaa', 'Cairo', serif" }}
+        <svg ref={svgRef} viewBox={`0 0 ${lesson.canvas.width} ${lesson.canvas.height}`} className={`w-full h-auto block touch-none${drawMode ? ' cursor-crosshair' : ' cursor-grab active:cursor-grabbing'}`} role="img" aria-label={step.title || lesson.title} style={{ fontFamily: BOARD_FONT_STACK }}
           onPointerDown={drawMode ? onDrawStart : onPanStart} onPointerMove={drawMode ? onDrawMove : onPanMove} onPointerUp={drawMode ? onDrawEnd : onPanEnd} onPointerCancel={drawMode ? onDrawEnd : onPanEnd} onDoubleClick={resetView}>
           <defs>
             <pattern id="wb-grid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -768,7 +832,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
           <g data-testid="board-viewport" transform={`translate(${view.x} ${view.y}) scale(${view.s})`}>
           <rect width={lesson.canvas.width} height={lesson.canvas.height} fill="url(#wb-grid)" />
           <g key={stepIndex}>
-            {carriedSteps().map(cs => <g key={`carry-${cs.id}`}>{fitLabelsIntoBoxes(cs.nodes).map(n0 => { const pk = n0.type === 'sticker' ? stickerPicks.get(`${cs.id}:${n0.id}`) : undefined; const n = pk ? { ...n0, file: pk } : n0; return <BoardNode key={`${cs.id}-${n.id}`} node={n} progress={1} rtl={(cs.lang ?? lesson.lang) === 'ar'} />; })}</g>)}
+            {carriedSteps().map(cs => <g key={`carry-${cs.id}`}>{fitLabelsIntoBoxes(cs.nodes).map(n => <BoardNode key={`${cs.id}-${n.id}`} node={n} progress={1} rtl={(cs.lang ?? lesson.lang) === 'ar'} />)}</g>)}
             {renderStep(step, stepIndex)}
           </g>
           {tryPending === stepIndex && (
@@ -915,10 +979,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
         <p className="flex items-center gap-2 text-[11px] text-amber-600 dark:text-amber-400"><Info className="w-3.5 h-3.5" />{isAr ? 'تعذّر تشغيل الصوت على هذا الجهاز؛ سيُعرض الدرس مكتوبًا على السبورة دون صوت.' : 'No voice for this language on this device; the lesson plays silently on the board.'}</p>
       )}
       <p className="text-center text-[10px] text-slate-400" data-testid="whiteboard-graphics-credit">
-        {isAr ? 'حقوق الرسومات: ' : 'Graphics: '}
-        <a href="https://openmoji.org" target="_blank" rel="noopener noreferrer" className="underline decoration-dotted">OpenMoji</a>
-        {' · '}
-        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline decoration-dotted">CC BY-SA 4.0</a>
+        {isAr ? 'كل ما على السبورة مكتوب ومرسوم بخط اليد.' : 'Everything on the board is written and drawn by hand.'}
       </p>
     </div>
   );
