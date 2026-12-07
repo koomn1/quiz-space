@@ -255,9 +255,11 @@ export function dropLeaderArrows(nodes: WhiteboardNode[], rtl: boolean, fixes: s
     if (n.type !== 'arrow') return true;
     const a = { x: n.x, y: n.y };
     const b = { x: n.x2 ?? n.x, y: n.y2 ?? n.y };
-    const fromDrawing = touches(a, drawings) || touches(b, drawings);
-    const toText = touches(a, texts) || touches(b, texts);
-    if (fromDrawing && toText) { dropped += 1; return false; }
+    const startDraw = touches(a, drawings);
+    const endDraw = touches(b, drawings);
+    // Categorical: a drawing never points at the page. Only a connector with both ends inside a
+    // drawing survives, and text is never a valid end for one.
+    if (startDraw !== endDraw || (startDraw && touches(a, texts)) || (endDraw && touches(b, texts))) { dropped += 1; return false; }
     return true;
   });
   if (dropped) fixes.push(`${where}: ${dropped} pointer(s) from a drawing to a line of text removed.`);
