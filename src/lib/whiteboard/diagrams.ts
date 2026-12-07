@@ -319,7 +319,7 @@ export function glyphsInText(text: string): string[] {
 
 /** Glyphs that belong with a subject glyph: the fence around a lesson's own domain, not a single word. */
 const RELATIVES: Record<string, string[]> = {
-  drop: ['rain', 'cloud', 'sun', 'cycle', 'tree'],
+  drop: ['rain', 'cloud', 'sun', 'cycle'],
   rain: ['cloud', 'drop', 'sun', 'cycle'],
   cloud: ['rain', 'drop', 'sun', 'cycle'],
   sun: ['cloud', 'drop', 'tree', 'leaf'],
