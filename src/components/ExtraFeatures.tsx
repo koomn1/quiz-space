@@ -158,7 +158,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
   const orderedQuizzes = feedMode === 'forYou' ? rankForYou(filtered, signals).map(r => r.quiz) : filtered;
 
   return (
-    <div className="space-y-8 animate-fade-in" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
@@ -327,7 +327,7 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
   const activeCategoryObj = categories.find(c => c.id === selectedCat);
 
   return (
-    <div className="space-y-8 animate-fade-in" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div>
         <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
           <span className="p-2 rounded-2xl bg-primary/10 text-primary dark:text-primary-light flex items-center justify-center">
@@ -2430,7 +2430,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
   };
 
   return (
-    <div className="space-y-8 animate-fade-in" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
