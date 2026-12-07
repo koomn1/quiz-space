@@ -507,3 +507,38 @@ describe('a water lesson stays in its own subject', () => {
     expect(new Set(glyphs).size).toBe(glyphs.length);
   });
 });
+
+describe('a lesson stitched from several sections', () => {
+  const step = (id: string, heading: string, lines: string[]) => ({
+    id, continues: false, nodes: [
+      { id: `${id}-h`, type: 'text' as const, text: heading, x: 640, y: 120, w: 600, h: 60, align: 'center' as const },
+      ...lines.map((t, i) => ({ id: `${id}-b${i}`, type: 'text' as const, text: t, x: 470, y: 220 + i * 60, w: 700, h: 50 })),
+      { id: `${id}-d`, type: 'sticker' as const, name: 'drop', keyword: 'drop', x: 200, y: 300, w: 200, h: 200 },
+    ],
+  });
+
+  it('never repeats a drawing across sections, and leaves a step blank when the subject is spent', () => {
+    const lesson = {
+      schema_version: 1 as const, lang: 'ar' as const, title: 'دورة الماء في الطبيعة',
+      steps: [
+        step('s1', 'ما دورة الماء؟', ['الماء يتحرك بين الأرض والسماء']),
+        step('s2', 'التبخر', ['الشمس تسخن الماء فيتبخر']),
+        step('s3', 'التكاثف', ['البخار يبرد في السماء فيتكاثف']),
+        step('s4', 'السحاب', ['الغيوم تتجمع من بخار الماء']),
+        step('s5', 'الهطول', ['المطر يتساقط من السحاب']),
+        step('s6', 'الجريان', ['الماء يجري على الأرض إلى البحر']),
+        step('s7', 'الدورة', ['ثم تبدأ الدورة من جديد']),
+        step('s8', 'أثر الدورة', ['الدورة تحفظ الماء للحياة']),
+        step('s9', 'الخلاصة', ['الماء لا ينفد لأنه يدور']),
+      ],
+    };
+    const out = assignStepGlyphs(lesson as never, []);
+    const glyphs = out.steps.flatMap(s => s.nodes.filter(n => n.type === 'sticker').map(n => n.name));
+    // nine steps, one picture each at most, and never the same picture twice across sections
+    expect(glyphs.length).toBeLessThanOrEqual(9);
+    expect(new Set(glyphs).size).toBe(glyphs.length);
+    for (const g of glyphs) expect(['drop', 'rain', 'cloud', 'sun', 'cycle']).toContain(g);
+    // the later steps are not given a second picture of the same thing: they keep text only
+    expect(glyphs.length).toBeLessThan(9);
+  });
+});

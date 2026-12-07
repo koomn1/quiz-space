@@ -19,7 +19,9 @@ export interface LessonRequest {
 }
 
 export const LESSON_ATTACHMENT_MAX = 14_000_000; // base64 chars ≈ 10 MB of file
-export const LESSON_SOURCE_MAX = 20_000; // characters of extracted source fed to the model
+export const LESSON_SOURCE_MAX = 20_000; // characters of extracted source fed to one prompt
+/** The whole extracted file is kept this far: a long document is written section by section. */
+export const LESSON_SOURCE_HARD_MAX = 400_000;
 const LESSON_ATTACHMENT_MIME = /^(application\/pdf|image\/(png|jpeg|webp)|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|application\/msword|text\/plain)$/;
 
 /** The file itself, validated here; the route extracts its text before building the prompt. */

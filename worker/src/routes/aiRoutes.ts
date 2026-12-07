@@ -18,7 +18,8 @@ import {
   ANSWER_REVIEW_MODEL_TIMEOUT_MS,
   type AiRequestOptions,
 } from '../services/answerReviewService';
-import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX } from '../whiteboardLesson';
+import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX, LESSON_SOURCE_HARD_MAX } from '../whiteboardLesson';
+import { LESSON_TOTAL_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planWholeFileLesson } from '../lessonFromSections';
 import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
@@ -166,7 +167,9 @@ export async function analyzeVisualAttachment(
 /** Turn an uploaded lesson source file (PDF, image, Word, plain text) into text for the lesson prompt. */
 export async function lessonAttachmentSource(env: Env, attachment: { data: string; mimeType: string; name: string }): Promise<string | null> {
   const { data, mimeType, name } = attachment;
-  const cap = (t: string) => t.replace(/\s+\n/g, '\n').trim().slice(0, LESSON_SOURCE_MAX);
+  // The whole file is kept: a long document is written section by section, so the model's
+  // per-prompt budget is a per-section matter, not a reason to throw the end of the file away.
+  const cap = (t: string) => t.replace(/\s+\n/g, '\n').trim().slice(0, LESSON_SOURCE_HARD_MAX);
   try {
     if (mimeType === 'text/plain') {
       const text = new TextDecoder('utf-8').decode(Uint8Array.from(atob(data), c => c.charCodeAt(0)));
@@ -497,6 +500,34 @@ export async function handleAiRoutes(
       lessonRequest.sourceName = lessonAttachment.name;
     }
     meta.setAiProvider('inception>xkiro');
+    // A document too long for one prompt is written section by section and stitched back together,
+    // in document order, with a visible gap step where a section could not be written.
+    if (lessonRequest.sourceText && needsSections(lessonRequest.sourceText)) {
+      const { sections, parts } = planWholeFileLesson(lessonRequest.sourceText, LESSON_TOTAL_STEPS_MAX);
+      const byIndex = new Map(sections.map(s => [s.index, s]));
+      const written: { section: (typeof sections)[number]; steps: any[] | null }[] = [];
+      for (const part of parts) {
+        const section = byIndex.get(part.index);
+        if (!section) continue;
+        try {
+          const out = await lessonModelText(env, buildSectionPrompt(lessonRequest, section, part, parts.length));
+          const parsed: any = extractJson(out.text);
+          written.push({ section, steps: Array.isArray(parsed?.steps) ? parsed.steps : null });
+        } catch (error) {
+          console.warn(`Lesson section ${part.index} failed:`, error);
+          written.push({ section, steps: null });
+        }
+      }
+      const merged = mergeSectionLessons(written);
+      const stitched = {
+        schema_version: 1,
+        lang: lessonRequest.lang,
+        title: lessonRequest.topic || lessonAttachment?.name || (lessonRequest.lang === 'ar' ? 'درس من ملف' : 'Lesson from a file'),
+        steps: merged.steps,
+      };
+      const lesson = await reviewLessonText(env, stitched);
+      return json({ lesson, model: 'sectioned', sections: parts.length, gaps: merged.gaps, duplicatesDropped: merged.duplicatesDropped }, 200, headers);
+    }
     const generated = await lessonModelText(env, buildLessonPrompt(lessonRequest));
     meta.setAiProvider(generated.model.split('/')[0]);
     meta.setAiModel(generated.model.split('/').slice(1).join('/'));
