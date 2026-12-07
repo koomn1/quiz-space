@@ -333,4 +333,24 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
     const b = nodes.find(n => n.text === 'والماء يعود إلى الأنهار')!;
     expect(Math.abs(a.y - b.y)).toBeGreaterThan(24);
   });
+
+  it('puts an Arabic body block on the right margin with the picture in the left gutter', () => {
+    const saved = {
+      schema_version: 1 as const, id: 'ai-gutter', title: 'دورة الماء', lang: 'ar' as const,
+      canvas: { width: 1280, height: 720 },
+      steps: [{ id: 's', narration: 'شرح', nodes: [
+        { id: 'h', type: 'text' as const, x: 640, y: 90, text: 'التبخر', fontSize: 48, color: 'primary' as const, align: 'center' as const },
+        { id: 'a', type: 'text' as const, x: 845, y: 200, text: 'الشمس تسخن الماء', fontSize: 34, color: 'ink' as const, align: 'start' as const },
+        { id: 'b', type: 'text' as const, x: 845, y: 300, text: 'يتحول إلى بخار', fontSize: 34, color: 'ink' as const, align: 'start' as const },
+        { id: 'c', type: 'sticker' as const, x: 900, y: 250, w: 100, h: 100 },
+      ] }],
+      metadata: { source: 'ai' as const, status: 'reviewed' as const, createdAt: '2026-12-01T00:00:00Z' },
+    };
+    const out = relayoutStoredLesson(saved as never);
+    const nodes = out.steps[0].nodes;
+    const body = nodes.filter(n => n.type === 'text' && n.align === 'start');
+    const sticker = nodes.find(n => n.type === 'sticker')!;
+    expect(Math.min(...body.map(n => n.x))).toBeGreaterThan(1000);
+    expect(sticker.x).toBeLessThan(500);
+  });
 });

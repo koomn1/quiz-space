@@ -491,6 +491,37 @@ export function separateSharedBaseline(nodes: WhiteboardNode[], fixes: string[],
   return out;
 }
 
+/**
+ * In RTL the page reads from the right: the body block sits on the right margin and the picture that
+ * illustrates it lives in the left gutter. When the writer puts the picture on the right of the text,
+ * the composition is mirrored as a whole. Connectors and shapes stay where the diagram needs them.
+ */
+export function rtlGutter(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  if (!rtl) return nodes;
+  const wordy = (t: string) => /[\p{L}]{2,}/u.test(t);
+  const body = nodes.filter(n => n.type === 'text' && n.text && wordy(n.text) && (n.align ?? 'start') === 'start');
+  const draws = nodes.filter(n => n.type === 'sticker' || n.type === 'icon');
+  if (body.length < 2 || draws.length === 0) return nodes;
+  const bodyRight = Math.max(...body.map(n => n.x));
+  const drawCentre = draws.reduce((s, n) => s + n.x, 0) / draws.length;
+  const bodyCentre = body.reduce((s, n) => s + n.x, 0) / body.length;
+  if (drawCentre <= bodyCentre) return nodes;
+  const rightMargin = SAFE.right - 76;
+  const gutterCentre = 300;
+  const dxText = rightMargin - bodyRight;
+  const dxDraw = gutterCentre - drawCentre;
+  if (Math.abs(dxText) < 8 && Math.abs(dxDraw) < 8) return nodes;
+  const bodyIds = new Set(body.map(n => n.id));
+  const drawIds = new Set(draws.map(n => n.id));
+  const out = nodes.map(n => {
+    if (bodyIds.has(n.id)) return { ...n, x: n.x + dxText };
+    if (drawIds.has(n.id)) return { ...n, x: Math.max(SAFE.left + 80, n.x + dxDraw) };
+    return n;
+  });
+  fixes.push(`${where}: body block moved onto the right margin and the picture into the left gutter.`);
+  return out;
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[], opts: LayoutOptions): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
@@ -503,7 +534,8 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const ordered = orderStickersWithText(readable, rtl);
   const near = placeStickersNearText(ordered, rtl);
   const cleared = nudgeIllustrationsOffText(near, rtl, fixes, where);
-  const nodes: WhiteboardNode[] = snapArrows(cleared, rtl);  // 1) Keep every text inside the board.
+  const mirrored = rtlGutter(cleared, rtl, fixes, where);
+  const nodes: WhiteboardNode[] = snapArrows(mirrored, rtl);  // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {
     if (n.type !== 'text') return;
     const before = JSON.stringify([n.x, n.y, n.fontSize]);
