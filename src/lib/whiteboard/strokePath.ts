@@ -15,6 +15,8 @@ export type StrokeStroke = {
   points: Pt[];
   /** Total length in board units. */
   len: number;
+  /** A closed bowl (ط, ة): the pen comes back to where it started, so draw it as one loop. */
+  closed: boolean;
 };
 
 export type LineInk = {
@@ -237,11 +239,16 @@ export function lineToInk(line: RasterLine, fontSize: number): LineInk {
   const { mask, w, h, scale } = line;
   const dotMax = Math.round(fontSize * scale * 0.22);
   const { body, dots } = splitDots(mask, w, h, dotMax);
-  const skel = pruneSpurs(thin(body, w, h), w, h, 3);
+  const skel = pruneSpurs(thin(body, w, h), w, h, 6);
   const raw = trace(skel, w, h, 6).map(p => simplify(p, 1.1 * scale));
   const strokes: StrokeStroke[] = raw
-    .map(points => ({ points: points.map(([x, y]) => [x / scale, y / scale] as Pt), len: 0 }))
-    .map(s => ({ ...s, len: length(s.points) }))
+    .map(points => {
+      const board = points.map(([x, y]) => [x / scale, y / scale] as Pt);
+      const head = board[0];
+      const tail = board[board.length - 1];
+      const closed = board.length > 6 && Math.hypot(tail[0] - head[0], tail[1] - head[1]) < fontSize * 0.16;
+      return { points: board, len: length(board), closed };
+    })
     .filter(s => s.len > fontSize * 0.12)
     // Arabic runs right to left: draw the rightmost stroke first.
     .sort((a, b) => Math.max(...b.points.map(p => p[0])) - Math.max(...a.points.map(p => p[0])));

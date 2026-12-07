@@ -1,8 +1,13 @@
 import { rasterizeLine, lineToInk, type Pt } from './lib/whiteboard/strokePath';
 
-const FONT_FAMILY = 'MolhimBoard';
-const FONT_URL = '/fonts/Molhim-Bold.ttf';
-const FONT_SIZE = 72;
+const params = new URLSearchParams(location.search);
+const SHOW_GHOST = params.get('ghost') === '1';
+const FACE = params.get('face') === 'ruqaa'
+  ? { family: 'ArefRuqaaBoard', url: '/fonts/ArefRuqaa-Bold.ttf', size: 92 }
+  : { family: 'HarmattanBoard', url: '/fonts/Harmattan-Regular.ttf', size: 96 };
+const FONT_FAMILY = FACE.family;
+const FONT_URL = FACE.url;
+const FONT_SIZE = FACE.size;
 const TEXT = 'النبتة تصنع طعامها';
 
 type Seg = { a: Pt; b: Pt; w: number; start: number };
@@ -34,7 +39,7 @@ async function boot() {
   const board = document.getElementById('board')!;
   board.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
     <g transform="translate(${pad} ${pad})">
-      <image href="${ghostUrl}" x="0" y="0" width="${raster.w / raster.scale}" height="${raster.h / raster.scale}" opacity="0.12"/>
+      ${SHOW_GHOST ? `<image href="${ghostUrl}" x="0" y="0" width="${raster.w / raster.scale}" height="${raster.h / raster.scale}" opacity="0.12"/>` : ''}
       <g id="pen"></g>
       <circle id="tip" r="4.5" fill="#0b1220" opacity="0"/>
     </g></svg>`;
@@ -61,8 +66,12 @@ async function boot() {
         const b: Pt = [ax + (bx - ax) * t1, ay + (by - ay) * t1];
         const speed = d / 3;
         const slow = 1 / (1 + speed * 0.45);
-        const wobble = Math.sin((travelled + s * 3) * 0.09) * 0.35;
-        const w = 3.1 + slow * 2.4 + wobble + (strokeIndex === 0 ? 0.3 : 0);
+        const wobble = Math.sin((travelled + s * 3) * 0.09) * 0.4;
+        // Ease in and out at the ends of a stroke: a pen lands light and lifts light.
+        const fromStart = travelled;
+        const fromEnd = stroke.len - travelled;
+        const ease = Math.min(1, 0.45 + Math.min(fromStart, fromEnd) / 10);
+        const w = (3.0 + slow * 4.6 + wobble) * ease;
         segs.push({ a, b, w, start: cursor });
         cursor += Math.hypot(b[0] - a[0], b[1] - a[1]);
         travelled += Math.hypot(b[0] - a[0], b[1] - a[1]);
