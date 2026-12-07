@@ -1422,7 +1422,7 @@ export default function AdminSubscriptions({
                             </span>
                             <span className="mt-1 block text-xl font-black text-emerald-600">
                               {typeof pay.amount === "number"
-                                ? pay.amount.toLocaleString(isAr ? "ar-EG" : "en-US")
+                                ? pay.amount.toLocaleString("en-US")
                                 : pay.amount || "—"}{" "}
                               <span className="text-xs">{isAr ? "ج.م" : "EGP"}</span>
                             </span>
@@ -1522,7 +1522,7 @@ export default function AdminSubscriptions({
                     <Crown className="w-4 h-4 text-amber-500" />
                   </div>
                   <p className="mt-2 text-xl font-black text-slate-900 dark:text-white truncate">
-                    {ledgerStats.totalVolumeEGP.toLocaleString(isAr ? "ar-EG" : "en-US")}{" "}
+                    {ledgerStats.totalVolumeEGP.toLocaleString("en-US")}{" "}
                     <span className="text-xs text-slate-400 font-bold">{isAr ? "ج.م" : "EGP"}</span>
                   </p>
                 </div>
@@ -1691,7 +1691,7 @@ export default function AdminSubscriptions({
                             {/* Amount */}
                             <td className="py-3 px-4 whitespace-nowrap font-black text-emerald-600 dark:text-emerald-400 text-sm">
                               {typeof item.amount === "number"
-                                ? item.amount.toLocaleString(isAr ? "ar-EG" : "en-US")
+                                ? item.amount.toLocaleString("en-US")
                                 : item.amount || "—"}{" "}
                               <span className="text-xs font-bold text-slate-400">{isAr ? "ج.م" : "EGP"}</span>
                             </td>

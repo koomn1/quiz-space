@@ -735,10 +735,18 @@ export default function UserProfile({
           {profileData?.coverUrl ? (
             <img src={profileData.coverUrl} alt="Cover" className="h-full w-full object-cover" />
           ) : (
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_70%_at_75%_20%,rgba(238,131,97,0.25),transparent)] flex items-center justify-center">
-              <span className="text-white/10 text-5xl sm:text-6xl font-black select-none tracking-widest uppercase font-display">
-                QuizSpace
-              </span>
+            <div className="absolute inset-0 bg-[#007472]" aria-hidden="true">
+              {/* Default cover: a teal lattice drawn in CSS, so a fresh profile looks deliberate
+                  and nothing has to be downloaded. A user who uploads a cover replaces it. */}
+              <div
+                className="absolute inset-0 opacity-[0.16]"
+                style={{
+                  backgroundImage:
+                    'repeating-linear-gradient(45deg, rgba(255,255,255,0.65) 0 1px, transparent 1px 22px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.65) 0 1px, transparent 1px 22px)',
+                }}
+              />
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_65%_85%_at_82%_8%,rgba(238,131,97,0.30),transparent)]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#03201f]/70 via-transparent to-transparent" />
             </div>
           )}
 

@@ -573,7 +573,7 @@ export default function LandingPage({
               <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${iconClass}`}><Icon className="h-4 w-4" /></div>
               <div className="text-end">
                 <p className="text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
-                <p className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">{typeof value === 'number' ? value.toLocaleString(isAr ? 'ar-EG' : 'en-US') : (isAr && /^[0-9.,]+$/.test(String(value)) ? String(value).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) : value)}</p>
+                <p className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">{typeof value === 'number' ? value.toLocaleString('en-US') : value}</p>
               </div>
             </div>
             <p className="relative mt-2 truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{detail}</p>

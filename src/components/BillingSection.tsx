@@ -1384,7 +1384,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
               <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900/50 dark:bg-emerald-950/20">
                 <span className="block text-xs font-black text-emerald-700 dark:text-emerald-300">{isAr ? 'المبلغ المطلوب تحويله:' : 'Amount to transfer:'}</span>
                 <strong className="mt-1 block text-xl font-black text-emerald-700 dark:text-emerald-200">
-                  {payableAmount.toLocaleString(isAr ? 'ar-EG' : 'en-US')} {isAr ? 'ج.م' : 'EGP'}
+                  {payableAmount.toLocaleString('en-US')} {isAr ? 'ج.م' : 'EGP'}
                   <span className="ml-1 text-xs font-bold text-emerald-600/70 dark:text-emerald-300/70">/ {isAr ? 'شهرياً' : 'month'}</span>
                 </strong>
               </div>
@@ -1616,7 +1616,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                       <strong className="mt-1 block text-sm font-black text-emerald-600 dark:text-emerald-400">
                         {isAdminActivation
                           ? (isAr ? 'تفعيل إداري مباشر (مجاناً)' : 'Direct Admin Activation (Free)')
-                          : `${typeof req.amount === 'number' ? req.amount.toLocaleString(isAr ? 'ar-EG' : 'en-US') : req.amount || 0} ${isAr ? 'ج.م' : 'EGP'}`}
+                          : `${typeof req.amount === 'number' ? req.amount.toLocaleString('en-US') : req.amount || 0} ${isAr ? 'ج.م' : 'EGP'}`}
                       </strong>
                     </div>
                     <div>

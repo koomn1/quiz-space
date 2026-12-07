@@ -49,10 +49,10 @@ const fallbackStoreImage = (item: Pick<StoreItem, 'item_type'>) => item.item_typ
 // these names to the closest existing asset so no tile shows a bare star, an empty frame or a
 // broken image. Drop the real file into public/images/ and delete its line here to switch over.
 const PENDING_STORE_ART: Record<string, string> = {
-  'points-large.webp': 'pass-diamond.webp',
-  'points-small.webp': 'pass-gold.webp',
-  'coins-bag.webp': 'mystery_box.webp',
-  'coins-chest.webp': 'pass-diamond.webp',
+  'points-large.webp': 'mystery_box.webp',
+  'points-small.webp': 'streak_fire.webp',
+  'coins-bag.webp': 'weekly_achievement.webp',
+  'coins-chest.webp': 'lucky_wheel.webp',
 };
 const resolveStoreImage = (path: string) => {
   const resolved = profileAssetUrl(path);

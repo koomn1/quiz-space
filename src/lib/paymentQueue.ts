@@ -74,7 +74,7 @@ export function mapAllPaymentRequests(records: PaymentRequestRecord[]): (Payment
 
 export function paymentAmountLabel(amount: unknown, isAr: boolean): string {
   if (typeof amount === 'number' && Number.isFinite(amount)) {
-    return `${amount.toLocaleString(isAr ? 'ar-EG' : 'en-US')} ${isAr ? 'ج.م' : 'EGP'}`;
+    return `${amount.toLocaleString('en-US')} ${isAr ? 'ج.م' : 'EGP'}`;
   }
   if (typeof amount === 'string' && amount.trim()) return `${amount.trim()} ${isAr ? 'ج.م' : 'EGP'}`;
   return isAr ? 'غير متوفر في الطلب القديم' : 'Not recorded on legacy request';

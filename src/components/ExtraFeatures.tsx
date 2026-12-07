@@ -160,20 +160,20 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
 
   return (
     <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="flex flex-row items-center justify-between gap-3 sm:gap-6">
         <div>
           <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
             <span className="p-2 rounded-2xl bg-primary/10 text-primary dark:text-primary-light flex items-center justify-center">
               <Compass className="w-5 h-5 text-primary" />
             </span>
-            <span>{isAr ? 'استكشف الاختبارات الكوكبية' : 'Explore Scientific Galaxies'}</span>
+            <span>{isAr ? 'استكشف الاختبارات' : 'Explore quizzes'}</span>
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5 font-medium">
             {isAr ? 'تصفح وقارن واكتشف اختبارات عامة منتقاة بعناية لزيادة خبرتك المعرفية وتحدي أصدقائك.' : 'Browse, play & share public challenges curated by educators worldwide.'}
           </p>
         </div>
 
-        <div className="relative w-full md:w-88">
+        <div className="relative w-36 shrink-0 sm:w-72">
           <input
             type="text"
             placeholder={isAr ? 'ابحث باسم الاختبار أو مجاله...' : 'Search quizzes by title or topic...'}
@@ -267,7 +267,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
       )}
 
       {/* Quizzes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start justify-items-stretch content-start">
         {orderedQuizzes.map((quiz, idx) => (
           <InteractiveQuizCard
             key={quiz.id}
