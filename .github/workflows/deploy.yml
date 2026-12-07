@@ -11,7 +11,9 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # A push must not kill a deploy that is already running: with two agents pushing, the run in
+  # progress was being cancelled every few minutes and nothing reached the site. Pushes queue instead.
+  cancel-in-progress: false
 
 jobs:
   build:
