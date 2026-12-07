@@ -1,4 +1,5 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, type LessonStep, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
+import { resolveStepGlyph } from './diagrams';
 import {
   boardLineStep, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines, wrappedLines,
 } from './textMetrics';
@@ -830,11 +831,39 @@ export interface LayoutOptions {
   stamp?: boolean;
 }
 
+/**
+ * One lesson, one of each: a step's drawing comes from that step's own heading and body, and a glyph
+ * the lesson already used is never handed out again. The topic alone is not a source, because that is
+ * what made five steps draw the same picture.
+ */
+export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): WhiteboardLesson {
+  const used = new Set<string>();
+  const steps = lesson.steps.map((s, i) => {
+    const isDraw = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
+    if (!s.nodes.some(isDraw)) return s;
+    const texts = s.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
+    const heading = texts.find(n => n.align === 'center') ?? texts[0];
+    const sources = [heading?.text ?? '', ...texts.filter(n => n !== heading).map(n => n.text ?? '')];
+    const chosen: string[] = [];
+    const nodes = s.nodes.map(n => {
+      if (!isDraw(n)) return n;
+      const glyph = resolveStepGlyph(sources, used, `${s.id}:${n.id}`);
+      used.add(glyph);
+      chosen.push(glyph);
+      return { ...n, name: glyph, keyword: glyph };
+    });
+    fixes.push(`step ${i + 1}: drawing from this step's words (${chosen.join(', ')}).`);
+    return { ...s, nodes };
+  });
+  return { ...lesson, steps };
+}
+
 export function layoutLesson(lesson: WhiteboardLesson, opts: LayoutOptions = {}): LayoutReport {
   const fixes: string[] = [];
   const problems: string[] = [];
   let carry: Box[] = [];
-  const steps = lesson.steps.map((s, i) => {
+  const source = opts.generated ? assignStepGlyphs(lesson, fixes) : lesson;
+  const steps = source.steps.map((s, i) => {
     const rtl = (s.lang ?? lesson.lang) === 'ar';
     const r = layoutStep(s, i, rtl, fixes, problems, s.continues ? carry : [], opts);
     carry = r.boxes;
@@ -847,7 +876,7 @@ export function layoutLesson(lesson: WhiteboardLesson, opts: LayoutOptions = {})
     ...s,
     nodes: s.nodes.map(n => {
       if (n.raw) return n;
-      const src = lesson.steps[i]?.nodes.find(x => x.id === n.id);
+      const src = source.steps[i]?.nodes.find(x => x.id === n.id);
       return { ...n, raw: { x: src?.x ?? n.x, y: src?.y ?? n.y, w: src?.w, h: src?.h, x2: src?.x2, y2: src?.y2, fontSize: src?.fontSize } };
     }),
   }));

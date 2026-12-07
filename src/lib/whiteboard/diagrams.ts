@@ -105,7 +105,12 @@ const GLYPHS: Record<string, Glyph> = {
     parts: [circle(50, 50, 34), line(50, 50, 50, 28), line(50, 50, 66, 58)],
   },
   drop: {
-    parts: [poly([[50, 12], [72, 44], [76, 60], [62, 82], [38, 82], [24, 60], [28, 44]], true)],
+    // A water drop: round at the top, a point at the bottom.
+    parts: [poly([[50, 10], [62, 24], [71, 38], [77, 53], [73, 70], [62, 82], [50, 90], [38, 82], [27, 70], [23, 53], [29, 38], [38, 24]], true)],
+  },
+  cycle: {
+    // A cycle: a closed loop with two arrowheads, for steps that describe a process rather than an object.
+    parts: [arc(50, 50, 26, 20, 160), arc(50, 50, 26, 200, 340), poly([[64, 24], [76, 40], [56, 44]]), poly([[36, 76], [24, 60], [44, 56]])],
   },
   sun: {
     parts: [
@@ -245,6 +250,17 @@ const AR_TOKENS: Record<string, string> = {
   نجمه: 'star', مهم: 'star', هدف: 'star', جائزه: 'star', نجوم: 'star',
   بيانات: 'graph', احصاء: 'graph', زياده: 'graph', نقص: 'graph', احصاءات: 'graph', نسبه: 'graph', مخطط: 'graph',
   ميزان: 'scale', وزن: 'scale', كتله: 'scale', توازن: 'scale', مقارنه: 'scale',
+  رياح: 'wave', ريح: 'wave', هواء: 'wave', نسيم: 'wave', عاصفه: 'wave',
+  ثلج: 'drop', برد: 'drop', جليد: 'drop', برق: 'plug', رعد: 'wave',
+  ارض: 'house', تربه: 'tree', جبل: 'house', سهول: 'house', صحراء: 'sun',
+  محيط: 'drop', شلال: 'drop', فيضان: 'drop',
+  قمر: 'star', نجم: 'star', فضاء: 'star', كوكب: 'star', مدار: 'cycle',
+  دوره: 'cycle', عمليه: 'cycle', مرحله: 'cycle', تكرر: 'cycle', استمرار: 'cycle',
+  حياه: 'tree', تكاثر: 'tree', بذور: 'tree', اوراق: 'leaf', زهره: 'leaf', جذور: 'tree',
+  رئه: 'wave', تنفس: 'wave', اوكسجين: 'wave',
+  عين: 'person', اذن: 'person', عضو: 'person', اعضاء: 'person',
+  ذره: 'atom', ذرات: 'atom', جزيء: 'atom', جزيئات: 'atom', عنصر: 'atom',
+  رطوبه: 'drop',
 };
 
 const arNormalise = (s: string) => s
@@ -297,18 +313,31 @@ export function glyphsInText(text: string): string[] {
   return out;
 }
 
-export function resolveDiagramGlyph(name?: string, keyword?: string, text?: string, seed?: string, family?: string[]): string {
-  const sources = [keyword, name, text].filter((s): s is string => !!s && !!s.trim());
-  for (const source of sources) {
+/** A relationship mark answers an abstract step; it is not the first answer to a topic that names a thing. */
+const RELATION = new Set(['cycle']);
+
+/** Every glyph the words name, most specific first, relationships last. */
+function glyphCandidates(raw: (string | undefined)[]): string[] {
+  const found: string[] = [];
+  for (const source of raw) {
+    if (!source || !source.trim()) continue;
     for (const token of tokensOf(source)) {
-      if (GLYPHS[token]) return token;
-      if (TOKENS[token] && GLYPHS[TOKENS[token]]) return TOKENS[token];
+      if (GLYPHS[token]) found.push(token);
+      else if (TOKENS[token] && GLYPHS[TOKENS[token]]) found.push(TOKENS[token]);
     }
     for (const token of arTokensOf(source)) {
       const glyph = arMatch(token);
-      if (glyph && GLYPHS[glyph]) return glyph;
+      if (glyph && GLYPHS[glyph]) found.push(glyph);
     }
   }
+  const unique = [...new Set(found)];
+  return [...unique.filter(g => !RELATION.has(g)), ...unique.filter(g => RELATION.has(g))];
+}
+
+export function resolveDiagramGlyph(name?: string, keyword?: string, text?: string, seed?: string, family?: string[]): string {
+  const sources = [keyword, name, text].filter((s): s is string => !!s && !!s.trim());
+  const candidates = glyphCandidates(sources);
+  if (candidates.length) return candidates[0];
   const pool = family && family.length ? family.filter(g => GLYPHS[g]) : [];
   if (pool.length) return pool[hashOf(`${seed ?? ''}|${sources.join('|')}`) % pool.length];
   return NEUTRAL[hashOf(`${seed ?? ''}|${sources.join('|')}`) % NEUTRAL.length];
@@ -337,6 +366,26 @@ export function glyphBounds(glyph: Glyph): { x0: number; y0: number; x1: number;
   }
   if (!Number.isFinite(x0)) return { x0: 0, y0: 0, x1: 100, y1: 100 };
   return { x0, y0, x1, y1 };
+}
+
+/** The glyphs that actually draw a thing, best first: used when the step's words name nothing specific. */
+const CONCRETE = ['cloud', 'drop', 'sun', 'tree', 'leaf', 'heart', 'cell', 'atom', 'flask', 'gear', 'cycle', 'book', 'graph', 'star'];
+
+/**
+ * Pick the drawing for one step from that step's own words, never from the lesson topic, and never a
+ * glyph the lesson has already used. A repeated drawing is a resolver failure, so the fallback picks
+ * another concrete glyph rather than returning the same one again.
+ */
+export function resolveStepGlyph(sources: string[], used: Set<string>, seed: string): string {
+  const candidates = glyphCandidates(sources);
+  const free = candidates.find(g => !used.has(g));
+  if (free) return free;
+  const start = hashOf(seed) % CONCRETE.length;
+  const rotated = [...CONCRETE.slice(start), ...CONCRETE.slice(0, start)];
+  const spare = rotated.find(g => GLYPHS[g] && !used.has(g));
+  if (spare) return spare;
+  const neutral = NEUTRAL.find(g => GLYPHS[g] && !used.has(g));
+  return neutral ?? NEUTRAL[0];
 }
 
 export function primPath(p: Prim): string {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropLeaderArrows, layoutLesson, textBox } from './layout';
+import { assignStepGlyphs, dropLeaderArrows, layoutLesson, textBox } from './layout';
 import { relayoutStoredLesson, validateAiLesson } from './lessonDrafts';
 import { SAMPLE_LESSONS } from './sampleLessons';
 import { canGenerateWhiteboardLesson } from './access';
@@ -447,5 +447,36 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
     expect(Math.max(...body.map(n => n.fontSize!))).toBe(52);
     expect(heading.fontSize).toBe(72);
     expect(Math.min(...body.map(n => n.x))).toBe(1180);
+  });
+});
+
+describe('assignStepGlyphs', () => {
+  const step = (id: string, heading: string, lines: string[], drawing: string) => ({
+    id, continues: false, nodes: [
+      { id: `${id}-h`, type: 'text' as const, text: heading, x: 640, y: 120, w: 600, h: 60, align: 'center' as const },
+      ...lines.map((t, i) => ({ id: `${id}-b${i}`, type: 'text' as const, text: t, x: 470, y: 220 + i * 60, w: 700, h: 50 })),
+      { id: `${id}-d`, type: 'sticker' as const, name: drawing, keyword: drawing, x: 200, y: 300, w: 200, h: 200 },
+    ],
+  });
+
+  it('draws each step from its own words and never repeats a glyph', () => {
+    const lesson = {
+      schema_version: 1 as const, lang: 'ar' as const, title: 'دورة الماء في الطبيعة',
+      steps: [
+        step('s1', 'التبخر', ['حرارة الشمس تبخر ماء البحر'], 'drop'),
+        step('s2', 'التكاثف', ['بخار الماء يتكاثف في السماء'], 'drop'),
+        step('s3', 'الهطول', ['المطر يتساقط على الأرض'], 'drop'),
+        step('s4', 'التجمع', ['الماء يجري في الأنهار إلى البحر'], 'drop'),
+        step('s5', 'النتيجة', ['دورة الماء تستمر بلا توقف'], 'drop'),
+      ],
+    };
+    const fixes: string[] = [];
+    const out = assignStepGlyphs(lesson as never, fixes);
+    const glyphs = out.steps.map(s => s.nodes.find(n => n.type === 'sticker')!.name);
+    expect(new Set(glyphs).size).toBe(5);
+    expect(glyphs[0]).toBe('drop');
+    expect(glyphs[1]).toBe('cloud');
+    expect(glyphs[4]).toBe('cycle');
+    expect(fixes.length).toBe(5);
   });
 });
