@@ -41,11 +41,11 @@ export function shapeTextBox(node: WhiteboardNode): Box | null {
   return { x0: cx - ink.width / 2, x1: cx + ink.width / 2, y0: cy - ink.ascent, y1: cy + ink.descent };
 }
 
-function fitInto(node: WhiteboardNode, rtl: boolean) {
+function fitInto(node: WhiteboardNode, rtl: boolean, allowShrink = true) {
   if (node.type !== 'text') return;
   let size = node.fontSize ?? 32;
   let box = textBox(node, rtl);
-  while ((box.x0 < SAFE.left || box.x1 > SAFE.right) && size > MIN_TEXT_SIZE) {
+  while (allowShrink && (box.x0 < SAFE.left || box.x1 > SAFE.right) && size > MIN_TEXT_SIZE) {
     size -= 2;
     node.fontSize = size;
     box = textBox(node, rtl);
@@ -387,10 +387,13 @@ export function centreBodyBlock(nodes: WhiteboardNode[], rtl: boolean, fixes: st
   });
 }
 
-function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[]): { step: LessonStep; boxes: Box[] } {
+function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[], opts: LayoutOptions): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
-  const readable = centreBodyBlock(enforceReadableText(prepared, rtl, fixes, where), rtl, fixes, where);
+  // Place-only is for a lesson saved before layout was computed on read: its sizes were fitted once
+  // already, so re-fitting them is what inflated the type. Placement still runs.
+  const sized = opts.placeOnly ? prepared : enforceReadableText(prepared, rtl, fixes, where);
+  const readable = centreBodyBlock(sized, rtl, fixes, where);
   const ordered = orderStickersWithText(readable, rtl);
   const near = placeStickersNearText(ordered, rtl);
   const cleared = nudgeIllustrationsOffText(near, rtl, fixes, where);
@@ -398,11 +401,12 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   nodes.forEach((n, i) => {
     if (n.type !== 'text') return;
     const before = JSON.stringify([n.x, n.y, n.fontSize]);
-    fitInto(n, rtl);
+    fitInto(n, rtl, !opts.placeOnly);
     if (JSON.stringify([n.x, n.y, n.fontSize]) !== before) fixes.push(`${where}, text ${i + 1}: moved or resized to stay inside the board.`);
   });
   // 2) Shape labels must fit their shape.
   nodes.forEach((n, i) => {
+    if (opts.placeOnly) return;
     if ((n.type !== 'rectangle' && n.type !== 'ellipse') || !n.text) return;
     let size = n.fontSize ?? 32;
     const maxW = (n.w ?? 0) * (n.type === 'ellipse' ? 0.7 : 0.9);
@@ -449,18 +453,26 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   return { step: { ...step, nodes: kept }, boxes: placed };
 }
 
-export function layoutLesson(lesson: WhiteboardLesson): LayoutReport {
+export interface LayoutOptions {
+  /** Keep every text at the size it was saved with: placement only, no fit and no scale. */
+  placeOnly?: boolean;
+  /** Record the input coordinates as `raw` (off for a place-only lesson, so it stays place-only). */
+  stamp?: boolean;
+}
+
+export function layoutLesson(lesson: WhiteboardLesson, opts: LayoutOptions = {}): LayoutReport {
   const fixes: string[] = [];
   const problems: string[] = [];
   let carry: Box[] = [];
   const steps = lesson.steps.map((s, i) => {
     const rtl = (s.lang ?? lesson.lang) === 'ar';
-    const r = layoutStep(s, i, rtl, fixes, problems, s.continues ? carry : []);
+    const r = layoutStep(s, i, rtl, fixes, problems, s.continues ? carry : [], opts);
     carry = r.boxes;
     return r.step;
   });
   // Keep the writer's numbers on every node, so a later read can lay out from content instead of
   // from this function's own output.
+  if (opts.stamp === false) return { lesson: { ...lesson, steps }, fixes, problems };
   const stamped = steps.map((s, i) => ({
     ...s,
     nodes: s.nodes.map(n => {

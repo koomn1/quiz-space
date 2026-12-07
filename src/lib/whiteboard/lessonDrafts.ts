@@ -83,6 +83,10 @@ export function validateAiLesson(raw: unknown, model?: string): ValidationResult
  * lessons keep loading and there is only ever one generation of layout on screen.
  */
 export function relayoutStoredLesson(lesson: WhiteboardLesson): WhiteboardLesson {
+  // A lesson saved before layout was computed on read has no `raw`: its numbers are its fitted output
+  // already. Re-fitting them is what inflated the type, so it is placed at the sizes it was saved with.
+  // It is deliberately not stamped, so it keeps taking this path instead of switching to a fresh fit.
+  const legacy = !lesson.steps.some(s => s.nodes.some(n => n.raw));
   // Restore what the writer said before laying out again: layout must never run on its own output.
   const content: WhiteboardLesson = {
     ...lesson,
@@ -94,7 +98,9 @@ export function relayoutStoredLesson(lesson: WhiteboardLesson): WhiteboardLesson
     })),
   };
   try {
-    const out = layoutLesson(content);
+    const out = legacy
+      ? layoutLesson(content, { placeOnly: true, stamp: false })
+      : layoutLesson(content);
     if (out.problems.length) {
       // Loud on purpose: a silent fallback looks like the fix simply did not apply.
       console.warn('[whiteboard] saved lesson could not be placed by the current rules, showing it as saved', lesson.id, out.problems.slice(0, 4));

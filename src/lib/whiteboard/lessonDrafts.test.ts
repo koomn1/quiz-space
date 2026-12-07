@@ -60,4 +60,27 @@ describe('lesson drafts', () => {
     const pick = (l: typeof first) => l.steps[0].nodes.map(n => [n.id, Math.round(n.x), Math.round(n.y), Math.round(n.fontSize ?? 0)]);
     expect(pick(second)).toEqual(pick(first));
   });
+
+  it('keeps the saved size of a lesson saved before layout ran on read, and only moves it', () => {
+    const saved = {
+      schema_version: 1 as const, id: 'ai-legacy', title: 'قديم', lang: 'ar' as const,
+      canvas: { width: 1280, height: 720 },
+      steps: [{ id: 's1', narration: 'شرح', nodes: [
+        { id: 'h', type: 'text' as const, x: 640, y: 110, text: 'خلاصة', fontSize: 40, color: 'primary' as const, align: 'center' as const },
+        { id: 'a', type: 'text' as const, x: 180, y: 320, text: 'النبتة تصنع طعامها', fontSize: 32, color: 'ink' as const, align: 'start' as const },
+        { id: 'b', type: 'text' as const, x: 180, y: 380, text: 'باستخدام ضوء الشمس', fontSize: 32, color: 'ink' as const, align: 'start' as const },
+      ] }],
+      metadata: { source: 'ai' as const, status: 'reviewed' as const, createdAt: '2026-12-01T00:00:00Z' },
+    };
+    const store = { getItem: () => JSON.stringify([saved]), setItem: () => {}, removeItem: () => {} };
+    const [lesson] = loadSavedLessons(store as unknown as Storage);
+    const a = lesson.steps[0].nodes.find(n => n.id === 'a')!;
+    expect(a.fontSize).toBe(32);
+    expect(lesson.steps[0].nodes.every(n => n.fontSize === (n.id === 'h' ? 40 : 32))).toBe(true);
+    expect(a.x).toBeGreaterThan(500);
+    expect(lesson.steps[0].nodes.some(n => n.raw)).toBe(false);
+    const again = relayoutStoredLesson(lesson);
+    const pick = (l: typeof lesson) => l.steps[0].nodes.map(n => [n.id, Math.round(n.x), Math.round(n.y), n.fontSize]);
+    expect(pick(again)).toEqual(pick(lesson));
+  });
 });
