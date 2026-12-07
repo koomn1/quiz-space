@@ -113,4 +113,18 @@ describe('every drawing reads the same size', () => {
     expect(100 * scale).toBeCloseTo(300 * INK_FILL, 5);
     expect(40 * scale).toBeLessThanOrEqual(120 * INK_FILL);
   });
+
+  it('draws a drop round at the top and pointed at the bottom', () => {
+    const drop = diagramGlyph('drop')!;
+    const pts = (drop.parts[0] as { pts: [number, number][] }).pts.map(([x, y]) => ({ x, y }));
+    const ys = pts.map(p => p.y);
+    const top = Math.min(...ys);
+    const bottom = Math.max(...ys);
+    // The bottom is one point; the top is a dome, so several points share the top and they span width.
+    expect(pts.filter(p => p.y === bottom)).toHaveLength(1);
+    const topRow = pts.filter(p => p.y <= top + 1);
+    expect(topRow.length).toBeGreaterThanOrEqual(2);
+    const span = Math.max(...topRow.map(p => p.x)) - Math.min(...topRow.map(p => p.x));
+    expect(span).toBeGreaterThanOrEqual(6);
+  });
 });

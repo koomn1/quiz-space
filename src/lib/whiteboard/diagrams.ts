@@ -105,8 +105,9 @@ export const GLYPHS: Record<string, Glyph> = {
     parts: [circle(50, 50, 34), line(50, 50, 50, 28), line(50, 50, 66, 58)],
   },
   drop: {
-    // A water drop: round at the top, a point at the bottom.
-    parts: [poly([[50, 10], [62, 24], [71, 38], [77, 53], [73, 70], [62, 82], [50, 90], [38, 82], [27, 70], [23, 53], [29, 38], [38, 24]], true)],
+    // A water drop: a rounded dome at the top, one point at the bottom. The top is a wide arc, not a
+    // second point: a shape that comes to a point at both ends reads as a leaf or an almond, not water.
+    parts: [poly([[50, 92], [62, 74], [72, 58], [77, 44], [76, 34], [70, 26], [62, 21], [54, 19], [46, 19], [38, 21], [30, 26], [24, 34], [23, 44], [28, 58], [38, 74]], true)],
   },
   cycle: {
     // A cycle: a closed loop with two arrowheads, for steps that describe a process rather than an object.
