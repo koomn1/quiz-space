@@ -82,6 +82,11 @@ export interface WhiteboardLesson {
   lang: 'ar' | 'en';
   canvas: { width: number; height: number };
   steps: LessonStep[];
+  /**
+   * Set on a lesson saved before layout was computed on read: it is placed at one uniform scale of its
+   * own numbers instead of being fitted, and the flag survives storage so the next read takes the same path.
+   */
+  layoutMode?: 'legacy';
   metadata: {
     source: 'sample' | 'ai' | 'manual';
     status: 'draft' | 'reviewed';
@@ -298,6 +303,14 @@ export function validateLesson(input: unknown): ValidationResult {
         }
         if (rawNode.align === 'start' || rawNode.align === 'center' || rawNode.align === 'end') node.align = rawNode.align;
       }
+      // The writer's own numbers, kept so a lesson can be laid out from content on every read.
+      if (isRecord(rawNode.raw) && finite(rawNode.raw.x) && finite(rawNode.raw.y)) {
+        node.raw = { x: rawNode.raw.x, y: rawNode.raw.y };
+        for (const k of ['w', 'h', 'x2', 'y2', 'fontSize'] as const) {
+          const v = rawNode.raw[k];
+          if (finite(v)) node.raw[k] = v;
+        }
+      }
       nodes.push(node);
     });
     steps.push({
@@ -319,6 +332,7 @@ export function validateLesson(input: unknown): ValidationResult {
     lang,
     canvas: { width: CANVAS_WIDTH, height: CANVAS_HEIGHT },
     steps,
+    ...(input.layoutMode === 'legacy' ? { layoutMode: 'legacy' as const } : {}),
     metadata: {
       source: meta.source === 'ai' || meta.source === 'manual' ? meta.source : 'sample',
       // Anything that passes through validation without an explicit human review stays a draft.

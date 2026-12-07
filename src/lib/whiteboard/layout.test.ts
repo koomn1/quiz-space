@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { layoutLesson, textBox } from './layout';
-import { validateAiLesson } from './lessonDrafts';
+import { relayoutStoredLesson, validateAiLesson } from './lessonDrafts';
 import { SAMPLE_LESSONS } from './sampleLessons';
 import { canGenerateWhiteboardLesson } from './access';
 
@@ -271,5 +271,30 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
     const nodes = r.lesson!.steps[0].nodes;
     expect(nodes.some(n => n.type === 'arrow')).toBe(true);
     expect(nodes.some(n => n.type === 'text' && n.text === '→')).toBe(false);
+  });
+
+  it('anchors each drawing to the line its own coordinates point at, not to the last line written', () => {
+    const saved = {
+      schema_version: 1 as const, id: 'ai-photosynthesis', title: 'البناء الضوئي', lang: 'ar' as const,
+      canvas: { width: 1280, height: 720 },
+      steps: [{ id: 's5', narration: 'شرح', nodes: [
+        { id: 'n1', type: 'text' as const, x: 640, y: 90, text: 'خلاصة', fontSize: 48, color: 'primary' as const, align: 'center' as const },
+        { id: 'n2', type: 'text' as const, x: 219, y: 200, text: 'النبتة تصنع طعامها', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+        { id: 'n3', type: 'text' as const, x: 219, y: 280, text: 'باستخدام ضوء الشمس', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+        { id: 'n4', type: 'text' as const, x: 319, y: 360, text: 'والماء وثاني أكسيد الكربون.', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+        { id: 'n5', type: 'text' as const, x: 233, y: 460, text: 'تنتج سكرا وأكسجينا.', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+        { id: 'n6', type: 'sticker' as const, x: 900, y: 250, w: 160, h: 160, name: 'bulb', color: 'ink' as const },
+        { id: 'n7', type: 'sticker' as const, x: 700, y: 420, w: 100, h: 100, name: 'bulb', color: 'ink' as const },
+      ] }],
+      metadata: { source: 'ai' as const, status: 'reviewed' as const, createdAt: '2026-12-01T00:00:00Z' },
+    };
+    const out = relayoutStoredLesson(saved as never);
+    const nodes = out.steps[0].nodes;
+    const pick = (id: string) => nodes.find(n => n.id === id)!;
+    const top = (id: string) => pick(id).y;
+    const baseline = (id: string) => pick(id).y;
+    // n6 was written at y 250, next to the second line; n7 at y 420, next to the last one.
+    expect(Math.abs(top('n6') - baseline('n3'))).toBeLessThan(Math.abs(top('n6') - baseline('n5')));
+    expect(Math.abs(top('n7') - baseline('n5'))).toBeLessThan(Math.abs(top('n7') - baseline('n2')));
   });
 });

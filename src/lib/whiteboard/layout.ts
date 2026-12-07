@@ -1,4 +1,4 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, type LessonStep, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
+import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, type LessonStep, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
 import {
   boardLineStep, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines, wrappedLines,
 } from './textMetrics';
@@ -124,7 +124,18 @@ export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): Wh
     // A heading is not the item a drawing illustrates, even when the writer put the drawing after it.
     const isHeading = (x: WhiteboardNode) => (x.align ?? 'start') === 'center' && x.y <= 150;
     const preceding = nodes.slice(0, index).reverse().filter(x => x.type === 'text' && x.text);
-    const ownLine = preceding.find(x => !isHeading(x)) ?? preceding[0] ?? null;
+    let ownLine = preceding.find(x => !isHeading(x)) ?? preceding[0] ?? null;
+    // The writer normally emits a drawing right after the line it illustrates, but when it lists the
+    // drawings at the end of the step, the y it gave them is the only record of which line they belong to.
+    // Compare the drawing's top with each line's baseline: both are in the same space, so this holds
+    // whether or not the block was scaled.
+    const anchorY = n.raw?.y ?? n.y;
+    const bodyLines = texts.filter(x => !isHeading(x));
+    const vGap = (t: WhiteboardNode) => Math.abs(t.y - anchorY);
+    if (bodyLines.length) {
+      const byY = bodyLines.reduce((a, b) => (vGap(b) < vGap(a) ? b : a));
+      if (!ownLine || (byY !== ownLine && vGap(byY) + 80 < vGap(ownLine))) ownLine = byY;
+    }
     let tb: Box | null = ownLine ? textBox(ownLine, rtl) : null;
     let bd = tb ? distBetween(own, tb) : Infinity;
     if (!tb) {
@@ -387,12 +398,51 @@ export function centreBodyBlock(nodes: WhiteboardNode[], rtl: boolean, fixes: st
   });
 }
 
+/**
+ * A lesson written before the readable minimum existed can carry body text at 22px, which is about
+ * 14px on the rendered card and unreadable on a phone. Scale the whole block by one factor taken
+ * from the stored values on every read: the smallest line reaches the readable minimum when the block
+ * has room for it, and never more than the safe box can hold. The heading/body ratio is the author's,
+ * so it is preserved exactly, and nothing is stamped - the same lesson scales the same way every time.
+ */
+export function scaleLegacyBlock(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const texts = nodes.filter(n => n.type === 'text' && n.text);
+  if (!texts.length) return nodes;
+  const sizes = texts.map(t => t.fontSize ?? 32);
+  const minFont = Math.min(...sizes);
+  if (minFont >= MIN_TEXT_SIZE) return nodes;
+  const target = MIN_TEXT_SIZE / minFont;
+  const boxes = texts.map(t => textBox(t, rtl));
+  const x0 = Math.min(...boxes.map(b => b.x0)); const x1 = Math.max(...boxes.map(b => b.x1));
+  const y0 = Math.min(...boxes.map(b => b.y0)); const y1 = Math.max(...boxes.map(b => b.y1));
+  const roomW = (SAFE.right - SAFE.left) / Math.max(1, x1 - x0);
+  const roomH = (SAFE.bottom - SAFE.top) / Math.max(1, y1 - y0);
+  // The schema caps a font at 96, so scaling past that would break the ratio on the next load.
+  const roomFont = LIMITS.maxFontSize / Math.max(...sizes);
+  const scale = Math.min(target, roomW, roomH, roomFont, 3);
+  if (scale <= 1.02) return nodes;
+  const cx = (x0 + x1) / 2; const cy = (y0 + y1) / 2;
+  const sx = (v: number) => Math.round(cx + (v - cx) * scale);
+  const sy = (v: number) => Math.round(cy + (v - cy) * scale);
+  fixes.push(`${where}: written at ${Math.round(minFont)}px, scaled ${scale.toFixed(2)}x to stay readable.`);
+  return nodes.map(n => {
+    const size = n.fontSize !== undefined ? Math.round(n.fontSize * scale)
+      : (n.type === 'text' || n.type === 'rectangle' || n.type === 'ellipse' ? Math.round(32 * scale) : undefined);
+    const out: WhiteboardNode = { ...n, x: sx(n.x), y: sy(n.y), fontSize: size };
+    if (n.x2 !== undefined) out.x2 = sx(n.x2);
+    if (n.y2 !== undefined) out.y2 = sy(n.y2);
+    if (n.w !== undefined) out.w = Math.round(n.w * scale);
+    if (n.h !== undefined) out.h = Math.round(n.h * scale);
+    return out;
+  });
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[], opts: LayoutOptions): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
   // Place-only is for a lesson saved before layout was computed on read: its sizes were fitted once
   // already, so re-fitting them is what inflated the type. Placement still runs.
-  const sized = opts.placeOnly ? prepared : enforceReadableText(prepared, rtl, fixes, where);
+  const sized = opts.placeOnly ? scaleLegacyBlock(prepared, rtl, fixes, where) : enforceReadableText(prepared, rtl, fixes, where);
   const readable = centreBodyBlock(sized, rtl, fixes, where);
   const ordered = orderStickersWithText(readable, rtl);
   const near = placeStickersNearText(ordered, rtl);

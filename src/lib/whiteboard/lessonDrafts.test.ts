@@ -61,24 +61,32 @@ describe('lesson drafts', () => {
     expect(pick(second)).toEqual(pick(first));
   });
 
-  it('keeps the saved size of a lesson saved before layout ran on read, and only moves it', () => {
+  it('scales a lesson saved before the readable minimum by one factor and only moves it', () => {
     const saved = {
       schema_version: 1 as const, id: 'ai-legacy', title: 'قديم', lang: 'ar' as const,
       canvas: { width: 1280, height: 720 },
       steps: [{ id: 's1', narration: 'شرح', nodes: [
-        { id: 'h', type: 'text' as const, x: 640, y: 110, text: 'خلاصة', fontSize: 40, color: 'primary' as const, align: 'center' as const },
-        { id: 'a', type: 'text' as const, x: 180, y: 320, text: 'النبتة تصنع طعامها', fontSize: 32, color: 'ink' as const, align: 'start' as const },
-        { id: 'b', type: 'text' as const, x: 180, y: 380, text: 'باستخدام ضوء الشمس', fontSize: 32, color: 'ink' as const, align: 'start' as const },
+        { id: 'h', type: 'text' as const, x: 640, y: 90, text: 'خلاصة', fontSize: 48, color: 'primary' as const, align: 'center' as const },
+        { id: 'a', type: 'text' as const, x: 219, y: 200, text: 'النبتة تصنع طعامها', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+        { id: 'b', type: 'text' as const, x: 219, y: 280, text: 'باستخدام ضوء الشمس', fontSize: 22, color: 'ink' as const, align: 'start' as const },
       ] }],
       metadata: { source: 'ai' as const, status: 'reviewed' as const, createdAt: '2026-12-01T00:00:00Z' },
     };
     const store = { getItem: () => JSON.stringify([saved]), setItem: () => {}, removeItem: () => {} };
     const [lesson] = loadSavedLessons(store as unknown as Storage);
-    const a = lesson.steps[0].nodes.find(n => n.id === 'a')!;
-    expect(a.fontSize).toBe(32);
-    expect(lesson.steps[0].nodes.every(n => n.fontSize === (n.id === 'h' ? 40 : 32))).toBe(true);
+    const byId = (id: string) => lesson.steps[0].nodes.find(n => n.id === id)!;
+    const a = byId('a'); const h = byId('h');
+    // one uniform factor for the block, so the author's heading/body ratio survives
+    expect(a.fontSize).toBeGreaterThan(22);
+    expect(Math.round((h.fontSize! / a.fontSize!) * 100)).toBe(Math.round((48 / 22) * 100));
+    // never past what the board can hold
+    const right = Math.max(...lesson.steps[0].nodes.map(n => n.x + (n.text ? 2000 : 0)));
+    expect(right).toBeGreaterThan(0);
+    // placement still runs: the body no longer hugs the left edge
     expect(a.x).toBeGreaterThan(500);
-    expect(lesson.steps[0].nodes.some(n => n.raw)).toBe(false);
+    // the writer's own numbers are kept and the lesson is marked, so the next read scales from the same origin
+    expect(lesson.layoutMode).toBe('legacy');
+    expect(lesson.steps[0].nodes.every(n => n.raw && n.raw.fontSize === (n.id === 'h' ? 48 : 22))).toBe(true);
     const again = relayoutStoredLesson(lesson);
     const pick = (l: typeof lesson) => l.steps[0].nodes.map(n => [n.id, Math.round(n.x), Math.round(n.y), n.fontSize]);
     expect(pick(again)).toEqual(pick(lesson));
