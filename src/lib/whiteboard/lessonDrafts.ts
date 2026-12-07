@@ -84,6 +84,25 @@ export function validateAiLesson(raw: unknown, model?: string, opts?: { generate
       return { ok: false, errors: thin.map(n => `step ${n}: a body step needs at least two lines of explanation.`), warnings: checked.warnings };
     }
   }
+  // Two parallel things side by side are two columns, not two loose lines. The writer reaches for this
+  // shape when it should have chosen the columns layout: two body lines that each open with a named
+  // subject and a colon ("التبخر: سائل إلى غاز") are rejected so the step is rewritten as columns.
+  if (checked.lesson.steps.length >= 3) {
+    const pairs = checked.lesson.steps
+      .map((st, i) => {
+        if (st.layout === 'columns') return 0;
+        const texts = st.nodes.filter(n => n.type === 'text' && n.text && /[\p{L}]{2,}/u.test(n.text));
+        const heading = texts.filter(n => n.align === 'center').sort((a, b) => a.y - b.y)[0];
+        const body = texts.filter(t => t !== heading);
+        if (body.length !== 2) return 0;
+        const paired = body.every(t => /^[^:\u060C]{2,24}:\s*\S/.test((t.text ?? '').trim()));
+        return paired ? i + 1 : 0;
+      })
+      .filter(n => n > 0);
+    if (pairs.length > 0) {
+      return { ok: false, errors: pairs.map(n => `step ${n}: two parallel processes need the columns layout with four to eight lines, not two loose lines.`), warnings: checked.warnings };
+    }
+  }
   // Layout: repair what can be repaired, reject lessons that would still overlap or clip.
   const layout = layoutLesson(checked.lesson, { generated: Boolean(opts?.generated) });
   if (layout.problems.length > 0) {

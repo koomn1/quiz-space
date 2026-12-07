@@ -861,6 +861,9 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const withoutArrows = layout === 'table' || layout === 'columns'
     ? readable.filter(n => { if (n.type !== 'arrow') return true; fixes.push(`${where}: arrow removed (${layout} step has no two labelled ends).`); return false; })
     : readable;
+  if (opts.generated && layout === 'columns' && withoutArrows.filter(n => n.type === 'text' && (n.text ?? '').trim() && n.align !== 'center').length < 4) {
+    problems.push(`${where}: a columns step needs four to eight lines, one short block per column.`);
+  }
   const arranged = !opts.generated ? withoutArrows
     : layout === 'columns' ? layoutTwoColumns(withoutArrows, rtl, fixes, where)
       : layout === 'table' ? layoutTableStep(withoutArrows, rtl, fixes, where)
