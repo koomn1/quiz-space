@@ -19,6 +19,7 @@ import {
   type AiRequestOptions,
 } from '../services/answerReviewService';
 import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX } from '../whiteboardLesson';
+import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
@@ -500,7 +501,9 @@ export async function handleAiRoutes(
     meta.setAiProvider(generated.model.split('/')[0]);
     meta.setAiModel(generated.model.split('/').slice(1).join('/'));
     // The client validates the structure and layout strictly; the Worker only guarantees it is JSON.
-    return json({ lesson: extractJson(generated.text), model: generated.model }, 200, headers);
+    // A cheap second pass then proofreads the words before the student ever sees them.
+    const lesson = await reviewLessonText(env, extractJson(generated.text));
+    return json({ lesson, model: generated.model }, 200, headers);
   }
 
   if (path === '/api/ai/lesson-generate/stream') {
@@ -532,6 +535,7 @@ export async function handleAiRoutes(
         const send = (event: string, data: unknown) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
         const scanner = new LessonStepScanner();
         let stepCount = 0;
+        let reviewQueue: Promise<void> = Promise.resolve();
         try {
           // Inception is the provider that reliably returns lesson JSON (xKiro often comes back empty), so it goes first.
           // The second provider is tried only while nothing has been shown yet, so steps are never duplicated.
@@ -555,7 +559,11 @@ export async function handleAiRoutes(
                   stepCount += 1;
                   const t = (step as { title?: unknown })?.title;
                   titles.push(typeof t === 'string' ? t : `s${stepCount}`);
-                  send('step', step);
+                  // Each step is proofread before it is sent, so a wrong word never reaches the board.
+                  // The queue keeps the steps in order while the review call runs.
+                  reviewQueue = reviewQueue.then(async () => {
+                    send('step', await reviewLessonStep(env, step));
+                  }).catch(() => { send('step', step); });
                 }
               };
               served = await streamProviderText(env, [{ role: 'user', content: attemptPrompt }], { max_tokens: 16_000, temperature: 0.4, timeoutMs: 120_000, noReasoning: true }, attemptDelta, provider);
@@ -569,6 +577,7 @@ export async function handleAiRoutes(
               served = null;
             }
           }
+          await reviewQueue;
           if (!served) throw lastError instanceof Error ? lastError : new Error('stream failed');
           if (!stepCount) throw new Error('stream produced no steps');
           send('done', { model: `${served.provider}/${served.model}`, steps: stepCount, fallback: fallbackFrom !== null });
