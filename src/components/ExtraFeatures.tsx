@@ -160,7 +160,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
 
   return (
     <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
-      <div className="flex flex-row items-center justify-between gap-3 sm:gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <div>
           <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
             <span className="p-2 rounded-2xl bg-primary/10 text-primary dark:text-primary-light flex items-center justify-center">
@@ -173,7 +173,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
           </p>
         </div>
 
-        <div className="relative w-36 shrink-0 sm:w-72">
+        <div className="relative w-full shrink-0 sm:w-72">
           <input
             type="text"
             placeholder={isAr ? 'ابحث باسم الاختبار أو مجاله...' : 'Search quizzes by title or topic...'}
