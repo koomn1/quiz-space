@@ -101,7 +101,8 @@ const GLYPHS: Record<string, Glyph> = {
     ],
   },
   cloud: {
-    parts: [arc(36, 56, 18, 180, 20), arc(58, 52, 20, 200, 350), arc(50, 66, 24, 350, 150), line(20, 74, 76, 74)],
+    // Bumpy top, flat closed bottom, drawn the way a teacher draws a cloud: three humps on a line.
+    parts: [arc(32, 74, 20, 180, 0), arc(56, 74, 26, 180, 0), arc(76, 74, 16, 180, 0), line(12, 74, 92, 74)],
   },
   tree: {
     parts: [

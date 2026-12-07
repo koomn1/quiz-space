@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutLesson, textBox } from './layout';
+import { dropLeaderArrows, layoutLesson, textBox } from './layout';
 import { relayoutStoredLesson, validateAiLesson } from './lessonDrafts';
 import { SAMPLE_LESSONS } from './sampleLessons';
 import { canGenerateWhiteboardLesson } from './access';
@@ -26,6 +26,28 @@ describe('whiteboard layout checker', () => {
     const box = { id: 'b', type: 'rectangle', x: 700, y: 200, w: 200, h: 300, color: 'ink' };
     const bad = validateAiLesson(lesson([box, t('c', 640, 350, 'نص طويل يعبر حافة الإطار تماما', { align: 'center' })]));
     expect(bad.ok).toBe(false);
+  });
+  it('drops a pointer that runs from a drawing to a line of text', () => {
+    const nodes = [
+      t('h', 640, 100, 'كيف يتكون السحاب؟', { fontSize: 72, color: 'primary' }),
+      t('a', 1180, 360, 'البخار يبرد في السماء', { align: 'start', fontSize: 52 }),
+      { id: 's', type: 'sticker', x: 120, y: 300, w: 220, h: 220, name: 'cloud', color: 'ink' },
+      { id: 'ar', type: 'arrow', x: 350, y: 400, x2: 950, y2: 400, color: 'ink' },
+    ];
+    const fixes: string[] = [];
+    const out = dropLeaderArrows(nodes as never, true, fixes, 'step 1');
+    expect(out.some(n => n.type === 'arrow')).toBe(false);
+    expect(fixes.join(' ')).toContain('pointer');
+  });
+  it('keeps a short connector between two labelled shapes', () => {
+    const nodes = [
+      { id: 'b1', type: 'rectangle', x: 200, y: 300, w: 200, h: 120, text: 'فقاريات', color: 'ink' },
+      { id: 'b2', type: 'rectangle', x: 700, y: 300, w: 200, h: 120, text: 'لافقاريات', color: 'ink' },
+      { id: 'ar', type: 'arrow', x: 410, y: 360, x2: 690, y2: 360, color: 'ink' },
+      t('a', 1180, 600, 'المملكة الحيوانية تنقسم قسمين', { align: 'start', fontSize: 40 }),
+    ];
+    const out = dropLeaderArrows(nodes as never, true, [], 'step 1');
+    expect(out.some(n => n.type === 'arrow')).toBe(true);
   });
   it('shrinks text that would clip and keeps it inside the board', () => {
     const r = validateAiLesson(lesson([t('a', 1200, 300, 'نص طويل جدا جدا جدا جدا جدا يتجاوز عرض السبورة بكثير', { align: 'start', fontSize: 60 })]));

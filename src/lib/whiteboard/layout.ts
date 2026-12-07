@@ -237,6 +237,33 @@ function edgePoint(b: Box, from: { x: number; y: number }) {
 }
 const insideBox = (p: { x: number; y: number }, b: Box, pad = 0) => p.x >= b.x0 - pad && p.x <= b.x1 + pad && p.y >= b.y0 - pad && p.y <= b.y1 + pad;
 
+/** How far from a box an arrow end still counts as touching it. */
+const ARROW_PAD = 30;
+
+/**
+ * A leader arrow from a drawing to a line of text is not a teacher's mark. A picture beside the
+ * sentence it illustrates needs no pointer, and a long straight line at body height reads as a
+ * divider rather than a pointer, so any arrow that joins a drawing to text is dropped.
+ */
+export function dropLeaderArrows(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const drawings = nodes.filter(n => n.type === 'sticker' || n.type === 'icon').map(n => nodeBox(n, rtl)).filter((b): b is Box => !!b);
+  const texts = nodes.filter(n => n.type === 'text' && n.text).map(n => nodeBox(n, rtl)).filter((b): b is Box => !!b);
+  if (!drawings.length || !texts.length) return nodes;
+  const touches = (p: { x: number; y: number }, boxes: Box[]) => boxes.some(b => insideBox(p, b, ARROW_PAD));
+  let dropped = 0;
+  const out = nodes.filter(n => {
+    if (n.type !== 'arrow') return true;
+    const a = { x: n.x, y: n.y };
+    const b = { x: n.x2 ?? n.x, y: n.y2 ?? n.y };
+    const fromDrawing = touches(a, drawings) || touches(b, drawings);
+    const toText = touches(a, texts) || touches(b, texts);
+    if (fromDrawing && toText) { dropped += 1; return false; }
+    return true;
+  });
+  if (dropped) fixes.push(`${where}: ${dropped} pointer(s) from a drawing to a line of text removed.`);
+  return out;
+}
+
 /**
  * Arrows point at something. Snap each end to the edge of the nearest element (text, shape, sticker)
  * so the arrow starts at one thing and lands on another instead of floating in empty space.
@@ -664,7 +691,7 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const cleared = nudgeIllustrationsOffText(near, rtl, fixes, where);
   const sizedDrawings = enforceDrawingSize(cleared, fixes, where);
   const mirrored = rtlGutter(sizedDrawings, rtl, fixes, where);
-  const nodes: WhiteboardNode[] = snapArrows(mirrored, rtl);  // 1) Keep every text inside the board.
+  const nodes: WhiteboardNode[] = snapArrows(dropLeaderArrows(mirrored, rtl, fixes, where), rtl);  // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {
     if (n.type !== 'text') return;
     const before = JSON.stringify([n.x, n.y, n.fontSize]);
