@@ -539,13 +539,41 @@ export function snapCentredHeadings(nodes: WhiteboardNode[], fixes: string[], wh
   return out;
 }
 
+/** The board's body scale: below this the text reads at page size, above it a board holds three lines. */
+const BODY_TARGET = 30;
+const BODY_MAX = 34;
+
+/**
+ * The writer cannot be trusted with type size: given a range it picks the largest number it saw, and a
+ * board set at 60 units holds three lines. So the renderer owns the scale. A body block larger than the
+ * board's scale is compressed to it, spacing included, about the block's own top line. A heading keeps
+ * its size, so the hierarchy survives.
+ */
+export function capBodyType(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  const wordy = (t: string) => /[\p{L}]{2,}/u.test(t);
+  const body = nodes.filter(n => n.type === 'text' && n.text && wordy(n.text) && (n.align ?? 'start') === 'start');
+  if (body.length < 2) return nodes;
+  const maxFs = Math.max(...body.map(n => n.fontSize ?? BODY_TARGET));
+  if (maxFs <= BODY_MAX) return nodes;
+  const factor = BODY_TARGET / maxFs;
+  const top = Math.min(...body.map(n => n.y));
+  const ids = new Set(body.map(n => n.id));
+  const out = nodes.map(n => {
+    if (!ids.has(n.id)) return n;
+    return { ...n, fontSize: Math.max(MIN_TEXT_SIZE, Math.round((n.fontSize ?? BODY_TARGET) * factor)), y: Math.round(top + (n.y - top) * factor) };
+  });
+  fixes.push(`${where}: body type brought down to the board scale (${maxFs} -> ${BODY_TARGET}).`);
+  return out;
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[], opts: LayoutOptions): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
   // Place-only is for a lesson saved before layout was computed on read: its sizes were fitted once
   // already, so re-fitting them is what inflated the type. Placement still runs.
   const sized = opts.placeOnly ? scaleLegacyBlock(prepared, rtl, fixes, where) : enforceReadableText(prepared, rtl, fixes, where);
-  const separated = separateSharedBaseline(sized, fixes, where);
+  const capped = opts.placeOnly ? sized : capBodyType(sized, fixes, where);
+  const separated = separateSharedBaseline(capped, fixes, where);
   const centred = snapCentredHeadings(separated, fixes, where);
   const aligned = alignBodyMargin(centred, rtl, fixes, where);
   const readable = centreBodyBlock(aligned, rtl, fixes, where);

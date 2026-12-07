@@ -353,4 +353,26 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
     expect(Math.min(...body.map(n => n.x))).toBeGreaterThan(1000);
     expect(sticker.x).toBeLessThan(500);
   });
+
+  it('brings oversized body type down to the board scale and keeps the heading size', () => {
+    const saved = {
+      schema_version: 1 as const, id: 'ai-bigtype', title: 'دورة الماء', lang: 'ar' as const,
+      canvas: { width: 1280, height: 720 },
+      steps: [{ id: 's', narration: 'شرح', nodes: [
+        { id: 'h', type: 'text' as const, x: 640, y: 100, text: 'من السائل إلى البخار', fontSize: 60, color: 'primary' as const, align: 'center' as const, raw: { x: 640, y: 100, fontSize: 60 } },
+        { id: 'a', type: 'text' as const, x: 1200, y: 200, text: 'الشمس تسخن الماء', fontSize: 60, color: 'ink' as const, align: 'start' as const, raw: { x: 1200, y: 200, fontSize: 60 } },
+        { id: 'b', type: 'text' as const, x: 1200, y: 300, text: 'يتحول إلى بخار مائي', fontSize: 60, color: 'ink' as const, align: 'start' as const, raw: { x: 1200, y: 300, fontSize: 60 } },
+        { id: 'c', type: 'text' as const, x: 1200, y: 400, text: 'يتكون السحاب', fontSize: 60, color: 'ink' as const, align: 'start' as const, raw: { x: 1200, y: 400, fontSize: 60 } },
+      ] }],
+      metadata: { source: 'ai' as const, status: 'reviewed' as const, createdAt: '2026-12-01T00:00:00Z' },
+    };
+    const out = relayoutStoredLesson(saved as never);
+    const nodes = out.steps[0].nodes;
+    const body = nodes.filter(n => n.align === 'start');
+    const heading = nodes.find(n => n.align === 'center')!;
+    expect(Math.max(...body.map(n => n.fontSize!))).toBeLessThanOrEqual(34);
+    expect(heading.fontSize!).toBeGreaterThan(48);
+    const gap = Math.abs(body[1].y - body[0].y);
+    expect(gap).toBeLessThan(100);
+  });
 });
