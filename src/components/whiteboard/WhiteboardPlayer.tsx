@@ -321,6 +321,9 @@ function DiagramNode({ node, progress }: { node: WhiteboardNode; progress: numbe
  */
 const INK_ASCENT = 1.65;  // em above baseline; Aref Ruqaa measures ~1.54em live
 const INK_DESCENT = 0.45; // em below baseline
+/** Where the ink actually sits for the board faces (Harmattan, Cairo): used to centre a label, never to test fit. */
+const VISUAL_ASCENT = 0.84;
+const VISUAL_DESCENT = 0.52;
 export function fitLabelsIntoBoxes(nodes: WhiteboardNode[]): WhiteboardNode[] {
   const boxes = nodes.filter(n => (n.type === 'rectangle' || n.type === 'ellipse') && !n.text && (n.w ?? 0) > 0 && (n.h ?? 0) > 0);
   if (!boxes.length) return nodes;
@@ -339,7 +342,7 @@ export function fitLabelsIntoBoxes(nodes: WhiteboardNode[]): WhiteboardNode[] {
     const maxY = box.y + bh - 4 - INK_DESCENT * fs;
     // Sit the label in the middle of its box: a label pinned to the bottom border reads as a mistake,
     // and when the box has room the ink has to be centred, not merely kept inside.
-    const centred = box.y + bh / 2 + ((INK_ASCENT - INK_DESCENT) * fs) / 2;
+    const centred = box.y + bh / 2 + ((VISUAL_ASCENT - VISUAL_DESCENT) * fs) / 2;
     const y = minY > maxY ? centred : Math.min(maxY, Math.max(minY, centred));
     if (fs === size && y === n.y) return n;
     return { ...n, y: Math.round(y), fontSize: fs };
