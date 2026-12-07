@@ -373,7 +373,7 @@ export function glyphBounds(glyph: Glyph): { x0: number; y0: number; x1: number;
 }
 
 /** The glyphs that actually draw a thing, best first: used when the step's words name nothing specific. */
-export const CONCRETE = 'cloud', 'drop', 'sun', 'tree', 'leaf', 'heart', 'cell', 'atom', 'flask', 'gear', 'cycle', 'book', 'graph', 'star'];
+export const CONCRETE = ['cloud', 'drop', 'sun', 'tree', 'leaf', 'heart', 'cell', 'atom', 'flask', 'gear', 'cycle', 'book', 'graph', 'star'];
 
 /**
  * Pick the drawing for one step from that step's own words, never from the lesson topic, and never a
