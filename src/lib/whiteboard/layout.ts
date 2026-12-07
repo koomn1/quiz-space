@@ -110,19 +110,19 @@ export function orderStickersWithText(nodes: WhiteboardNode[], rtl: boolean): Wh
   return out;
 }
 
-/** Put a sticker right next to the text it illustrates (and clear of other text) when the model left it far away. */
+/** Put a drawing (sticker or icon) right next to the text it illustrates when the model left it far away. */
 export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): WhiteboardNode[] {
   const texts = nodes.filter(n => n.type === 'text' && n.text);
   if (!texts.length) return nodes;
   const boxes = nodes.filter(n => n.type === 'text' || n.type === 'rectangle' || n.type === 'ellipse' || n.type === 'icon').map(n => nodeBox(n, rtl)!);
   const stickerBoxes: Box[] = [];
   return nodes.map(n => {
-    if (n.type !== 'sticker') return n;
+    if (n.type !== 'sticker' && n.type !== 'icon') return n;
     const own = nodeBox(n, rtl)!;
     let tb: Box | null = null; let bd = Infinity;
     for (const t of texts) { const b = textBox(t, rtl); const d = distBetween(own, b); if (d < bd) { bd = d; tb = b; } }
     const inShape = nodes.some(x => (x.type === 'rectangle' || x.type === 'ellipse') && own.x0 >= x.x - 4 && own.x1 <= x.x + (x.w ?? 0) + 4 && own.y0 >= x.y - 4 && own.y1 <= x.y + (x.h ?? 0) + 4);
-    if (!tb || bd <= 110 || inShape) { stickerBoxes.push(own); return n; }
+    if (!tb || bd <= 150 || inShape) { stickerBoxes.push(own); return n; }
     const w = Math.min(n.w ?? 120, 150); const h = Math.min(n.h ?? 120, 150);
     const cy = (tb.y0 + tb.y1) / 2;
     const gap = 24;
@@ -130,11 +130,27 @@ export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): Wh
       { x: tb.x1 + gap, y: cy - h / 2 }, { x: tb.x0 - gap - w, y: cy - h / 2 },
       { x: (tb.x0 + tb.x1) / 2 - w / 2, y: tb.y1 + gap }, { x: (tb.x0 + tb.x1) / 2 - w / 2, y: tb.y0 - gap - h },
     ];
-    for (const c of cands) {
+    const fits = (c: { x: number; y: number }) => {
       const b: Box = { x0: c.x, y0: c.y, x1: c.x + w, y1: c.y + h };
-      if (b.x0 < SAFE.left || b.x1 > SAFE.right || b.y0 < SAFE.top || b.y1 > SAFE.bottom) continue;
-      if (boxes.some(o => intersects(b, o, 6)) || stickerBoxes.some(o => intersects(b, o, 6))) continue;
-      stickerBoxes.push(b);
+      if (b.x0 < SAFE.left || b.x1 > SAFE.right || b.y0 < SAFE.top || b.y1 > SAFE.bottom) return false;
+      return !boxes.some(o => intersects(b, o, 6)) && !stickerBoxes.some(o => intersects(b, o, 6));
+    };
+    for (const c of cands) {
+      if (!fits(c)) continue;
+      stickerBoxes.push({ x0: c.x, y0: c.y, x1: c.x + w, y1: c.y + h });
+      return { ...n, x: Math.round(c.x), y: Math.round(c.y), w, h };
+    }
+    // Crowded board: scan for the free slot nearest the sentence instead of leaving the drawing adrift.
+    const scored: { x: number; y: number; d: number }[] = [];
+    for (let gy = SAFE.top; gy + h <= SAFE.bottom; gy += 40) {
+      for (let gx = SAFE.left; gx + w <= SAFE.right; gx += 40) {
+        scored.push({ x: gx, y: gy, d: Math.hypot(gx + w / 2 - (tb.x0 + tb.x1) / 2, gy + h / 2 - (tb.y0 + tb.y1) / 2) });
+      }
+    }
+    scored.sort((a, b) => a.d - b.d);
+    for (const c of scored) {
+      if (!fits(c)) continue;
+      stickerBoxes.push({ x0: c.x, y0: c.y, x1: c.x + w, y1: c.y + h });
       return { ...n, x: Math.round(c.x), y: Math.round(c.y), w, h };
     }
     stickerBoxes.push(own);
@@ -242,8 +258,6 @@ export function enforceReadableText(nodes: WhiteboardNode[], rtl: boolean, fixes
   for (const n of nodes) {
     if (n.type !== 'text' || !n.text) { out.push(n); continue; }
     const align = n.align ?? 'start';
-    const room = align === 'center' ? Math.min(n.x - SAFE.left, SAFE.right - n.x) * 2 : (align === 'start') === rtl ? n.x - SAFE.left : SAFE.right - n.x;
-    const maxW = Math.max(320, Math.min(1180, room));
     const requested = n.fontSize ?? 32;
     let size = Math.max(MIN_TEXT_SIZE, requested);
     // A newline in the source is a line break, not a space: two items or two bullets stay two lines even
@@ -251,6 +265,12 @@ export function enforceReadableText(nodes: WhiteboardNode[], rtl: boolean, fixes
     // shrink the font - never inside a word.
     const sourceLines = splitSourceLines(n.text);
     if (!sourceLines.length) sourceLines.push(n.text.trim());
+    const room = align === 'center' ? Math.min(n.x - SAFE.left, SAFE.right - n.x) * 2 : (align === 'start') === rtl ? n.x - SAFE.left : SAFE.right - n.x;
+    const anchorRoom = Math.max(320, Math.min(1180, room));
+    // A line that fits the whole board is never broken into a narrow column just because its anchor
+    // leaves little room: the anchor moves inward (fitInto below) instead of the line wrapping.
+    const widestSourceLine = Math.max(...sourceLines.map(line => textWidth(line, size)));
+    const maxW = widestSourceLine <= SAFE.right - SAFE.left ? SAFE.right - SAFE.left : anchorRoom;
     const wrap = (s: number) => sourceLines.flatMap(line => (isUnbreakableRun(line) ? [line] : wrappedLines(line, s, maxW)));
     let lines = wrap(size);
     // Too wide even after wrapping (a long word, an equation, a crowded half of the board): shrink, never break.
@@ -316,6 +336,35 @@ export function convertTextArrows(nodes: WhiteboardNode[], fixes: string[], wher
   });
 }
 
+/**
+ * A step whose writing occupies only part of the board should sit in the middle of it, not hug one
+ * edge with the rest empty. Moves the whole block (writing and drawings together) so its centre
+ * matches the board centre, and leaves wide blocks alone.
+ */
+export function centreBlockOnBoard(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const boxes = nodes
+    .map(n => (n.type === 'text' ? textBox(n, rtl) : n.type === 'rectangle' || n.type === 'ellipse' || n.type === 'icon' || n.type === 'sticker' ? shapeBox(n) : null))
+    .filter((b): b is Box => !!b);
+  if (!boxes.length) return nodes;
+  const x0 = Math.min(...boxes.map(b => b.x0));
+  const x1 = Math.max(...boxes.map(b => b.x1));
+  const span = x1 - x0;
+  if (span > (SAFE.right - SAFE.left) * 0.7) return nodes;
+  const boardCentre = (SAFE.left + SAFE.right) / 2;
+  const centre = (x0 + x1) / 2;
+  if (Math.abs(centre - boardCentre) <= 40) return nodes;
+  // Keep the block inside the board after the move.
+  const dx = Math.max(SAFE.left - x0, Math.min(SAFE.right - x1, boardCentre - centre));
+  if (!dx) return nodes;
+  fixes.push(`${where}: the writing block was moved ${Math.round(Math.abs(dx))}px to sit in the middle of the board instead of hugging one edge.`);
+  return nodes.map(n => {
+    const moved: WhiteboardNode = { ...n, x: Math.round(n.x + dx) };
+    if (n.x2 !== undefined) moved.x2 = Math.round(n.x2 + dx);
+    if (n.cx !== undefined) moved.cx = Math.round(n.cx + dx);
+    return moved;
+  });
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[]): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
@@ -375,7 +424,8 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   // 5) Strokes that run through words: a line becomes a correction mark along that text's baseline,
   //    an arrow (which only connects things) is dropped.
   const kept = alignCorrectionStrokes(nodes, rtl, fixes, where);
-  return { step: { ...step, nodes: kept }, boxes: placed };
+  const centred = centreBlockOnBoard(kept, rtl, fixes, where);
+  return { step: { ...step, nodes: centred }, boxes: placed };
 }
 
 export function layoutLesson(lesson: WhiteboardLesson): LayoutReport {

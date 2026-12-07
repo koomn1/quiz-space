@@ -52,6 +52,32 @@ describe('whiteboard layout checker', () => {
     expect(ys[1]).toBeGreaterThan(ys[0]);
     expect(ys[2]).toBeGreaterThan(ys[1]);
   });
+  it('moves the anchor instead of wrapping a line that fits the board', () => {
+    const r = validateAiLesson(lesson([t('a', 180, 300, 'مستمر: اتجاه واحد', { align: 'start', fontSize: 60 })]));
+    expect(r.ok).toBe(true);
+    const nodes = r.lesson!.steps[0].nodes;
+    expect(nodes).toHaveLength(1);
+    const box = textBox(nodes[0], true);
+    expect(box.x0).toBeGreaterThanOrEqual(24);
+    expect(box.x1).toBeLessThanOrEqual(1256);
+  });
+  it('centres a narrow block instead of leaving it pinned to one edge', () => {
+    const r = validateAiLesson(lesson([t('a', 180, 300, 'التيار المستمر', { align: 'start', fontSize: 60 })]));
+    expect(r.ok).toBe(true);
+    const box = textBox(r.lesson!.steps[0].nodes[0], true);
+    expect(Math.abs((box.x0 + box.x1) / 2 - 640)).toBeLessThan(90);
+  });
+  it('brings a drawing next to the line it illustrates', () => {
+    const icon = { id: 'i1', type: 'icon', x: 1080, y: 90, w: 120, h: 120, name: 'heart', color: 'ink' };
+    const r = validateAiLesson(lesson([t('a', 640, 400, 'القلب يضخ الدم', { align: 'center', fontSize: 60 }), icon]));
+    expect(r.ok).toBe(true);
+    const nodes = r.lesson!.steps[0].nodes;
+    const tb = textBox(nodes.find(n => n.type === 'text')!, true);
+    const ic = nodes.find(n => n.type === 'icon')!;
+    const cx = ic.x + 60; const cy = ic.y + 60;
+    const dist = Math.max(0, tb.x0 - cx, cx - tb.x1, tb.y0 - cy, cy - tb.y1);
+    expect(dist).toBeLessThan(170);
+  });
   it('rejects lessons that cannot be separated', () => {
     const nodes = Array.from({ length: 9 }, (_, i) => t(`n${i}`, 640, 640, `سطر رقم ${i} طويل نوعا ما`, { fontSize: 60 }));
     const r = validateAiLesson(lesson(nodes));
