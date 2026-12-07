@@ -522,6 +522,23 @@ export function rtlGutter(nodes: WhiteboardNode[], rtl: boolean, fixes: string[]
   return out;
 }
 
+/** A heading the writer centred belongs on the board's centre line, wherever the writer put its x. */
+export function snapCentredHeadings(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  // Only the step's top line is the heading; a centred caption lower down was centred on purpose.
+  const centredText = nodes.filter(n => n.type === 'text' && n.text && n.align === 'center');
+  if (centredText.length === 0) return nodes;
+  const heading = centredText.reduce((a, b) => (b.y < a.y ? b : a));
+  let moved = 0;
+  const out = nodes.map(n => {
+    if (n.id !== heading.id) return n;
+    if (Math.abs(n.x - CANVAS_WIDTH / 2) < 2) return n;
+    moved += 1;
+    return { ...n, x: CANVAS_WIDTH / 2 };
+  });
+  if (moved) fixes.push(`${where}: ${moved} centred line(s) snapped to the board centre.`);
+  return out;
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[], opts: LayoutOptions): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
@@ -529,7 +546,8 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   // already, so re-fitting them is what inflated the type. Placement still runs.
   const sized = opts.placeOnly ? scaleLegacyBlock(prepared, rtl, fixes, where) : enforceReadableText(prepared, rtl, fixes, where);
   const separated = separateSharedBaseline(sized, fixes, where);
-  const aligned = alignBodyMargin(separated, rtl, fixes, where);
+  const centred = snapCentredHeadings(separated, fixes, where);
+  const aligned = alignBodyMargin(centred, rtl, fixes, where);
   const readable = centreBodyBlock(aligned, rtl, fixes, where);
   const ordered = orderStickersWithText(readable, rtl);
   const near = placeStickersNearText(ordered, rtl);
