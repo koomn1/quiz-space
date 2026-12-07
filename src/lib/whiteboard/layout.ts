@@ -116,11 +116,17 @@ export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): Wh
   if (!texts.length) return nodes;
   const boxes = nodes.filter(n => n.type === 'text' || n.type === 'rectangle' || n.type === 'ellipse' || n.type === 'icon').map(n => nodeBox(n, rtl)!);
   const stickerBoxes: Box[] = [];
-  return nodes.map(n => {
+  return nodes.map((n, index) => {
     if (n.type !== 'sticker' && n.type !== 'icon') return n;
     const own = nodeBox(n, rtl)!;
-    let tb: Box | null = null; let bd = Infinity;
-    for (const t of texts) { const b = textBox(t, rtl); const d = distBetween(own, b); if (d < bd) { bd = d; tb = b; } }
+    // A drawing illustrates the line it follows in the source, not whichever line happens to be
+    // closest: the writer emits the drawing right after its line, so that line owns it.
+    const ownLine = nodes.slice(0, index).reverse().find(x => x.type === 'text' && x.text) ?? null;
+    let tb: Box | null = ownLine ? textBox(ownLine, rtl) : null;
+    let bd = tb ? distBetween(own, tb) : Infinity;
+    if (!tb) {
+      for (const t of texts) { const b = textBox(t, rtl); const d = distBetween(own, b); if (d < bd) { bd = d; tb = b; } }
+    }
     const inShape = nodes.some(x => (x.type === 'rectangle' || x.type === 'ellipse') && own.x0 >= x.x - 4 && own.x1 <= x.x + (x.w ?? 0) + 4 && own.y0 >= x.y - 4 && own.y1 <= x.y + (x.h ?? 0) + 4);
     if (!tb || bd <= 150 || inShape) { stickerBoxes.push(own); return n; }
     const w = Math.min(n.w ?? 120, 150); const h = Math.min(n.h ?? 120, 150);

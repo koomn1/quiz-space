@@ -78,6 +78,23 @@ describe('whiteboard layout checker', () => {
     const dist = Math.max(0, tb.x0 - cx, cx - tb.x1, tb.y0 - cy, cy - tb.y1);
     expect(dist).toBeLessThan(170);
   });
+  it('puts a drawing beside its own line, not the nearest one', () => {
+    // The atom follows "متردد: يتبدل" but the heading is geometrically closer to where it was drawn.
+    const nodes = [
+      t('h', 640, 120, 'خلاصة', { align: 'center', fontSize: 60 }),
+      t('a', 640, 300, 'مستمر: اتجاه واحد', { align: 'center', fontSize: 60 }),
+      { id: 'i1', type: 'icon', x: 1100, y: 180, w: 120, h: 120, name: 'atom', color: 'ink' },
+      t('b', 640, 470, 'متردد: يتبدل', { align: 'center', fontSize: 60 }),
+    ];
+    const r = validateAiLesson(lesson(nodes));
+    expect(r.ok).toBe(true);
+    const out = r.lesson!.steps[0].nodes;
+    const ic = out.find(n => n.type === 'icon')!;
+    const own = textBox(out.find(n => n.id === 'a')!, true);
+    const cy = ic.y + 60;
+    expect(cy).toBeGreaterThan(own.y0 - 60);
+    expect(cy).toBeLessThan(own.y1 + 60);
+  });
   it('rejects lessons that cannot be separated', () => {
     const nodes = Array.from({ length: 9 }, (_, i) => t(`n${i}`, 640, 640, `سطر رقم ${i} طويل نوعا ما`, { fontSize: 60 }));
     const r = validateAiLesson(lesson(nodes));
