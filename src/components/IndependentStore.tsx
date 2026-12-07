@@ -39,6 +39,9 @@ type StoreItem = {
   subscriber_free?: boolean;
 };
 
+// A frame on its own is a transparent ring, so a tile that shows only the ring reads as an empty
+// circle. Frames are always shown around a sample profile picture, which is what is being sold.
+const SAMPLE_AVATAR = profileAssetUrl('clean-assets-replacement/avatar-boy-chess-strategist-v3.webp');
 const storeImageUrl = (name: string) => `${(import.meta.env.BASE_URL || '/').replace(/\/$/, '')}/images/${name}`;
 const fallbackStoreImage = (item: Pick<StoreItem, 'item_type'>) => item.item_type === 'points_bundle'
   ? storeImageUrl('mystery_box.webp')
@@ -296,7 +299,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
           {/* Avatar demo silhouette with frame overlay */}
           <div className="relative z-10 flex h-20 w-20 items-center justify-center">
             <div className="h-16 w-16 rounded-full overflow-hidden bg-white/20 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center shadow-md">
-              <span className="text-xl font-black text-white/95">👤</span>
+              <img src={SAMPLE_AVATAR} alt="" aria-hidden="true" loading="lazy" className="h-full w-full object-cover" />
             </div>
             {itemImageUrl && (
               <img
@@ -400,7 +403,18 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
             {offers.map((item: any) => {
               const offerImage = getStoreItemImage(item);
               return <div key={item.id} data-testid="store-item-card" className="relative flex flex-col rounded-3xl border border-rose-200 bg-gradient-to-br from-rose-50 via-white to-amber-50 p-5 shadow-md dark:border-rose-900/50 dark:from-rose-950/30 dark:via-slate-900 dark:to-amber-950/20">
-                {offerImage && <div className="relative mb-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl bg-white/70 p-3 dark:bg-slate-950/30"><img src={offerImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} /></div>}
+                {offerImage && <div className="relative mb-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl bg-white/70 p-3 dark:bg-slate-950/30">
+                  {item.item_type === 'frame' ? (
+                    <div className="relative flex h-20 w-20 items-center justify-center">
+                      <div className="h-16 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <img src={SAMPLE_AVATAR} alt="" aria-hidden="true" loading="lazy" className="h-full w-full object-cover" />
+                      </div>
+                      <img src={offerImage} alt="" loading="lazy" className="absolute inset-0 h-full w-full scale-110 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.25)]" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
+                    </div>
+                  ) : (
+                    <img src={offerImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
+                  )}
+                </div>}
                 {item.badge_text && (
                   <span className="absolute top-4 start-4 rounded-full bg-rose-600 px-3 py-1 text-xs font-black text-white shadow-sm">
                     {item.badge_text}
