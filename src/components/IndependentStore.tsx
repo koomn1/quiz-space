@@ -76,10 +76,10 @@ function StoreArt({ item, image, imgClassName }: { item: Pick<StoreItem, 'item_t
   }
   return (
     <div className="relative flex h-full w-full items-center justify-center">
-      <div className="h-2/3 w-2/3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+      <div className="aspect-square h-2/3 overflow-hidden rounded-full">
         <img src={SAMPLE_AVATAR} alt="" aria-hidden="true" loading="lazy" className="h-full w-full object-cover" />
       </div>
-      <img src={image} alt="" loading="lazy" className={`absolute inset-0 scale-110 ${imgClassName}`} onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
+      <img src={image} alt="" loading="lazy" className={`absolute inset-0 scale-110 ${imgClassName.replace(/\brelative\b/g, '').trim()}`} onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
     </div>
   );
 }
