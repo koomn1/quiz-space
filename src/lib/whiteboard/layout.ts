@@ -421,15 +421,15 @@ export function scaleLegacyBlock(nodes: WhiteboardNode[], rtl: boolean, fixes: s
   const roomFont = LIMITS.maxFontSize / Math.max(...sizes);
   const scale = Math.min(target, roomW, roomH, roomFont, 3);
   if (scale <= 1.02) return nodes;
-  const cx = (x0 + x1) / 2; const cy = (y0 + y1) / 2;
-  const sx = (v: number) => Math.round(cx + (v - cx) * scale);
+  const cy = (y0 + y1) / 2;
+  // Vertical spacing grows with the type. Horizontal anchors are left where the writer put them: a
+  // centred heading is already centred on the board, and the body is centred under it by centreBodyBlock.
   const sy = (v: number) => Math.round(cy + (v - cy) * scale);
   fixes.push(`${where}: written at ${Math.round(minFont)}px, scaled ${scale.toFixed(2)}x to stay readable.`);
   return nodes.map(n => {
     const size = n.fontSize !== undefined ? Math.round(n.fontSize * scale)
       : (n.type === 'text' || n.type === 'rectangle' || n.type === 'ellipse' ? Math.round(32 * scale) : undefined);
-    const out: WhiteboardNode = { ...n, x: sx(n.x), y: sy(n.y), fontSize: size };
-    if (n.x2 !== undefined) out.x2 = sx(n.x2);
+    const out: WhiteboardNode = { ...n, y: sy(n.y), fontSize: size };
     if (n.y2 !== undefined) out.y2 = sy(n.y2);
     if (n.w !== undefined) out.w = Math.round(n.w * scale);
     if (n.h !== undefined) out.h = Math.round(n.h * scale);

@@ -82,8 +82,9 @@ describe('lesson drafts', () => {
     // never past what the board can hold
     const right = Math.max(...lesson.steps[0].nodes.map(n => n.x + (n.text ? 2000 : 0)));
     expect(right).toBeGreaterThan(0);
-    // placement still runs: the body no longer hugs the left edge
+    // placement still runs: the body no longer hugs the left edge, and the centred heading stays centred
     expect(a.x).toBeGreaterThan(500);
+    expect(h.x).toBe(640);
     // the writer's own numbers are kept and the lesson is marked, so the next read scales from the same origin
     expect(lesson.layoutMode).toBe('legacy');
     expect(lesson.steps[0].nodes.every(n => n.raw && n.raw.fontSize === (n.id === 'h' ? 48 : 22))).toBe(true);
