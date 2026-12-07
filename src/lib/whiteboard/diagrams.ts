@@ -271,7 +271,16 @@ const hashOf = (value: string) => {
  * mark is picked from the node itself rather than being the same lamp every time, so two unmatched
  * illustrations in one lesson do not look identical.
  */
-export function resolveDiagramGlyph(name?: string, keyword?: string, text?: string, seed?: string): string {
+/** Every glyph the text names, in order, with no fallback: what a lesson is about, in drawing terms. */
+export function glyphsInText(text: string): string[] {
+  const out: string[] = [];
+  const add = (g?: string) => { if (g && GLYPHS[g] && !out.includes(g)) out.push(g); };
+  for (const token of tokensOf(text)) add(GLYPHS[token] ? token : TOKENS[token]);
+  for (const token of arTokensOf(text)) add(arMatch(token));
+  return out;
+}
+
+export function resolveDiagramGlyph(name?: string, keyword?: string, text?: string, seed?: string, family?: string[]): string {
   const sources = [keyword, name, text].filter((s): s is string => !!s && !!s.trim());
   for (const source of sources) {
     for (const token of tokensOf(source)) {
@@ -283,6 +292,8 @@ export function resolveDiagramGlyph(name?: string, keyword?: string, text?: stri
       if (glyph && GLYPHS[glyph]) return glyph;
     }
   }
+  const pool = family && family.length ? family.filter(g => GLYPHS[g]) : [];
+  if (pool.length) return pool[hashOf(`${seed ?? ''}|${sources.join('|')}`) % pool.length];
   return NEUTRAL[hashOf(`${seed ?? ''}|${sources.join('|')}`) % NEUTRAL.length];
 }
 

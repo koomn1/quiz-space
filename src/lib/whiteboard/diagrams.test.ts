@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diagramGlyph, primPath, primTip, resolveDiagramGlyph } from './diagrams';
+import { diagramGlyph, glyphsInText, primPath, primTip, resolveDiagramGlyph } from './diagrams';
 
 describe('drawn board diagrams', () => {
   it('picks a diagram from the model keyword, then from the catalog name', () => {
@@ -45,5 +45,13 @@ describe('drawn board diagrams', () => {
         expect(Number.isFinite(tip.y)).toBe(true);
       }
     }
+  });
+
+  it('draws an unmatched illustration from the lesson subject instead of a fixed mark', () => {
+    const family = glyphsInText('البناء الضوئي: النبتة تصنع طعامها باستخدام ضوء الشمس والماء');
+    expect(family.length).toBeGreaterThan(0);
+    const a = resolveDiagramGlyph('1F4A1', undefined, undefined, 'n6', family);
+    expect(family).toContain(a);
+    expect(a).not.toBe('bulb');
   });
 });

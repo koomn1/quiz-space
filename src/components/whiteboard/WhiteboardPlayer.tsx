@@ -11,7 +11,7 @@ import StrokeText from './StrokeText';
 
 /** ?strokes=1 draws the line as pen strokes instead of revealing the glyph through a clip. */
 const STROKE_REVEAL = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('strokes') === '1';
-import { diagramGlyph, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
+import { diagramGlyph, glyphsInText, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
 import { speakWithMunsit, prefetchMunsitClip } from '../../lib/whiteboard/munsitVoice';
 import { requestLessonStt } from '../../services/aiWorkerClient';
 import { stripDiacritics } from '../../lib/whiteboard/lessonSchema';
@@ -291,8 +291,8 @@ function nodeSeed(id: string): number {
   return Math.abs(h);
 }
 
-function DiagramNode({ node, progress }: { node: WhiteboardNode; progress: number }) {
-  const glyph = diagramGlyph(resolveDiagramGlyph(node.name, node.keyword, node.text, node.id));
+function DiagramNode({ node, progress, family }: { node: WhiteboardNode; progress: number; family?: string[] }) {
+  const glyph = diagramGlyph(resolveDiagramGlyph(node.name, node.keyword, node.text, node.id, family));
   const color = COLORS[node.color];
   const w = node.w ?? 160; const h = node.h ?? 160;
   const scale = Math.min(w, h) / 100;
@@ -361,7 +361,7 @@ export function fitLabelsIntoBoxes(nodes: WhiteboardNode[]): WhiteboardNode[] {
   });
 }
 
-export function BoardNode({ node, progress, rtl }: { node: WhiteboardNode; progress: number; rtl: boolean }) {
+export function BoardNode({ node, progress, rtl, family }: { node: WhiteboardNode; progress: number; rtl: boolean; family?: string[] }) {
   if (progress <= 0) return null;
   const color = COLORS[node.color];
   switch (node.type) {
@@ -420,7 +420,7 @@ export function BoardNode({ node, progress, rtl }: { node: WhiteboardNode; progr
     case 'icon':
       return <IconNode node={node} progress={progress} rtl={rtl} />;
     case 'sticker':
-      return <DiagramNode node={node} progress={progress} />;
+      return <DiagramNode node={node} progress={progress} family={family} />;
     default:
       return null;
   }
@@ -442,6 +442,12 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
       ? { ...l, steps: [...l.steps, ...initialLesson.steps.slice(l.steps.length)] }
       : l));
   }, [initialLesson]);
+  // What this lesson is about, in drawing terms: the drawings a node can fall back to when its own
+  // name says nothing, so an unmatched illustration still belongs to the subject being taught.
+  const drawFamily = useMemo(() => {
+    const corpus = [lesson.title, ...lesson.steps.flatMap(st => [st.title ?? '', st.narration, ...st.nodes.map(n => n.text ?? '')])].join(' ');
+    return glyphsInText(corpus).slice(0, 6);
+  }, [lesson]);
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
@@ -713,7 +719,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
       const progress = idx < stepIndex || reduced
         ? 1
         : nodeProgress(s, ni, tInStep, duration);
-      return <BoardNode key={`${s.id}-${node.id}`} node={node} progress={progress} rtl={isAr} />;
+      return <BoardNode key={`${s.id}-${node.id}`} node={node} progress={progress} rtl={isAr} family={drawFamily} />;
     });
 
   const svgRef = useRef<SVGSVGElement>(null);
@@ -861,7 +867,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
           <g data-testid="board-viewport" transform={`translate(${view.x} ${view.y}) scale(${view.s})`}>
           <rect width={lesson.canvas.width} height={lesson.canvas.height} fill="url(#wb-grid)" />
           <g key={stepIndex}>
-            {carriedSteps().map(cs => <g key={`carry-${cs.id}`}>{fitLabelsIntoBoxes(cs.nodes).map(n => <BoardNode key={`${cs.id}-${n.id}`} node={n} progress={1} rtl={(cs.lang ?? lesson.lang) === 'ar'} />)}</g>)}
+            {carriedSteps().map(cs => <g key={`carry-${cs.id}`}>{fitLabelsIntoBoxes(cs.nodes).map(n => <BoardNode key={`${cs.id}-${n.id}`} node={n} progress={1} rtl={(cs.lang ?? lesson.lang) === 'ar'} family={drawFamily} />)}</g>)}
             {renderStep(step, stepIndex)}
           </g>
           {tryPending === stepIndex && (
