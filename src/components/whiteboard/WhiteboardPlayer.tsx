@@ -27,18 +27,18 @@ const COLORS: Record<NodeColor, string> = {
   muted: '#64748b',
 };
 
-/** Pencil marker shown at the point where the board is currently being written or drawn. */
+/**
+ * The nib: a small pen point at the spot being written, drawn UNDER the ink so it never covers a
+ * letter. A big marker or a filled disc reads as a cursor travelling over the writing, not a hand.
+ */
 function PenTip({ x, y, color, wiggle = 0 }: { x: number; y: number; color: string; wiggle?: number }) {
   // Gentle scribbling sway, a pure function of draw progress so pause/seek stays deterministic.
-  const sway = Math.sin(wiggle * Math.PI * 8) * 6;
+  const sway = Math.sin(wiggle * Math.PI * 8) * 3;
   return (
-    <g transform={`translate(${x} ${y})`} pointerEvents="none" opacity={0.98}>
-      <circle r={26} fill={color} opacity={0.14} />
-      <g transform={`rotate(${40 + sway})`}>
-        <rect x={-5.5} y={-52} width={11} height={34} rx={3} fill={color} stroke="#ffffff" strokeWidth={2.5} />
-        <path d="M -5.5 -18 L 0 1 L 5.5 -18 Z" fill="#f3e2c7" stroke="#ffffff" strokeWidth={1.5} />
-        <path d="M -2.2 -7 L 0 1 L 2.2 -7 Z" fill={color} />
-        <rect x={-5.5} y={-59} width={11} height={8} rx={2.5} fill="#94a3b8" stroke="#ffffff" strokeWidth={2} />
+    <g transform={`translate(${x} ${y})`} pointerEvents="none" opacity={0.9}>
+      <g transform={`rotate(${38 + sway})`}>
+        <path d="M -3.2 -20 L 3.2 -20 L 1.5 -3 L 0 2.4 L -1.5 -3 Z" fill={color} />
+        <path d="M -1.5 -3 L 0 2.4 L 1.5 -3 Z" fill={color} opacity={0.75} />
       </g>
     </g>
   );
@@ -176,6 +176,9 @@ function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; pr
           </clipPath>
         </defs>
       )}
+      {run && p > 0 && p < 1 && (
+        <PenTip x={penAt} y={vcenter ? node.y + size * 0.2 : node.y - size * 0.18} color={COLORS[node.color]} wiggle={p} />
+      )}
       <text
         ref={ref}
         x={node.x}
@@ -191,9 +194,6 @@ function RevealText({ node, progress, rtl, vcenter }: { node: WhiteboardNode; pr
       >
         {renderMixedText(text, rtl)}
       </text>
-      {run && p > 0 && p < 1 && (
-        <PenTip x={penAt} y={vcenter ? node.y + size * 0.2 : node.y - size * 0.18} color={COLORS[node.color]} wiggle={p} />
-      )}
     </g>
   );
 }
