@@ -297,4 +297,40 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
     expect(Math.abs(top('n6') - baseline('n3'))).toBeLessThan(Math.abs(top('n6') - baseline('n5')));
     expect(Math.abs(top('n7') - baseline('n5'))).toBeLessThan(Math.abs(top('n7') - baseline('n2')));
   });
+
+  it('puts every body line on one margin, so the block reads laid out instead of scattered', () => {
+    const saved = {
+      schema_version: 1 as const, id: 'ai-ragged', title: 'البناء الضوئي', lang: 'ar' as const,
+      canvas: { width: 1280, height: 720 },
+      steps: [{ id: 's', narration: 'شرح', nodes: [
+        { id: 'h', type: 'text' as const, x: 640, y: 90, text: 'خلاصة', fontSize: 48, color: 'primary' as const, align: 'center' as const },
+        { id: 'a', type: 'text' as const, x: 219, y: 200, text: 'النبتة تصنع طعامها', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+        { id: 'b', type: 'text' as const, x: 219, y: 280, text: 'باستخدام ضوء الشمس', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+        { id: 'c', type: 'text' as const, x: 319, y: 360, text: 'والماء وثاني أكسيد الكربون', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+        { id: 'd', type: 'text' as const, x: 233, y: 460, text: 'تنتج سكرا وأكسجينا', fontSize: 22, color: 'ink' as const, align: 'start' as const },
+      ] }],
+      metadata: { source: 'ai' as const, status: 'reviewed' as const, createdAt: '2026-12-01T00:00:00Z' },
+    };
+    const out = relayoutStoredLesson(saved as never);
+    const xs = out.steps[0].nodes.filter(n => n.align === 'start').map(n => Math.round(n.x));
+    expect(new Set(xs).size).toBe(1);
+  });
+
+  it('separates two body lines the writer put on one baseline instead of printing them over each other', () => {
+    const saved = {
+      schema_version: 1 as const, id: 'ai-merged', title: 'دورة الماء', lang: 'ar' as const,
+      canvas: { width: 1280, height: 720 },
+      steps: [{ id: 's', narration: 'شرح', nodes: [
+        { id: 'h', type: 'text' as const, x: 640, y: 90, text: 'دورة الماء', fontSize: 48, color: 'primary' as const, align: 'center' as const },
+        { id: 'a', type: 'text' as const, x: 900, y: 240, text: 'البحيرات', fontSize: 24, color: 'ink' as const, align: 'start' as const },
+        { id: 'b', type: 'text' as const, x: 902, y: 241, text: 'والماء يعود إلى الأنهار', fontSize: 24, color: 'ink' as const, align: 'start' as const },
+      ] }],
+      metadata: { source: 'ai' as const, status: 'reviewed' as const, createdAt: '2026-12-01T00:00:00Z' },
+    };
+    const out = relayoutStoredLesson(saved as never);
+    const nodes = out.steps[0].nodes;
+    const a = nodes.find(n => n.text === 'البحيرات')!;
+    const b = nodes.find(n => n.text === 'والماء يعود إلى الأنهار')!;
+    expect(Math.abs(a.y - b.y)).toBeGreaterThan(24);
+  });
 });

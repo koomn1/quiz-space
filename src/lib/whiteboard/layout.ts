@@ -437,13 +437,69 @@ export function scaleLegacyBlock(nodes: WhiteboardNode[], rtl: boolean, fixes: s
   });
 }
 
+/**
+ * Body lines share one margin. The writer anchors each line at its own x, so a block that is centred
+ * as a whole still reads ragged: in RTL every start-aligned line must end at the same right edge, in
+ * LTR every one must begin at the same left edge. Headings are left alone.
+ */
+export function alignBodyMargin(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const wordy = (t: string) => /[\p{L}]{2,}/u.test(t);
+  const starts = nodes.filter(n => n.type === 'text' && n.text && wordy(n.text) && (n.align ?? 'start') === 'start');
+  if (starts.length < 2) return nodes;
+  // Two lines on the same baseline are a row (a formula, a flow, an arrow between two terms), not a
+  // paragraph, so they keep their own x. Only a vertical stack is pulled onto one margin.
+  const band = (n: WhiteboardNode) => Math.round(n.y / 8);
+  const counts = new Map<number, number>();
+  for (const n of starts) counts.set(band(n), (counts.get(band(n)) ?? 0) + 1);
+  const stack = new Set(starts.filter(n => (counts.get(band(n)) ?? 0) === 1));
+  if (stack.size < 2) return nodes;
+  const target = rtl ? Math.max(...[...stack].map(n => n.x)) : Math.min(...[...stack].map(n => n.x));
+  let moved = 0;
+  const out = nodes.map(n => {
+    if (!stack.has(n)) return n;
+    if (Math.abs(n.x - target) < 2) return n;
+    moved += 1;
+    return { ...n, x: target };
+  });
+  if (moved) fixes.push(`${where}: ${moved} line(s) moved onto the shared ${rtl ? 'right' : 'left'} margin.`);
+  return out;
+}
+
+/**
+ * Two body lines the writer put on the same baseline at the same margin are two lines, not a row:
+ * the second one gets pushed down by a line height instead of printing over the first.
+ */
+export function separateSharedBaseline(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  const wordy = (t: string) => /[\p{L}]{2,}/u.test(t);
+  const body = nodes.filter(n => n.type === 'text' && n.text && wordy(n.text) && (n.align ?? 'start') === 'start');
+  if (body.length < 2) return nodes;
+  const out = [...nodes];
+  let moved = 0;
+  for (let i = 0; i < body.length; i += 1) {
+    for (let j = i + 1; j < body.length; j += 1) {
+      const a = body[i];
+      const b = body[j];
+      if (Math.abs(a.y - b.y) > 4 || Math.abs(a.x - b.x) > 8) continue;
+      const idx = out.findIndex(n => n.id === b.id);
+      if (idx < 0) continue;
+      const fs = Math.max(a.fontSize ?? 22, b.fontSize ?? 22);
+      out[idx] = { ...b, y: out[idx].y + Math.round(fs * 1.6) };
+      moved += 1;
+    }
+  }
+  if (moved) fixes.push(`${where}: ${moved} line(s) written on a shared baseline were separated.`);
+  return out;
+}
+
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[], opts: LayoutOptions): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
   // Place-only is for a lesson saved before layout was computed on read: its sizes were fitted once
   // already, so re-fitting them is what inflated the type. Placement still runs.
   const sized = opts.placeOnly ? scaleLegacyBlock(prepared, rtl, fixes, where) : enforceReadableText(prepared, rtl, fixes, where);
-  const readable = centreBodyBlock(sized, rtl, fixes, where);
+  const separated = separateSharedBaseline(sized, fixes, where);
+  const aligned = alignBodyMargin(separated, rtl, fixes, where);
+  const readable = centreBodyBlock(aligned, rtl, fixes, where);
   const ordered = orderStickersWithText(readable, rtl);
   const near = placeStickersNearText(ordered, rtl);
   const cleared = nudgeIllustrationsOffText(near, rtl, fixes, where);

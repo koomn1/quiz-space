@@ -60,22 +60,23 @@ describe('buildLessonPrompt with a source file', () => {
     expect(p).toContain('الفصل الأول: الخلية وحدة البناء');
     expect(p).toContain('استخرج موضوع الدرس');
   });
-  it('makes the lesson bilingual when the file language differs from the UI language', () => {
+  it('keeps a bilingual source on one board language instead of transcribing both', () => {
     const ar = buildLessonPrompt({ topic: 'دورة الماء', lang: 'ar', steps: 5, sourceText: 'Evaporation Condensation Precipitation Collection' });
-    expect(ar).toContain('قاعدة لغة الدرس (صارمة');
-    expect(ar).toContain('ثنائي اللغة بالكامل');
-    expect(ar).toContain('اكتب الدرس ثنائي اللغة');
+    expect(ar).toContain('قاعدة لغة السبورة (صارمة');
+    expect(ar).toContain('السبورة تحمل لغة الدرس وحدها');
+    expect(ar).not.toContain('اكتب الدرس ثنائي اللغة');
+    expect(ar).not.toContain('ثنائي اللغة بالكامل');
     const en = buildLessonPrompt({ topic: 'الخلية', lang: 'en', steps: 5, sourceText: 'الخلية وحدة البناء الأساسية في الكائنات الحية وتتكون من غشاء وسيتوبلازم ونواة' });
-    expect(en).toContain('قاعدة لغة الدرس (صارمة');
-    expect(en).toContain('ثنائي اللغة بالكامل');
+    expect(en).toContain('قاعدة لغة السبورة (صارمة');
+    expect(en).not.toContain('ثنائي اللغة بالكامل');
   });
 
   it('stays monolingual when the file language matches the UI language or no file is attached', () => {
     const ar = buildLessonPrompt({ topic: 'دورة الماء', lang: 'ar', steps: 5, sourceText: 'الخلية وحدة البناء الأساسية في الكائنات الحية وتتكون من غشاء وسيتوبلازم ونواة' });
-    expect(ar).not.toContain('قاعدة لغة الدرس (صارمة');
+    expect(ar).not.toContain('قاعدة لغة السبورة (صارمة');
     expect(ar).toContain('فقط');
     const en = buildLessonPrompt({ topic: 'الخلية', lang: 'en', steps: 5, sourceText: 'Evaporation Condensation Precipitation Collection' });
-    expect(en).not.toContain('قاعدة لغة الدرس (صارمة');
+    expect(en).not.toContain('قاعدة لغة السبورة (صارمة');
     const noFile = buildLessonPrompt({ topic: 'دورة الماء', lang: 'ar', steps: 5 });
     expect(noFile).not.toContain('قاعدة لغة الدرس');
     expect(noFile).toContain('فقط');
