@@ -76,11 +76,27 @@ export function validateAiLesson(raw: unknown, model?: string): ValidationResult
   return { ok: true, lesson: layout.lesson, errors: [], warnings: [...checked.warnings, ...layout.fixes] };
 }
 
+/**
+ * Layout is a renderer decision, not content. A saved lesson carries the coordinates it was laid out
+ * with, so a lesson saved before a layout fix would keep showing the old, broken arrangement forever.
+ * Re-run the current rules every time a lesson is read; the stored payload is never rewritten, so old
+ * lessons keep loading and there is only ever one generation of layout on screen.
+ */
+export function relayoutStoredLesson(lesson: WhiteboardLesson): WhiteboardLesson {
+  try {
+    const out = layoutLesson(lesson);
+    // If the current rules cannot place this lesson cleanly, show it as saved rather than not at all.
+    return out.problems.length ? lesson : out.lesson;
+  } catch {
+    return lesson;
+  }
+}
+
 export function loadSavedLessons(storage: Pick<Storage, 'getItem'> = localStorage): WhiteboardLesson[] {
   try {
     const parsed = JSON.parse(storage.getItem(lessonsKey()) || '[]');
     if (!Array.isArray(parsed)) return [];
-    return parsed.map(validateLesson).filter(r => r.ok && r.lesson).map(r => r.lesson!);
+    return parsed.map(validateLesson).filter(r => r.ok && r.lesson).map(r => relayoutStoredLesson(r.lesson!));
   } catch {
     return [];
   }

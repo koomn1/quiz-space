@@ -32,4 +32,20 @@ describe('lesson drafts', () => {
     st.setItem('quizspace.whiteboard.lessons.v1', '{bad');
     expect(loadSavedLessons(st)).toEqual([]);
   });
+
+  it('re-lays a lesson saved under older rules so layout fixes apply to it', () => {
+    const saved = {
+      schema_version: 1 as const, id: 'ai-old', title: 'قديم', lang: 'ar' as const,
+      canvas: { width: 1280, height: 720 },
+      steps: [{ id: 's1', narration: 'شرح', nodes: [
+        { id: 'h', type: 'text' as const, x: 640, y: 110, text: 'خلاصة', fontSize: 60, color: 'primary' as const, align: 'center' as const },
+        { id: 'a', type: 'text' as const, x: 180, y: 320, text: 'التيار المستمر', fontSize: 60, color: 'ink' as const, align: 'start' as const },
+      ] }],
+      metadata: { source: 'ai' as const, status: 'reviewed' as const, createdAt: '2026-12-01T00:00:00Z' },
+    };
+    const store = { getItem: (k: string) => (k.includes('deleted') ? '[]' : JSON.stringify([saved])), setItem: () => {}, removeItem: () => {} };
+    const [lesson] = loadSavedLessons(store as unknown as Storage);
+    const body = lesson.steps[0].nodes.find(n => n.id === 'a')!;
+    expect(body.x).toBeGreaterThan(500);
+  });
 });

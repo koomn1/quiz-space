@@ -379,7 +379,7 @@ export function centreBodyBlock(nodes: WhiteboardNode[], rtl: boolean, fixes: st
   };
   return nodes.map(n => {
     if (n.type === 'text' && n.text) return isHeading(n) ? n : move(n);
-    if (n.type === 'icon' || n.type === 'sticker' || n.type === 'image') return n; // placed after this pass
+    if (n.type === 'icon' || n.type === 'sticker') return n; // placed after this pass
     // A stroke or arrow drawn as part of the body (an arrow between two words, an underline) moves with it.
     const b = shapeBox(n);
     const inside = b.x0 >= x0 - 140 && b.x1 <= x1 + 140 && (b.y0 + b.y1) / 2 >= y0 - 60 && (b.y0 + b.y1) / 2 <= y1 + 60;
