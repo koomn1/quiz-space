@@ -2502,7 +2502,6 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
             <div className="my-auto flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-[32px] border border-[#2AC3BB]/35 bg-[#07171d] text-white shadow-[0_0_80px_rgba(0,116,114,0.35)]">
               <div className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-gradient-to-l from-[#007472]/30 via-[#007472]/15 to-transparent px-5 py-4 sm:px-7">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.22em] text-[#2AC3BB]">QuizSpace Preview</p>
                   <h2 className="mt-1 text-xl font-black text-white sm:text-2xl drop-shadow-sm">معاينة الاختبار قبل الحفظ</h2>
                   <p className="mt-1 text-xs font-medium text-slate-300">راجع الأسئلة والإجابات، ثم اعتمد الاختبار أو ارجع للتعديل.</p>
                 </div>

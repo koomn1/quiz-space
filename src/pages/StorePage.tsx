@@ -5,7 +5,6 @@ import { IndependentStore, type StoreRewards } from '../components/IndependentSt
 import { ArcadeHub } from '../components/rewards/ArcadeHub';
 import ArtClip from '../components/ArtClip';
 import { artBg, themePosterUrl, themeVideoUrl } from '../lib/levelArt';
-import { QuizSpacePointsToken, QuizSpaceCoinsToken } from '../components/brand/QuizSpaceTokens';
 
 type StorePageProps = {
   userId: string;
@@ -50,9 +49,6 @@ export default function StorePage({
       <header className="dark mb-6 overflow-hidden rounded-[2rem] border border-[#2AC3BB]/30 bg-gradient-to-br from-[#007472] via-[#005e5c] to-[#EE8361] p-6 text-white shadow-xl shadow-[#EE8361]/20 sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-black uppercase tracking-[0.2em] text-[#FBDFC7]">
-              <QuizSpacePointsToken className="h-4 w-4" /> QuizSpace Arcade & Store
-            </div>
             <h1 className="text-3xl font-black tracking-tight sm:text-4xl text-white">
               {viewMode === 'games'
                 ? (isAr ? 'مركز المكافآت والألعاب' : 'Rewards & Arcade')

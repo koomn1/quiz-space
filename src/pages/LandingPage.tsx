@@ -397,6 +397,64 @@ export default function LandingPage({
         document.body,
       )}
 
+      {/* Today's challenge leads the signed-in dashboard: a customer opening the app should see
+          the thing they can do right now, not the marketing hero. */}
+      {/* Tier-aware private daily challenge — rotates from the bank per plan window. */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+        {dailyQuiz ? <DailyQuizCard
+          lang={lang}
+          userId={dailyQuiz.userId || undefined}
+          planName={dailyQuiz.planName}
+          isPremium={dailyQuiz.isPremium}
+          onStartQuiz={dailyQuiz.onStartQuiz}
+          onLoginClick={dailyQuiz.onLoginClick}
+        /> : <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-500/[0.08] via-orange-500/[0.05] to-transparent border border-amber-500/20 dark:border-amber-400/15 backdrop-blur-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-sm">
+          <div className="space-y-2 max-w-2xl text-right">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-black tracking-wide border border-amber-500/20">
+              <Flame className="w-3.5 h-3.5 text-amber-500 animate-bounce" />
+              <span>{isAr ? 'تحدي اليوم الحصري ' : 'Daily Spotlight Challenge '}</span>
+            </div>
+            <h2 className="font-display font-black text-xl sm:text-2xl text-slate-900 dark:text-white">
+              {isAr ? 'اختبر معلوماتك العامة والذكاء الاصطناعي' : 'Test Your AI & General Knowledge'}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
+              {isAr
+                ? 'اختبار سريع ومتجدد يومياً لتطوير مهاراتك ورفع رتبتك في لوحة المتصدرين مع مكافأة +150 XP.'
+                : 'A rapid daily test to build your streak, raise your rank on the leaderboard and earn +150 XP.'}
+            </p>
+            <div className="flex items-center gap-3 sm:gap-4 text-xs text-slate-500 dark:text-slate-400 pt-1 font-bold flex-wrap">
+              <span className="flex items-center gap-1.5 text-sky-600 dark:text-sky-400">
+                <Clock className="w-3.5 h-3.5" />
+                <span>5 {isAr ? 'دقائق' : 'mins'}</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>10 {isAr ? 'أسئلة' : 'questions'}</span>
+              </span>
+              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-black">
+                <Star className="w-3.5 h-3.5 fill-current" />
+                <span>+150 XP</span>
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (quizzes.length > 0) {
+                onStartQuiz(quizzes[0].id);
+              } else {
+                onCreateQuizTab();
+              }
+            }}
+            className="w-full md:w-auto min-h-[46px] px-7 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-black text-xs sm:text-sm shadow-lg shadow-amber-500/25 shrink-0 flex items-center justify-center gap-2 transition-transform duration-200 active:scale-95 cursor-pointer"
+          >
+            <Play className="w-4 h-4 fill-white" />
+            <span>{isAr ? 'خُض التحدي الآن' : 'Start Challenge Now'}</span>
+          </button>
+        </div>}
+      </section>
+
       {/* Hero Atmosphere — Modern, Balanced & Elevated Canvas */}
       <section className="relative px-4 sm:px-6 lg:px-8 pt-6 sm:pt-12 pb-10 max-w-5xl mx-auto text-center">
         {/* Balanced Ambient Glow Aura */}
@@ -515,7 +573,7 @@ export default function LandingPage({
               <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${iconClass}`}><Icon className="h-4 w-4" /></div>
               <div className="text-end">
                 <p className="text-xs font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">{label}</p>
-                <p className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">{typeof value === 'number' ? value.toLocaleString(isAr ? 'ar-EG' : 'en-US') : value}</p>
+                <p className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">{typeof value === 'number' ? value.toLocaleString(isAr ? 'ar-EG' : 'en-US') : (isAr && /^[0-9.,]+$/.test(String(value)) ? String(value).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[Number(d)]) : value)}</p>
               </div>
             </div>
             <p className="relative mt-2 truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{detail}</p>
@@ -524,7 +582,6 @@ export default function LandingPage({
       </section>
       <section className="mx-auto mb-9 flex max-w-5xl flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <div className="text-end">
-          <p className="text-xs font-black uppercase tracking-[0.18em] text-[#007472] dark:text-[#2AC3BB]">{isAr ? 'مساحتك التعليمية' : 'Your learning space'}</p>
           <h2 className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">{isAr ? 'استكشف اختباراتك وابدأ من هنا' : 'Explore your quizzes and start here'}</h2>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
@@ -538,62 +595,6 @@ export default function LandingPage({
           </button>
         </div>
       </section>
-      {/* Tier-aware private daily challenge — rotates from the bank per plan window. */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
-        {dailyQuiz ? <DailyQuizCard
-          lang={lang}
-          userId={dailyQuiz.userId || undefined}
-          planName={dailyQuiz.planName}
-          isPremium={dailyQuiz.isPremium}
-          onStartQuiz={dailyQuiz.onStartQuiz}
-          onLoginClick={dailyQuiz.onLoginClick}
-        /> : <div className="relative p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-500/[0.08] via-orange-500/[0.05] to-transparent border border-amber-500/20 dark:border-amber-400/15 backdrop-blur-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-sm">
-          <div className="space-y-2 max-w-2xl text-right">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-black tracking-wide border border-amber-500/20">
-              <Flame className="w-3.5 h-3.5 text-amber-500 animate-bounce" />
-              <span>{isAr ? 'تحدي اليوم الحصري ' : 'Daily Spotlight Challenge '}</span>
-            </div>
-            <h2 className="font-display font-black text-xl sm:text-2xl text-slate-900 dark:text-white">
-              {isAr ? 'اختبر معلوماتك العامة والذكاء الاصطناعي' : 'Test Your AI & General Knowledge'}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
-              {isAr
-                ? 'اختبار سريع ومتجدد يومياً لتطوير مهاراتك ورفع رتبتك في لوحة المتصدرين مع مكافأة +150 XP.'
-                : 'A rapid daily test to build your streak, raise your rank on the leaderboard and earn +150 XP.'}
-            </p>
-            <div className="flex items-center gap-3 sm:gap-4 text-xs text-slate-500 dark:text-slate-400 pt-1 font-bold flex-wrap">
-              <span className="flex items-center gap-1.5 text-sky-600 dark:text-sky-400">
-                <Clock className="w-3.5 h-3.5" />
-                <span>5 {isAr ? 'دقائق' : 'mins'}</span>
-              </span>
-              <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-                <HelpCircle className="w-3.5 h-3.5" />
-                <span>10 {isAr ? 'أسئلة' : 'questions'}</span>
-              </span>
-              <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 font-black">
-                <Star className="w-3.5 h-3.5 fill-current" />
-                <span>+150 XP</span>
-              </span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (quizzes.length > 0) {
-                onStartQuiz(quizzes[0].id);
-              } else {
-                onCreateQuizTab();
-              }
-            }}
-            className="w-full md:w-auto min-h-[46px] px-7 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-white font-black text-xs sm:text-sm shadow-lg shadow-amber-500/25 shrink-0 flex items-center justify-center gap-2 transition-transform duration-200 active:scale-95 cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-white" />
-            <span>{isAr ? 'خُض التحدي الآن' : 'Start Challenge Now'}</span>
-          </button>
-        </div>}
-      </section>
-
       {/* Filter and Live Search Controls — Fully Responsive with zero collisions */}
       <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mb-8 space-y-4">
         {/* 1. Full-Width Clean Search Bar */}

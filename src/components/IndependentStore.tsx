@@ -45,8 +45,23 @@ const fallbackStoreImage = (item: Pick<StoreItem, 'item_type'>) => item.item_typ
   : item.item_type === 'cosmetic'
     ? storeImageUrl('weekly_achievement.webp')
     : profileAssetUrl('clean-assets-replacement/nature-leaf-transparent.webp');
+// Real art the owner still has to upload. Until a file lands in public/images/, the store resolves
+// these names to the closest existing asset so no tile shows a bare star, an empty frame or a
+// broken image. Drop the real file into public/images/ and delete its line here to switch over.
+const PENDING_STORE_ART: Record<string, string> = {
+  'points-large.webp': 'pass-diamond.webp',
+  'points-small.webp': 'pass-gold.webp',
+  'coins-bag.webp': 'mystery_box.webp',
+  'coins-chest.webp': 'pass-diamond.webp',
+};
+const resolveStoreImage = (path: string) => {
+  const resolved = profileAssetUrl(path);
+  const fileName = resolved.split('/').pop() || '';
+  const replacement = PENDING_STORE_ART[fileName];
+  return replacement ? storeImageUrl(replacement) : resolved;
+};
 function getStoreItemImage(item: Pick<StoreItem, 'id' | 'item_type' | 'image_url'>): string {
-  if (item.image_url) return profileAssetUrl(item.image_url);
+  if (item.image_url) return resolveStoreImage(item.image_url);
   const id = item.id.toLowerCase();
   if (item.item_type === 'frame') {
     if (id.includes('waves')) return profileAssetUrl('clean-assets-replacement/frame-waves-quizspace-transparent.svg');

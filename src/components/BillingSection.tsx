@@ -693,7 +693,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/25 text-primary text-xs font-black mb-2">
             <Star className="w-3.5 h-3.5 animate-pulse" />
-            <span>{isAr ? 'منظومة الاشتراكات والعضويات الكوزميك' : 'Cosmic Subscriptions & Memberships'}</span>
+            <span>{isAr ? 'منظومة الاشتراكات والعضويات' : 'Subscriptions & Memberships'}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
             {isAr ? 'باقات الاشتراك والترقية' : 'Subscription Plans & Upgrades'}
@@ -723,6 +723,126 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             <span>{isAr ? 'سجل التفعيل' : 'Activation Log'}</span>
             <Clock className="w-3.5 h-3.5 text-slate-400" />
           </button>
+        </div>
+      </div>
+
+      {/* Plans lead the page: a visitor should see the prices before the status panel. */}
+      <div id="plans-grid-section" className="space-y-4">
+        <div className="flex justify-between items-center">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-black text-primary mb-1">
+              <Zap className="w-4 h-4" />
+              <span>{isAr ? 'الخطوة الأولى' : 'Step 1'}</span>
+            </div>
+            <h3 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <span>{isAr ? 'اختر باقة الاشتراك المناسبة' : 'Choose Your Subscription Plan'}</span>
+            </h3>
+          </div>
+          <span className="text-xs text-slate-400 font-bold hidden sm:inline">
+            {isAr ? 'تفعيل فوري بالذكاء الاصطناعي' : 'Instant AI unlock'}
+          </span>
+        </div>
+
+        {/* 4 Cards Grid: 1 col on mobile, 2 cols on tablet, 4 cols on large desktop */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {plans.map((p) => {
+            const isSelected = selectedPlan === p.id;
+            const isCurrentPlan = currentIsPremium
+              ? currentPlanId === p.id || currentPlanName.toLowerCase().includes(p.id)
+              : p.id === 'free';
+
+            return (
+              <div
+                key={p.id}
+                onClick={() => setSelectedPlan(p.id)}
+                data-selected={isSelected}
+                className={`uipro-glass-plan gsap-plan-card rounded-3xl p-5 sm:p-6 relative cursor-pointer flex flex-col justify-between ${isSelected ? 'scale-[1.02] z-10' : ''}`}
+              >
+                <div>
+                  {/* Badge */}
+                  <div className="flex justify-between items-center mb-3">
+                    <span className={`text-xs font-black tracking-wider px-3 py-1 rounded-full border ${p.badgeColor}`}>
+                      {p.badge}
+                    </span>
+                    {isCurrentPlan && (
+                      <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                        {isAr ? 'باقتك الحالية' : 'Current'}
+                      </span>
+                    )}
+                  </div>
+
+                  <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mb-1 flex items-center gap-1.5">
+                    {p.id === 'diamond' && <Gem className="w-5 h-5 text-cyan-400" />}
+                    {p.id === 'gold' && <Crown className="w-5 h-5 text-amber-400" />}
+                    {p.id === 'silver' && <Zap className="w-5 h-5 text-slate-400" />}
+                    <span>{p.name}</span>
+                  </h4>
+
+                  <p className="text-xs text-slate-500 dark:text-slate-400 min-h-[34px] leading-relaxed mb-4">
+                    {p.description}
+                  </p>
+
+                  {/* Price */}
+                  <div className="flex items-baseline gap-1 mb-5 flex-wrap">
+                    {promoDiscount > 0 && p.priceNum > 0 ? (
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs font-extrabold text-slate-400 dark:text-slate-500 line-through decoration-rose-500/70">
+                          {p.price}
+                        </span>
+                        <span className="text-3xl sm:text-4xl font-black font-mono text-emerald-500 dark:text-emerald-400">
+                          {Math.floor(p.priceNum * (1 - promoDiscount / 100))} <span className="text-sm font-bold">{isAr ? 'ج.م' : 'EGP'}</span>
+                        </span>
+                      </div>
+                    ) : (
+                      <span className={`text-3xl sm:text-4xl font-black text-slate-900 dark:text-white ${/\d/.test(p.price) ? 'font-mono' : 'font-display'}`}>
+                        {p.price.split(' ')[0]} <span className="text-sm font-bold text-slate-500 dark:text-slate-400">{p.price.split(' ')[1] || ''}</span>
+                      </span>
+                    )}
+                    <span className="text-xs text-slate-400 font-bold ltr:ml-1 rtl:mr-1 self-end mb-1">{p.duration}</span>
+                  </div>
+
+                  <div className="h-px bg-slate-200/70 dark:bg-slate-800/80 mb-4" />
+
+                  {/* Top feature spotlight */}
+                  {p.spotlight && (
+                    <div className={`mb-3 rounded-2xl border p-3 ${p.spotlight.classes}`}>
+                      <div className="mb-1 flex items-center gap-1.5">
+                        <PenTool className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="text-xs font-black">{p.spotlight.badge}</span>
+                      </div>
+                      <p className="text-xs font-black leading-snug">{p.spotlight.title}</p>
+                      <p className="mt-0.5 text-xs leading-snug opacity-90">{p.spotlight.desc}</p>
+                    </div>
+                  )}
+
+                  {/* Features list */}
+                  <ul className="space-y-2.5">
+                    {p.features.map((feat, i) => (
+                      <li key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 font-medium">
+                        <CheckCircle2 className={`w-4 h-4 mt-0.5 shrink-0 ${isSelected ? 'text-primary' : 'text-emerald-500'}`} />
+                        <span className="leading-snug">{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    className={`w-full py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#EE8361] text-[#14100c] hover:brightness-110 shadow-md shadow-[#EE8361]/25'
+                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {isSelected
+                      ? (isAr ? 'تم تحديد الباقة بنجاح ' : 'Plan Selected ')
+                      : (isAr ? 'تحديد هذه الباقة' : 'Select Plan')}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 
@@ -1033,126 +1153,6 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             <span>{isAr ? `كود خصم فعال! تم تطبيق خصم ${promoDiscount}% على الباقات.` : `Discount of ${promoDiscount}% applied!`}</span>
           </p>
         )}
-      </div>
-
-      {/* 5. 4-COLUMN PLANS SHOWCASE GRID */}
-      <div id="plans-grid-section" className="space-y-4">
-        <div className="flex justify-between items-center">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-black text-primary mb-1">
-              <Zap className="w-4 h-4" />
-              <span>{isAr ? 'الخطوة الأولى' : 'Step 1'}</span>
-            </div>
-            <h3 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <span>{isAr ? 'اختر باقة الاشتراك المناسبة' : 'Choose Your Subscription Plan'}</span>
-            </h3>
-          </div>
-          <span className="text-xs text-slate-400 font-bold hidden sm:inline">
-            {isAr ? 'تفعيل فوري بالذكاء الاصطناعي' : 'Instant AI unlock'}
-          </span>
-        </div>
-
-        {/* 4 Cards Grid: 1 col on mobile, 2 cols on tablet, 4 cols on large desktop */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {plans.map((p) => {
-            const isSelected = selectedPlan === p.id;
-            const isCurrentPlan = currentIsPremium
-              ? currentPlanId === p.id || currentPlanName.toLowerCase().includes(p.id)
-              : p.id === 'free';
-
-            return (
-              <div
-                key={p.id}
-                onClick={() => setSelectedPlan(p.id)}
-                data-selected={isSelected}
-                className={`uipro-glass-plan gsap-plan-card rounded-3xl p-5 sm:p-6 relative cursor-pointer flex flex-col justify-between ${isSelected ? 'scale-[1.02] z-10' : ''}`}
-              >
-                <div>
-                  {/* Badge */}
-                  <div className="flex justify-between items-center mb-3">
-                    <span className={`text-xs font-black tracking-wider px-3 py-1 rounded-full border ${p.badgeColor}`}>
-                      {p.badge}
-                    </span>
-                    {isCurrentPlan && (
-                      <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
-                        {isAr ? 'باقتك الحالية' : 'Current'}
-                      </span>
-                    )}
-                  </div>
-
-                  <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white mb-1 flex items-center gap-1.5">
-                    {p.id === 'diamond' && <Gem className="w-5 h-5 text-cyan-400" />}
-                    {p.id === 'gold' && <Crown className="w-5 h-5 text-amber-400" />}
-                    {p.id === 'silver' && <Zap className="w-5 h-5 text-slate-400" />}
-                    <span>{p.name}</span>
-                  </h4>
-
-                  <p className="text-xs text-slate-500 dark:text-slate-400 min-h-[34px] leading-relaxed mb-4">
-                    {p.description}
-                  </p>
-
-                  {/* Price */}
-                  <div className="flex items-baseline gap-1 mb-5 flex-wrap">
-                    {promoDiscount > 0 && p.priceNum > 0 ? (
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-xs font-extrabold text-slate-400 dark:text-slate-500 line-through decoration-rose-500/70">
-                          {p.price}
-                        </span>
-                        <span className="text-3xl sm:text-4xl font-black font-mono text-emerald-500 dark:text-emerald-400">
-                          {Math.floor(p.priceNum * (1 - promoDiscount / 100))} <span className="text-sm font-bold">{isAr ? 'ج.م' : 'EGP'}</span>
-                        </span>
-                      </div>
-                    ) : (
-                      <span className={`text-3xl sm:text-4xl font-black text-slate-900 dark:text-white ${/\d/.test(p.price) ? 'font-mono' : 'font-display'}`}>
-                        {p.price.split(' ')[0]} <span className="text-sm font-bold text-slate-500 dark:text-slate-400">{p.price.split(' ')[1] || ''}</span>
-                      </span>
-                    )}
-                    <span className="text-xs text-slate-400 font-bold ltr:ml-1 rtl:mr-1 self-end mb-1">{p.duration}</span>
-                  </div>
-
-                  <div className="h-px bg-slate-200/70 dark:bg-slate-800/80 mb-4" />
-
-                  {/* Top feature spotlight */}
-                  {p.spotlight && (
-                    <div className={`mb-3 rounded-2xl border p-3 ${p.spotlight.classes}`}>
-                      <div className="mb-1 flex items-center gap-1.5">
-                        <PenTool className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="text-xs font-black">{p.spotlight.badge}</span>
-                      </div>
-                      <p className="text-xs font-black leading-snug">{p.spotlight.title}</p>
-                      <p className="mt-0.5 text-xs leading-snug opacity-90">{p.spotlight.desc}</p>
-                    </div>
-                  )}
-
-                  {/* Features list */}
-                  <ul className="space-y-2.5">
-                    {p.features.map((feat, i) => (
-                      <li key={i} className="flex items-start gap-2 text-xs text-slate-700 dark:text-slate-300 font-medium">
-                        <CheckCircle2 className={`w-4 h-4 mt-0.5 shrink-0 ${isSelected ? 'text-primary' : 'text-emerald-500'}`} />
-                        <span className="leading-snug">{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800">
-                  <button
-                    type="button"
-                    className={`w-full py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#EE8361] text-[#14100c] hover:brightness-110 shadow-md shadow-[#EE8361]/25'
-                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {isSelected
-                      ? (isAr ? 'تم تحديد الباقة بنجاح ' : 'Plan Selected ')
-                      : (isAr ? 'تحديد هذه الباقة' : 'Select Plan')}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
       </div>
 
       {/* 6. PAYMENT INSTRUCTIONS & SUBMISSION FORM */}

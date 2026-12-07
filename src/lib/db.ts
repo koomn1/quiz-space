@@ -2355,6 +2355,10 @@ export interface MyMembershipStatus {
 /** Read the server-calculated membership, including the effective expiry date. */
 export async function getMyMembershipStatus(): Promise<MyMembershipStatus | null> {
   if (!isSupabaseConfigured) return null;
+  // The RPC is granted to signed-in users only; calling it while signed out produced a
+  // "permission denied for function" console error on the public pricing page.
+  const { data: authData } = await supabase.auth.getUser();
+  if (!authData?.user) return null;
   const { data, error } = await supabase.rpc('get_my_membership_status');
   if (error) {
     console.error('Error loading current membership details:', error.message);
@@ -3815,6 +3819,10 @@ function normalizeTrialOffer(row: any): TrialOffer | null {
 
 export async function getTrialOffers(): Promise<TrialOffer[]> {
   if (!isSupabaseConfigured) return [];
+  // trial_offers is readable by signed-in users only; a guest visit to the pricing page used to
+  // log "permission denied for table trial_offers" and surface a load error.
+  const { data: authData } = await supabase.auth.getUser();
+  if (!authData?.user) return [];
 
   const { data, error } = await supabase
     .from('trial_offers')

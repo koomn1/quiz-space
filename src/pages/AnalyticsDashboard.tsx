@@ -539,8 +539,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
               <section className="uipro-glass-surface space-y-5 rounded-[28px] border border-[#007472]/20 p-5 shadow-sm dark:border-[#2AC3BB]/20 sm:p-6">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <div className="flex items-center gap-2 text-[#007472] dark:text-[#2AC3BB]"><Target className="h-4 w-4" /><span className="text-xs font-black uppercase tracking-[0.2em]">{isAr ? 'قراءة المدرّس' : 'Teacher intelligence'}</span></div>
-                    <h3 className="mt-1 text-lg font-black text-slate-900 dark:text-white">{isAr ? 'أين يحتاج طلابك إلى دعم؟' : 'Where do your students need support?'}</h3>
+                    <h3 className="text-lg font-black text-slate-900 dark:text-white">{isAr ? 'أين يحتاج طلابك إلى دعم؟' : 'Where do your students need support?'}</h3>
                   </div>
                   <span className="rounded-xl bg-white/80 px-3 py-2 text-xs font-black text-[#007472] shadow-sm dark:bg-slate-950/70 dark:text-[#2AC3BB]">{totalTeacherStudents} {isAr ? 'طلاب فريدون' : 'unique students'}</span>
                 </div>

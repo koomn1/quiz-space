@@ -11,7 +11,7 @@ import Notifications from '../pages/settings/Notifications';
 import {
   Compass, Layers, Users, Bookmark, Trophy, Award, Gem, Search, MessageSquare,
   Send, ThumbsUp, Trash2, PlusCircle, CheckCircle, Flame, Clock, Heart, Shield, Settings, Pencil,
-  Volume2, VolumeX, Eye, BookOpen, Star, HelpCircle, User, Zap, Info, X, Bell, Globe, LockKeyhole
+  Volume2, VolumeX, Eye, BookOpen, Star, HelpCircle, User, Zap, Info, X, Bell, Globe, LockKeyhole, SlidersHorizontal
 } from 'lucide-react';
 import { Quiz, QuizCompletion, GlobalLeaderboardUser } from '../types';
 import TitleAvatarBadge from './TitleAvatarBadge';
@@ -96,6 +96,7 @@ interface CommunityPost {
 export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPremium, planName }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void, isPremium?: boolean, planName?: string }) {
   const [search, setSearch] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [showAllFilters, setShowAllFilters] = useState(false);
   const isAr = lang === 'ar';
   const [feedMode, setFeedMode] = useState<'latest' | 'forYou'>('forYou');
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
@@ -203,47 +204,67 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
           <p className="text-[11px] text-slate-400">{isAr ? 'سجّل الدخول ليتعلم الترتيب من اهتماماتك ومن تتابعهم.' : 'Sign in so the feed can learn from your interests and who you follow.'}</p>
         )}
         {subjectChips.length > 0 && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label={isAr ? 'المواد' : 'Subjects'}>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={isAr ? 'المواد' : 'Subjects'}>
             <button type="button" onClick={() => setSelectedSubject(null)}
               className={`uipro-pill-badge py-1.5 px-3.5 text-xs font-black cursor-pointer ${!selectedSubject ? 'bg-primary text-white' : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400'}`}>
               {isAr ? 'كل المواد' : 'All subjects'}
             </button>
-            {subjectChips.map(sub => (
+            {(showAllFilters ? subjectChips : subjectChips.slice(0, 3)).map(sub => (
               <button key={sub} type="button" onClick={() => setSelectedSubject(selectedSubject === sub ? null : sub)}
                 className={`uipro-pill-badge py-1.5 px-3.5 text-xs font-black cursor-pointer ${selectedSubject === sub ? 'bg-primary text-white' : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400'}`}>
                 {sub}
               </button>
             ))}
+            <button type="button" onClick={() => setShowAllFilters(v => !v)} aria-expanded={showAllFilters}
+              className="uipro-pill-badge flex items-center gap-1 py-1.5 px-3 text-xs font-black cursor-pointer border border-dashed border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-400">
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              {showAllFilters ? (isAr ? 'أقل' : 'Less') : (isAr ? 'كل الفلاتر' : 'All filters')}
+            </button>
           </div>
         )}
       </div>
 
-      {/* Suggested Tags Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          onClick={() => setSelectedTag(null)}
-          className={`uipro-pill-badge py-2 px-4 text-xs font-black transition-all cursor-pointer ${
-            !selectedTag
-              ? 'bg-primary text-white shadow-md shadow-primary/25 scale-103'
-              : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-primary/40 hover:text-primary'
-          }`}
-        >
-          {isAr ? 'جميع الاختبارات' : 'All Quizzes'}
-        </button>
-        {tags.map(tag => (
-          <button
-            key={tag}
-            onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
-            className={`uipro-pill-badge py-2 px-4 text-xs font-black transition-all cursor-pointer ${
-              selectedTag === tag
-                ? 'bg-primary text-white shadow-md shadow-primary/25 scale-103'
-                : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-primary/40 hover:text-primary'
-            }`}
-          >
-            #{tag}
-          </button>
-        ))}
-      </div>
+      {/* Tags and the remaining subjects only open when the customer asks for them: fifteen chips
+          before the first quiz pushed the results off the first screen. */}
+      {showAllFilters && (
+        <div className="space-y-3">
+          {subjectChips.length > 3 && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label={isAr ? 'بقية المواد' : 'More subjects'}>
+              {subjectChips.slice(3).map(sub => (
+                <button key={`more-${sub}`} type="button" onClick={() => setSelectedSubject(selectedSubject === sub ? null : sub)}
+                  className={`uipro-pill-badge py-1.5 px-3.5 text-xs font-black cursor-pointer ${selectedSubject === sub ? 'bg-primary text-white' : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400'}`}>
+                  {sub}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => setSelectedTag(null)}
+              className={`uipro-pill-badge py-2 px-4 text-xs font-black transition-all cursor-pointer ${
+                !selectedTag
+                  ? 'bg-primary text-white shadow-md shadow-primary/25 scale-103'
+                  : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-primary/40 hover:text-primary'
+              }`}
+            >
+              {isAr ? 'جميع الاختبارات' : 'All Quizzes'}
+            </button>
+            {tags.map(tag => (
+              <button
+                key={tag}
+                onClick={() => setSelectedTag(selectedTag === tag ? null : tag)}
+                className={`uipro-pill-badge py-2 px-4 text-xs font-black transition-all cursor-pointer ${
+                  selectedTag === tag
+                    ? 'bg-primary text-white shadow-md shadow-primary/25 scale-103'
+                    : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-primary/40 hover:text-primary'
+                }`}
+              >
+                #{tag}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Quizzes Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
