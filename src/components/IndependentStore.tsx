@@ -63,6 +63,26 @@ const resolveStoreImage = (path: string) => {
   const replacement = PENDING_STORE_ART[fileName];
   return replacement ? storeImageUrl(replacement) : resolved;
 };
+// Some bundles and cosmetics carry a frame or ring as their art. Drawn alone on a tile, a ring with
+// a transparent middle reads as an empty circle, so anything frame-shaped is laid over the sample
+// profile picture, whether it is sold as a frame or bundled with something else.
+const FRAME_ART = /(frame-|ring|orbit|trail|halo|comet|crown|glacier|emerald|dragon|eclipse|frost|inferno|thorn|moon|leaf|waves|sun|aurora|crystal)/i;
+const isFrameArt = (item: Pick<StoreItem, 'item_type'>, image: string) =>
+  item.item_type === 'frame' || FRAME_ART.test(image.split('/').pop() || '');
+
+function StoreArt({ item, image, imgClassName }: { item: Pick<StoreItem, 'item_type'>; image: string; imgClassName: string }) {
+  if (!isFrameArt(item, image)) {
+    return <img src={image} alt="" loading="lazy" className={imgClassName} onError={(event) => { event.currentTarget.style.opacity = '0'; }} />;
+  }
+  return (
+    <div className="relative flex h-full w-full items-center justify-center">
+      <div className="h-2/3 w-2/3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+        <img src={SAMPLE_AVATAR} alt="" aria-hidden="true" loading="lazy" className="h-full w-full object-cover" />
+      </div>
+      <img src={image} alt="" loading="lazy" className={`absolute inset-0 scale-110 ${imgClassName}`} onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
+    </div>
+  );
+}
 function getStoreItemImage(item: Pick<StoreItem, 'id' | 'item_type' | 'image_url'>): string {
   if (item.image_url) return resolveStoreImage(item.image_url);
   const id = item.id.toLowerCase();
@@ -404,16 +424,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
               const offerImage = getStoreItemImage(item);
               return <div key={item.id} data-testid="store-item-card" className="relative flex flex-col rounded-3xl border border-rose-200 bg-gradient-to-br from-rose-50 via-white to-amber-50 p-5 shadow-md dark:border-rose-900/50 dark:from-rose-950/30 dark:via-slate-900 dark:to-amber-950/20">
                 {offerImage && <div className="relative mb-4 flex h-28 items-center justify-center overflow-hidden rounded-2xl bg-white/70 p-3 dark:bg-slate-950/30">
-                  {item.item_type === 'frame' ? (
-                    <div className="relative flex h-20 w-20 items-center justify-center">
-                      <div className="h-16 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                        <img src={SAMPLE_AVATAR} alt="" aria-hidden="true" loading="lazy" className="h-full w-full object-cover" />
-                      </div>
-                      <img src={offerImage} alt="" loading="lazy" className="absolute inset-0 h-full w-full scale-110 object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.25)]" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
-                    </div>
-                  ) : (
-                    <img src={offerImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />
-                  )}
+                  <StoreArt item={item} image={offerImage} imgClassName="relative h-full w-full object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.25)]" />
                 </div>}
                 {item.badge_text && (
                   <span className="absolute top-4 start-4 rounded-full bg-rose-600 px-3 py-1 text-xs font-black text-white shadow-sm">
@@ -472,7 +483,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
                     ? (lang === 'ar' ? 'احصل عليه مجانًا' : 'Get free')
                     : (lang === 'ar' ? 'غير متاح' : 'Unavailable');
             return <div key={item.id} data-testid="store-item-card" className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-              <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-2xl bg-teal-50/80 p-2 text-[#007472] dark:bg-[#007472]/20 dark:text-[#2AC3BB]">{bundleImage && <img src={bundleImage} alt="" loading="lazy" className="relative h-full w-full object-contain" onError={(event) => { event.currentTarget.style.opacity = '0'; }} />}</div>
+              <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-2xl bg-teal-50/80 p-2 text-[#007472] dark:bg-[#007472]/20 dark:text-[#2AC3BB]">{bundleImage && <StoreArt item={item} image={bundleImage} imgClassName="relative h-full w-full object-contain" />}</div>
               <div className="flex items-center justify-between gap-2 mt-4">
                 <h3 className="text-base font-black text-slate-900 dark:text-white">{lang === 'ar' ? item.name_ar : item.name}</h3>
                 <button type="button" onClick={() => handleOpenEditItem(item)} className="p-1 text-slate-400 hover:text-[#EE8361]" title={lang === 'ar' ? 'تعديل المنتج' : 'Edit item'}><Edit3 className="h-4 w-4" /></button>
