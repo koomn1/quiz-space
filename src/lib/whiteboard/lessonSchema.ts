@@ -53,6 +53,11 @@ export interface WhiteboardNode {
   fontSize?: number;
   color: NodeColor;
   align?: 'start' | 'center' | 'end';
+  /**
+   * The writer's own coordinates. Layout is a render-time function of content, so the numbers a node
+   * arrived with are kept: every read lays out from these, never from a previous layout's output.
+   */
+  raw?: { x: number; y: number; w?: number; h?: number; x2?: number; y2?: number; fontSize?: number };
 }
 
 export interface LessonStep {

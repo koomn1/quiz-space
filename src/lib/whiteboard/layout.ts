@@ -459,5 +459,15 @@ export function layoutLesson(lesson: WhiteboardLesson): LayoutReport {
     carry = r.boxes;
     return r.step;
   });
-  return { lesson: { ...lesson, steps }, fixes, problems };
+  // Keep the writer's numbers on every node, so a later read can lay out from content instead of
+  // from this function's own output.
+  const stamped = steps.map((s, i) => ({
+    ...s,
+    nodes: s.nodes.map(n => {
+      if (n.raw) return n;
+      const src = lesson.steps[i]?.nodes.find(x => x.id === n.id);
+      return { ...n, raw: { x: src?.x ?? n.x, y: src?.y ?? n.y, w: src?.w, h: src?.h, x2: src?.x2, y2: src?.y2, fontSize: src?.fontSize } };
+    }),
+  }));
+  return { lesson: { ...lesson, steps: stamped }, fixes, problems };
 }

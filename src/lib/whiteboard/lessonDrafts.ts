@@ -83,11 +83,26 @@ export function validateAiLesson(raw: unknown, model?: string): ValidationResult
  * lessons keep loading and there is only ever one generation of layout on screen.
  */
 export function relayoutStoredLesson(lesson: WhiteboardLesson): WhiteboardLesson {
+  // Restore what the writer said before laying out again: layout must never run on its own output.
+  const content: WhiteboardLesson = {
+    ...lesson,
+    steps: lesson.steps.map(s => ({
+      ...s,
+      nodes: s.nodes.map(n => (n.raw
+        ? { ...n, x: n.raw.x, y: n.raw.y, w: n.raw.w, h: n.raw.h, x2: n.raw.x2, y2: n.raw.y2, fontSize: n.raw.fontSize }
+        : n)),
+    })),
+  };
   try {
-    const out = layoutLesson(lesson);
-    // If the current rules cannot place this lesson cleanly, show it as saved rather than not at all.
-    return out.problems.length ? lesson : out.lesson;
-  } catch {
+    const out = layoutLesson(content);
+    if (out.problems.length) {
+      // Loud on purpose: a silent fallback looks like the fix simply did not apply.
+      console.warn('[whiteboard] saved lesson could not be placed by the current rules, showing it as saved', lesson.id, out.problems.slice(0, 4));
+      return lesson;
+    }
+    return out.lesson;
+  } catch (err) {
+    console.warn('[whiteboard] re-layout threw, showing the lesson as saved', lesson.id, err);
     return lesson;
   }
 }

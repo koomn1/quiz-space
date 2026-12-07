@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSavedLessons, saveReviewedLesson, validateAiLesson } from './lessonDrafts';
+import { loadSavedLessons, relayoutStoredLesson, saveReviewedLesson, validateAiLesson } from './lessonDrafts';
 
 const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 const raw = (over: object = {}) => ({ schema_version: 1, id: 'x1', title: 'T', lang: 'ar', metadata: { status: 'reviewed', source: 'manual' },
@@ -47,5 +47,17 @@ describe('lesson drafts', () => {
     const [lesson] = loadSavedLessons(store as unknown as Storage);
     const body = lesson.steps[0].nodes.find(n => n.id === 'a')!;
     expect(body.x).toBeGreaterThan(500);
+  });
+
+  it('lays a lesson out the same way a second time (layout runs on content, not on its own output)', () => {
+    const once = validateAiLesson(raw({ steps: [{ id: 's', narration: 'شرح', nodes: [
+      { id: 'h', type: 'text', x: 640, y: 110, text: 'خلاصة', fontSize: 60, color: 'primary', align: 'center' },
+      { id: 'a', type: 'text', x: 180, y: 320, text: 'التيار المستمر', fontSize: 60, color: 'ink', align: 'start' },
+    ] }] }));
+    expect(once.ok).toBe(true);
+    const first = once.lesson!;
+    const second = relayoutStoredLesson(first);
+    const pick = (l: typeof first) => l.steps[0].nodes.map(n => [n.id, Math.round(n.x), Math.round(n.y), Math.round(n.fontSize ?? 0)]);
+    expect(pick(second)).toEqual(pick(first));
   });
 });
