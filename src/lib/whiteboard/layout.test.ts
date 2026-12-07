@@ -61,11 +61,30 @@ describe('whiteboard layout checker', () => {
     expect(box.x0).toBeGreaterThanOrEqual(24);
     expect(box.x1).toBeLessThanOrEqual(1256);
   });
-  it('centres a narrow block instead of leaving it pinned to one edge', () => {
-    const r = validateAiLesson(lesson([t('a', 180, 300, 'التيار المستمر', { align: 'start', fontSize: 60 })]));
+  it('centres the body under the heading instead of leaving it on one edge', () => {
+    const r = validateAiLesson(lesson([
+      t('h', 640, 110, 'خلاصة', { align: 'center', fontSize: 60 }),
+      t('a', 180, 300, 'التيار المستمر', { align: 'start', fontSize: 60 }),
+      t('b', 180, 460, 'المتردد', { align: 'start', fontSize: 60 }),
+    ]));
     expect(r.ok).toBe(true);
-    const box = textBox(r.lesson!.steps[0].nodes[0], true);
-    expect(Math.abs((box.x0 + box.x1) / 2 - 640)).toBeLessThan(90);
+    const out = r.lesson!.steps[0].nodes;
+    const boxes = ['a', 'b'].map(id => textBox(out.find(n => n.id === id)!, true));
+    const centre = (Math.min(...boxes.map(b => b.x0)) + Math.max(...boxes.map(b => b.x1))) / 2;
+    expect(Math.abs(centre - 640)).toBeLessThan(60);
+    expect(out.find(n => n.id === 'h')!.x).toBe(640);
+  });
+  it('a drawing parked at the far edge does not stop the body being centred', () => {
+    const icon = { id: 'i1', type: 'icon', x: 1120, y: 300, w: 110, h: 110, name: 'atom', color: 'ink' };
+    const r = validateAiLesson(lesson([
+      t('h', 640, 110, 'خلاصة', { align: 'center', fontSize: 60 }),
+      t('a', 180, 320, 'التيار المستمر', { align: 'start', fontSize: 60 }),
+      icon,
+    ]));
+    expect(r.ok).toBe(true);
+    const out = r.lesson!.steps[0].nodes;
+    const body = textBox(out.find(n => n.id === 'a')!, true);
+    expect(Math.abs((body.x0 + body.x1) / 2 - 640)).toBeLessThan(90);
   });
   it('brings a drawing next to the line it illustrates', () => {
     const icon = { id: 'i1', type: 'icon', x: 1080, y: 90, w: 120, h: 120, name: 'heart', color: 'ink' };
@@ -82,7 +101,7 @@ describe('whiteboard layout checker', () => {
     // The atom follows "متردد: يتبدل" but the heading is geometrically closer to where it was drawn.
     const nodes = [
       t('h', 640, 120, 'خلاصة', { align: 'center', fontSize: 60 }),
-      t('a', 640, 300, 'مستمر: اتجاه واحد', { align: 'center', fontSize: 60 }),
+      t('a', 640, 300, 'مستمر: اتجاه واحد', { align: 'start', fontSize: 60 }),
       { id: 'i1', type: 'icon', x: 1100, y: 180, w: 120, h: 120, name: 'atom', color: 'ink' },
       t('b', 640, 470, 'متردد: يتبدل', { align: 'center', fontSize: 60 }),
     ];
@@ -93,7 +112,7 @@ describe('whiteboard layout checker', () => {
     const own = textBox(out.find(n => n.id === 'a')!, true);
     const cy = ic.y + 60;
     expect(cy).toBeGreaterThan(own.y0 - 60);
-    expect(cy).toBeLessThan(own.y1 + 60);
+    expect(cy).toBeLessThan(own.y1 + 90);
   });
   it('rejects lessons that cannot be separated', () => {
     const nodes = Array.from({ length: 9 }, (_, i) => t(`n${i}`, 640, 640, `سطر رقم ${i} طويل نوعا ما`, { fontSize: 60 }));

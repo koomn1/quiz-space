@@ -121,7 +121,10 @@ export function placeStickersNearText(nodes: WhiteboardNode[], rtl: boolean): Wh
     const own = nodeBox(n, rtl)!;
     // A drawing illustrates the line it follows in the source, not whichever line happens to be
     // closest: the writer emits the drawing right after its line, so that line owns it.
-    const ownLine = nodes.slice(0, index).reverse().find(x => x.type === 'text' && x.text) ?? null;
+    // A heading is not the item a drawing illustrates, even when the writer put the drawing after it.
+    const isHeading = (x: WhiteboardNode) => (x.align ?? 'start') === 'center' && x.y <= 150;
+    const preceding = nodes.slice(0, index).reverse().filter(x => x.type === 'text' && x.text);
+    const ownLine = preceding.find(x => !isHeading(x)) ?? preceding[0] ?? null;
     let tb: Box | null = ownLine ? textBox(ownLine, rtl) : null;
     let bd = tb ? distBetween(own, tb) : Infinity;
     if (!tb) {
@@ -343,15 +346,19 @@ export function convertTextArrows(nodes: WhiteboardNode[], fixes: string[], wher
 }
 
 /**
- * A step whose writing occupies only part of the board should sit in the middle of it, not hug one
- * edge with the rest empty. Moves the whole block (writing and drawings together) so its centre
- * matches the board centre, and leaves wide blocks alone.
+ * Where the body of the writing sits. A heading belongs in the middle of the board, and the body
+ * lines belong centred underneath it; a block that hugs one edge with the rest of the board empty
+ * reads as broken, and in Arabic it also reads in the wrong direction. Only the body moves: headings
+ * stay centred, and this runs before drawings are placed so each one is measured against its final line.
+ *
+ * Measured on the live board: the earlier rule judged the block by every node including drawings, so
+ * one drawing parked at the far edge defeated it and the body stayed pinned to the left.
  */
-export function centreBlockOnBoard(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
-  const boxes = nodes
-    .map(n => (n.type === 'text' ? textBox(n, rtl) : n.type === 'rectangle' || n.type === 'ellipse' || n.type === 'icon' || n.type === 'sticker' ? shapeBox(n) : null))
-    .filter((b): b is Box => !!b);
-  if (!boxes.length) return nodes;
+export function centreBodyBlock(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+  const isHeading = (n: WhiteboardNode) => (n.align ?? 'start') === 'center';
+  const body = nodes.filter(n => n.type === 'text' && n.text && !isHeading(n));
+  if (!body.length) return nodes;
+  const boxes = body.map(n => textBox(n, rtl));
   const x0 = Math.min(...boxes.map(b => b.x0));
   const x1 = Math.max(...boxes.map(b => b.x1));
   const span = x1 - x0;
@@ -359,22 +366,31 @@ export function centreBlockOnBoard(nodes: WhiteboardNode[], rtl: boolean, fixes:
   const boardCentre = (SAFE.left + SAFE.right) / 2;
   const centre = (x0 + x1) / 2;
   if (Math.abs(centre - boardCentre) <= 40) return nodes;
-  // Keep the block inside the board after the move.
-  const dx = Math.max(SAFE.left - x0, Math.min(SAFE.right - x1, boardCentre - centre));
+  const dx = Math.round(Math.max(SAFE.left - x0, Math.min(SAFE.right - x1, boardCentre - centre)));
   if (!dx) return nodes;
-  fixes.push(`${where}: the writing block was moved ${Math.round(Math.abs(dx))}px to sit in the middle of the board instead of hugging one edge.`);
-  return nodes.map(n => {
+  const y0 = Math.min(...boxes.map(b => b.y0));
+  const y1 = Math.max(...boxes.map(b => b.y1));
+  fixes.push(`${where}: the body was moved ${Math.abs(dx)}px to sit under the heading instead of hugging one edge.`);
+  const move = (n: WhiteboardNode): WhiteboardNode => {
     const moved: WhiteboardNode = { ...n, x: Math.round(n.x + dx) };
     if (n.x2 !== undefined) moved.x2 = Math.round(n.x2 + dx);
     if (n.cx !== undefined) moved.cx = Math.round(n.cx + dx);
     return moved;
+  };
+  return nodes.map(n => {
+    if (n.type === 'text' && n.text) return isHeading(n) ? n : move(n);
+    if (n.type === 'icon' || n.type === 'sticker' || n.type === 'image') return n; // placed after this pass
+    // A stroke or arrow drawn as part of the body (an arrow between two words, an underline) moves with it.
+    const b = shapeBox(n);
+    const inside = b.x0 >= x0 - 140 && b.x1 <= x1 + 140 && (b.y0 + b.y1) / 2 >= y0 - 60 && (b.y0 + b.y1) / 2 <= y1 + 60;
+    return inside ? move(n) : n;
   });
 }
 
 function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[], problems: string[], fixed: Box[]): { step: LessonStep; boxes: Box[] } {
   const where = `step ${si + 1}`;
   const prepared = convertTextArrows(step.nodes.map(n => ({ ...n })), fixes, where);
-  const readable = enforceReadableText(prepared, rtl, fixes, where);
+  const readable = centreBodyBlock(enforceReadableText(prepared, rtl, fixes, where), rtl, fixes, where);
   const ordered = orderStickersWithText(readable, rtl);
   const near = placeStickersNearText(ordered, rtl);
   const cleared = nudgeIllustrationsOffText(near, rtl, fixes, where);
@@ -430,8 +446,7 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   // 5) Strokes that run through words: a line becomes a correction mark along that text's baseline,
   //    an arrow (which only connects things) is dropped.
   const kept = alignCorrectionStrokes(nodes, rtl, fixes, where);
-  const centred = centreBlockOnBoard(kept, rtl, fixes, where);
-  return { step: { ...step, nodes: centred }, boxes: placed };
+  return { step: { ...step, nodes: kept }, boxes: placed };
 }
 
 export function layoutLesson(lesson: WhiteboardLesson): LayoutReport {
