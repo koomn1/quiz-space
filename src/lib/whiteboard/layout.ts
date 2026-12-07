@@ -856,10 +856,15 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   // A generated step is laid out in two fixed zones; the legacy heuristics below are only for
   // lessons authored before the zones existed, where the writer's own coordinates still matter.
   const layout = inferStepLayout(step);
-  const arranged = !opts.generated ? readable
-    : layout === 'columns' ? layoutTwoColumns(readable, rtl, fixes, where)
-      : layout === 'table' ? layoutTableStep(readable, rtl, fixes, where)
-        : readable;
+  // A table or a two-column step has no drawing, so it has nothing for an arrow to connect: an arrow
+  // left in by the writer draws a rule across the board, which is the stray mark we banned.
+  const withoutArrows = layout === 'table' || layout === 'columns'
+    ? readable.filter(n => { if (n.type !== 'arrow') return true; fixes.push(`${where}: arrow removed (${layout} step has no two labelled ends).`); return false; })
+    : readable;
+  const arranged = !opts.generated ? withoutArrows
+    : layout === 'columns' ? layoutTwoColumns(withoutArrows, rtl, fixes, where)
+      : layout === 'table' ? layoutTableStep(withoutArrows, rtl, fixes, where)
+        : withoutArrows;
   const ordered = opts.generated
     ? (layout === 'columns' || layout === 'table' ? arranged : applyTwoZoneLayout(arranged, rtl, fixes, where, layout === 'diagram' ? { drawShare: 0.46 } : {}))
     : orderStickersWithText(arranged, rtl);

@@ -88,4 +88,15 @@ describe('per-step layout', () => {
     expect(r.ok).toBe(true);
     expect(r.lesson!.steps[0].nodes.some(n => n.type === 'sticker')).toBe(false);
   });
+
+  it('a table step drops a stray arrow so no rule is drawn across the board', () => {
+    const arrow = { id: 'ar', type: 'arrow', x: 700, y: 300, x2: 1100, y2: 300, color: 'ink' };
+    const r = validateAiLesson(lesson([{
+      id: 's1', narration: 'شرح', layout: 'table',
+      nodes: [head('جدول المراحل'), { id: 'tb', type: 'table', x: 200, y: 300, rows, color: 'ink' }, arrow],
+    }]), undefined, { generated: true });
+    expect(r.ok).toBe(true);
+    expect(r.lesson!.steps[0].nodes.some(n => n.type === 'arrow')).toBe(false);
+    expect(r.lesson!.steps[0].nodes.some(n => n.type === 'table')).toBe(true);
+  });
 });
