@@ -370,9 +370,11 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
     const nodes = out.steps[0].nodes;
     const body = nodes.filter(n => n.align === 'start');
     const heading = nodes.find(n => n.align === 'center')!;
-    expect(Math.max(...body.map(n => n.fontSize!))).toBeLessThanOrEqual(34);
-    expect(heading.fontSize!).toBeGreaterThan(48);
+    expect(Math.max(...body.map(n => n.fontSize!))).toBeLessThanOrEqual(52);
+    expect(Math.min(...body.map(n => n.fontSize!))).toBeGreaterThanOrEqual(28);
+    expect(heading.fontSize!).toBeGreaterThanOrEqual(body[0].fontSize! * 1.3);
     const gap = Math.abs(body[1].y - body[0].y);
-    expect(gap).toBeLessThan(100);
+    expect(gap).toBeLessThan(130);
+    expect(Math.max(...body.map(n => n.x))).toBeGreaterThan(1000);
   });
 });

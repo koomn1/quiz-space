@@ -503,9 +503,10 @@ export function rtlGutter(nodes: WhiteboardNode[], rtl: boolean, fixes: string[]
   const draws = nodes.filter(n => n.type === 'sticker' || n.type === 'icon');
   if (body.length < 2 || draws.length === 0) return nodes;
   const bodyRight = Math.max(...body.map(n => n.x));
+  // Only mirror when the pictures actually sit to the right of the text block, judged by their own box.
+  const drawLeft = Math.min(...draws.map(n => n.x - (n.w ?? 0) / 2));
+  if (drawLeft <= bodyRight - 40) return nodes;
   const drawCentre = draws.reduce((s, n) => s + n.x, 0) / draws.length;
-  const bodyCentre = body.reduce((s, n) => s + n.x, 0) / body.length;
-  if (drawCentre <= bodyCentre) return nodes;
   const rightMargin = SAFE.right - 76;
   const gutterCentre = 300;
   const dxText = rightMargin - bodyRight;
@@ -539,44 +540,51 @@ export function snapCentredHeadings(nodes: WhiteboardNode[], fixes: string[], wh
   return out;
 }
 
-/** The board's own type scale. The writer's numbers are ignored: role decides the size. */
-const BODY_TARGET = 30;
-const HEADING_TARGET = 60;
-const BODY_MAX = 34;
+/** The content band a step has to fill, and the type scale that fills it. */
+const BAND = { top: 170, bottom: 640 } as const;
+const BODY_MIN = 28;
+const BODY_MAX_SIZE = 52;
+const HEADING_MAX = 72;
+const LINE_FACTOR = 1.35;
+const RIGHT_MARGIN = SAFE.right - 76;
 
 /**
- * The writer cannot be trusted with type size: given a range it picks the largest number it saw, and a
- * board set at 60 units holds three lines. So the renderer owns the scale. A body block larger than the
- * board's scale is compressed to it, spacing included, about the block's own top line. A heading keeps
- * its size, so the hierarchy survives.
+ * Type comes from how much the step has to say, not from a number the writer chose. A step with four
+ * lines gets large type, a step with ten gets small type, and the block fills about three quarters of
+ * the content band either way. The heading stays about twice the body. A plain vertical stack is put on
+ * one grid from the band top; a diagram keeps its own geometry and only takes the sizes.
  */
-export function capBodyType(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+export function fitBodyToBand(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
   const wordy = (t: string) => /[\p{L}]{2,}/u.test(t);
   const texts = nodes.filter(n => n.type === 'text' && n.text && wordy(n.text));
   if (texts.length === 0) return nodes;
-  // Role decides the size: the step's top centred line is the heading, the rest is body. The writer's
-  // own fontSize is only a starting point; it has already proven it picks the schema maximum.
   const heading = texts.filter(n => n.align === 'center').sort((a, b) => a.y - b.y)[0];
-  const body = texts.filter(n => n !== heading);
-  if (body.length === 0 && !heading) return nodes;
-  const ids = new Set([...body, ...(heading ? [heading] : [])].map(n => n.id));
-  const maxFs = Math.max(...body.map(n => n.fontSize ?? BODY_TARGET), 0);
-  const factor = maxFs > BODY_TARGET ? BODY_TARGET / maxFs : 1;
-  const top = body.length ? Math.min(...body.map(n => n.y)) : 0;
+  const body = texts.filter(n => n !== heading && (n.align ?? 'start') === 'start');
+  if (body.length === 0) return nodes;
+  const n = body.length;
+  const fs = Math.min(BODY_MAX_SIZE, Math.max(BODY_MIN, Math.round(250 / n)));
+  const headingSize = Math.min(HEADING_MAX, Math.round(fs * 2));
+  const sharesBaseline = body.some((b, i) => body.some((c, j) => j > i && Math.abs(b.y - c.y) < 8));
+  const stack = !sharesBaseline && body.every(b => Math.abs(b.x - body[0].x) < 8);
+  const blockH = n * LINE_FACTOR * fs;
+  const top = Math.round(BAND.top + Math.max(0, (BAND.bottom - BAND.top - blockH) / 2));
+  const bodyIds = new Map(body.map((b, i) => [b.id, i]));
   let changed = 0;
-  const out = nodes.map(n => {
-    if (!ids.has(n.id)) return n;
-    if (heading && n.id === heading.id) {
-      if ((n.fontSize ?? 0) === HEADING_TARGET) return n;
+  const out = nodes.map(node => {
+    if (heading && node.id === heading.id) {
+      if (node.fontSize === headingSize) return node;
       changed += 1;
-      return { ...n, fontSize: HEADING_TARGET };
+      return { ...node, fontSize: headingSize };
     }
-    const y = factor < 1 ? Math.round(top + (n.y - top) * factor) : n.y;
-    if ((n.fontSize ?? 0) === BODY_TARGET && y === n.y) return n;
+    const i = bodyIds.get(node.id);
+    if (i === undefined) return node;
+    const y = stack ? Math.round(top + fs + i * LINE_FACTOR * fs) : node.y;
+    const x = stack && rtl ? RIGHT_MARGIN : node.x;
+    if (node.fontSize === fs && node.y === y && node.x === x) return node;
     changed += 1;
-    return { ...n, fontSize: BODY_TARGET, y };
+    return { ...node, fontSize: fs, y, x };
   });
-  if (changed) fixes.push(`${where}: type set to the board scale (heading ${HEADING_TARGET}, body ${BODY_TARGET}).`);
+  if (changed) fixes.push(`${where}: type fitted to the band (${n} lines at ${fs}, heading ${headingSize}).`);
   return out;
 }
 
@@ -606,7 +614,7 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   // Place-only is for a lesson saved before layout was computed on read: its sizes were fitted once
   // already, so re-fitting them is what inflated the type. Placement still runs.
   const sized = opts.placeOnly ? scaleLegacyBlock(prepared, rtl, fixes, where) : enforceReadableText(prepared, rtl, fixes, where);
-  const capped = capBodyType(sized, fixes, where);
+  const capped = fitBodyToBand(sized, rtl, fixes, where);
   const separated = separateSharedBaseline(capped, fixes, where);
   const centred = snapCentredHeadings(separated, fixes, where);
   const aligned = alignBodyMargin(centred, rtl, fixes, where);
