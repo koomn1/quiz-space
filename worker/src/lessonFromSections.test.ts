@@ -128,3 +128,19 @@ describe('planSourceParts', () => {
     expect(beyond.sections.length).toBeGreaterThan(0);
   });
 });
+
+describe('planSourceCoverage', () => {
+  const source = Array.from({ length: 3600 }, (_, i) => `بند ${i + 1}: تحدث المصري القديم عن الزراعة والري والحصاد، وبنى المعابد من الحجر، وكتب بالهيروغليفية على جدران المقابر، واحتفل بالفيضان كل عام.`).join('\n\n');
+
+  it('names every part and where it starts and ends, without writing a lesson', () => {
+    const plan = planSourceCoverage(source);
+    expect(plan.partCount).toBeGreaterThan(1);
+    expect(plan.parts).toHaveLength(plan.partCount);
+    expect(plan.parts[0].partIndex).toBe(1);
+    expect(plan.parts[0].startChar).toBe(0);
+    expect(plan.parts[plan.partCount - 1].coveredChars).toBe(plan.totalChars);
+    for (let i = 1; i < plan.parts.length; i += 1) {
+      expect(plan.parts[i].startChar).toBeGreaterThanOrEqual(plan.parts[i - 1].coveredChars);
+    }
+  });
+});

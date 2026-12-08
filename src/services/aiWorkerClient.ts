@@ -661,6 +661,17 @@ export interface LessonSourceCoverage {
   totalChars: number;
 }
 
+export interface LessonSourcePlan {
+  totalChars: number;
+  partCount: number;
+  parts: { partIndex: number; startChar: number; coveredChars: number }[];
+}
+
+/** How many parts an uploaded document needs, so the card can name the part before it is written. */
+export async function planLessonParts(attachment: LessonAttachment): Promise<LessonSourcePlan> {
+  return await workerRequest<LessonSourcePlan>('/api/ai/lesson-plan', { attachment }, 60_000);
+}
+
 export async function generateWhiteboardLesson(topic: string, lang: 'ar' | 'en' = 'ar', steps = 5, feedback?: string[], attachment?: LessonAttachment, part?: number): Promise<{ lesson: unknown; model?: string; source?: LessonSourceCoverage }> {
   return await workerRequest<{ lesson: unknown; model?: string; source?: LessonSourceCoverage }>('/api/ai/lesson-generate', { topic, lang, steps, ...(feedback && feedback.length ? { feedback } : {}), ...(attachment ? { attachment } : {}), ...(part && part > 1 ? { part } : {}) }, attachment ? 300_000 : 180_000);
 }

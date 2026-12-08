@@ -19,7 +19,7 @@ import {
   type AiRequestOptions,
 } from '../services/answerReviewService';
 import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX, LESSON_SOURCE_HARD_MAX } from '../whiteboardLesson';
-import { LESSON_PART_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planSourceParts } from '../lessonFromSections';
+import { LESSON_PART_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planSourceCoverage, planSourceParts } from '../lessonFromSections';
 import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
@@ -537,6 +537,23 @@ export async function handleAiRoutes(
     // A cheap second pass then proofreads the words before the student ever sees them.
     const lesson = await reviewLessonText(env, extractJson(generated.text));
     return json({ lesson, model: generated.model }, 200, headers);
+  }
+
+  if (path === '/api/ai/lesson-plan') {
+    meta.setAiOperation('lesson-plan');
+    if (userId === 'guest' || userId === 'placeholder-user') {
+      return json({ error: 'Authentication required' }, 401, headers);
+    }
+    if (!(await hasGoldOrDiamondAccess(request, env, userId))) {
+      return json({ error: 'AI whiteboard lessons are available on the Gold and Diamond plans only.', code: 'plan_required' }, 403, headers);
+    }
+    const planAttachment = parseLessonAttachment(body);
+    if (!planAttachment) return json({ error: 'No attachment', code: 'attachment_missing' }, 400, headers);
+    const planSource = await lessonAttachmentSource(env, planAttachment);
+    if (!planSource) return json({ error: 'Could not read the uploaded file', code: 'attachment_unreadable' }, 422, headers);
+    // How many parts the document needs, so the card can say «الجزء 1 من 7» before the writing starts
+    // and the same numbers afterwards: the student always knows where in the file they are.
+    return json(planSourceCoverage(planSource), 200, headers);
   }
 
   if (path === '/api/ai/lesson-generate/stream') {

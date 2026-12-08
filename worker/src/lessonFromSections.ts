@@ -162,3 +162,19 @@ export function planSourceParts(sourceText: string, wanted?: number, partIndex =
     },
   };
 }
+
+/** How many parts a document needs and where each one starts and ends, without writing anything. */
+export function planSourceCoverage(sourceText: string): { totalChars: number; partCount: number; parts: { partIndex: number; startChar: number; coveredChars: number }[] } {
+  const all = sectionSource(sourceText);
+  const partCount = Math.max(1, Math.ceil(all.length / LESSON_SECTIONS_MAX));
+  const totalChars = all.length ? all[all.length - 1].end : 0;
+  const parts = Array.from({ length: partCount }, (_, i) => {
+    const slice = all.slice(i * LESSON_SECTIONS_MAX, (i + 1) * LESSON_SECTIONS_MAX);
+    return {
+      partIndex: i + 1,
+      startChar: slice.length ? slice[0].start : 0,
+      coveredChars: slice.length ? slice[slice.length - 1].end : 0,
+    };
+  });
+  return { totalChars, partCount, parts };
+}

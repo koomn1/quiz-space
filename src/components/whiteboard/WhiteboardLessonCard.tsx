@@ -4,7 +4,7 @@ import { SAMPLE_LESSONS } from '../../lib/whiteboard/sampleLessons';
 import type { WhiteboardLesson } from '../../lib/whiteboard/lessonSchema';
 import { loadSavedLessons, removeSavedLesson, saveReviewedLesson, setLessonLibraryAccount, validateAiLesson, validateBranchStep } from '../../lib/whiteboard/lessonDrafts';
 import { tashkeelDensity } from '../../lib/whiteboard/lessonSchema';
-import { askWhiteboardQuestion, generateWhiteboardLesson, streamWhiteboardLesson, type LessonAttachment, type LessonSourceCoverage } from '../../services/aiWorkerClient';
+import { askWhiteboardQuestion, generateWhiteboardLesson, planLessonParts, streamWhiteboardLesson, type LessonAttachment, type LessonSourceCoverage } from '../../services/aiWorkerClient';
 import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFromServer } from '../../services/whiteboardLibrary';
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
@@ -60,6 +60,14 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     });
     const mimeType = f.type || (f.name.toLowerCase().endsWith('.txt') ? 'text/plain' : 'application/octet-stream');
     setFile({ name: f.name, attachment: { data, mimeType, name: f.name } });
+    setSourceMeta(null);
+    partRef.current = 1;
+    // Name the part before the writing starts, so the card says «الجزء 1 من 7» from the first second
+    // and the same numbers afterwards.
+    void planLessonParts({ data, mimeType, name: f.name }).then(plan => {
+      if (!plan?.parts?.length) return;
+      setSourceMeta({ partIndex: 1, partCount: plan.partCount, startChar: plan.parts[0].startChar, coveredChars: plan.parts[0].coveredChars, totalChars: plan.totalChars });
+    }).catch(() => { /* the plan is a courtesy; generation still works without it */ });
   };
 
   const all = [...saved, ...SAMPLE_LESSONS.filter(s => !saved.some(l => l.id === s.id))];
@@ -255,7 +263,19 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             </p>
           )}
           {error && <p role="alert" className="flex items-center gap-2 text-xs text-rose-500"><AlertTriangle className="w-4 h-4" />{error}</p>}
-          {sourceMeta && sourceMeta.partCount > 1 && (
+          {busy && file && (
+            <p data-testid="whiteboard-file-progress" className="flex items-center gap-2 text-xs rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-800 dark:text-sky-200 px-3 py-2 font-bold">
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              {sourceMeta && sourceMeta.partCount > 1
+                ? (isAr
+                  ? `يُجهَّز الجزء ${sourceMeta.partIndex} من ${sourceMeta.partCount} من ملفك الآن. الملف طويل، وهذا الجزء قد يستغرق دقيقتين.`
+                  : `Preparing part ${sourceMeta.partIndex} of ${sourceMeta.partCount} of your file now. A long file takes about two minutes per part.`)
+                : (isAr
+                  ? 'ملفك يُجهَّز على أجزاء، لأن الملف طويل. قد يستغرق هذا الجزء دقيقتين.'
+                  : 'Your file is long, so the lesson is prepared in parts. This part may take a couple of minutes.')}
+            </p>
+          )}
+          {sourceMeta && sourceMeta.partCount > 1 && draft && (
             <div data-testid="whiteboard-source-parts" className="rounded-2xl border border-sky-300/60 bg-sky-50 dark:bg-sky-500/10 p-3 text-xs space-y-2">
               <p className="font-black text-sky-800 dark:text-sky-200">
                 {isAr
