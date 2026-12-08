@@ -1760,8 +1760,8 @@ export default function AIChat({
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>
                 {isAr
-                  ? 'خصوصية تامة: الملفات تُحفظ وتُعالج محلياً على جهازك فقط ولا تُخزن في قاعدة البيانات • المحادثة مشفرة ومرتبطة بحسابك.'
-                  : 'Total Privacy: Files are processed locally on your device and never stored in the database • Chats are encrypted.'}
+                  ? 'خصوصية: الملفات تُرفع لسيرفراتنا لمعالجتها وتُحذف بعد استخراج المحتوى، ولا تُحفظ في قاعدة البيانات • المحادثة مرتبطة بحسابك.'
+                  : 'Privacy: files are uploaded for processing and deleted once their content is extracted; they are not kept in the database • Chats are tied to your account.'}
               </span>
             </div>
           </div>

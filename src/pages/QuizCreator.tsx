@@ -4282,7 +4282,7 @@ A computer is a digital electronic machine...
                             type="text"
                             required
                             placeholder="مثال: أي من المحيطات التالية هو الأكبر مساحة على كوكب الأرض؟"
-                            value={cleanQuizText(question.text)}
+                            value={question.text ?? ''}
                             onChange={(e) => handleQuestionChange(qIdx, { text: e.target.value })}
                             dir="auto"
                             style={{ unicodeBidi: 'plaintext' }}
@@ -4352,7 +4352,7 @@ A computer is a digital electronic machine...
                                   <input
                                     type="text"
                                     placeholder={`الخيار ${optIdx + 1}...`}
-                                    value={cleanQuizText(option)}
+                                    value={option ?? ''}
                                     onChange={(e) => handleOptionChange(qIdx, optIdx, e.target.value)}
                                     dir="auto"
                                     style={{ unicodeBidi: 'plaintext' }}

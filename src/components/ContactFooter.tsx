@@ -1,7 +1,10 @@
 import React from 'react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { Mail, Phone, MessageCircle, Heart } from 'lucide-react';
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 interface ContactFooterProps {
   lang: 'ar' | 'en';

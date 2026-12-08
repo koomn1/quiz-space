@@ -40,7 +40,10 @@ export function normalizeArabicText(value: unknown): string {
         run => Array.from(run).reverse().join(''));
   }
   return repairArabicGlyphRuns(text.normalize('NFKC')
-    .replace(/[یى]/g, 'ي').replace(/ک/g, 'ك')
+    // Persian/Urdu yeh and kaf become their Arabic letters. Alef maqsura (ى) is a real
+    // Arabic letter and stays: rewriting it turned على into علي and أخرى into أخري in
+    // every question, option and explanation rendered from the database.
+    .replace(/ی/g, 'ي').replace(/ک/g, 'ك')
     .replace(/[\u00a0\u2007\u202f]/g, ' ')
     .replace(/[：﹕]/g, ':')
     .replace(/\r\n/g, '\n')
