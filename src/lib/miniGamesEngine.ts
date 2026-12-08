@@ -1,93 +1,5 @@
-import { MiniGameId, MiniGameSession, WordMatrixPuzzleData } from '../types';
-export type { MiniGameId, MiniGameSession, WordMatrixPuzzleData };
-
-export const WORD_MATRIX_TOPICS = ['علوم', 'لغة', 'تقنية', 'فضاء', 'ثقافة عامة'] as const;
-export type WordMatrixTopic = (typeof WORD_MATRIX_TOPICS)[number];
-
-export interface WordMatrixBankItem {
-  id: string;
-  topic: string;
-  topicAr: WordMatrixTopic;
-  targetWords: string[];
-  letters: string[];
-}
-
-/**
- * Curated bank of educational Arabic word matrix puzzles.
- * Each puzzle has letters that form all target words.
- */
-export const WORD_MATRIX_PUZZLE_BANK: WordMatrixBankItem[] = [
-  {
-    id: 'wm_science_1',
-    topic: 'science',
-    topicAr: 'علوم',
-    targetWords: ['طاقة', 'خلية', 'ذرة'],
-    letters: ['ط', 'ا', 'ق', 'ة', 'خ', 'ل', 'ي', 'ذ', 'ر'],
-  },
-  {
-    id: 'wm_science_2',
-    topic: 'science',
-    topicAr: 'علوم',
-    targetWords: ['ضوء', 'مادة', 'عنصر'],
-    letters: ['ض', 'و', 'ء', 'م', 'ا', 'د', 'ة', 'ع', 'ن', 'ص', 'ر'],
-  },
-  {
-    id: 'wm_lang_1',
-    topic: 'language',
-    topicAr: 'لغة',
-    targetWords: ['بلاغة', 'نحو', 'بيان'],
-    letters: ['ب', 'ل', 'ا', 'غ', 'ة', 'ن', 'ح', 'و', 'ي'],
-  },
-  {
-    id: 'wm_lang_2',
-    topic: 'language',
-    topicAr: 'لغة',
-    targetWords: ['معجم', 'قصيد', 'حرف'],
-    letters: ['م', 'ع', 'ج', 'ق', 'ص', 'ي', 'د', 'ح', 'ر', 'ف'],
-  },
-  {
-    id: 'wm_tech_1',
-    topic: 'technology',
-    topicAr: 'تقنية',
-    targetWords: ['كود', 'سحابة', 'شبكة'],
-    letters: ['ك', 'و', 'د', 'س', 'ح', 'ا', 'ب', 'ة', 'ش'],
-  },
-  {
-    id: 'wm_tech_2',
-    topic: 'technology',
-    topicAr: 'تقنية',
-    targetWords: ['ذكاء', 'روبوت', 'بيان'],
-    letters: ['ذ', 'ك', 'ا', 'ء', 'ر', 'و', 'ب', 'ت', 'ي', 'ن'],
-  },
-  {
-    id: 'wm_space_1',
-    topic: 'space',
-    topicAr: 'فضاء',
-    targetWords: ['قمر', 'كوكب', 'نجم', 'مدار'],
-    letters: ['ق', 'م', 'ر', 'ك', 'و', 'ب', 'ن', 'ج', 'د', 'ا'],
-  },
-  {
-    id: 'wm_space_2',
-    topic: 'space',
-    topicAr: 'فضاء',
-    targetWords: ['مجرة', 'نيزك', 'شمس'],
-    letters: ['م', 'ج', 'ر', 'ة', 'ن', 'ي', 'ز', 'ك', 'ش', 'س'],
-  },
-  {
-    id: 'wm_culture_1',
-    topic: 'general_knowledge',
-    topicAr: 'ثقافة عامة',
-    targetWords: ['حكمة', 'معرفة', 'كتاب'],
-    letters: ['ح', 'ك', 'م', 'ة', 'ع', 'ر', 'ف', 'ت', 'ا', 'ب'],
-  },
-  {
-    id: 'wm_culture_2',
-    topic: 'general_knowledge',
-    topicAr: 'ثقافة عامة',
-    targetWords: ['تاريخ', 'سلام', 'تراث'],
-    letters: ['ت', 'ا', 'ر', 'ي', 'خ', 'س', 'ل', 'م', 'ث'],
-  },
-];
+import { MiniGameId, MiniGameSession } from '../types';
+export type { MiniGameId, MiniGameSession };
 
 /**
  * Computes deterministic integer hash from a date string (e.g. YYYY-MM-DD).
@@ -117,72 +29,10 @@ export function seededShuffle<T>(array: T[], seed: number): T[] {
 }
 
 /**
- * Returns deterministic daily Word Matrix puzzle for a given date (defaults to today).
- */
-export function getDailyWordMatrix(dateString?: string): WordMatrixPuzzleData {
-  const dateKey = dateString || new Date().toISOString().split('T')[0];
-  const seed = hashDateString(dateKey);
-  const puzzleIndex = seed % WORD_MATRIX_PUZZLE_BANK.length;
-  const basePuzzle = WORD_MATRIX_PUZZLE_BANK[puzzleIndex];
-
-  // Deterministically shuffle letters for variety while keeping letter pool reproducible
-  const shuffledLetters = seededShuffle(basePuzzle.letters, seed);
-
-  return {
-    id: `${basePuzzle.id}_${dateKey}`,
-    topic: basePuzzle.topic,
-    topicAr: basePuzzle.topicAr,
-    letters: shuffledLetters,
-    targetWords: [...basePuzzle.targetWords],
-  };
-}
-
-/**
- * Verifies if an ordered sequence of selected letter nodes matches a target word.
- */
-export function verifyWordSolution(selectedLetters: string[], targetWord: string): boolean {
-  if (!selectedLetters || !targetWord) return false;
-  const candidate = selectedLetters.join('').trim();
-  const target = targetWord.trim();
-  return candidate === target;
-}
-
-/**
- * Calculates coins and XP rewards based on completion time and number of words found.
- */
-export function calculatePuzzleReward(
-  timeSeconds: number,
-  wordsFoundCount: number,
-): { coins: number; xp: number } {
-  const count = Math.max(1, wordsFoundCount);
-  const baseCoins = count * 6;
-  const baseXp = count * 10;
-
-  let speedBonusCoins = 0;
-  let speedBonusXp = 0;
-
-  if (timeSeconds <= 30) {
-    speedBonusCoins = 7;
-    speedBonusXp = 10;
-  } else if (timeSeconds <= 60) {
-    speedBonusCoins = 4;
-    speedBonusXp = 5;
-  } else if (timeSeconds <= 120) {
-    speedBonusCoins = 2;
-    speedBonusXp = 2;
-  }
-
-  return {
-    coins: Math.max(15, baseCoins + speedBonusCoins),
-    xp: Math.max(25, baseXp + speedBonusXp),
-  };
-}
-
-/**
  * Daily allowances configuration per game
  */
 export const DAILY_GAME_LIMITS: Record<MiniGameId, number> = {
-  word_matrix: 3,
+  secret_word: 3,
   cosmic_match: 3,
   spin_wheel: 1,
 };
