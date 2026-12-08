@@ -344,8 +344,25 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
                   {isAr ? 'درس مثال جاهز، ليس الدرس الذي طلبته.' : 'A ready-made example lesson, not the lesson you asked for.'}
                 </p>
               )}
-              <h3 className="font-display font-black text-sm text-slate-900 dark:text-white">{lesson.title}</h3>
-              <WhiteboardPlayer key={lesson.id + lesson.metadata.status} lesson={lesson} onAsk={canGenerate ? onAsk : undefined} />
+              {busy && file ? (
+                // While a part of an uploaded file is being written the board shows a skeleton, never a
+                // library lesson: a fractions lesson sitting where the answer will appear is the wrong
+                // subject on the board, whatever the label above it says.
+                <div className="space-y-3" data-testid="whiteboard-generating-skeleton" aria-busy="true">
+                  <div className="h-4 w-40 rounded bg-slate-200/70 dark:bg-slate-700/60 animate-pulse" />
+                  <div className="rounded-3xl border border-slate-200/70 dark:border-slate-800 p-4">
+                    <div className="h-56 rounded-2xl bg-slate-100 dark:bg-slate-800/60 animate-pulse" />
+                  </div>
+                  <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                    {isAr ? 'يُبنى هذا الجزء على السبورة الآن، وسيظهر هنا فور جهوزه.' : 'This part is being built on the board now; it will appear here as soon as it is ready.'}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <h3 className="font-display font-black text-sm text-slate-900 dark:text-white">{lesson.title}</h3>
+                  <WhiteboardPlayer key={lesson.id + lesson.metadata.status} lesson={lesson} onAsk={canGenerate ? onAsk : undefined} />
+                </>
+              )}
             </>
           )}
         </div>
