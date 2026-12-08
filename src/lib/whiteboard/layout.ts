@@ -634,6 +634,9 @@ const ZONE_BAND = { top: 170, bottom: 640 } as const;
 
 export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string, opts: { drawShare?: number } = {}): WhiteboardNode[] {
   const isDraw = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
+  // A drawing the writer made itself is a group of ink nodes in board coordinates: it counts as one
+  // drawing for the layout, and its coordinates are the model's, so it is never repositioned.
+  const ink = nodes.filter(n => INK_TYPES.has(n.type));
   const allDraws = nodes.filter(isDraw);
   // The writer should never emit three; if it does, the first two stay and the rest go.
   const draws = allDraws.slice(0, 2);
@@ -646,17 +649,18 @@ export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes:
   const textRtl = share ? { left: drawRtl.right + 20, right: ZONE_TEXT.right } : ZONE_TEXT;
   // With no drawing in the step the words own the whole board: a text-only step measures to the board
   // margins, so a long line wraps instead of running off the edge.
-  const textSpan = draws.length === 0 ? { left: 80, right: ZONE_TEXT.right } : textRtl;
+  const textSpan = draws.length === 0 && ink.length === 0 ? { left: 80, right: ZONE_TEXT.right } : textRtl;
   const drawZone = rtl ? drawRtl : { left: 1280 - drawRtl.right, right: 1280 - drawRtl.left };
   const textZone = rtl ? textSpan : { left: 1280 - textSpan.right, right: 1280 - textSpan.left };
   const drawWidth = drawZone.right - drawZone.left;
   const bandHeight = ZONE_BAND.bottom - ZONE_BAND.top;
   const centre = (drawZone.left + drawZone.right) / 2;
   const heading = nodes.filter(n => n.type === 'text' && n.align === 'center' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y)[0] ?? null;
-  const headingX = draws.length ? Math.round((textZone.left + textZone.right) / 2) : Math.round(1280 / 2);
+  const headingX = draws.length || ink.length ? Math.round((textZone.left + textZone.right) / 2) : Math.round(1280 / 2);
   let changed = 0;
   const out: WhiteboardNode[] = [];
   for (const n of nodes) {
+    if (INK_TYPES.has(n.type)) { out.push(n); continue; }
     if (isDraw(n) && !kept.has(n.id)) { changed += 1; continue; }
     if (isDraw(n)) {
       const index = draws.findIndex(d => d.id === n.id);
@@ -801,7 +805,7 @@ export function enforceDrawingSize(nodes: WhiteboardNode[], fixes: string[], whe
 export function inferStepLayout(step: LessonStep): StepLayout {
   if (step.layout) return step.layout;
   if (step.nodes.some(n => n.type === 'table')) return 'table';
-  if (step.nodes.some(n => n.type === 'sticker' || n.type === 'icon')) return 'text+drawing';
+  if (step.nodes.some(n => n.type === 'sticker' || n.type === 'icon' || n.type === 'path' || n.type === 'curve')) return 'text+drawing';
   // Two parallel things side by side are two columns. The writer should choose it; when it does not,
   // the renderer does, because the layout is a rendering decision and never a reason to lose content.
   const texts = step.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim() !== '');
@@ -1034,6 +1038,44 @@ function withoutDrawings(nodes: WhiteboardNode[]): WhiteboardNode[] {
   return nodes.filter(n => !isDrawNode(n) && !(n.owner && owned.has(n.owner)));
 }
 
+/** The ink the writer draws itself: these nodes are what the drawing-safety check owns. */
+const INK_TYPES = new Set(['path', 'line', 'curve']);
+
+function inkBounds(n: WhiteboardNode) {
+  const xs: number[] = [n.x];
+  const ys: number[] = [n.y];
+  if (n.x2 !== undefined) xs.push(n.x2);
+  if (n.y2 !== undefined) ys.push(n.y2);
+  if (n.w !== undefined) xs.push(n.x + n.w);
+  if (n.h !== undefined) ys.push(n.y + n.h);
+  if (n.d) {
+    const nums = (n.d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
+  }
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/**
+ * The writer draws the picture itself, so the renderer's job here is execution and safety: a drawing
+ * that leaves its rectangle, reaches into the text column, or is too busy to read is not drawn at all.
+ * Half a drawing is worse than none, and a blank board is always a correct outcome.
+ */
+export function enforceDrawingSafety(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  const ink = nodes.filter(n => INK_TYPES.has(n.type));
+  if (!ink.length) return nodes;
+  const zone = { left: ZONE_DRAW.left - 4, right: ZONE_DRAW.right - 12, top: 150, bottom: 660 };
+  const commands = ink.reduce((sum, n) => sum + ((n.d?.match(/[MLQCAZ]/gi) ?? []).length), 0);
+  const outside = ink.filter(n => {
+    const b = inkBounds(n);
+    return b.x0 < zone.left || b.x1 > zone.right || b.y0 < zone.top || b.y1 > zone.bottom;
+  });
+  if (ink.length > 60 || commands > 400 || outside.length) {
+    fixes.push(`${where}: drawing rejected (${outside.length ? 'it leaves the drawing space' : 'too busy'}), so the step draws nothing.`);
+    return nodes.filter(n => !INK_TYPES.has(n.type));
+  }
+  return nodes;
+}
+
 const STOP_WORDS = new Set([
   'في', 'من', 'على', 'الى', 'عن', 'مع', 'هو', 'هي', 'هذا', 'هذه', 'ذلك', 'التي', 'الذي', 'ثم', 'او',
   'لا', 'ما', 'ان', 'قد', 'كل', 'بين', 'كما', 'عند', 'حتى', 'هنا', 'هناك', 'و',
@@ -1096,6 +1138,7 @@ export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): Whi
   const steps = lesson.steps.map((raw, i) => {
     const s: LessonStep = { ...raw, nodes: attachLeaderArrows(raw.nodes) };
     const where = `step ${i + 1}`;
+    s.nodes = enforceDrawingSafety(s.nodes, fixes, where);
     // A step says its point once: a lead line that restates the lines under it goes first, before the
     // layout is chosen from what is left.
     const deduped = dropRestatingLead(s.nodes, fixes, where);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GLYPHS, glyphCandidates } from './diagrams';
+import { enforceDrawingSafety } from './layout';
 import { validateAiLesson } from './lessonDrafts';
 import type { WhiteboardLesson } from './lessonSchema';
 
@@ -172,5 +173,30 @@ describe('the four new glyphs', () => {
     expect(glyphCandidates(['على ضفاف النيل'])[0]).toBe('river');
     expect(glyphCandidates(['الكتابة الهيروغليفية'])[0]).toBe('hieroglyphs');
     expect(glyphCandidates(['كوب ماء'])[0]).toBe('cup');
+  });
+});
+
+describe('the renderer only executes a drawing it can trust', () => {
+  const withPath = (d: string) => build([{
+    id: 's1', narration: 'شرح',
+    nodes: [head('البناء والأهرامات'), t('b', 900, 300, 'هرم خوفو أكبر هرم'), { id: 'd1', type: 'path', d, color: 'ink', x: 250, y: 300 }],
+  }], 'الحضارة المصرية القديمة');
+
+  it('keeps a drawing that sits inside its space', () => {
+    const lesson = withPath('M 250 180 L 110 560 L 390 560 Z M 250 180 L 250 560');
+    expect(lesson!.steps[0].nodes.filter(n => n.type === 'path')).toHaveLength(1);
+  });
+
+  it('drops the whole drawing when any of it reaches into the text column', () => {
+    const lesson = withPath('M 250 180 L 110 560 L 520 560 Z M 250 180 L 250 560');
+    expect(lesson!.steps[0].nodes.filter(n => n.type === 'path')).toHaveLength(0);
+  });
+
+  it('drops a drawing too busy to read', () => {
+    const busy = Array.from({ length: 420 }, (_, i) => `M ${100 + (i % 40)} ${200 + (i % 30)} L ${110 + (i % 40)} ${210 + (i % 30)}`).join(' ');
+    const fixes: string[] = [];
+    const out = enforceDrawingSafety([{ id: 'd1', type: 'path', d: busy, color: 'ink', x: 250, y: 300 }] as never, fixes, 'step 1');
+    expect(out).toHaveLength(0);
+    expect(fixes.join(' ')).toContain('drawing rejected');
   });
 });
