@@ -1102,9 +1102,13 @@ ${extraInstruction}`;
       }
     }
     const isAnswerReview = isAnswerReviewRequest;
+    // A transcribed attachment needs no picture reading: the words are already in the prompt, so the request goes to the
+    // text models. That is cheaper, and it keeps working when the vision provider is rate-limited or out of quota.
+    const transcribed = typeof body.ocrText === 'string' && body.ocrText.trim().length > 0;
+    const needsVision = hasAttachment && !transcribed;
     const models = isAnswerReview
       ? (hasAttachment ? AI_ANSWER_REVIEW_VISION_FALLBACKS : AI_ANSWER_REVIEW_FALLBACKS)
-      : hasAttachment
+      : needsVision
         ? AI_VISION_FALLBACKS
         : AI_TEXT_FALLBACKS;
     meta.setAiOperation(isAnswerReview ? 'answer_review' : 'cosmo_chat');
