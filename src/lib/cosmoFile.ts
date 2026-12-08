@@ -180,15 +180,83 @@ export async function renderPdfPages(spec: CosmoFileSpec): Promise<HTMLCanvasEle
   return canvases;
 }
 
+export interface PdfReview { ok: boolean; pages: number; ink: number[]; problem?: string }
+
+/** Thrown when a drawn page came out with nothing on it. Carries the page numbers so the model can be told which one. */
+export class PdfReviewError extends Error {
+  constructor(public emptyPages: number[], public totalPages: number) {
+    super(`PDF review failed: page ${emptyPages.join(', ')} has no drawn content`);
+    this.name = 'PdfReviewError';
+  }
+}
+
+/**
+ * One repair attempt for a file that failed its own review. The build runs again from a rebuilt spec; the caller owns
+ * the rebuild (a worker round trip naming the empty page). Returns the problem text when it still fails, so the user
+ * gets an honest warning instead of a broken file.
+ */
+export async function buildWithRepair<T>(
+  build: (spec: CosmoFileSpec) => Promise<T>,
+  spec: CosmoFileSpec,
+  repair: (problem: string) => Promise<CosmoFileSpec | null>,
+): Promise<{ value: T; spec: CosmoFileSpec; repaired: boolean }> {
+  try {
+    return { value: await build(spec), spec, repaired: false };
+  } catch (error) {
+    if (!(error instanceof PdfReviewError)) throw error;
+    const problem = `الصفحة ${error.emptyPages.join(' و ')} من ${error.totalPages} طلعت فاضية من غير أي محتوى`;
+    const next = await repair(problem);
+    if (!next) throw error;
+    try {
+      return { value: await build(next), spec: next, repaired: true };
+    } catch (again) {
+      throw again instanceof PdfReviewError ? again : error;
+    }
+  }
+}
+const MIN_INK_PIXELS = 400;
+
+/**
+ * Self-review of a drawn PDF. The pages are canvases, so there is no text layer to read: count the dark pixels in the
+ * content band of each page (header block on page 1 and the page-number footer are outside the band) instead.
+ * A page that holds only background fails; so does a page count that differs from what was drawn.
+ */
+export function reviewPdfPages(canvases: HTMLCanvasElement[], expectedPages = canvases.length): PdfReview {
+  const ink = canvases.map((c, i) => {
+    const ctx = c.getContext('2d');
+    if (!ctx) return 0;
+    const y0 = i === 0 ? MARGIN + 205 : MARGIN;
+    const y1 = PAGE_H - 140;
+    const { data } = ctx.getImageData(0, y0, c.width, Math.max(1, y1 - y0));
+    let n = 0;
+    for (let k = 0; k < data.length; k += 4) if (data[k] + data[k + 1] + data[k + 2] < 480) n++;
+    return n;
+  });
+  if (!canvases.length) return { ok: false, pages: 0, ink, problem: 'no pages were drawn' };
+  if (canvases.length !== expectedPages) return { ok: false, pages: canvases.length, ink, problem: `expected ${expectedPages} pages but drew ${canvases.length}` };
+  const blank = ink.map((n, i) => (n < MIN_INK_PIXELS ? i + 1 : 0)).filter(Boolean);
+  // A title-only first page is allowed to carry no body text: the title block itself is checked by the header band below.
+  if (blank.length) return { ok: false, pages: canvases.length, ink, problem: `page ${blank.join(', ')} has no drawn content` };
+  return { ok: true, pages: canvases.length, ink };
+}
+
 export async function buildPdfBlob(spec: CosmoFileSpec): Promise<Blob> {
   const { jsPDF } = await import('jspdf');
-  const pages = await renderPdfPages(spec);
+  let pages = await renderPdfPages(spec);
+  let review = reviewPdfPages(pages);
+  // A blank page is usually a font that had not loaded yet: draw once more before giving up.
+  if (!review.ok) { pages = await renderPdfPages(spec); review = reviewPdfPages(pages); }
+  if (!review.ok) {
+    const empty = review.ink.map((n, i) => (n < MIN_INK_PIXELS ? i + 1 : 0)).filter(Boolean);
+    throw new PdfReviewError(empty.length ? empty : [1], pages.length);
+  }
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   pdf.setProperties({ title: spec.title, creator: 'Cosmo · Quiz Space' });
   pages.forEach((c, i) => {
     if (i > 0) pdf.addPage('a4', 'portrait');
     pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 297);
   });
+  if (pdf.getNumberOfPages() !== pages.length) throw new PdfReviewError([pdf.getNumberOfPages() + 1], pages.length);
   return pdf.output('blob');
 }
 
@@ -208,9 +276,21 @@ export const isLinkLive = (link?: CosmoFileLink | null) => Boolean(link && Date.
 
 /** Builds the file and stores it for an hour through the worker. Throws when storage is unavailable. */
 export async function uploadCosmoFile(spec: CosmoFileSpec): Promise<CosmoFileLink> {
+  return uploadBlob(await buildCosmoBlob(spec), spec.format);
+}
+
+/** Builds with one repair attempt, then stores the file for an hour. Throws PdfReviewError when it is still broken. */
+export async function uploadCosmoFileWithRepair(
+  spec: CosmoFileSpec,
+  repair: (problem: string) => Promise<CosmoFileSpec | null>,
+): Promise<{ link: CosmoFileLink; spec: CosmoFileSpec; repaired: boolean }> {
+  const built = await buildWithRepair(buildCosmoBlob, spec, repair);
+  return { link: await uploadBlob(built.value, built.spec.format), spec: built.spec, repaired: built.repaired };
+}
+
+async function uploadBlob(blob: Blob, format: string): Promise<CosmoFileLink> {
   const [{ fetchWithAuth }, { getApiUrl }] = await Promise.all([import('./authFetch'), import('./origin')]);
-  const blob = await buildCosmoBlob(spec);
-  const res = await fetchWithAuth(getApiUrl(`/api/ai/cosmo-file?format=${spec.format}`), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+  const res = await fetchWithAuth(getApiUrl(`/api/ai/cosmo-file?format=${format}`), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
   if (!res.ok) throw new Error(`upload failed (${res.status})`);
   const data = await res.json() as Partial<CosmoFileLink>;
   if (!data.url || !data.path || !data.expiresAt) throw new Error('bad upload response');

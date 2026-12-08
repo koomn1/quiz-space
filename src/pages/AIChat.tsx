@@ -61,7 +61,7 @@ import { useCosmoPalette } from '../components/cosmo/CosmoPalette';
 import { COSMO_AVATAR } from '../components/cosmo/CosmoAvatar';
 import { MessageRow, Message } from '../components/cosmo/CosmoMessageRow';
 import { CreatedQuizMeta } from '../components/cosmo/CosmoQuizShowcase';
-import { uploadCosmoFile } from '../lib/cosmoFile';
+import { uploadCosmoFileWithRepair, PdfReviewError } from '../lib/cosmoFile';
 import { CosmoToolChips, type CosmoToolChip, type CosmoUiAction } from '../components/cosmo/CosmoToolChips';
 import {
   StreamingRow,
@@ -766,12 +766,36 @@ export default function AIChat({
       if (fileAction && !isIncognito && typeof fileAction.content === 'string' && fileAction.format !== 'docx' && fileAction.format !== 'xlsx') {
         // Store the finished file for one hour so the link in the saved message still works after a reload.
         try {
-          const link = await uploadCosmoFile(fileAction as Parameters<typeof uploadCosmoFile>[0]);
-          fileAction = { ...fileAction, link };
+          const built = await uploadCosmoFileWithRepair(fileAction as Parameters<typeof uploadCosmoFileWithRepair>[0], async (problem) => {
+            // One repair round trip, only when a page really came out empty. The model gets the fact, not the pixels.
+            const reply = await askAI(
+              `الملف الذي أنشأته لم يكتمل: ${problem}. أعد إنشاء الملف كاملًا بمحتواه الحقيقي، بنفس الموضوع والتنسيق، بحيث تكون كل صفحة فيها محتوى فعلي.`,
+              { systemInstruction: `${COSMO_PERSONALITY}\nأعد نداء create_file فقط بهذه الصيغة وبدون أي نص آخر: <tool_call>{"name":"create_file","args":{"format":"pdf","title":"العنوان","content":"المحتوى الكامل"}}</tool_call>` },
+            );
+            const match = /<tool_call>\s*([\s\S]*?)\s*<\/tool_call>/.exec(reply.text || '');
+            if (!match) return null;
+            try {
+              const parsed = JSON.parse(match[1]);
+              const args = parsed?.args;
+              if (parsed?.name !== 'create_file' || !args || typeof args.content !== 'string' || args.content.trim().length < 20) return null;
+              return { format: 'pdf', title: String(args.title || fileAction!.title).slice(0, 120), content: args.content };
+            } catch {
+              return null;
+            }
+          });
+          fileAction = { type: 'file', format: built.spec.format, title: built.spec.title, content: built.spec.content, link: built.link };
           const withLink = fileAction;
           setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, actions: (m.actions || []).map(a => a.type === 'file' ? withLink : a) } : m));
         } catch (uploadError) {
-          console.warn('Cosmo file storage unavailable, download stays local:', uploadError);
+          if (uploadError instanceof PdfReviewError) {
+            // Never hand over a file we know is broken: drop the card and say so.
+            const warn = isAr
+              ? '\n\n⚠️ الملف اللي اتولد فيه صفحة طلعت فاضية من غير محتوى، فمش هسلّمهولك. جرّب تطلب الملف تاني أو قلّل المحتوى شوية.'
+              : '\n\n⚠️ The file came out with an empty page, so I am not handing it over. Ask again, or trim the content a little.';
+            setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, text: m.text + warn, actions: (m.actions || []).filter(a => a.type !== 'file') } : m));
+          } else {
+            console.warn('Cosmo file storage unavailable, download stays local:', uploadError);
+          }
         }
       }
       const quizAction = liveActionsRef.current.find((a): a is Extract<CosmoUiAction, { type: 'generate_quiz' }> => a.type === 'generate_quiz');
