@@ -45,6 +45,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
   final _topicCtrl = TextEditingController();
   WhiteboardLesson? _lesson;
   bool _generating = false;
+  bool _composerOpen = true;
   String? _error;
 
   int _stepIndex = 0;
@@ -331,17 +332,47 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: _topicCtrl,
-              decoration: const InputDecoration(hintText: 'اكتب موضوع الدرس (مثال: جمع الكسور)'),
-              onSubmitted: (_) => _generate(),
-            ),
-            const SizedBox(height: QsSpace.sm),
-            QsPrimaryButton(
-              label: _generating ? 'بيولّد…' : 'ولّد الدرس',
-              icon: _generating ? null : Icons.auto_awesome_rounded,
-              busy: _generating,
-              onPressed: _generating ? null : () => _generate(),
+            // The web keeps the topic composer on the page while a lesson is
+            // playing, inside a card the user can collapse (إخفاء / افتح).
+            QsCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.edit_note_rounded, size: 20, color: t.primary),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('درس جديد على السبورة', style: QsType.cardTitle(t))),
+                      QsPressable(
+                        borderRadius: 999,
+                        onTap: () => setState(() => _composerOpen = !_composerOpen),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          child: Text(
+                            _composerOpen ? 'إخفاء' : 'افتح',
+                            style: QsType.small(t).copyWith(color: t.primary, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (_composerOpen) ...[
+                    const SizedBox(height: QsSpace.sm),
+                    TextField(
+                      controller: _topicCtrl,
+                      decoration: const InputDecoration(hintText: 'اكتب موضوع الدرس (مثال: جمع الكسور)'),
+                      onSubmitted: (_) => _generate(),
+                    ),
+                    const SizedBox(height: QsSpace.sm),
+                    QsPrimaryButton(
+                      label: _generating ? 'بيولّد…' : 'ولّد الدرس',
+                      icon: _generating ? null : Icons.auto_awesome_rounded,
+                      busy: _generating,
+                      onPressed: _generating ? null : () => _generate(),
+                    ),
+                  ],
+                ],
+              ),
             ),
             if (_saved.isNotEmpty)
               Padding(
