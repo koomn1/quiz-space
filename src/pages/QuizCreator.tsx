@@ -2539,7 +2539,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
                                       : 'border-white/15 bg-white/[0.05] text-slate-200 hover:bg-white/10'
                                   }`}
                                 >
-                                  <span dir="ltr" className={`mr-1.5 inline-block font-black ${optionIndex === question.correctIndex ? 'text-emerald-300' : 'text-[#2AC3BB]'}`}>
+                                  <span dir="ltr" className={`inline-block mx-1.5 font-black ${optionIndex === question.correctIndex ? 'text-emerald-300' : 'text-[#2AC3BB]'}`}>
                                     {String.fromCharCode(65 + optionIndex)}.
                                   </span>
                                   <BidiText>{cleanQuizText(option) || 'خيار فارغ'}</BidiText>
@@ -3408,7 +3408,7 @@ A computer is a digital electronic machine...
                 {/* Quick assistant suggestion pills */}
                 <div className="flex flex-wrap gap-1.5 justify-end pt-1">
                   {[
-                    "استخرج الـ 101 سؤال بالكامل دون أي إسقاط أو كسل ",
+                    "استخرج كل الأسئلة بالكامل دون أي إسقاط أو كسل ",
                     "ركز فقط على أسئلة الفصول الأخيرة والامتحانات ",
                     "أريد أسئلة صعبة مع شرح تفصيلي ممتع للإجابة الصحيحة ",
                     "اجعل طابع الأسئلة اختيار من متعدد مع خيارات قريبة وممتازة "
