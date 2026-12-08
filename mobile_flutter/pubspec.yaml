@@ -49,6 +49,7 @@ flutter:
     - assets/quizspace-icon.webp
     - assets/quizspace-icon.png
     - assets/whiteboard/stickers/
+    - assets/badges/
 
 flutter_launcher_icons:
   android: true

@@ -26,6 +26,9 @@ class QsAchievement {
   final int rewardXp;
   final IconData icon;
   final bool unlocked;
+
+  /// The web's badge artwork (public/badges/badge-<id>.webp), bundled.
+  String get artAsset => 'assets/badges/badge-$id.webp';
 }
 
 /// The web's five badges and their conditions, in the same order.
@@ -227,7 +230,13 @@ class AchievementsView extends StatelessWidget {
                 ),
                 SizedBox(
                   width: width,
-                  child: QsStatCard(value: '${unlocked.length} / ${badges.length}', label: 'الشارات المفتوحة', labelMaxLines: 2, icon: Icons.workspace_premium_rounded, tone: t.primary),
+                  child: QsStatCard(
+                    value: '${unlocked.length}',
+                    label: 'شارات مفتوحة من ${badges.length}',
+                    labelMaxLines: 2,
+                    icon: Icons.workspace_premium_rounded,
+                    tone: t.primary,
+                  ),
                 ),
               ],
             );
@@ -305,14 +314,23 @@ class _BadgeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: on ? t.gold.withValues(alpha: .18) : t.surfaceStrong,
-                  borderRadius: BorderRadius.circular(14),
+              Opacity(
+                opacity: on ? 1 : .45,
+                child: Image.asset(
+                  badge.artAsset,
+                  width: 46,
+                  height: 46,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (context, error, stack) => Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: on ? t.gold.withValues(alpha: .18) : t.surfaceStrong,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(on ? badge.icon : Icons.lock_rounded, size: 22, color: on ? t.gold : t.muted),
+                  ),
                 ),
-                child: Icon(on ? badge.icon : Icons.lock_rounded, size: 22, color: on ? t.gold : t.muted),
               ),
               const Spacer(),
               QsPill(label: '+${badge.rewardXp} XP', tone: on ? QsPillTone.gold : QsPillTone.neutral, filled: on),
@@ -328,9 +346,15 @@ class _BadgeCard extends StatelessWidget {
             style: QsType.micro(t).copyWith(color: t.muted),
           ),
           const SizedBox(height: 8),
-          Text(
-            on ? 'مفتوحة' : 'مقفولة',
-            style: QsType.micro(t).copyWith(color: on ? t.success : t.muted, fontWeight: FontWeight.w800),
+          Row(
+            children: [
+              Icon(on ? Icons.check_circle_rounded : Icons.lock_rounded, size: 13, color: on ? t.success : t.muted),
+              const SizedBox(width: 4),
+              Text(
+                on ? 'مفتوحة' : 'مقفولة',
+                style: QsType.micro(t).copyWith(color: on ? t.success : t.muted, fontWeight: FontWeight.w800),
+              ),
+            ],
           ),
         ],
       ),

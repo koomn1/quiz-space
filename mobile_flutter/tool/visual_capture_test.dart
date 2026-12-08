@@ -181,6 +181,9 @@ void main() {
     await tester.runAsync(() async {
       final context = tester.element(find.byType(MaterialApp));
       await precacheImage(const AssetImage('assets/quizspace-logo.webp'), context);
+      for (final id in ['ac1', 'ac2', 'ac3', 'ac4', 'ac5']) {
+        await precacheImage(AssetImage('assets/badges/badge-$id.webp'), context);
+      }
     });
     await tester.pump();
 
