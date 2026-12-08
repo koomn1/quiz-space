@@ -68,6 +68,28 @@ export function nodeProgress(step: LessonStep, nodeIndex: number, tInStepMs: num
   return Math.min(1, Math.max(0, (tInStepMs - start) / drawMs));
 }
 
+/**
+ * What one node shows right now. A step the learner is looking at while paused - including the first
+ * one on load, before any playback - is shown fully written: a blank board reads as a failure, not as
+ * "press play". Try-mode is the one exception, where the step lands hidden on purpose.
+ */
+export function boardProgress(opts: {
+  step: LessonStep;
+  nodeIndex: number;
+  index: number;
+  stepIndex: number;
+  tInStep: number;
+  duration: number;
+  reduced: boolean;
+  playing: boolean;
+  tryPending: number | null;
+}): number {
+  const { step, nodeIndex, index, stepIndex, tInStep, duration, reduced, playing, tryPending } = opts;
+  if (index < stepIndex || reduced) return 1;
+  if (!playing && tryPending !== index) return 1;
+  return nodeProgress(step, nodeIndex, tInStep, duration);
+}
+
 export function visibleChars(node: WhiteboardNode, progress: number) {
   const len = node.text?.length ?? 0;
   return Math.ceil(len * Math.min(1, Math.max(0, progress)));

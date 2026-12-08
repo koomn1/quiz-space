@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { gsap } from 'gsap';
 import { Pause, Play, Pencil, SkipBack, SkipForward, Target, Trash2, Volume2, VolumeX, Captions, Info, Send, Loader2, ZoomIn, ZoomOut, Maximize, FileDown, PenLine, Mic, Square } from 'lucide-react';
 import type { LessonStep, NodeColor, WhiteboardLesson, WhiteboardNode } from '../../lib/whiteboard/lessonSchema';
-import { buildTimeline, nodeProgress, stepDurationMs } from '../../lib/whiteboard/timeline';
+import { boardProgress, buildTimeline, stepDurationMs } from '../../lib/whiteboard/timeline';
 import { penTipForNode, curvePoint } from '../../lib/whiteboard/penTip';
 import { appendPoint, boardPoint, pointsToPath, type FreehandPoint, type FreehandStroke } from '../../lib/whiteboard/freehand';
 import { captureBoardPng } from '../../lib/whiteboard/boardSnapshot';
@@ -769,9 +769,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
 
   const renderStep = (s: typeof step, idx: number) =>
     fitLabelsIntoBoxes(s.nodes).map((node, ni) => {
-      const progress = idx < stepIndex || reduced
-        ? 1
-        : nodeProgress(s, ni, tInStep, duration);
+      const progress = boardProgress({ step: s, nodeIndex: ni, index: idx, stepIndex, tInStep, duration, reduced, playing, tryPending });
       return <BoardNode key={`${s.id}-${node.id}`} node={node} progress={progress} rtl={isAr} family={drawFamily} />;
     });
 
