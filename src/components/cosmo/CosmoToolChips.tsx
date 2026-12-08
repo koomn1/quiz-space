@@ -9,7 +9,7 @@ export type CosmoUiAction =
   | { type: 'quiz'; id: string }
   | { type: 'whiteboard'; topic: string }
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
-  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv'; title: string; content: string; link?: CosmoFileLink };
+  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv' | 'docx' | 'xlsx'; title: string; content?: string; link?: CosmoFileLink };
 
 const RUNNING_LABELS_AR: Record<string, string> = {
   search_my_quizzes: 'أبحث في اختباراتك...',
@@ -94,6 +94,9 @@ function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { t
   const name = safeFileName(file.title, file.format);
   const expired = Boolean(link) && !isLinkLive(link);
   const spec = { ...file, link };
+  // Word/Excel edits are built on the server and have no saved text, so an expired one cannot be rebuilt here.
+  const rebuildable = typeof file.content === 'string' && file.format !== 'docx' && file.format !== 'xlsx';
+  const fileSpec = rebuildable ? ({ ...file, content: file.content as string, format: file.format as 'pdf' | 'txt' | 'md' | 'csv' }) : null;
   const onDownload = async () => {
     setBusy(true);
     setFailed(false);
@@ -103,17 +106,17 @@ function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { t
       } else if (expired) {
         // Regenerate: build again from the saved text, store it for another hour, then download.
         let next: CosmoFileLink | undefined;
-        try { next = await uploadCosmoFile(file); } catch (e) { console.warn('Cosmo file re-store failed', e); }
-        if (next) { setLink(next); await downloadFromLink({ ...file, link: next }) || await downloadCosmoFile(file); } else { await downloadCosmoFile(file); }
-      } else {
-        await downloadCosmoFile(file);
+        try { next = fileSpec ? await uploadCosmoFile(fileSpec) : undefined; } catch (e) { console.warn('Cosmo file re-store failed', e); }
+        if (next) { setLink(next); await downloadFromLink({ ...file, link: next }) || await downloadCosmoFile(fileSpec as never); } else if (fileSpec) { await downloadCosmoFile(fileSpec); }
+      } else if (fileSpec) {
+        await downloadCosmoFile(fileSpec);
       }
     } catch (e) { console.error('Cosmo file download failed', e); setFailed(true); } finally { setBusy(false); }
   };
   const status = failed
     ? (isAr ? 'تعذر إنشاء الملف، حاول مرة أخرى' : 'Could not create the file, try again')
     : expired
-      ? (isAr ? 'انتهت صلاحية الملف (ساعة واحدة) وتم حذفه' : 'This file expired after one hour and was deleted')
+      ? (isAr ? (rebuildable ? 'انتهت صلاحية الملف (ساعة واحدة) وتم حذفه' : 'انتهت صلاحية الملف (ساعة واحدة) وتم حذفه. اطلب التعديل من كوزمو مرة تانية.') : 'This file expired after one hour and was deleted')
       : link
         ? `${file.format.toUpperCase()} · ${isAr ? 'متاح لمدة ساعة' : 'available for one hour'}`
         : file.format.toUpperCase();
@@ -124,10 +127,10 @@ function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { t
         <span className="block truncate text-sm font-bold" dir="auto">{name}</span>
         <span className="block text-xs opacity-70">{status}</span>
       </span>
-      <button type="button" onClick={onDownload} disabled={busy} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-60" style={{ background: '#f97316' }}>
+      {(!expired || rebuildable) && <button type="button" onClick={onDownload} disabled={busy} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-60" style={{ background: '#f97316' }}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
         {expired ? (isAr ? 'إنشاء الملف من جديد' : 'Create it again') : (isAr ? 'تنزيل' : 'Download')}
-      </button>
+      </button>}
     </div>
   );
 }

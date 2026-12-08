@@ -218,7 +218,7 @@ export async function uploadCosmoFile(spec: CosmoFileSpec): Promise<CosmoFileLin
 }
 
 /** Downloads the stored copy. Returns false when the link is dead (expired or already deleted). */
-export async function downloadFromLink(spec: CosmoFileSpec): Promise<boolean> {
+export async function downloadFromLink(spec: { title: string; format: string; link?: CosmoFileLink }): Promise<boolean> {
   if (!isLinkLive(spec.link)) return false;
   const res = await fetch((spec.link as CosmoFileLink).url);
   if (!res.ok) return false;

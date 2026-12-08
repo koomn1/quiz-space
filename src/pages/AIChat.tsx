@@ -159,13 +159,17 @@ type CosmoFileAction = Extract<CosmoUiAction, { type: 'file' }>;
 /** A saved file spec is user-visible data from storage: accept only the exact shape. */
 function readCosmoFile(v: unknown): CosmoFileAction | undefined {
   const f = v as Partial<CosmoFileAction> | null | undefined;
-  if (!f || f.type !== 'file' || !['pdf', 'txt', 'md', 'csv'].includes(String(f.format))) return undefined;
-  if (typeof f.title !== 'string' || typeof f.content !== 'string' || !f.title || !f.content || f.content.length > 40_000) return undefined;
+  if (!f || f.type !== 'file' || !['pdf', 'txt', 'md', 'csv', 'docx', 'xlsx'].includes(String(f.format))) return undefined;
+  if (typeof f.title !== 'string' || !f.title) return undefined;
   const l = (f as { link?: Partial<NonNullable<CosmoFileAction['link']>> }).link;
   const link = l && typeof l.url === 'string' && typeof l.path === 'string' && typeof l.expiresAt === 'string' && Number.isFinite(Date.parse(l.expiresAt)) && /^https:\/\//.test(l.url)
     ? { url: l.url, path: l.path, expiresAt: l.expiresAt }
     : undefined;
-  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content, ...(link ? { link } : {}) };
+  const hasText = typeof f.content === 'string' && f.content.length > 0 && f.content.length <= 40_000;
+  // Word/Excel edits are stored on the server only: they need a link. Text files need their text.
+  if (f.format === 'docx' || f.format === 'xlsx') return link ? { type: 'file', format: f.format, title: f.title.slice(0, 120), link } : undefined;
+  if (!hasText) return undefined;
+  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content as string, ...(link ? { link } : {}) };
 }
 
 const localChatKey = (userId?: string | null) => `spacequiz-cosmo-${userId || 'guest'}`;
@@ -759,10 +763,10 @@ export default function AIChat({
       updateAgentStep('verify', 'active');
       setMessages(prev => [...prev, { id: aiMsgId, role: 'assistant', text: fullText, timestamp: userMsg.timestamp, mode: effectiveMode, tools: liveToolsRef.current.length ? [...liveToolsRef.current] : undefined, actions: liveActionsRef.current.length ? [...liveActionsRef.current] : undefined, animateFrom: revealedCharsRef.current }]);
       let fileAction = readCosmoFile(liveActionsRef.current.find(a => a.type === 'file'));
-      if (fileAction && !isIncognito) {
+      if (fileAction && !isIncognito && typeof fileAction.content === 'string' && fileAction.format !== 'docx' && fileAction.format !== 'xlsx') {
         // Store the finished file for one hour so the link in the saved message still works after a reload.
         try {
-          const link = await uploadCosmoFile(fileAction);
+          const link = await uploadCosmoFile(fileAction as Parameters<typeof uploadCosmoFile>[0]);
           fileAction = { ...fileAction, link };
           const withLink = fileAction;
           setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, actions: (m.actions || []).map(a => a.type === 'file' ? withLink : a) } : m));

@@ -4,7 +4,7 @@ import type { Env } from './platform';
 export const COSMO_FILES_BUCKET = 'cosmo-generated-files';
 export const COSMO_FILE_TTL_SECONDS = 3600;
 export const COSMO_FILE_MAX_BYTES = 8 * 1024 * 1024;
-const MIME: Record<string, string> = { pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', csv: 'text/csv; charset=utf-8' };
+const MIME: Record<string, string> = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', csv: 'text/csv; charset=utf-8' };
 
 let bucketReady = false;
 

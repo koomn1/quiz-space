@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { editDocx, editXlsx, readDocx, readXlsx } from './cosmoOffice';
+
+const load = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${n}`, import.meta.url)));
+
+describe('editDocx', () => {
+  it('replaces text inside one run and across runs, and appends Arabic paragraphs', async () => {
+    const out = await editDocx(load('sample.docx'), { replacements: [{ find: 'Alpha', replace: 'Beta' }, { find: 'Beta is due', replace: 'Beta will ship' }, { find: '5000', replace: '7500' }], append: ['خاتمة التقرير'] });
+    const { paragraphs } = await readDocx(out.bytes);
+    expect(paragraphs.join('\n')).toContain('Project Beta will ship in March.');
+    expect(paragraphs.join('\n')).toContain('7500');
+    expect(paragraphs.at(-1)).toBe('خاتمة التقرير');
+  });
+  it('fails loudly when the text is not there and returns nothing', async () => {
+    await expect(editDocx(load('sample.docx'), { replacements: [{ find: 'does not exist', replace: 'x' }] })).rejects.toThrow(/ما لقيتش النص/);
+  });
+});
+
+describe('editXlsx', () => {
+  it('sets cells, a formula and appends rows on a named sheet', async () => {
+    const out = await editXlsx(load('sample.xlsx'), { sheet: 'المبيعات', cells: [{ ref: 'B2', value: 9 }, { ref: 'E1', value: 'Note' }], appendRows: [['Bag', 1, 30, '=B4*C4']] });
+    const { sheets } = await readXlsx(out.bytes);
+    const s = sheets.find(x => x.name === 'المبيعات')!;
+    expect(s.lines.join('\n')).toContain('B2=9');
+    expect(s.lines.join('\n')).toContain('E1=Note');
+    expect(s.lines.join('\n')).toContain('D4==B4*C4');
+    expect(s.lines.at(-1)).toContain('A4=Bag');
+  });
+  it('names the sheets that exist when the sheet is wrong', async () => {
+    await expect(editXlsx(load('sample.xlsx'), { sheet: 'Nope', cells: [{ ref: 'A1', value: 1 }] })).rejects.toThrow(/المبيعات.*Notes/);
+  });
+});

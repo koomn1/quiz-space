@@ -24,7 +24,7 @@ import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
-import { COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, COSMO_FILE_DONE_TEXT, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
+import { COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, detectEditIntent, runCosmoEditLoop, COSMO_FILE_DONE_TEXT, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1016,6 +1016,18 @@ ${extraInstruction}`;
     const hasAttachment = hasCosmoAttachment(body);
     messages.push({ role: 'user', content: await buildCosmoUserContent(body, env) });
 
+    {
+      const att = body.attachment && typeof body.attachment.data === 'string' && typeof body.attachment.name === 'string'
+        ? { data: body.attachment.data as string, mimeType: String(body.attachment.mimeType || ''), name: String(body.attachment.name) }
+        : null;
+      if (!isAnswerReviewRequest && att && userId !== 'guest' && userId !== 'placeholder-user' && detectEditIntent(typeof body.prompt === 'string' ? body.prompt : '', att)) {
+        meta.setAiOperation('cosmo_chat');
+        const work = [...messages];
+        work[0] = { ...work[0], content: `${work[0].content}\n${COSMO_EDIT_INSTRUCTION}` };
+        const edited = await runCosmoEditLoop(env, work, { env, request, userId: String(userId), isGuest: false, attachment: att }, { reasoning_effort, preferInception: true });
+        return json({ text: edited.text, cosmo_action: edited.action, cosmo_tool: edited.tool }, 200, headers);
+      }
+    }
     const isAnswerReview = isAnswerReviewRequest;
     const models = isAnswerReview
       ? (hasAttachment ? AI_ANSWER_REVIEW_VISION_FALLBACKS : AI_ANSWER_REVIEW_FALLBACKS)
