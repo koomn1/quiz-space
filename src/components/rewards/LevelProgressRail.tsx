@@ -3,8 +3,8 @@ import { Crown, Star, TrendingUp, Zap } from 'lucide-react';
 import { RewardLevel, VipTier } from '../../types';
 
 export interface LevelProgressRailProps {
-  level: number;
-  points: number;
+  level?: number;
+  points?: number;
   currentLevel?: RewardLevel;
   nextLevel?: RewardLevel;
   vipTier?: string;
@@ -44,6 +44,12 @@ const tierConfig: Record<string, { labelAr: string; labelEn: string; color: stri
   },
 };
 
+/** A number this rail can format, whatever arrived: a missing or malformed value reads as 0. */
+const toPoints = (value: number | null | undefined): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+};
+
 export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
   level,
   points,
@@ -56,27 +62,38 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
 }) => {
   const isAr = lang === 'ar';
 
-  const tierInfo = tierConfig[vipTier.toLowerCase()] || tierConfig.bronze;
+  // This rail was the screen that showed an error card instead of itself: a caller passed
+  // `currentPoints` where the rail reads `points`, so a formatter received undefined. Missing or
+  // malformed numbers now read as 0 and the rail still renders, so a prop mistake cannot take a
+  // whole page down again.
+  const safeLevel = toPoints(level) || 1;
+  const safePoints = toPoints(points);
+  const nextLevelMinPoints =
+    nextLevel && Number.isFinite(Number(nextLevel.minPoints)) ? Number(nextLevel.minPoints) : null;
+
+  const tierInfo = tierConfig[String(vipTier).toLowerCase()] || tierConfig.bronze;
   const tierName = isAr ? currentVip?.nameAr || tierInfo.labelAr : currentVip?.name || tierInfo.labelEn;
 
   // Calculate percentage between currentLevel and nextLevel
   const levelProgress = useMemo(() => {
-    if (!nextLevel) return 100;
-    const start = currentLevel?.minPoints || 0;
-    const end = nextLevel.minPoints;
-    if (end <= start) return 100;
-    const pct = ((points - start) / (end - start)) * 100;
+    if (nextLevelMinPoints === null) return 100;
+    const start = toPoints(currentLevel?.minPoints);
+    if (nextLevelMinPoints <= start) return 100;
+    const pct = ((safePoints - start) / (nextLevelMinPoints - start)) * 100;
     return Math.min(100, Math.max(0, Math.round(pct)));
-  }, [points, currentLevel, nextLevel]);
+  }, [safePoints, currentLevel, nextLevelMinPoints]);
 
-  const pointsToNextLevel = useMemo(() => {
-    if (!nextLevel) return 0;
-    return Math.max(0, nextLevel.minPoints - points);
-  }, [points, nextLevel]);
+  const pointsToNextLevel = useMemo(
+    () => (nextLevelMinPoints === null ? 0 : Math.max(0, nextLevelMinPoints - safePoints)),
+    [safePoints, nextLevelMinPoints],
+  );
+
+  const nextVipMultiplier =
+    nextVip && Number.isFinite(Number(nextVip.pointsMultiplier)) ? Number(nextVip.pointsMultiplier) : null;
 
   const levelName = isAr
-    ? currentLevel?.nameAr || `المستوى ${level}`
-    : currentLevel?.name || `Level ${level}`;
+    ? currentLevel?.nameAr || `المستوى ${safeLevel}`
+    : currentLevel?.name || `Level ${safeLevel}`;
 
   return (
     <div
@@ -92,7 +109,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
         {/* Current Level Info */}
         <div className="flex items-center gap-3.5">
           <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#007472] to-[#2AC3BB] text-xl font-black text-[#FCF6EE] shadow-[0_6px_20px_rgba(42,195,187,0.35)]">
-            <span className="font-mono text-2xl">{level}</span>
+            <span className="font-mono text-2xl">{safeLevel}</span>
             <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#EE8361] text-[#072424]">
               <Star className="h-3 w-3" />
             </div>
@@ -105,7 +122,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
             </div>
             <h3 className="text-lg font-black text-[#FCF6EE] sm:text-xl">{levelName}</h3>
             <p className="text-xs font-semibold text-[#8BAEAD]">
-              {nextLevel
+              {nextLevelMinPoints !== null
                 ? isAr
                   ? `${pointsToNextLevel.toLocaleString()} نقطة XP للمستوى التالي`
                   : `${pointsToNextLevel.toLocaleString()} XP to next level`
@@ -143,7 +160,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
             {isAr ? `تقدم المستوى (${levelProgress}%)` : `Level Progress (${levelProgress}%)`}
           </span>
           <span className="font-mono text-[#FCF6EE]">
-            {points.toLocaleString()} / {nextLevel ? nextLevel.minPoints.toLocaleString() : points.toLocaleString()} XP
+            {safePoints.toLocaleString()} / {(nextLevelMinPoints ?? safePoints).toLocaleString()} XP
           </span>
         </div>
 
@@ -162,11 +179,11 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
           <span className="flex items-center gap-1.5 text-[#FBDFC7]">
             <Zap className="h-3.5 w-3.5 text-[#EE8361]" />
             {isAr
-              ? `المستوى القادم: VIP ${nextVip.nameAr || nextVip.name} (مضاعف ${nextVip.pointsMultiplier}x)`
-              : `Next Tier: VIP ${nextVip.name} (${nextVip.pointsMultiplier}x multiplier)`}
+              ? `المستوى القادم: VIP ${nextVip.nameAr || nextVip.name}${nextVipMultiplier === null ? '' : ` (مضاعف ${nextVipMultiplier}x)`}`
+              : `Next Tier: VIP ${nextVip.name}${nextVipMultiplier === null ? '' : ` (${nextVipMultiplier}x multiplier)`}`}
           </span>
           <span className="font-mono text-[#2AC3BB]">
-            {Math.max(0, nextVip.minPoints - points).toLocaleString()} {isAr ? 'نقطة متبقية' : 'XP needed'}
+            {Math.max(0, toPoints(nextVip.minPoints) - safePoints).toLocaleString()} {isAr ? 'نقطة متبقية' : 'XP needed'}
           </span>
         </div>
       )}

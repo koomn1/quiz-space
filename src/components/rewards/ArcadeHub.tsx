@@ -424,15 +424,15 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
             {summary && (
               <div className="space-y-8">
                 <LevelProgressRail
-                  currentLevel={userLevel}
-                  currentPoints={userPoints}
-                  levels={summary.currentLevel ? [summary.currentLevel] : []}
-                  onOpenStore={onOpenStore}
+                  level={summary.level || userLevel}
+                  points={summary.points ?? userPoints}
+                  currentLevel={summary.currentLevel}
+                  nextLevel={summary.nextLevel}
+                  vipTier={summary.vipTier}
+                  currentVip={summary.currentVip}
+                  nextVip={summary.nextVip}
                 />
-                <VipLeaderboardPodium
-                  currentUserId={userId}
-                  currentUserVipTier={summary.vipTier}
-                />
+                <VipLeaderboardPodium userId={userId} />
               </div>
             )}
           </div>
