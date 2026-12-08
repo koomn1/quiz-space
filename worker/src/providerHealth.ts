@@ -205,7 +205,10 @@ export class ProviderHealth {
 
     if (url.pathname.endsWith('/state')) {
       const map = await this.load();
-      if (nextAlarmAt(map) !== null && (await this.state.storage.getAlarm()) === null) {
+      const armed = await this.state.storage.getAlarm();
+      // Re-arm when the alarm is missing or already overdue: an object that lost its alarm must find it again
+      // without waiting for a person to open the admin page.
+      if (nextAlarmAt(map) !== null && (armed === null || armed <= Date.now() - 60_000)) {
         const next = nextAlarmAt(map);
         if (next) await this.state.storage.setAlarm(next);
       }

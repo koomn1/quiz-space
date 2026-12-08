@@ -47,6 +47,21 @@ export function reportProviderOutcome(env: Env, provider: string, outcome: Attem
   void write.finally(() => { pending.delete(write); });
 }
 
+/**
+ * Wakes the object on a schedule that does not depend on any request. The object re-arms its own alarm when it has
+ * none, so a run that ever dies without re-arming is picked up again within one cron tick instead of staying silent.
+ */
+export async function ensureProviderHealth(env: Env): Promise<void> {
+  const stub = healthStub(env);
+  if (!stub) return;
+  try {
+    await stub.fetch('https://provider-health/state');
+    cache = null;
+  } catch (error) {
+    console.error('Provider health re-arm failed', error);
+  }
+}
+
 /** Runs every configured provider's probe now and returns the fresh state. Used by the admin card's button. */
 export async function forceProbeNow(env: Env): Promise<ProviderHealthMap> {
   const stub = healthStub(env);

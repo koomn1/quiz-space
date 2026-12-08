@@ -57,6 +57,7 @@ import {
   saveLibraryLesson,
 } from './whiteboardLibrary';
 import { generateWithProviderChain, ProviderChainError } from './providerChain';
+import { ensureProviderHealth } from './services/providerHealthClient';
 import {
   createOrGetExtractionJob,
   getExtractionJob,
@@ -418,6 +419,8 @@ export default {
   },
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<void> {
     ctx.waitUntil(checkAiHealthAndAlert(env).catch(error => console.error('AI health check failed', error)));
+    // Keeps the provider probe alive even if a probe run ever died without re-arming itself.
+    ctx.waitUntil(ensureProviderHealth(env));
     ctx.waitUntil(sendNotificationEmails(env).catch(error => console.error('Notification emails failed', error)));
     ctx.waitUntil(sendOfferEmails(env).catch(error => console.error('Offer emails failed', error)));
     ctx.waitUntil(deleteExpiredCosmoFiles(env).catch(error => console.error('Cosmo file cleanup failed', error)));
