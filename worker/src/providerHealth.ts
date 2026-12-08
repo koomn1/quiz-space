@@ -3,6 +3,19 @@ import { classifyProviderFailure } from './services/aiModelTelemetry';
 import { PROBE_PROVIDERS, probeProvider, providerHasCredentials } from './services/providerProbe';
 
 /**
+ * The slice of the Durable Object runtime this class touches. The repo does not depend on
+ * @cloudflare/workers-types, so the global DurableObjectState type is not in scope here.
+ */
+type DurableObjectStorageLike = {
+  get<T>(key: string): Promise<T | undefined>;
+  put<T>(key: string, value: T): Promise<void>;
+  delete(key: string): Promise<boolean>;
+  getAlarm(): Promise<number | null>;
+  setAlarm(scheduledTime: number): Promise<void>;
+};
+type DurableObjectState = { storage: DurableObjectStorageLike };
+
+/**
  * Shared provider health, held in a Durable Object instead of the worker isolate.
  *
  * The isolate cooldown in providerChain forgets everything when the isolate is recycled, so a spent provider gets

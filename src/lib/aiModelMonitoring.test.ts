@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AI_ATTEMPT_OPERATION,
+  clipText,
   failureLabel,
   formatAgo,
   formatLatency,
@@ -12,6 +13,7 @@ import {
   parseHttpStatus,
   probeStateClasses,
   probeStateLabel,
+  providerErrorDetail,
   secondsUntil,
   tierLabel,
 } from './aiModelMonitoring';
@@ -145,5 +147,46 @@ describe('provider probe state', () => {
     expect(formatUntil('2026-12-08T12:05:00Z', now, false)).toBe('in 5m');
     expect(formatUntil('2026-12-08T12:00:00Z', now, false)).toBe('now');
     expect(formatUntil(null, now, false)).toBe('—');
+  });
+});
+
+describe('providerErrorDetail', () => {
+  it('unwraps the provider JSON so the row carries the provider own words and code', () => {
+    const detail = providerErrorDetail(
+      'HTTP 429: {"error":{"code":"1305","message":"The service may be temporarily overloaded, please try again later"}}',
+    );
+    expect(detail).toEqual({
+      code: '1305',
+      text: 'The service may be temporarily overloaded, please try again later',
+    });
+  });
+
+  it('keeps the provider code when the wrapped message is the only thing left', () => {
+    const detail = providerErrorDetail(
+      'HTTP 429: {"error":{"message":"Free token quota exceeded.","code":"free_token_quota_exceeded"}}',
+    );
+    expect(detail?.code).toBe('free_token_quota_exceeded');
+    expect(detail?.text).toBe('Free token quota exceeded.');
+  });
+
+  it('leaves a plain provider message alone when there is no JSON', () => {
+    expect(providerErrorDetail('HTTP 502: upstream connect error')).toEqual({
+      code: null,
+      text: 'upstream connect error',
+    });
+  });
+
+  it('returns null when the provider said nothing usable, so the caller can fall back to the label', () => {
+    expect(providerErrorDetail(null)).toBeNull();
+    expect(providerErrorDetail('   ')).toBeNull();
+  });
+});
+
+describe('clipText', () => {
+  it('clips a long reason and marks it, while short text passes through', () => {
+    const clipped = clipText('x'.repeat(200));
+    expect(clipped).toHaveLength(96);
+    expect(clipped.endsWith('\u2026')).toBe(true);
+    expect(clipText('short reason')).toBe('short reason');
   });
 });

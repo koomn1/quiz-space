@@ -83,6 +83,42 @@ export function parseHttpStatus(message: string | null | undefined): number | nu
   return match ? Number(match[1]) : null;
 }
 
+/**
+ * The provider's own words for a failure. These APIs wrap the real reason in JSON, so unwrap it and
+ * keep the code they returned: a row says what the provider said, never a category label standing in
+ * for it. Returns null when the provider said nothing usable, and the caller falls back to the label.
+ */
+export function providerErrorDetail(raw: string | null | undefined): { code: string | null; text: string } | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  let text = raw.trim().replace(HTTP_PREFIX, '');
+  let code: string | null = null;
+  for (let depth = 0; depth < 2; depth += 1) {
+    if (!text.startsWith('{')) break;
+    try {
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      const inner = (parsed?.error ?? parsed) as Record<string, unknown>;
+      const codeValue = inner?.code ?? parsed?.code;
+      if (code === null && (typeof codeValue === 'string' || typeof codeValue === 'number')) code = String(codeValue);
+      const message = typeof inner?.message === 'string'
+        ? inner.message
+        : typeof parsed?.message === 'string'
+          ? parsed.message
+          : null;
+      if (!message) break;
+      text = message.trim();
+    } catch {
+      break;
+    }
+  }
+  return { code, text };
+}
+
+/** The whole reason stays in the cell's tooltip, so the visible text can be clipped. */
+export function clipText(text: string, max = 96): string {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
 /** A provider that just refused work is cooling down even when its history still looks healthy. */
 export function modelState(
   model: Pick<AiModelHealth, 'configured' | 'attempts' | 'successes' | 'failures' | 'successRate' | 'provider'>,

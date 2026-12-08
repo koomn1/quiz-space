@@ -4,8 +4,10 @@ import { fetchWithAuth } from '../lib/authFetch';
 import { getApiUrl } from '../lib/origin';
 import {
   capabilityLabel,
+  clipText,
   failureClasses,
   failureLabel,
+  providerErrorDetail,
   formatAgo,
   formatLatency,
   formatPercent,
@@ -189,7 +191,9 @@ export default function AdminAiModelHealth({ lang }: Props) {
                     {isAr ? 'لا توجد حالة فحص بعد.' : 'No probe state yet.'}
                   </td>
                 </tr>
-              ) : probes.map(probe => (
+              ) : probes.map(probe => {
+                const detail = probe.error ? providerErrorDetail(probe.error.message) : null;
+                return (
                 <tr key={probe.provider} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
                   <td className="px-4 py-2.5 font-bold text-slate-900 dark:text-white">{probe.provider}</td>
                   <td className="px-4 py-2.5">
@@ -202,15 +206,17 @@ export default function AdminAiModelHealth({ lang }: Props) {
                   <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300" title={probe.nextProbeAt || ''}>{formatUntil(probe.nextProbeAt, now, isAr)}</td>
                   <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
                     {probe.error ? (
-                      <span title={probe.error.message}>
+                      <span title={`${probe.error.message}${probe.error.at ? ` (${probe.error.at})` : ''}`}>
                         {probe.error.code ? `HTTP ${probe.error.code} · ` : ''}
-                        {failureLabel(probe.error.category, isAr)}
+                        {detail?.code ? `${detail.code} · ` : ''}
+                        {detail?.text ? clipText(detail.text) : failureLabel(probe.error.category, isAr)}
                         {probe.consecutiveFailures > 1 ? ` · ×${probe.consecutiveFailures}` : ''}
                       </span>
                     ) : '—'}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -300,6 +306,7 @@ export default function AdminAiModelHealth({ lang }: Props) {
               ) : (
                 attempts.map((attempt, index) => {
                   const status = parseHttpStatus(attempt.message);
+                  const detail = attempt.status === 'success' ? null : providerErrorDetail(attempt.message);
                   return (
                     <tr key={`${attempt.createdAt}-${attempt.model}-${index}`} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
                       <td className="px-4 py-2.5 text-slate-500" title={attempt.createdAt}>{formatAgo(attempt.createdAt, now, isAr)}</td>
@@ -312,9 +319,15 @@ export default function AdminAiModelHealth({ lang }: Props) {
                       </td>
                       <td className="px-4 py-2.5 font-mono text-slate-600 dark:text-slate-400 tabular-nums">{formatLatency(attempt.latencyMs)}</td>
                       <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
-                        {attempt.status === 'success'
-                          ? '—'
-                          : `${failureLabel(attempt.errorCategory, isAr)}${status ? ` · HTTP ${status}` : ''}`}
+                        {attempt.status === 'success' ? (
+                          '—'
+                        ) : (
+                          <span title={attempt.message || ''}>
+                            {status ? `HTTP ${status} · ` : ''}
+                            {detail?.code ? `${detail.code} · ` : ''}
+                            {detail?.text ? clipText(detail.text) : failureLabel(attempt.errorCategory, isAr)}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   );
