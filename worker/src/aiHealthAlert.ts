@@ -1,4 +1,5 @@
 import type { Env } from './platform';
+import { AI_ATTEMPT_OPERATION } from './services/aiModelTelemetry';
 
 export const AI_ALERT_WINDOW_MINUTES = 30;
 export const AI_ALERT_MIN_REQUESTS = 10;
@@ -14,7 +15,11 @@ function isUserInputError(row: LogRow) {
 }
 
 export function evaluateAiHealth(rows: LogRow[]): { alert: boolean; total: number; errors: number; rate: number; topOperation?: string } {
-  const relevant = rows.filter(row => !(row.status === 'error' && isUserInputError(row)));
+  // Per-attempt rows are the chain explaining itself (a 429 that fell through to another provider is the system
+  // working). They are reported on the admin AI card, not in the request-level failure alert.
+  const relevant = rows
+    .filter(row => row.operation !== AI_ATTEMPT_OPERATION)
+    .filter(row => !(row.status === 'error' && isUserInputError(row)));
   const total = relevant.length;
   const failed = relevant.filter(row => row.status === 'error');
   const rate = total ? failed.length / total : 0;

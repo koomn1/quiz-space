@@ -35,6 +35,8 @@ import { handleAuthRoutes } from './authRoutes';
 import { handleCosmoRoutes } from './cosmoRoutes';
 import { handleExtractionRoutes } from './extractionRoutes';
 import { handleQueueBatch } from './queueHandler';
+import { handleAdminAiRoutes } from './routes/adminAiRoutes';
+import { flushAiModelTelemetry } from './services/aiModelTelemetry';
 import { checkAiHealthAndAlert, expireLapsedSubscriptions } from './aiHealthAlert';
 import {
   getUserId,
@@ -338,6 +340,9 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
       return json({ job: publicExtractionJob(job) }, 202, headers);
     }
 
+    const adminAiResponse = await handleAdminAiRoutes(routeContext);
+    if (adminAiResponse) return adminAiResponse;
+
     const aiResponse = await handleAiRoutes(routeContext, body, {
       setAiOperation: (op) => {
         aiOperation = op;
@@ -375,7 +380,14 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
 }
 
 export default {
-  fetch: handler,
+  async fetch(request: Request, env: Env, ctx: WorkerExecutionContext): Promise<Response> {
+    try {
+      return await handler(request, env, ctx);
+    } finally {
+      // Recording which model answered must not cost the student a millisecond, so it is drained after the response.
+      ctx.waitUntil(flushAiModelTelemetry());
+    }
+  },
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<void> {
     ctx.waitUntil(checkAiHealthAndAlert(env).catch(error => console.error('AI health check failed', error)));
     ctx.waitUntil(sendNotificationEmails(env).catch(error => console.error('Notification emails failed', error)));
@@ -393,8 +405,13 @@ export default {
       }>;
     },
     env: Env,
+    ctx: { waitUntil: (p: Promise<unknown>) => void },
   ): Promise<void> {
-    return handleQueueBatch(batch, env);
+    try {
+      return await handleQueueBatch(batch, env);
+    } finally {
+      ctx.waitUntil(flushAiModelTelemetry());
+    }
   },
 };
 

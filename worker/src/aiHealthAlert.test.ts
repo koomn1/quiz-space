@@ -14,6 +14,12 @@ describe('evaluateAiHealth', () => {
     expect(evaluateAiHealth(rows(1, 4)).alert).toBe(false);
     expect(evaluateAiHealth(rows(18, 2)).alert).toBe(false);
   });
+  it('does not alert on per-attempt chain rows, which are the chain explaining itself', () => {
+    const attempts = Array.from({ length: 20 }, () => ({ operation: 'ai_model_attempt', status: 'error', error_message: 'HTTP 429: quota exceeded' }));
+    expect(evaluateAiHealth(attempts).alert).toBe(false);
+    expect(evaluateAiHealth([...attempts, ...rows(4, 6)]).alert).toBe(true);
+  });
+
   it('ignores errors caused by a bad uploaded file', () => {
     expect(evaluateAiHealth(rows(5, 10, 'Failed to parse PDF document: No PDF header found')).alert).toBe(false);
   });

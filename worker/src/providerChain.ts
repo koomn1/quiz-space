@@ -1,4 +1,5 @@
 import type { Env } from './platform';
+import { recordAiAttempt } from './services/aiModelTelemetry';
 
 export type ProviderMessage = { role: string; content: unknown };
 export type ProviderOptions = {
@@ -71,11 +72,14 @@ function extractText(payload: any): string {
 class ProviderError extends Error {
   status?: number;
   retryAfterMs?: number;
-  constructor(message: string, status?: number, retryAfterMs?: number) {
+  /** The provider's own error text, kept so the admin card can say why it refused, not just that it did. */
+  body?: string;
+  constructor(message: string, status?: number, retryAfterMs?: number, body?: string) {
     super(message);
     this.name = 'ProviderError';
     this.status = status;
     this.retryAfterMs = retryAfterMs;
+    this.body = body;
   }
 }
 
@@ -94,7 +98,10 @@ async function requestJson(url: string, init: RequestInit, provider: string, mod
   const timeout = timeoutFor(timeoutMs);
   try {
     const response = await fetch(url, { ...init, signal: timeout.signal });
-    if (!response.ok) throw new ProviderError(`${provider} ${model} failed (${response.status})`, response.status, retryAfterMs(response));
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      throw new ProviderError(`${provider} ${model} failed (${response.status})`, response.status, retryAfterMs(response), body);
+    }
     const payload: any = await response.json();
     const text = extractText(payload);
     if (!text.trim()) {
@@ -352,6 +359,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
   const failures: string[] = [];
   for (const [call, provider, model] of usable) {
     let attemptOptions = options;
+    const attemptStart = Date.now();
     // An empty completion is usually transient (Inception) or the whole token
     // budget spent on hidden reasoning (xKiro finish: length). Retry the same
     // provider once with less reasoning before giving up on it.
@@ -360,6 +368,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
         const text = await call(env, messages, attemptOptions);
         options.validateResponse?.(text, provider, model);
         noteProviderSuccess(provider);
+        recordAiAttempt(env, { provider, model, status: 'success', latencyMs: Date.now() - attemptStart });
         return { text, provider, model };
       } catch (error) {
         lastError = error;
@@ -371,6 +380,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
         }
         failures.push(message);
         noteProviderFailure(provider, error);
+        recordAiAttempt(env, { provider, model, status: 'error', latencyMs: Date.now() - attemptStart, error });
         break;
       }
     }
@@ -407,6 +417,7 @@ export async function streamProviderText(
     : ZAI_URL;
   if (!key) throw new Error(`${provider} is unavailable for this request`);
   const timeout = timeoutFor(options.timeoutMs || 120_000);
+  const attemptStart = Date.now();
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -445,9 +456,11 @@ export async function streamProviderText(
     }
     if (!total) throw new Error(`${provider} ${model} stream returned an empty response`);
     noteProviderSuccess(provider);
+    recordAiAttempt(env, { provider, model, status: 'success', latencyMs: Date.now() - attemptStart });
     return { provider, model };
   } catch (error) {
     noteProviderFailure(provider, error);
+    recordAiAttempt(env, { provider, model, status: 'error', latencyMs: Date.now() - attemptStart, error });
     throw error;
   } finally {
     timeout.dispose();
