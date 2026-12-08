@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { detectQuizIntent, parseToolCall, runCosmoTool } from './cosmoTools';
+import { COSMO_FILE_DONE_TEXT, COSMO_FILE_PREPARING_TEXT, fileDeliveryText } from './cosmoTools';
 
 describe('cosmo tool calls', () => {
   it('accepts only a whole, whitelisted tool block', () => {
@@ -62,6 +63,14 @@ describe('file truth', () => {
     expect(sanitizeCosmoText(raw)).not.toMatch(/create_file|filename/);
     expect(sanitizeCosmoText('<made_up_tool x="1">abc={1}</made_up_tool> ok')).toBe('ok');
     expect(sanitizeCosmoText('اكتب <user_id> هنا')).toContain('<user_id>');
+  });
+  it('does not call a file ready while the browser still has to draw it', () => {
+    expect(fileDeliveryText({ type: 'file', format: 'pdf', title: 'x', content: 'y' })).toBe(COSMO_FILE_PREPARING_TEXT);
+    expect(fileDeliveryText({ type: 'file', format: 'csv', title: 'x', content: 'y' })).toBe(COSMO_FILE_PREPARING_TEXT);
+    // A Word or Excel edit is built on the server, so it really is ready.
+    expect(fileDeliveryText({ type: 'file', format: 'docx', title: 'x', link: { url: 'u', path: 'p', expiresAt: 'e' } })).toBe(COSMO_FILE_DONE_TEXT);
+    // The line the student reads must never say ready while the card says building.
+    expect(COSMO_FILE_PREPARING_TEXT).not.toMatch(/جاهز|جهّزت/);
   });
   it('never lets a reply claim a file that was not produced', () => {
     expect(enforceFileTruth('تم إنشاء الملف بنجاح ✅', false, true)).toBe(COSMO_FILE_FAILED_TEXT);

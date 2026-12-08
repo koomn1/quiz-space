@@ -44,7 +44,7 @@ export const COSMO_TOOL_INSTRUCTION = `
 - open_quiz {"id": "معرّف اختبار ظهر في نتيجة بحث"}: يفتح اختبارًا.
 - explain_on_whiteboard {"topic": "..."}: يجهّز شرحًا على السبورة (لأعضاء Gold وDiamond).
 - generate_quiz {"topic": "عنوان الموضوع أو طلب المستخدم", "amount": 0, "difficulty": "سهل | متوسط | صعب", "mode": "generate | extract"}: يبدأ توليد اختبار حقيقي بنفس مسار زر التوليد (من الملف المرفق في المحادثة إن وُجد، وإلا من الموضوع). amount = 0 يعني أن العدد يُحدَّد تلقائيًا، أو رقم بين 3 و 500 إذا طلبه المستخدم. mode = extract فقط إذا طلب المستخدم استخراج الأسئلة الموجودة في الملف كما هي، وغير ذلك generate.
-- create_file {"format": "pdf | txt | md | csv", "title": "عنوان الملف", "content": "المحتوى الكامل"}: ينشئ ملفًا حقيقيًا يحمّله المستخدم من المحادثة. استخدمه عندما يطلب المستخدم ملفًا أو PDF أو txt أو تلخيصًا في ملف. اكتب في content المحتوى النهائي كاملًا وجاهزًا للتسليم بلغة المستخدم: عناوين بـ # و ##، ونقاط تبدأ بـ - ، وفقرات قصيرة، بدون أي مقدمة أو كلام موجّه للمستخدم داخل الملف. الافتراضي pdf للتلخيصات والشروحات، وtxt للنص الخام، وcsv للجداول. إن طلب تلخيص ملف أو نص مرفق فلخّص المحتوى الفعلي المقروء فقط ولا تخترع. عبارة مثل «في ملف PDF» أو «اعملي PDF» أو «طلعهولي txt» تعني إنشاء ملف جديد منك أنت، ولا تطلب منه إرفاق ملف إلا إذا قال صراحة «من الملف/المرفق». إن لم يحدد موضوعًا واضحًا اسأله عنه بسؤال واحد. بعد النداء أخبره بجملة واحدة أن الملف جاهز وأن زر التنزيل تحت الرسالة، ولا تكرر محتوى الملف في الرد.
+- create_file {"format": "pdf | txt | md | csv", "title": "عنوان الملف", "content": "المحتوى الكامل"}: ينشئ ملفًا حقيقيًا يحمّله المستخدم من المحادثة. استخدمه عندما يطلب المستخدم ملفًا أو PDF أو txt أو تلخيصًا في ملف. اكتب في content المحتوى النهائي كاملًا وجاهزًا للتسليم بلغة المستخدم: عناوين بـ # و ##، ونقاط تبدأ بـ - ، وفقرات قصيرة، بدون أي مقدمة أو كلام موجّه للمستخدم داخل الملف. الافتراضي pdf للتلخيصات والشروحات، وtxt للنص الخام، وcsv للجداول. إن طلب تلخيص ملف أو نص مرفق فلخّص المحتوى الفعلي المقروء فقط ولا تخترع. عبارة مثل «في ملف PDF» أو «اعملي PDF» أو «طلعهولي txt» تعني إنشاء ملف جديد منك أنت، ولا تطلب منه إرفاق ملف إلا إذا قال صراحة «من الملف/المرفق». إن لم يحدد موضوعًا واضحًا اسأله عنه بسؤال واحد. بعد النداء أخبره بجملة واحدة أن الملف بيتجهّز دلوقتي وأن زر التنزيل هيظهر تحت الرسالة أول ما يخلص، ولا تكرر محتوى الملف في الرد.
 للنداء اكتب الرد كله هكذا فقط وبدون أي نص آخر: <tool_call>{"name":"اسم_الأداة","args":{...}}</tool_call>
 ثم ستصلك النتيجة داخل <tool_result>، وبعدها أجب المستخدم بلغته. نادِ أداة واحدة في كل مرة، ولا تخترع نتائج.
 إذا طلب المستخدم توليد كويز أو اختبار أو استخراج أسئلة (من ملف مرفق أو من موضوع)، استخدم generate_quiz ولا تكتب الأسئلة بنفسك في المحادثة. إذا طلب اختبارًا من ملف ولا يوجد ملف مرفق في المحادثة، اطلب منه إرفاق الملف أولًا بدل النداء. بعد نجاح النداء أخبره بجملة أو جملتين أن التوليد بدأ وأن الاختبار سيظهر هنا عند اكتماله، ولا تعدّد أسئلة.
@@ -100,6 +100,19 @@ export function sanitizeCosmoText(text: string): string {
 
 const FILE_CLAIM = /(تم\s+(?:إنشاء|انشاء|تجهيز|إعداد|اعداد)\s+(?:ال)?ملف|(?:ال)?ملف\s+(?:جاهز|اتعمل|اتجهز)|جهّزت\s+(?:لك\s+)?(?:ال)?ملف|جهزت\s+(?:لك\s+)?(?:ال)?ملف|هأنشئ\s+ملف|(?:the\s+)?file\s+(?:is\s+)?(?:ready|created)|زر\s+التنزيل)/i;
 export const COSMO_FILE_DONE_TEXT = 'جهّزت لك الملف، تقدر تنزّله من الزر تحت الرسالة.';
+/** The bytes for these formats are drawn in the browser after this reply is written, so the file is not ready yet. */
+export const COSMO_FILE_PREPARING_TEXT = 'الملف بيتجهّز دلوقتي، وزر التنزيل هيظهر تحت الرسالة أول ما يخلص.';
+
+/**
+ * What the student reads when a file action comes back. A Word or Excel edit is built on the server, so it really is
+ * ready; a PDF, txt, md or csv is drawn and uploaded by the browser afterwards, and telling him it is ready sends him
+ * looking for a download button that does not exist yet.
+ */
+export function fileDeliveryText(action: CosmoAction): string {
+  if (action.type !== 'file') return COSMO_FILE_DONE_TEXT;
+  const builtInBrowser = action.format === 'pdf' || action.format === 'txt' || action.format === 'md' || action.format === 'csv';
+  return builtInBrowser ? COSMO_FILE_PREPARING_TEXT : COSMO_FILE_DONE_TEXT;
+}
 export const COSMO_FILE_FAILED_TEXT = 'ما قدرتش أجهّز الملف المرة دي، ومفيش ملف اتعمل. جرّب تطلبه تاني، ولو الملف كبير اطلب ملخص جزء منه.';
 
 /** A success claim must be earned: without a real file action the reply may not say a file was made. */

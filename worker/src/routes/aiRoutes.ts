@@ -26,7 +26,7 @@ import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
 import { COSMO_LIMIT_UPLOAD_TEXT, checkCosmoQuota, uploadTooLarge } from '../cosmoQuota';
 import { latestCosmoFile } from '../cosmoFiles';
-import { COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, detectEditIntent, runCosmoEditLoop, COSMO_FILE_DONE_TEXT, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
+import { COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, detectEditIntent, runCosmoEditLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1177,7 +1177,7 @@ ${extraInstruction}`;
         cosmoTool = { name: 'create_file', status: 'done', label: delivered.outcome.label };
         cosmoAction = delivered.outcome.action;
         madeFile = true;
-        text = COSMO_FILE_DONE_TEXT;
+        text = fileDeliveryText(delivered.outcome.action);
       }
     }
     if (!isAnswerReview) text = enforceFileTruth(text, madeFile, askedFile);
@@ -1274,7 +1274,7 @@ ${extraInstruction}`;
               send({ cosmo_tool: { name: 'create_file', status: 'done', label: delivered.outcome.label } });
               send({ cosmo_action: delivered.outcome.action });
               madeFile = true;
-              result = { ...result, text: COSMO_FILE_DONE_TEXT };
+              result = { ...result, text: fileDeliveryText(delivered.outcome.action) };
             }
           }
           result = { ...result, text: enforceFileTruth(result.text, madeFile, askedFile) };
