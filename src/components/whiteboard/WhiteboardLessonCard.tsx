@@ -123,7 +123,9 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     setFailed(false);
     // A generation that keeps retrying is a generation that failed: give the whole run a deadline so the
     // customer never watches a spinner that quietly stopped.
-    const deadline = Date.now() + 150_000;
+    // A file is written section by section, so it needs more time than a single topic prompt; the
+    // deadline still exists so nobody watches a spinner that quietly stopped.
+    const deadline = Date.now() + (file ? 300_000 : 150_000);
     try {
       // Layout measures the real board font, so make sure it is in before the lesson is checked.
       await ensureBoardFonts();

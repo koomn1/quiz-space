@@ -19,7 +19,7 @@ import {
   type AiRequestOptions,
 } from '../services/answerReviewService';
 import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX, LESSON_SOURCE_HARD_MAX } from '../whiteboardLesson';
-import { LESSON_TOTAL_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planSourceParts } from '../lessonFromSections';
+import { LESSON_PART_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planSourceParts } from '../lessonFromSections';
 import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
@@ -505,7 +505,7 @@ export async function handleAiRoutes(
     if (lessonRequest.sourceText && needsSections(lessonRequest.sourceText)) {
       // Which part of a long document this request writes: 1 unless the student asked to continue.
       const wantedPart = typeof body.part === 'number' && Number.isFinite(body.part) ? body.part : 1;
-      const { sections, parts, coverage } = planSourceParts(lessonRequest.sourceText, LESSON_TOTAL_STEPS_MAX, wantedPart);
+      const { sections, parts, coverage } = planSourceParts(lessonRequest.sourceText, LESSON_PART_STEPS_MAX, wantedPart);
       const byIndex = new Map(sections.map(s => [s.index, s]));
       const written: { section: (typeof sections)[number]; steps: any[] | null }[] = [];
       for (const part of parts) {

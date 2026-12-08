@@ -662,7 +662,7 @@ export interface LessonSourceCoverage {
 }
 
 export async function generateWhiteboardLesson(topic: string, lang: 'ar' | 'en' = 'ar', steps = 5, feedback?: string[], attachment?: LessonAttachment, part?: number): Promise<{ lesson: unknown; model?: string; source?: LessonSourceCoverage }> {
-  return await workerRequest<{ lesson: unknown; model?: string; source?: LessonSourceCoverage }>('/api/ai/lesson-generate', { topic, lang, steps, ...(feedback && feedback.length ? { feedback } : {}), ...(attachment ? { attachment } : {}), ...(part && part > 1 ? { part } : {}) }, 180_000);
+  return await workerRequest<{ lesson: unknown; model?: string; source?: LessonSourceCoverage }>('/api/ai/lesson-generate', { topic, lang, steps, ...(feedback && feedback.length ? { feedback } : {}), ...(attachment ? { attachment } : {}), ...(part && part > 1 ? { part } : {}) }, attachment ? 300_000 : 180_000);
 }
 
 /** Parses a server-sent-events body into (event, data) pairs as they arrive. */

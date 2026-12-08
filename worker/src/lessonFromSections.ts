@@ -16,8 +16,11 @@ export const SECTION_MIN_STEPS = 2;
 export const SECTION_MAX_STEPS = 6;
 /** A board that needs more than this is a course; the lesson stops here and says so. */
 export const LESSON_TOTAL_STEPS_MAX = 24;
-/** How many sections one request may write. Time, not text, is the real limit. */
-export const LESSON_SECTIONS_MAX = 8;
+/** One part of a long document is a lesson of its own, so it stays short enough to watch in one sitting. */
+export const LESSON_PART_STEPS_MAX = 12;
+/** How many sections one request may write. Time, not text, is the real limit: four sections is a part
+ * a student waits a couple of minutes for, and the rest of the document is one press away. */
+export const LESSON_SECTIONS_MAX = 4;
 
 export interface SectionPart {
   index: number;
