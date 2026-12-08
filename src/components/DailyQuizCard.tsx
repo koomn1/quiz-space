@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Clock, Loader2, Star, RefreshCw, Crown } from 'lucide-react';
 import {
-  getUserDailyQuizSlot,
+  readUserDailyQuizSlot,
   claimUserDailyQuizRefresh,
   finalizeUserDailyQuizRefresh,
   releaseUserDailyQuizRefresh,
@@ -11,7 +11,7 @@ import {
   planNameToDailyQuizTier,
   DailyQuizTier,
 } from '../lib/db';
-import { shouldRecoverStalledDailyQuizRefresh } from '../lib/dailyQuizRecovery';
+import { dailySlotBootstrapAction, shouldRecoverStalledDailyQuizRefresh } from '../lib/dailyQuizRecovery';
 import { MainLogo } from './MainLogo';
 
 gsap.registerPlugin(useGSAP);
@@ -70,6 +70,7 @@ export default function DailyQuizCard({ lang, userId, planName, isPremium, onSta
   const [generationError, setGenerationError] = useState(false);
   const generatingRef = useRef(false);
   const stalledRecoveryRef = useRef(false);
+  const slotBootstrapAttemptsRef = useRef(0);
   const cardRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
 
@@ -115,13 +116,26 @@ export default function DailyQuizCard({ lang, userId, planName, isPremium, onSta
   const sync = async () => {
     if (!userId) return;
     try {
-      const slot = await withTimeout(getUserDailyQuizSlot(userId, tier), 12000);
+      const slotRead = await withTimeout(readUserDailyQuizSlot(userId, tier), 12000);
+      const slot = slotRead.slot;
       if (!slot) {
+        // The getter only reads the slot row, and an account that has never had
+        // one for its current tier reads back empty. The claim RPC is what
+        // creates that row, so claim before calling this a service failure.
+        const action = dailySlotBootstrapAction({ hasSlot: false, emptyResult: slotRead.empty, attempts: slotBootstrapAttemptsRef.current });
+        if (action === 'claim') {
+          slotBootstrapAttemptsRef.current += 1;
+          const won = await claimUserDailyQuizRefresh(userId, tier);
+          if (won) { await generate(tier); return; }
+          setIsGenerating(true);
+          return;
+        }
         // A missing per-user RPC/table must never leave the card spinning forever.
         setGenerationError(true);
         setIsGenerating(false);
         return;
       }
+      slotBootstrapAttemptsRef.current = 0;
       const resolvedTier = (Object.entries(TIER_REFRESH_SECONDS).find(([, seconds]) => seconds === slot.refreshIntervalSeconds)?.[0] as DailyQuizTier | undefined) ?? 'free';
       if (serverTier !== resolvedTier) setServerTier(resolvedTier);
       const hasPrivatePayload = !!slot.quizPayload?.id;
@@ -218,6 +232,7 @@ export default function DailyQuizCard({ lang, userId, planName, isPremium, onSta
   }, [userId]);
 
   useEffect(() => {
+    slotBootstrapAttemptsRef.current = 0;
     if (isGuest) { setQuizId(null); setAnswered(false); setSecondsLeft(0); setIsGenerating(false); return; }
     sync();
     const pollId = window.setInterval(sync, 5000);
@@ -285,7 +300,7 @@ export default function DailyQuizCard({ lang, userId, planName, isPremium, onSta
               } catch (e) { console.warn('Could not persist daily quiz snapshot before start:', e); }
               onStartQuiz(startableQuizId);
             }} className="bg-white text-slate-900 font-bold rounded-full px-5 py-2 text-sm hover:scale-105 active:scale-95 transition-transform">{isAr ? 'ابدأ الآن + XP' : 'Start now + XP'}</button>
-            : generationError ? <div className="flex items-center gap-2"><span className="text-xs text-white/80">{isAr ? 'تعذر الاتصال بنظام الاختبار اليومي' : 'Daily quiz service unavailable'}</span><button onClick={sync} className="bg-white/20 text-white font-bold rounded-full px-5 py-2 text-sm hover:bg-white/30 active:scale-95 transition-transform">{isAr ? 'إعادة المحاولة' : 'Retry'}</button></div>
+            : generationError ? <div className="flex items-center gap-2"><span className="text-xs text-white/80">{isAr ? 'تعذر الاتصال بنظام الاختبار اليومي' : 'Daily quiz service unavailable'}</span><button onClick={() => { slotBootstrapAttemptsRef.current = 0; setGenerationError(false); void sync(); }} className="bg-white/20 text-white font-bold rounded-full px-5 py-2 text-sm hover:bg-white/30 active:scale-95 transition-transform">{isAr ? 'إعادة المحاولة' : 'Retry'}</button></div>
             : <div className="flex items-center gap-2 text-sm text-white/80 px-3"><Loader2 className="w-4 h-4 animate-spin" />{isAr ? 'جاري تجهيز الكويز...' : 'Preparing quiz...'}</div>}
         </div>
       </div>

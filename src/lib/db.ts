@@ -2176,8 +2176,17 @@ export function planNameToDailyQuizTier(planName?: string, isPremium?: boolean):
   return 'free';
 }
 
-export async function getUserDailyQuizSlot(userId: string, tier: DailyQuizTier): Promise<DailyQuizSlot | null> {
-  if (!userId || !isSupabaseConfigured) return null;
+export interface DailyQuizSlotRead {
+  slot: DailyQuizSlot | null;
+  /** The RPC answered successfully but this account has no slot row for its
+   *  resolved tier yet. That is a first-visit state, not a service failure: the
+   *  claim RPC is what creates the row, so the caller has to claim before it
+   *  reports anything to the user. */
+  empty: boolean;
+}
+
+export async function readUserDailyQuizSlot(userId: string, tier: DailyQuizTier): Promise<DailyQuizSlotRead> {
+  if (!userId || !isSupabaseConfigured) return { slot: null, empty: false };
 
   // The RPC validates auth.uid() against p_user_id. Resolve the current
   // Supabase session first so a stale profile id can never produce a false
@@ -2186,12 +2195,11 @@ export async function getUserDailyQuizSlot(userId: string, tier: DailyQuizTier):
   const authenticatedUserId = authData.user?.id;
   if (authError || !authenticatedUserId) {
     console.error('Daily quiz requires an authenticated Supabase session:', authError?.message || 'No session');
-    return null;
+    return { slot: null, empty: false };
   }
   const effectiveUserId = authenticatedUserId === userId ? userId : authenticatedUserId;
   const { data, error } = await supabase.rpc('get_user_daily_quiz_slot_v2', { p_user_id: effectiveUserId, p_tier: tier });
-  const row: any = Array.isArray(data) ? data[0] : data;
-  if (error || !row) {
+  if (error) {
     console.error('Error loading user daily quiz slot:', {
       message: error?.message,
       code: error?.code,
@@ -2199,22 +2207,32 @@ export async function getUserDailyQuizSlot(userId: string, tier: DailyQuizTier):
       hint: error?.hint,
       tier,
     });
-    return null;
+    return { slot: null, empty: false };
   }
+  const rows = Array.isArray(data) ? data : data ? [data] : [];
+  const row: any = rows[0];
+  if (!row) return { slot: null, empty: true };
   const nextAvailableMs = row.next_available_at ? new Date(row.next_available_at).getTime() : 0;
   const calculatedSeconds = nextAvailableMs > Date.now()
     ? Math.ceil((nextAvailableMs - Date.now()) / 1000)
     : 0;
   const rawSeconds = Number(row.seconds_until_refresh);
   return {
-    quizId: row.quiz_id || row.quiz_payload?.id || null,
-    quizPayload: row.quiz_payload || null,
-    refreshing: !!row.refreshing,
-    refreshedAt: row.generated_at || null,
-    refreshIntervalSeconds: Number(row.refresh_interval_seconds) || 86400,
-    secondsUntilRefresh: Number.isFinite(rawSeconds) && rawSeconds > 0 ? rawSeconds : calculatedSeconds,
-    answered: !!row.answered_at,
+    empty: false,
+    slot: {
+      quizId: row.quiz_id || row.quiz_payload?.id || null,
+      quizPayload: row.quiz_payload || null,
+      refreshing: !!row.refreshing,
+      refreshedAt: row.generated_at || null,
+      refreshIntervalSeconds: Number(row.refresh_interval_seconds) || 86400,
+      secondsUntilRefresh: Number.isFinite(rawSeconds) && rawSeconds > 0 ? rawSeconds : calculatedSeconds,
+      answered: !!row.answered_at,
+    },
   };
+}
+
+export async function getUserDailyQuizSlot(userId: string, tier: DailyQuizTier): Promise<DailyQuizSlot | null> {
+  return (await readUserDailyQuizSlot(userId, tier)).slot;
 }
 
 export async function resetLegacyDailyQuizSlot(userId: string, tier: DailyQuizTier): Promise<boolean> {
