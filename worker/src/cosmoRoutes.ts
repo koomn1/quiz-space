@@ -1,10 +1,24 @@
 import { getCosmoAccountContext } from './auth';
 import { buildCosmoMessages, generateText } from './aiService';
-import { COSMO_FILE_MAX_BYTES, cosmoFilesConfigured, storeCosmoFile } from './cosmoFiles';
+import { COSMO_FILE_MAX_BYTES, cosmoFileStatus, cosmoFilesConfigured, storeCosmoFile } from './cosmoFiles';
 import { json, type RouteContext, type RouteResult, routePath } from './routes';
 
 export async function handleCosmoRoutes(context: RouteContext): Promise<RouteResult> {
   const path = routePath(context.request);
+  if (path === '/api/ai/cosmo-file-status') {
+    if (context.request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, context.headers);
+    if (context.userId === 'guest' || context.userId === 'placeholder-user') return json({ error: 'Authentication required' }, 401, context.headers);
+    if (!cosmoFilesConfigured(context.env)) return json({ error: 'File storage is not configured.' }, 503, context.headers);
+    const body = await context.request.json().catch(() => ({})) as { path?: unknown };
+    // A user can only ask about objects in their own folder.
+    if (typeof body.path !== 'string' || !body.path.startsWith(`${context.userId}/`) || body.path.includes('..') || body.path.length > 200) return json({ error: 'Invalid path' }, 400, context.headers);
+    try {
+      return json(await cosmoFileStatus(context.env, body.path), 200, context.headers);
+    } catch (error) {
+      console.error('cosmo file status failed', error);
+      return json({ error: 'Could not check the file.' }, 502, context.headers);
+    }
+  }
   if (path === '/api/ai/cosmo-file') {
     if (context.request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, context.headers);
     if (context.userId === 'guest' || context.userId === 'placeholder-user') return json({ error: 'Authentication required' }, 401, context.headers);

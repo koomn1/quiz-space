@@ -90,3 +90,18 @@ export async function deleteExpiredCosmoFiles(env: Env): Promise<number> {
   }
   return stale.length;
 }
+
+/** Whether an object still exists: ask for a FRESH signed URL, then request it. Used to prove the cleanup really deleted it. */
+export async function cosmoFileStatus(env: Env, path: string): Promise<{ exists: boolean; signStatus: number; objectStatus?: number }> {
+  const sign = await fetch(`${base(env)}/object/sign/${COSMO_FILES_BUCKET}/${path}`, {
+    method: 'POST',
+    headers: auth(env, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ expiresIn: 60 }),
+  });
+  if (!sign.ok) return { exists: false, signStatus: sign.status };
+  const data = await sign.json() as { signedURL?: string };
+  if (!data.signedURL) return { exists: false, signStatus: sign.status };
+  const rel = data.signedURL.startsWith('/') ? data.signedURL : `/${data.signedURL}`;
+  const obj = await fetch(`${base(env)}${rel}`, { headers: { Range: 'bytes=0-0' } });
+  return { exists: obj.ok, signStatus: sign.status, objectStatus: obj.status };
+}
