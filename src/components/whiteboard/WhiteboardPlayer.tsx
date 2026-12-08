@@ -12,7 +12,7 @@ import StrokeText from './StrokeText';
 /** ?strokes=1 draws the line as pen strokes instead of revealing the glyph through a clip. */
 const STROKE_REVEAL = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('strokes') === '1';
 import { diagramGlyph, glyphBounds, glyphsInText, inkScale, primPath, primTip, resolveDiagramGlyph } from '../../lib/whiteboard/diagrams';
-import { speakWithMunsit, prefetchMunsitClip } from '../../lib/whiteboard/munsitVoice';
+import { speakWithMunsit, prefetchMunsitClip, resolveStoredProvider, ttsProviderChain } from '../../lib/whiteboard/munsitVoice';
 import { requestLessonStt } from '../../services/aiWorkerClient';
 import { stripDiacritics } from '../../lib/whiteboard/lessonSchema';
 import { exportLessonPdf } from '../../lib/whiteboard/lessonPdf';
@@ -519,7 +519,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
   const [voiceInfo, setVoiceInfo] = useState(() => getNarrationSupport(stepLang));
   const reduced = useMemo(prefersReducedMotion, []);
   const [voicePref, setVoicePref] = useState<VoicePreference>(() => { try { return loadVoicePreference(); } catch { return 'female'; } });
-  const [ttsProvider, setTtsProvider] = useState<'munsit' | 'speechify'>(() => { try { return localStorage.getItem('wb-tts-provider') === 'speechify' ? 'speechify' : 'munsit'; } catch { return 'munsit'; } });
+  const [ttsProvider, setTtsProvider] = useState<'munsit' | 'speechify'>(() => { try { return resolveStoredProvider(localStorage.getItem('wb-tts-provider')); } catch { return 'speechify'; } });
   const pickTtsProvider = (p: 'munsit' | 'speechify') => { setTtsProvider(p); try { localStorage.setItem('wb-tts-provider', p); } catch { /* private mode */ } };
   const [voiceId, setVoiceId] = useState<string>('');
   const [voiceList, setVoiceList] = useState<VoiceOption[]>([]);
@@ -578,13 +578,20 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
     const narration = lesson.steps[index].narration;
     const text = fromSentence > 0 ? splitSentences(narration).slice(fromSentence).join(' ') : narration;
     const gender = genderForStep(voicePref, index) === 'female' ? 'girl' : 'boy';
-    void speakWithMunsit(lesson.id, text, gender, rate, () => { speechDoneRef.current = true; }, ms => setMunsitMs(ms), ttsProvider)
-      .then(pb => {
-        if (munsitTokenRef.current !== token) { pb?.stop(); return; }
-        if (!pb) { setProviderVoiceFailed(true); speechDoneRef.current = true; speakBrowser(); return; }
-        setProviderVoiceFailed(false);
-        stopSpeechRef.current = () => pb.stop();
-      });
+    // The chosen provider first, then the other one, then the browser voice. A silent fallback that
+    // ends in "your device cannot play audio" is how a working voice looked broken.
+    const chain = ttsProviderChain(ttsProvider);
+    const attempt = (i: number): Promise<{ pb: { stop: () => void } } | null> =>
+      i >= chain.length
+        ? Promise.resolve(null)
+        : speakWithMunsit(lesson.id, text, gender, rate, () => { speechDoneRef.current = true; }, ms => setMunsitMs(ms), chain[i])
+            .then(pb => (pb ? { pb } : attempt(i + 1)));
+    void attempt(0).then(found => {
+      if (munsitTokenRef.current !== token) { found?.pb.stop(); return; }
+      if (!found) { setProviderVoiceFailed(true); speechDoneRef.current = true; speakBrowser(); return; }
+      setProviderVoiceFailed(false);
+      stopSpeechRef.current = () => found.pb.stop();
+    });
   }, [lesson.steps, lesson.id, lesson.lang, muted, rate, stopSpeech, voiceInfo.hasVoiceForLang, voicePref, voiceId, ttsProvider]);
 
   // Animation clock: one GSAP tween per step drives the step time (ease none), so pause, seek and the narration sync all work off one timeline.

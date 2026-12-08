@@ -19,6 +19,19 @@ export function resetMunsitBudgets() { budgets.clear(); }
 
 const audioCache = new Map<string, Promise<string | null>>();
 
+/** Speechify carries narration; Munsit is the fallback. A stored choice from before this default
+ *  ("munsit") is only honoured when the learner picks it again. */
+export const DEFAULT_TTS_PROVIDER: 'speechify' | 'munsit' = 'speechify';
+
+export function resolveStoredProvider(value: string | null): 'speechify' | 'munsit' {
+  return value === 'munsit' ? 'munsit' : 'speechify';
+}
+
+/** The order providers are tried in: the chosen one, then the other, then the browser voice. */
+export function ttsProviderChain(preferred: 'speechify' | 'munsit'): ('speechify' | 'munsit')[] {
+  return preferred === 'speechify' ? ['speechify', 'munsit'] : ['munsit', 'speechify'];
+}
+
 async function loadClip(text: string, gender: MunsitGender, speed: number, provider: 'munsit' | 'speechify'): Promise<string | null> {
   const res = await requestLessonTts(text, gender === 'girl' ? 'girl' : 'boy', speed, provider);
   if (!res.ok) return null;
