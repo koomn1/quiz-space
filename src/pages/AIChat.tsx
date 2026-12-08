@@ -22,6 +22,7 @@ import {
   AIChatConversation,
   CosmoSearchResult,
 } from '../lib/db';
+import { claimAttachmentSlot } from '../services/attachmentSlots';
 import PromptBar from '../components/PromptBar';
 import { parseExplicitQuestionCount } from '../lib/cosmoQuizCount';
 import {
@@ -1191,6 +1192,31 @@ export default function AIChat({
       return;
     }
 
+    // Claim the slot now, synchronously: reading and saving the file is async, and a person who picks a second file
+    // while the first is still saving must get the second slot, not a replacement of the first.
+    const slot = claimAttachmentSlot(selectedAttachmentRef.current, extraAttachmentRef.current, file.size, 10 * 1024 * 1024);
+    if (slot === 'full') {
+      setLastError(isAr ? 'ملفان في الرسالة الواحدة كفاية. شيل واحد قبل ما تضيف التاني.' : 'Two files per message is the limit.');
+      return;
+    }
+    if (slot === 'too_big') {
+      setLastError(isAr ? 'الملفان مع بعض أكبر من 10 ميجابايت. ارفع ملفًا أصغر.' : 'The two files together are larger than 10 MB.');
+      return;
+    }
+    const reservation: ChatAttachment = {
+      id: `pending-${Date.now()}-${file.size}`,
+      data: '',
+      mimeType: inferredMime || 'application/octet-stream',
+      name: file.name,
+      kind: isImage ? 'image' : 'file',
+      sizeBytes: file.size,
+    };
+    if (slot === 'primary') {
+      selectedAttachmentRef.current = reservation;
+    } else {
+      extraAttachmentRef.current = reservation;
+    }
+
     const reader = new FileReader();
     reader.onload = async (event) => {
       const dataUrl = String(event.target?.result || '');
@@ -1216,22 +1242,15 @@ export default function AIChat({
         sizeBytes: file.size,
       };
 
-      // Two files is the cap, and the two together stay under the same 10 MB ceiling as one file: a merge needs both
-      // in one message, and the second one must not push the pair past what the worker accepts.
-      if (selectedAttachmentRef.current && !extraAttachmentRef.current) {
-        if ((selectedAttachmentRef.current.sizeBytes ?? 0) + file.size > 10 * 1024 * 1024) {
-          setLastError(isAr ? 'الملفان مع بعض أكبر من 10 ميجابايت. ارفع ملفًا أصغر.' : 'The two files together are larger than 10 MB.');
-          return;
-        }
+      // The slot was claimed synchronously before this save started, so a second file chosen while this one was still
+      // saving fills the second slot instead of replacing this one.
+      if (slot === 'extra') {
         extraAttachmentRef.current = attachment;
         setExtraAttachment(attachment);
         setLastError(null);
         return;
       }
-      if (selectedAttachmentRef.current && extraAttachmentRef.current) {
-        setLastError(isAr ? 'ملفان في الرسالة الواحدة كفاية. شيل واحد قبل ما تضيف التاني.' : 'Two files per message is the limit.');
-        return;
-      }
+
       selectedAttachmentRef.current = attachment;
       setSelectedAttachment(attachment);
       setActiveFileAttachment(attachment);
