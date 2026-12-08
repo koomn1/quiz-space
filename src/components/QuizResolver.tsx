@@ -2010,10 +2010,12 @@ export default function QuizResolver({
                     <span className="p-2 py-1.5 rounded-xl bg-primary-light dark:bg-primary/20 text-primary font-bold block">{isAr ? 'تم حفظ المحاولة، جارٍ اعتماد الدرجة النهائية...' : 'Attempt saved, verifying the final score...'}</span>
                   ) : displayedScore === quiz.questions.length ? (
                     <span className="p-2 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 font-bold block">علامة كاملة وممتازة! أنت خبير ومتقن لهذا الموضوع بالكامل. </span>
-                  ) : displayedScore >= quiz.questions.length / 2 ? (
+                  ) : displayedScore >= (quiz.questions.length * 3) / 4 ? (
                     <span className="p-2 py-1.5 rounded-xl bg-primary-light dark:bg-primary/20 text-primary font-bold block">نتيجة مميزة جداً! استمر في التعلم والدراسة لتسجيل الدرجة النهائية. </span>
+                  ) : displayedScore >= quiz.questions.length / 2 ? (
+                    <span className="p-2 py-1.5 rounded-xl bg-primary-light dark:bg-primary/20 text-primary font-bold block">نتيجة جيدة، راجع الإجابات الخاطئة وكرر المحاولة لتصل للدرجة النهائية. </span>
                   ) : (
-                    <span className="p-2 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/20 text-red-600 font-bold block">جيد، حاول مراجعة الإجابات الخاطئة وإعادة المحاولة لتحسين نتيجتك وتدريب مهاراتك. </span>
+                    <span className="p-2 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/20 text-red-600 font-bold block">تحتاج مراجعة: راجع الإجابات الخاطئة وشرحها ثم أعد المحاولة. </span>
                   )}
                 </div>
               </div>
