@@ -1,19 +1,10 @@
 name: Mobile Full App Release
 
+# Manual only. The owner's standing instruction is that the published APK stays as it
+# is, and publishing on every push to main contradicted it: mobile-v3.1.922 and .923
+# went out on 8 Dec just because a site commit touched src/. Run this by hand, with a
+# release_tag, when a release is actually wanted.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'index.html'
-      - 'package.json'
-      - 'pnpm-lock.yaml'
-      - 'capacitor.config.ts'
-      - 'android/**'
-      - 'scripts/**'
-      - 'worker/**'
-      - 'supabase/functions/**'
   workflow_dispatch:
     inputs:
       release_tag:
