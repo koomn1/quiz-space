@@ -31,6 +31,19 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-400.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-600.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-700.ttf
+          weight: 700
+        - asset: assets/fonts/Cairo-800.ttf
+          weight: 800
+        - asset: assets/fonts/Cairo-900.ttf
+          weight: 900
   assets:
     - assets/quizspace-logo.webp
     - assets/quizspace-icon.webp

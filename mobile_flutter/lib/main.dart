@@ -7,16 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/quizspace_repository.dart';
+import 'design/qs_tokens.dart';
+import 'design/qs_widgets.dart';
 import 'screens/auth_screen.dart';
 import 'screens/native_app_shell.dart';
 import 'widgets/update_gate.dart';
 import 'services/deep_link_service.dart';
-
-const _background = Color(0xFF080D1C);
-const _surface = Color(0xFF121A31);
-const _surfaceRaised = Color(0xFF192342);
-const _primary = Color(0xFFA78BFA);
-const _primaryStrong = Color(0xFF7C3AED);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,57 +44,12 @@ class QuizSpaceApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: _primaryStrong,
-      brightness: Brightness.dark,
-      surface: _surface,
-    ).copyWith(
-      primary: _primary,
-      onPrimary: const Color(0xFF160C2B),
-      secondary: const Color(0xFF67E8F9),
-      tertiary: const Color(0xFFFBBF24),
-      surface: _surface,
-      onSurface: const Color(0xFFF7F5FF),
-      outline: const Color(0xFF3B4668),
-    );
-
     return MaterialApp(
       title: 'QuizSpace',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: _background,
-        colorScheme: scheme,
-        useMaterial3: true,
-        fontFamily: 'Arial',
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: _surfaceRaised.withValues(alpha: 0.68),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.72)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: scheme.outline.withValues(alpha: 0.72)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: const BorderSide(color: _primary, width: 1.5),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: scheme.error.withValues(alpha: 0.85)),
-          ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(18),
-            borderSide: BorderSide(color: scheme.error, width: 1.5),
-          ),
-          labelStyle: TextStyle(color: Colors.white.withValues(alpha: 0.68)),
-          floatingLabelStyle: const TextStyle(color: _primary),
-        ),
-      ),
+      theme: QsTheme.light(),
+      darkTheme: QsTheme.dark(),
+      themeMode: ThemeMode.light,
       home: configurationMissing ? const _ConfigurationScreen() : const _InternetRequiredGate(child: UpdateGate(child: _AuthGate())),
     );
   }
@@ -191,7 +142,9 @@ class _InternetRequiredGateState extends State<_InternetRequiredGate> {
   Widget build(BuildContext context) {
     if (_checking) return const _AuthLoadingView(label: 'بنتأكد من الاتصال بالإنترنت...');
     if (_online) return widget.child;
+    final t = context.qs;
     return Scaffold(
+      backgroundColor: t.canvas,
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -199,11 +152,11 @@ class _InternetRequiredGateState extends State<_InternetRequiredGate> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Image.asset('assets/quizspace-logo.webp', width: 86, height: 86),
               const SizedBox(height: 20),
-              const Text('الاتصال بالإنترنت مطلوب', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              Text('الاتصال بالإنترنت مطلوب', textAlign: TextAlign.center, style: QsType.title(t)),
               const SizedBox(height: 10),
-              Text('QuizSpace بيحمّل بيانات الحساب والاختبارات مباشرة من السيرفر. اتصل بالإنترنت ثم جرّب تاني.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: .68), height: 1.5)),
+              Text('QuizSpace بيحمّل بيانات الحساب والاختبارات مباشرة من السيرفر. اتصل بالإنترنت ثم جرّب تاني.', textAlign: TextAlign.center, style: QsType.small(t)),
               const SizedBox(height: 20),
-              FilledButton.icon(onPressed: _checkConnection, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50))),
+              QsPrimaryButton(label: 'إعادة المحاولة', icon: Icons.refresh_rounded, onPressed: _checkConnection),
             ]),
           ),
         ),
@@ -219,26 +172,19 @@ class _AuthLoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.qs;
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [_background, Color(0xFF111A38), _background],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Image.asset('assets/quizspace-logo.webp', width: 84, height: 84),
-              const SizedBox(height: 22),
-              const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: _primary)),
-              const SizedBox(height: 18),
-              Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.74), fontSize: 15)),
-            ],
-          ),
+      backgroundColor: t.canvas,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/quizspace-logo.webp', width: 84, height: 84),
+            const SizedBox(height: 22),
+            SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: t.primary)),
+            const SizedBox(height: 18),
+            Text(label, style: QsType.small(t)),
+          ],
         ),
       ),
     );
@@ -260,9 +206,9 @@ class _ConfigurationScreen extends StatelessWidget {
             children: [
               Image.asset('assets/quizspace-logo.webp', width: 86, height: 86),
               const SizedBox(height: 18),
-              const Text('التطبيق جاهز، وينقصه إعداد الاتصال الآمن.', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Text('التطبيق جاهز، وينقصه إعداد الاتصال الآمن.', textAlign: TextAlign.center, style: QsType.title(context.qs)),
               const SizedBox(height: 10),
-              Text('شغّل نسخة البناء مع SUPABASE_URL وSUPABASE_ANON_KEY عبر dart-define. لا تضع مفاتيح سرية داخل التطبيق.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.68), height: 1.5)),
+              Text('شغّل نسخة البناء مع SUPABASE_URL وSUPABASE_ANON_KEY عبر dart-define. لا تضع مفاتيح سرية داخل التطبيق.', textAlign: TextAlign.center, style: QsType.small(context.qs)),
             ],
           ),
         ),

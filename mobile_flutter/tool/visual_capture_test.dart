@@ -1,0 +1,258 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:quizspace_mobile/design/qs_tokens.dart';
+import 'package:quizspace_mobile/design/qs_widgets.dart';
+import 'package:quizspace_mobile/models/profile_models.dart';
+import 'package:quizspace_mobile/models/quiz_models.dart';
+import 'package:quizspace_mobile/screens/home_screen.dart';
+import 'package:quizspace_mobile/screens/quiz_library_screen.dart';
+import 'package:quizspace_mobile/screens/quiz_solve_screen.dart';
+
+/// Renders the converted screens at a 390x844 phone viewport and writes PNGs
+/// to `/tmp/qs_shots`, so each native screen can be put beside its web twin.
+///
+/// This is a capture harness, not a pixel assertion. Layout exceptions
+/// (overflows, bad constraints) still fail the test, which is the part worth
+/// guarding in CI.
+void main() {
+  final outputDir = Directory('/tmp/qs_shots');
+
+  setUpAll(() async {
+    final loader = FontLoader('Cairo');
+    for (final weight in [400, 600, 700, 800, 900]) {
+      loader.addFont(rootBundle.load('assets/fonts/Cairo-$weight.ttf'));
+    }
+    await loader.load();
+
+    // Widget tests do not ship the Material icon font; load it from the SDK
+    // so icons render as icons instead of tofu boxes.
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+    if (flutterRoot != null) {
+      final iconFile = File('$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+      if (iconFile.existsSync()) {
+        final bytes = iconFile.readAsBytesSync();
+        final icons = FontLoader('MaterialIcons')
+          ..addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
+        await icons.load();
+      }
+    }
+    if (!outputDir.existsSync()) outputDir.createSync(recursive: true);
+  });
+
+  final quiz = QuizModel(
+    id: 'quiz-ai-intro',
+    title: 'اختبار تاريخ الذكاء الاصطناعي والابتكار',
+    description: 'اختبار رائع وممتع لتقييم معرفتك بنشأة الذكاء الاصطناعي وتطوره على مر التاريخ الحديث.',
+    creatorName: 'فريق Quiz Space',
+    category: 'ذكاء اصطناعي',
+    totalPlays: 33,
+    averageRating: 5.0,
+    questionsCount: 3,
+    timeLimit: 3,
+  );
+
+  final secondQuiz = QuizModel(
+    id: 'quiz-web',
+    title: 'تحدي البرمجة وتقنيات الويب الحديثة',
+    description: 'اختبار شامل حول أحدث تقنيات React، TypeScript، HTML5.',
+    creatorName: 'أكاديمية المطورين',
+    category: 'برمجة',
+    totalPlays: 22,
+    averageRating: 5.0,
+    questionsCount: 2,
+    timeLimit: 3,
+  );
+
+  final profile = ProfileModel(
+    id: 'user-1',
+    name: 'Youssef Badawy',
+    customId: 'youssef',
+    bio: '',
+    location: 'القاهرة',
+    photoUrl: '',
+    isPremium: true,
+    isFounder: true,
+    xp: 1067477,
+    createdQuizzes: [quiz, secondQuiz],
+    completions: const [
+      CompletionModel(score: 3, totalQuestions: 3),
+      CompletionModel(score: 2, totalQuestions: 3),
+    ],
+  );
+
+  final detail = QuizDetailModel(
+    id: quiz.id,
+    title: quiz.title,
+    description: quiz.description,
+    category: quiz.category,
+    timeLimit: 3,
+    creatorName: quiz.creatorName,
+    totalPlays: quiz.totalPlays,
+    averageRating: quiz.averageRating,
+    questions: const [
+      QuizQuestionModel(
+        text: 'من هو العالم الذي صاغ اختبار التورينج الشهير للذكاء الاصطناعي؟',
+        options: ['آلان تورينج (Alan Turing)', 'جون ماكارتي', 'إيلون ماسك', 'ستيف جوبز'],
+        correctAnswer: 'آلان تورينج (Alan Turing)',
+        explanation: 'قدم آلان تورينج عام 1950 فكرة اختبار التورينج لقياس قدرة الآلة على التفكير.',
+      ),
+      QuizQuestionModel(
+        text: 'ما معنى مصطلح LLM في مجالات الذكاء الاصطناعي الحالية؟',
+        options: ['Large Language Model (نموذج لغوي ضخم)', 'Light Logic Machine', 'Linear Learning Method', 'Long Memory Matrix'],
+        correctAnswer: 'Large Language Model (نموذج لغوي ضخم)',
+      ),
+      QuizQuestionModel(
+        text: 'متى تم إطلاق ChatGPT لأول مرة؟',
+        options: ['أواخر عام 2022', 'عام 2020', 'عام 2018', 'عام 2024'],
+        correctAnswer: 'أواخر عام 2022',
+      ),
+    ],
+  );
+
+  const navItems = [
+    QsNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'الرئيسية'),
+    QsNavItem(icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book_rounded, label: 'اختباراتي'),
+    QsNavItem(icon: Icons.add_box_outlined, selectedIcon: Icons.add_box_rounded, label: 'إنشاء'),
+    QsNavItem(icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded, label: 'Cosmo'),
+    QsNavItem(icon: Icons.draw_outlined, selectedIcon: Icons.draw_rounded, label: 'السبورة'),
+    QsNavItem(icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded, label: 'حسابي'),
+  ];
+
+  Widget shell({required String title, required Widget body, required int selected, bool withNav = true}) {
+    return Builder(
+      builder: (context) {
+        final t = context.qs;
+        return Scaffold(
+          backgroundColor: t.canvas,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                QsHeaderBar(title: title, notifications: 0),
+                Expanded(child: body),
+              ],
+            ),
+          ),
+          bottomNavigationBar: withNav
+              ? SafeArea(top: false, child: QsBottomNav(items: navItems, selectedIndex: selected, onSelect: (_) {}))
+              : null,
+        );
+      },
+    );
+  }
+
+  Future<void> capture(WidgetTester tester, String name, Widget child, {Brightness brightness = Brightness.light}) async {
+    tester.view.physicalSize = const Size(390 * 2, 844 * 2);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: brightness == Brightness.light ? QsTheme.light() : QsTheme.dark(),
+          home: Directionality(textDirection: TextDirection.rtl, child: child),
+        ),
+      ),
+    );
+    // Entrance animations settle inside this window; the skeleton shimmer
+    // repeats forever, so a fixed pump is used instead of pumpAndSettle.
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('${outputDir.path}/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  }
+
+  Widget dashboard() => HomeDashboardView(
+        profile: profile,
+        onRefresh: () async {},
+        onShowTakers: (_) {},
+        onOpenQuiz: (_) {},
+        onCreateQuiz: () {},
+      );
+
+  testWidgets('capture dashboard light', (tester) async {
+    await capture(tester, 'native-01-dashboard', shell(title: 'الرئيسية', body: dashboard(), selected: 0));
+  });
+
+  testWidgets('capture quiz list', (tester) async {
+    await capture(
+      tester,
+      'native-02-quiz-list',
+      shell(
+        title: 'اختباراتي',
+        selected: 1,
+        body: QuizLibraryView(
+          profile: profile,
+          loading: false,
+          errorMessage: null,
+          onRefresh: () async {},
+          onOpenQuiz: (_) {},
+          onShowTakers: (_) {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture quiz list loading', (tester) async {
+    await capture(
+      tester,
+      'native-02b-quiz-list-loading',
+      shell(
+        title: 'اختباراتي',
+        selected: 1,
+        body: QuizLibraryView(profile: null, loading: true, errorMessage: null, onRefresh: () async {}),
+      ),
+    );
+  });
+
+  testWidgets('capture quiz taking', (tester) async {
+    await capture(
+      tester,
+      'native-03-quiz-taking',
+      QuizSolveView(
+        quiz: detail,
+        page: 0,
+        answers: const [null, null, null],
+        remainingSeconds: 178,
+        onSelect: (_) {},
+        onNext: () async {},
+        onPrevious: () {},
+        onExit: () {},
+      ),
+    );
+  });
+
+  testWidgets('capture result', (tester) async {
+    await capture(
+      tester,
+      'native-04-result',
+      QuizResultView(
+        quiz: detail,
+        answers: const ['آلان تورينج (Alan Turing)', 'Large Language Model (نموذج لغوي ضخم)', 'أواخر عام 2022'],
+        result: const {'score': 3, 'total_questions': 3},
+        onExit: () {},
+      ),
+    );
+  });
+
+  testWidgets('capture dashboard night', (tester) async {
+    await capture(
+      tester,
+      'native-05-dashboard-dark',
+      shell(title: 'الرئيسية', body: dashboard(), selected: 0),
+      brightness: Brightness.dark,
+    );
+  });
+}

@@ -7,6 +7,9 @@ class QuizModel {
     this.category = 'عام',
     this.totalPlays = 0,
     this.averageRating = 0,
+    this.questionsCount = 0,
+    this.timeLimit = 0,
+    this.creatorPhotoUrl = '',
   });
 
   final String id;
@@ -17,6 +20,15 @@ class QuizModel {
   final int totalPlays;
   final double averageRating;
 
+  /// Number of questions, when the server sends it (`questions_count`, or the
+  /// length of an embedded `questions` array).
+  final int questionsCount;
+
+  /// Time limit in minutes; 0 means the quiz is untimed.
+  final int timeLimit;
+
+  final String creatorPhotoUrl;
+
   factory QuizModel.fromMap(Map<String, dynamic> map) {
     return QuizModel(
       id: (map['id'] ?? '').toString(),
@@ -26,6 +38,11 @@ class QuizModel {
       category: (map['category'] ?? 'عام').toString(),
       totalPlays: _asInt(map['total_plays'] ?? map['totalPlays']),
       averageRating: _asDouble(map['avg_rating'] ?? map['averageRating']),
+      questionsCount: _asInt(
+        map['questions_count'] ?? map['questionsCount'] ?? (map['questions'] is List ? (map['questions'] as List).length : 0),
+      ),
+      timeLimit: _asInt(map['time_limit'] ?? map['timeLimit']),
+      creatorPhotoUrl: (map['creator_photo_url'] ?? map['creatorPhotoUrl'] ?? '').toString(),
     );
   }
 }

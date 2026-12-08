@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
+import '../design/qs_motion.dart';
+import '../design/qs_tokens.dart';
+import '../design/qs_widgets.dart';
 import '../models/profile_models.dart';
 import '../services/permissions_service.dart';
-import '../widgets/permissions_sheet.dart';
-import '../widgets/profile_badge_rail.dart';
-import '../widgets/quiz_card.dart';
-import '../widgets/native_fx.dart';
-import '../widgets/native_ui.dart';
-import 'analytics_screen.dart';
-import 'discover_screen.dart';
 
+/// Home tab. Loading, error and empty states follow the web dashboard:
+/// a catalog skeleton while the profile loads, an inline error card with a
+/// retry, and the same card rhythm once data is in.
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.repository, this.showBottomNavigation = true});
+  const HomeScreen({super.key, required this.repository, this.showBottomNavigation = true, this.onOpenQuiz, this.onCreateQuiz});
 
   final QuizSpaceRepository repository;
   final bool showBottomNavigation;
+  final ValueChanged<String>? onOpenQuiz;
+  final VoidCallback? onCreateQuiz;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -25,7 +26,6 @@ class _HomeScreenState extends State<HomeScreen> {
   ProfileModel? _profile;
   Object? _error;
   bool _loading = true;
-  int _selectedIndex = 0;
   final _permissions = AppPermissionsService();
 
   @override
@@ -59,234 +59,316 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _showTakers(QuizModel quiz) async {
+    final t = context.qs;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: const Color(0xFF151B31),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      backgroundColor: t.surface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(QsRadius.cardLarge))),
       builder: (_) => QuizTakersSheet(repository: widget.repository, quiz: quiz),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: _loading
-            ? const _LoadingView()
-            : _error != null
-                ? _ErrorView(error: _error, onRetry: _loadProfile)
-                : widget.showBottomNavigation
-                    ? IndexedStack(index: _selectedIndex, children: [_HomeTab(profile: _profile!, repository: widget.repository, onShowTakers: _showTakers, onRefresh: _loadProfile), _ProfileTab(profile: _profile!, onSignOut: widget.repository.signOut, onRefresh: _loadProfile)])
-                    : _HomeTab(profile: _profile!, repository: widget.repository, onShowTakers: _showTakers, onRefresh: _loadProfile),
-      ),
-      bottomNavigationBar: widget.showBottomNavigation
-          ? NativeTabBar(
-              selectedIndex: _selectedIndex,
-              onSelect: (value) => setState(() => _selectedIndex = value),
-              tabs: const [
-                NativeTabSpec(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'الرئيسية'),
-                NativeTabSpec(icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded, label: 'البروفايل'),
-              ],
+    final t = context.qs;
+    return ColoredBox(
+      color: t.canvas,
+      child: _loading
+          ? const Padding(
+              padding: EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.lg),
+              child: SingleChildScrollView(child: QsCatalogSkeleton(cards: 3, label: 'نجهّز لوحتك…')),
             )
-          : null,
+          : _error != null
+              ? Padding(
+                  padding: const EdgeInsets.all(QsSpace.page),
+                  child: QsErrorState(
+                    title: 'لوحتك موجودة، لكن البيانات لم تكتمل',
+                    body: _errorMessage(_error),
+                    onRetry: _loadProfile,
+                  ),
+                )
+              : HomeDashboardView(
+                  profile: _profile!,
+                  onRefresh: _loadProfile,
+                  onShowTakers: _showTakers,
+                  onOpenQuiz: widget.onOpenQuiz,
+                  onCreateQuiz: widget.onCreateQuiz,
+                ),
     );
+  }
+
+  String _errorMessage(Object? error) {
+    if (error is MobileSessionException) return error.message;
+    return 'تعذر تحميل بيانات حسابك الآن. تحقق من الإنترنت وحاول مرة أخرى.';
   }
 }
 
-class _HomeTab extends StatelessWidget {
-  const _HomeTab({required this.profile, required this.repository, required this.onShowTakers, required this.onRefresh});
+/// Pure dashboard content so it can be rendered without a repository
+/// (used by the golden parity tests).
+class HomeDashboardView extends StatefulWidget {
+  const HomeDashboardView({
+    super.key,
+    required this.profile,
+    required this.onRefresh,
+    required this.onShowTakers,
+    this.onOpenQuiz,
+    this.onCreateQuiz,
+  });
 
   final ProfileModel profile;
-  final QuizSpaceRepository repository;
-  final ValueChanged<QuizModel> onShowTakers;
   final Future<void> Function() onRefresh;
+  final ValueChanged<QuizModel> onShowTakers;
+  final ValueChanged<String>? onOpenQuiz;
+  final VoidCallback? onCreateQuiz;
+
+  @override
+  State<HomeDashboardView> createState() => _HomeDashboardViewState();
+}
+
+class _HomeDashboardViewState extends State<HomeDashboardView> {
+  String _query = '';
+  String _category = 'الكل';
+  bool _searchOpen = false;
+
+  List<String> get _categories {
+    final set = <String>{'الكل'};
+    for (final quiz in widget.profile.createdQuizzes) {
+      if (quiz.category.trim().isNotEmpty) set.add(quiz.category.trim());
+    }
+    return set.toList(growable: false);
+  }
+
+  List<QuizModel> get _visible {
+    final query = _query.trim();
+    return widget.profile.createdQuizzes.where((quiz) {
+      final matchesCategory = _category == 'الكل' || quiz.category.trim() == _category;
+      final matchesQuery = query.isEmpty || quiz.title.contains(query) || quiz.description.contains(query);
+      return matchesCategory && matchesQuery;
+    }).toList(growable: false);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final t = context.qs;
+    final profile = widget.profile;
+    final quizzes = _visible;
+    final totalQuestions = profile.createdQuizzes.fold<int>(0, (sum, quiz) => sum + quiz.questionsCount);
+    final totalPlays = profile.createdQuizzes.fold<int>(0, (sum, quiz) => sum + quiz.totalPlays);
+    final rated = profile.createdQuizzes.where((quiz) => quiz.averageRating > 0).toList(growable: false);
+    final averageRating = rated.isEmpty ? 0.0 : rated.map((q) => q.averageRating).reduce((a, b) => a + b) / rated.length;
+
     return RefreshIndicator(
-      onRefresh: onRefresh,
-      color: const Color(0xFFD8B4FE),
-      backgroundColor: const Color(0xFF151B31),
+      onRefresh: widget.onRefresh,
+      color: t.primary,
+      backgroundColor: t.surface,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+        padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.md, QsSpace.page, QsSpace.xl),
         children: [
-          NativeEntrance(
-            child: NativeCard(
-            padding: const EdgeInsets.all(16),
-            gradient: const LinearGradient(colors: [Color(0xFF1D2750), Color(0xFF111A31)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+          QsEntrance(child: _GreetingCard(profile: profile, onRefresh: widget.onRefresh)),
+          const SizedBox(height: QsSpace.lg),
+          Row(
+            children: [
+              Expanded(
+                child: QsEntrance(
+                  index: 1,
+                  child: QsStatCard(value: '${profile.createdQuizzes.length}', label: 'اختبارات منشورة', icon: Icons.menu_book_rounded, tone: t.secondary),
+                ),
+              ),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                child: QsEntrance(
+                  index: 2,
+                  child: QsStatCard(value: totalQuestions > 0 ? _thousands(totalQuestions) : '—', label: 'سؤال محفوظ', icon: Icons.help_outline_rounded, tone: t.secondary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: QsSpace.sm),
+          Row(
+            children: [
+              Expanded(
+                child: QsEntrance(
+                  index: 3,
+                  child: QsStatCard(value: _thousands(totalPlays), label: 'مرات الحل', icon: Icons.groups_rounded, tone: t.primary),
+                ),
+              ),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                child: QsEntrance(
+                  index: 4,
+                  child: QsStatCard(
+                    value: averageRating > 0 ? averageRating.toStringAsFixed(1) : '—',
+                    label: 'متوسط التقييم',
+                    icon: Icons.star_rounded,
+                    tone: t.coral,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: QsSpace.xl),
+          QsEntrance(
+            index: 5,
+            child: QsSectionHeader(title: 'استكشف اختباراتك وابدأ من هنا'),
+          ),
+          const SizedBox(height: QsSpace.md),
+          QsEntrance(
+            index: 6,
             child: Row(
               children: [
-                NativeAvatar(photoUrl: profile.photoUrl, radius: 27),
-                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('أهلًا ${profile.name.isEmpty ? 'بك' : profile.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 5),
-                    Text('جاهز تكمل رحلتك؟', style: TextStyle(color: Colors.white.withValues(alpha: .66), fontSize: 13)),
-                  ]),
+                  child: QsPrimaryButton(
+                    label: 'إنشاء اختبار',
+                    icon: Icons.auto_awesome_rounded,
+                    height: 46,
+                    onPressed: widget.onCreateQuiz,
+                  ),
                 ),
-                IconButton(onPressed: onRefresh, tooltip: 'تحديث البيانات', icon: const Icon(Icons.refresh_rounded)),
+                const SizedBox(width: QsSpace.sm),
+                Expanded(
+                  child: QsGhostButton(
+                    label: _searchOpen ? 'إخفاء البحث' : 'بحث سريع',
+                    icon: Icons.search_rounded,
+                    onPressed: () => setState(() => _searchOpen = !_searchOpen),
+                  ),
+                ),
               ],
             ),
           ),
+          AnimatedSize(
+            duration: qsReduceMotion(context) ? Duration.zero : QsMotion.route,
+            curve: QsMotion.easeOutExpo,
+            child: _searchOpen
+                ? Padding(
+                    padding: const EdgeInsets.only(top: QsSpace.md),
+                    child: QsSearchField(onChanged: (value) => setState(() => _query = value)),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
-          const SizedBox(height: 14),
-          NativeEntrance(index: 1, child: Align(alignment: AlignmentDirectional.centerStart, child: NativeStatusPill(label: profile.isFounder ? 'حساب مؤسس' : profile.isPremium ? 'خطة Premium' : 'الخطة المجانية', icon: profile.isPremium || profile.isFounder ? Icons.workspace_premium_rounded : Icons.school_outlined, color: profile.isPremium || profile.isFounder ? NativeColors.gold : NativeColors.cyan))),
-          const SizedBox(height: 18),
-          NativeEntrance(index: 2, child: _HeroCard(profile: profile)),
-          const SizedBox(height: 24),
-          const NativeEntrance(index: 3, child: NativeSectionHeading(title: 'ابدأ بسرعة', icon: Icons.bolt_rounded)),
-          const SizedBox(height: 12),
-          NativeEntrance(
-            index: 4,
-            child: Row(children: [
-              Expanded(child: NativeQuickAction(icon: Icons.explore_outlined, label: 'اكتشف اختبارات', color: NativeColors.cyan, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiscoverScreen(repository: repository))))),
-              const SizedBox(width: 10),
-              Expanded(child: NativeQuickAction(icon: Icons.insights_outlined, label: 'تحليلاتي', color: NativeColors.primary, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnalyticsScreen(repository: repository))))),
-            ]),
+          const SizedBox(height: QsSpace.md),
+          QsEntrance(
+            index: 7,
+            child: QsFilterChips(
+              labels: _categories,
+              selected: _category,
+              onSelect: (value) => setState(() => _category = value),
+            ),
           ),
-          const SizedBox(height: 24),
-          const NativeSectionHeading(title: 'اختباراتك المنشورة', icon: Icons.library_books_outlined),
-          const SizedBox(height: 10),
+          const SizedBox(height: QsSpace.lg),
           if (profile.createdQuizzes.isEmpty)
-            const _EmptyCard(text: 'لا توجد اختبارات منشورة في هذا الحساب بعد.')
+            QsEmptyState(
+              icon: Icons.menu_book_rounded,
+              title: 'لسه مفيش اختبارات منشورة',
+              body: 'ابدأ باختبار يدوي أو ولّد واحد من ملف، وهيظهر هنا على طول.',
+              action: QsPrimaryButton(label: 'إنشاء اختبار', icon: Icons.add_rounded, expand: false, onPressed: widget.onCreateQuiz),
+            )
+          else if (quizzes.isEmpty)
+            const QsEmptyState(icon: Icons.search_off_rounded, title: 'مفيش نتائج للبحث ده', body: 'جرّب كلمة تانية أو اختار تصنيف مختلف.')
           else
-            ...profile.createdQuizzes.toList().asMap().entries.map((entry) => NativeEntrance(index: 6 + entry.key.clamp(0, 6), child: Padding(padding: const EdgeInsets.only(bottom: 12), child: QuizCard(quiz: entry.value, onShowTakers: () => onShowTakers(entry.value))))),
+            for (var i = 0; i < quizzes.length; i++)
+              QsEntrance(
+                index: 8 + i.clamp(0, 4),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: QsSpace.md),
+                  child: QsQuizCard(
+                    quiz: quizzes[i],
+                    onOpen: widget.onOpenQuiz == null ? null : () => widget.onOpenQuiz!(quizzes[i].id),
+                    onShowTakers: () => widget.onShowTakers(quizzes[i]),
+                  ),
+                ),
+              ),
         ],
       ),
     );
   }
 }
 
-class _ProfileTab extends StatelessWidget {
-  const _ProfileTab({required this.profile, required this.onSignOut, required this.onRefresh});
+class _GreetingCard extends StatelessWidget {
+  const _GreetingCard({required this.profile, required this.onRefresh});
 
   final ProfileModel profile;
-  final Future<void> Function() onSignOut;
   final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      color: const Color(0xFFD8B4FE),
-      backgroundColor: const Color(0xFF151B31),
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
+    final t = context.qs;
+    return QsCard(
+      gradient: LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [t.primary, t.primary.withValues(alpha: .88), t.coral.withValues(alpha: .92)],
+      ),
+      borderColor: Colors.transparent,
+      padding: const EdgeInsets.all(QsSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [const Expanded(child: Text('البروفايل', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900))), IconButton(onPressed: onRefresh, tooltip: 'تحديث', icon: const Icon(Icons.refresh_rounded))]),
-          const SizedBox(height: 16),
-          _ProfileIdentity(profile: profile),
-          const SizedBox(height: 18),
-          ProfileBadgeRail(profile: profile),
-          const SizedBox(height: 18),
-          _StatsGrid(profile: profile),
-          const SizedBox(height: 24),
-          OutlinedButton.icon(onPressed: () => showModalBottomSheet<void>(context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: const Color(0xFF151B31), shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))), builder: (_) => const PermissionsSheet()), icon: const Icon(Icons.shield_outlined), label: const Text('إدارة الصلاحيات'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)))),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(onPressed: onSignOut, icon: const Icon(Icons.logout_rounded), label: const Text('تسجيل الخروج'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)))),
+          Row(
+            children: [
+              QsAvatar(photoUrl: profile.photoUrl, radius: 24),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.name.isEmpty ? 'أهلًا بك' : 'أهلًا ${profile.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: QsType.cardTitle(t).copyWith(color: t.ivory, fontSize: 18),
+                    ),
+                    const SizedBox(height: 2),
+                    Text('جاهز تكمل رحلتك؟', style: QsType.micro(t).copyWith(color: t.ivory.withValues(alpha: .78))),
+                  ],
+                ),
+              ),
+              QsPressable(
+                borderRadius: 999,
+                onTap: () => onRefresh(),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), shape: BoxShape.circle),
+                  child: Icon(Icons.refresh_rounded, size: 19, color: t.ivory),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: QsSpace.md),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              QsPill(
+                label: profile.isFounder ? 'حساب مؤسس' : profile.isPremium ? 'خطة الماسية' : 'الخطة المجانية',
+                icon: profile.isPremium || profile.isFounder ? Icons.workspace_premium_rounded : Icons.school_outlined,
+                tone: QsPillTone.gold,
+                filled: true,
+              ),
+              QsPill(label: '${profile.xp} XP', icon: Icons.bolt_rounded, tone: QsPillTone.neutral, filled: true),
+              QsPill(label: 'دقة ${profile.accuracy}%', icon: Icons.speed_rounded, tone: QsPillTone.neutral, filled: true),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.profile});
-
-  final ProfileModel profile;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xFF21164A), Color(0xFF111A39)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.24)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('مساحتك التعليمية', style: TextStyle(color: Color(0xFFD8B4FE), fontWeight: FontWeight.w700)),
-        const SizedBox(height: 7),
-        const Text('تابع اختباراتك واعرف من شارك فيها بسرعة.', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, height: 1.2)),
-        const SizedBox(height: 18),
-        Row(children: [
-          Expanded(child: _Metric(label: 'اختبارات منشورة', value: '${profile.createdQuizzes.length}', icon: Icons.publish_rounded)),
-          const SizedBox(width: 10),
-          Expanded(child: _Metric(label: 'اختبارات محلولة', value: '${profile.quizzesTaken}', icon: Icons.check_circle_outline_rounded)),
-        ]),
-      ]),
-    );
+String _thousands(int value) {
+  final digits = value.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(digits[i]);
   }
+  return buffer.toString();
 }
 
-class _ProfileIdentity extends StatelessWidget {
-  const _ProfileIdentity({required this.profile});
-
-  final ProfileModel profile;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: const Color(0xFF151B31),
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Row(children: [
-          CircleAvatar(radius: 32, backgroundColor: const Color(0xFF7C3AED).withValues(alpha: 0.3), backgroundImage: profile.photoUrl.isEmpty ? null : NetworkImage(profile.photoUrl), child: profile.photoUrl.isEmpty ? const Icon(Icons.person_rounded, size: 32, color: Color(0xFFE9D5FF)) : null),
-          const SizedBox(width: 14),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(profile.name.isEmpty ? 'عضو QuizSpace' : profile.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)), if (profile.customId.isNotEmpty) Text('@${profile.customId}', style: TextStyle(color: Colors.white.withValues(alpha: 0.55))), if (profile.isFounder || profile.isPremium) ...[const SizedBox(height: 5), Text(profile.isFounder ? 'مؤسس' : 'عضو بريميوم', style: const TextStyle(color: Color(0xFFD8B4FE), fontWeight: FontWeight.w700))]])),
-        ]),
-      ),
-    );
-  }
-}
-
-class _StatsGrid extends StatelessWidget {
-  const _StatsGrid({required this.profile});
-
-  final ProfileModel profile;
-
-  @override
-  Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 10,
-      mainAxisSpacing: 10,
-      childAspectRatio: 1.7,
-      children: [
-        _Metric(label: 'الدقة', value: profile.completions.isEmpty ? '—' : '${profile.accuracy}%', icon: Icons.speed_rounded),
-        _Metric(label: 'الخبرة', value: profile.xp > 0 ? '${profile.xp} XP' : '—', icon: Icons.auto_awesome_rounded),
-        _Metric(label: 'اختبارات منشورة', value: '${profile.createdQuizzes.length}', icon: Icons.library_books_rounded),
-        _Metric(label: 'الحلول', value: '${profile.quizzesTaken}', icon: Icons.task_alt_rounded),
-      ],
-    );
-  }
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value, required this.icon});
-
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white.withValues(alpha: 0.08))),
-      child: Row(children: [Icon(icon, size: 20, color: const Color(0xFFD8B4FE)), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)), Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 11))]))]),
-    );
-  }
-}
-
+/// Sheet listing who solved a quiz. Restyled to the same surfaces as the
+/// dashboard; behaviour is unchanged.
 class QuizTakersSheet extends StatelessWidget {
   const QuizTakersSheet({super.key, required this.repository, required this.quiz});
 
@@ -295,34 +377,48 @@ class QuizTakersSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.qs;
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.82,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(5)))),
-          const SizedBox(height: 18),
-          Text('الأعضاء الذين حلوا الاختبار', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          Text(quiz.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.6))),
-          const SizedBox(height: 18),
-          Expanded(
-            child: FutureBuilder<List<TakerModel>>(
-              future: repository.loadQuizTakers(quiz.id),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) return const NativeSkeleton(cards: 4);
-                if (snapshot.hasError) return const _EmptyState(icon: Icons.cloud_off_rounded, text: 'تعذر تحميل القائمة الآن. حاول مرة أخرى.');
-                final takers = snapshot.data ?? const <TakerModel>[];
-                if (takers.isEmpty) return const _EmptyState(icon: Icons.groups_outlined, text: 'لم يحل أحد هذا الاختبار حتى الآن.');
-                return ListView.separated(
-                  itemCount: takers.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 9),
-                  itemBuilder: (context, index) => _TakerTile(taker: takers[index]),
-                );
-              },
+        padding: const EdgeInsets.fromLTRB(QsSpace.page, 10, QsSpace.page, QsSpace.page),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(color: t.border, borderRadius: BorderRadius.circular(5)),
+              ),
             ),
-          ),
-        ]),
+            const SizedBox(height: QsSpace.lg),
+            Text('الأعضاء الذين حلوا الاختبار', style: QsType.title(t)),
+            const SizedBox(height: 4),
+            Text(quiz.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: QsType.small(t)),
+            const SizedBox(height: QsSpace.lg),
+            Expanded(
+              child: FutureBuilder<List<TakerModel>>(
+                future: repository.loadQuizTakers(quiz.id),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) return const QsCatalogSkeleton(cards: 2, label: 'بنجيب القائمة…');
+                  if (snapshot.hasError) {
+                    return const QsEmptyState(icon: Icons.cloud_off_rounded, title: 'تعذر تحميل القائمة', body: 'حاول مرة أخرى بعد لحظة.');
+                  }
+                  final takers = snapshot.data ?? const <TakerModel>[];
+                  if (takers.isEmpty) {
+                    return const QsEmptyState(icon: Icons.groups_outlined, title: 'لم يحل أحد هذا الاختبار بعد', body: 'شارك الاختبار عشان تبدأ تشوف النتايج هنا.');
+                  }
+                  return ListView.separated(
+                    itemCount: takers.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: QsSpace.sm),
+                    itemBuilder: (context, index) => _TakerTile(taker: takers[index]),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -335,48 +431,31 @@ class _TakerTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final percentage = taker.totalQuestions > 0 ? ((taker.score / taker.totalQuestions) * 100).round() : 0;
+    final t = context.qs;
+    final percentage = qsPercent(taker.score, taker.totalQuestions);
     return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withValues(alpha: 0.08))),
-      child: Row(children: [CircleAvatar(radius: 21, backgroundColor: const Color(0xFF7C3AED).withValues(alpha: 0.25), child: const Icon(Icons.person_outline_rounded, color: Color(0xFFE9D5FF))), const SizedBox(width: 12), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(taker.name.isEmpty ? 'عضو بدون اسم' : taker.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), Text('${taker.attemptsCount} محاولة', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12))])), Text('$percentage%', style: TextStyle(color: percentage >= 80 ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A), fontSize: 18, fontWeight: FontWeight.w900))]),
+      padding: const EdgeInsets.all(QsSpace.md),
+      decoration: BoxDecoration(color: t.surfaceStrong, borderRadius: BorderRadius.circular(QsRadius.tile), border: Border.all(color: t.border)),
+      child: Row(
+        children: [
+          QsAvatar(radius: 18, fallback: Icons.person_outline_rounded),
+          const SizedBox(width: QsSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(taker.name.isEmpty ? 'عضو بدون اسم' : taker.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: QsType.cardTitle(t).copyWith(fontSize: 14.5)),
+                Text('${taker.attemptsCount} محاولة', style: QsType.micro(t)),
+              ],
+            ),
+          ),
+          QsPill(
+            label: '$percentage%',
+            tone: percentage >= 80 ? QsPillTone.teal : QsPillTone.gold,
+            filled: true,
+          ),
+        ],
+      ),
     );
   }
-}
-
-
-class _EmptyCard extends StatelessWidget {
-  const _EmptyCard({required this.text});
-  final String text;
-  @override
-  Widget build(BuildContext context) => Card(color: Colors.white.withValues(alpha: 0.05), child: Padding(padding: const EdgeInsets.all(18), child: Text(text, style: TextStyle(color: Colors.white.withValues(alpha: 0.65), height: 1.4))));
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-  @override
-  Widget build(BuildContext context) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 48, color: Colors.white38), const SizedBox(height: 12), Text(text, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.4))]));
-}
-
-class _LoadingView extends StatelessWidget {
-  const _LoadingView();
-  @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(20, 20, 20, 30), children: const [NativeSkeleton(cards: 4)]);
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView({required this.error, required this.onRetry});
-
-  final Object? error;
-  final Future<void> Function() onRetry;
-
-  String get message {
-    if (error is MobileSessionException) return (error as MobileSessionException).message;
-    return 'تعذر تحميل بيانات حسابك الآن. تحقق من الإنترنت وحاول مرة أخرى.';
-  }
-
-  @override
-  Widget build(BuildContext context) => Center(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.cloud_off_rounded, size: 52, color: Colors.white38), const SizedBox(height: 14), const Text('الصفحة الرئيسية موجودة، لكن البيانات لم تكتمل.', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), const SizedBox(height: 10), Text(message, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.45)), const SizedBox(height: 16), FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة'))])));
 }
