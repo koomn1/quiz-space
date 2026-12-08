@@ -5,6 +5,7 @@ import { COSMO_LIMIT_FILES_TEXT, COSMO_LIMIT_REQUESTS_TEXT, checkCosmoQuota, log
 import { COSMO_OCR_MAX_PAGES, ocrPages, validateOcrRequest } from './cosmoOcr';
 import { describeAiFailure, logAiPerformance, safeAiErrorCategory } from './services/aiLogger';
 import { json, type RouteContext, type RouteResult, routePath } from './routes';
+import { remapPdfToUnicode } from './cosmoTextPdf';
 
 export async function handleCosmoRoutes(context: RouteContext): Promise<RouteResult> {
   const path = routePath(context.request);
@@ -28,8 +29,20 @@ export async function handleCosmoRoutes(context: RouteContext): Promise<RouteRes
     if (!cosmoFilesConfigured(context.env)) return json({ error: 'File storage is not configured.' }, 503, context.headers);
     const format = new URL(context.request.url).searchParams.get('format') || '';
     if (!['pdf', 'txt', 'md', 'csv'].includes(format)) return json({ error: 'Unsupported format' }, 400, context.headers);
-    const bytes = await context.request.arrayBuffer();
-    if (!bytes.byteLength || bytes.byteLength > COSMO_FILE_MAX_BYTES) return json({ error: 'File is empty or too large.' }, 413, context.headers);
+    const raw = await context.request.arrayBuffer();
+    if (!raw.byteLength || raw.byteLength > COSMO_FILE_MAX_BYTES) return json({ error: 'File is empty or too large.' }, 413, context.headers);
+    // A PDF the browser drew with jsPDF carries Arabic as presentation forms; rewriting the font's ToUnicode map is
+    // what makes a copied sentence paste as letters. Only that kind of upload asks for it.
+    let bytes = raw;
+    if (format === 'pdf' && new URL(context.request.url).searchParams.get('text') === '1') {
+      try {
+        const fixed = await remapPdfToUnicode(new Uint8Array(raw));
+        bytes = fixed.buffer.slice(fixed.byteOffset, fixed.byteOffset + fixed.byteLength) as ArrayBuffer;
+      } catch (error) {
+        // The file is still a valid PDF without the rewrite, so store it as it came rather than fail the upload.
+        console.warn('cosmo ToUnicode rewrite failed', error);
+      }
+    }
     const quota = await checkCosmoQuota(context.env, context.userId, 'file');
     if (!quota.ok) return json({ error: COSMO_LIMIT_FILES_TEXT, code: quota.code }, quota.status, context.headers);
     try {

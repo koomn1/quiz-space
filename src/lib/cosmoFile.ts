@@ -289,7 +289,7 @@ export const isLinkLive = (link?: CosmoFileLink | null) => Boolean(link && Date.
 
 /** Builds the file and stores it for an hour through the worker. Throws when storage is unavailable. */
 export async function uploadCosmoFile(spec: CosmoFileSpec): Promise<CosmoFileLink> {
-  return uploadBlob(await buildCosmoBlob(spec), spec.format);
+  return uploadBlob(await buildCosmoBlob(spec), spec.format, spec.textPdf === true);
 }
 
 /** Builds with one repair attempt, then stores the file for an hour. Throws PdfReviewError when it is still broken. */
@@ -298,12 +298,13 @@ export async function uploadCosmoFileWithRepair(
   repair: (problem: string) => Promise<CosmoFileSpec | null>,
 ): Promise<{ link: CosmoFileLink; spec: CosmoFileSpec; repaired: boolean }> {
   const built = await buildWithRepair(buildCosmoBlob, spec, repair);
-  return { link: await uploadBlob(built.value, built.spec.format), spec: built.spec, repaired: built.repaired };
+  return { link: await uploadBlob(built.value, built.spec.format, built.spec.textPdf === true), spec: built.spec, repaired: built.repaired };
 }
 
-async function uploadBlob(blob: Blob, format: string): Promise<CosmoFileLink> {
+async function uploadBlob(blob: Blob, format: string, textPdf = false): Promise<CosmoFileLink> {
   const [{ fetchWithAuth }, { getApiUrl }] = await Promise.all([import('./authFetch'), import('./origin')]);
-  const res = await fetchWithAuth(getApiUrl(`/api/ai/cosmo-file?format=${format}`), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+  // text=1 asks the worker to rewrite the ToUnicode map, so a copied sentence comes out as letters.
+  const res = await fetchWithAuth(getApiUrl(`/api/ai/cosmo-file?format=${format}${textPdf ? '&text=1' : ''}`), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
   if (!res.ok) throw new Error(`upload failed (${res.status})`);
   const data = await res.json() as Partial<CosmoFileLink>;
   if (!data.url || !data.path || !data.expiresAt) throw new Error('bad upload response');

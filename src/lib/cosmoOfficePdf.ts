@@ -22,7 +22,9 @@ export async function buildOfficeTextPdf(spec: OfficeTextPdfSpec): Promise<Blob>
     import('jspdf'),
     import('./pdfFonts/cairoArabicFonts'),
   ]);
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true, putOnlyUsedFonts: true });
+  // Uncompressed on purpose: the worker rewrites the font's ToUnicode map on the way to storage, and that map has to
+  // be readable there. The file is still small (tens of KB) because only the glyphs used are embedded.
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: false, putOnlyUsedFonts: true });
   pdf.addFileToVFS('Cairo-Regular.ttf', cairoArabicFonts.regular);
   pdf.addFont('Cairo-Regular.ttf', 'Cairo', 'normal');
   pdf.addFileToVFS('Cairo-Bold.ttf', cairoArabicFonts.bold);
