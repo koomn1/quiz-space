@@ -511,7 +511,7 @@ export async function processExtractionJob(
         ? 'تم فحص المصدر؛ جارٍ قراءة النص والجداول والرسوم ثم بناء أسئلة من كل جزء.'
         : 'تم فحص المصدر؛ جارٍ قراءة النص والأسئلة والجداول كما وردت في الملف.',
     });
-    const result = await extractJobQuiz(source, job, env, async (processed, total, questionCount) => {
+    const runExtraction = () => extractJobQuiz(source, job, env, async (processed, total, questionCount) => {
       chunks = total;
       const percentage = Math.max(8, Math.min(95, Math.round(5 + (processed / Math.max(total, 1)) * 90)));
       await updateClaimedJob(env, authHeader, job.id, token, {
@@ -523,6 +523,18 @@ export async function processExtractionJob(
           : `قراءة الجزء ${processed}/${total} واستخراج ${questionCount} سؤالاً كما ورد في المصدر.`,
       });
     });
+    // One provider call can fail while the next one succeeds seconds later. Retry once before the job
+    // goes to error, and say so on the job.
+    let result: Awaited<ReturnType<typeof runExtraction>>;
+    try {
+      result = await runExtraction();
+    } catch (firstError) {
+      console.warn('Extraction attempt 1 failed; retrying once.', { jobId: job.id, firstError });
+      await updateClaimedJob(env, authHeader, job.id, token, {
+        progress_message: 'تعذّرت المحاولة الأولى، جارٍ إعادة المحاولة تلقائيًا (المحاولة 2 من 2).',
+      });
+      result = await runExtraction();
+    }
     provider = result.provider;
     chunks = result.chunks;
     if (!result.questions.length) throw new Error('The document did not contain any valid questions.');

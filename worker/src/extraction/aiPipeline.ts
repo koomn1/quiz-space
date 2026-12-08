@@ -230,7 +230,6 @@ export async function generateQuestionsFromText(
   const allowedTypes = parseAllowedQuestionTypes(job.custom_instruction);
   const allQuestions: any[] = [];
   const seen = new Set<string>();
-  const duplicateQuestions: string[] = [];
   const providers = new Set<string>();
   let title = deriveQuizTitle(job.source_file_name, text);
   let description = `أسئلة مولدة من محتوى ${sourceFileBaseName(job.source_file_name) || 'الملف'}.`;
@@ -287,8 +286,6 @@ export async function generateQuestionsFromText(
           if (key && !seen.has(key)) {
             seen.add(key);
             allQuestions.push(sourceGroundedQuestion);
-          } else if (key) {
-            duplicateQuestions.push(String(sourceGroundedQuestion.text || '').trim());
           }
         }
       }
@@ -304,8 +301,8 @@ export async function generateQuestionsFromText(
     questions: finalQuestions,
     provider: [...providers].join(', ') || 'ai-provider',
     chunks: totalChunks,
-    sourceQuestionCount: allQuestions.length + duplicateQuestions.length,
-    duplicateQuestions,
+    // Sections overlap, so a question seen twice here is often just the overlap. No file total is
+    // stated from this path; only the kept count is reported.
   };
 }
 
