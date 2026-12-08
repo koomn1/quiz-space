@@ -20,10 +20,26 @@ export const INCEPTION_MODEL = 'mercury-3';
 export const XKIRO_VISION_MODEL = 'cohere/command-a-plus';
 export const THINKING_REASONING_EFFORT = 'high' as const;
 
+/**
+ * Free-tier models behind the paid chain, so a spent quota on one provider stops a lesson instead of the app.
+ * Every one of these is used only when its key exists: the chain grows by adding a secret, never by editing this
+ * file. Model ids are the providers' own, checked against their model pages.
+ */
+export const GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
+export const GROQ_TEXT_MODEL = 'openai/gpt-oss-120b';
+export const ZAI_VISION_MODEL = 'glm-4.6v-flash';
+export const ZAI_TEXT_MODEL = 'glm-4.7-flash';
+export const WORKERS_AI_TEXT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+
  type ProviderCall = (env: Env, messages: ProviderMessage[], options: ProviderOptions) => Promise<string>;
+
+/** Providers that can stream: the two paid ones, then the free text tiers that keep a lesson moving when they are spent. */
+export type StreamProvider = 'xkiro' | 'inception' | 'groq' | 'zai';
 
 const INCEPTION_URL = 'https://api.inceptionlabs.ai/v1/chat/completions';
 const XKIRO_URL = 'https://api.xkiro.com/v1/chat/completions';
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const ZAI_URL = 'https://api.z.ai/api/paas/v4/chat/completions';
 
 function timeoutFor(ms: number) {
   const controller = new AbortController();
@@ -51,11 +67,34 @@ function extractText(payload: any): string {
   return '';
 }
 
+/** A provider answering with a status, kept so the chain can tell "spent quota" (429) from "broken request". */
+class ProviderError extends Error {
+  status?: number;
+  retryAfterMs?: number;
+  constructor(message: string, status?: number, retryAfterMs?: number) {
+    super(message);
+    this.name = 'ProviderError';
+    this.status = status;
+    this.retryAfterMs = retryAfterMs;
+  }
+}
+
+/** Providers that rate-limit send `retry-after`; it is the only honest source for how long to stay away. */
+function retryAfterMs(response: Response): number | undefined {
+  const header = response.headers?.get?.('retry-after');
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1_000, 15 * 60_000);
+  const at = Date.parse(header);
+  if (Number.isFinite(at)) return Math.min(Math.max(at - Date.now(), 0), 15 * 60_000);
+  return undefined;
+}
+
 async function requestJson(url: string, init: RequestInit, provider: string, model: string, timeoutMs: number): Promise<string> {
   const timeout = timeoutFor(timeoutMs);
   try {
     const response = await fetch(url, { ...init, signal: timeout.signal });
-    if (!response.ok) throw new Error(`${provider} ${model} failed (${response.status})`);
+    if (!response.ok) throw new ProviderError(`${provider} ${model} failed (${response.status})`, response.status, retryAfterMs(response));
     const payload: any = await response.json();
     const text = extractText(payload);
     if (!text.trim()) {
@@ -136,6 +175,143 @@ async function callWorkersAiVision(env: Env, messages: ProviderMessage[], option
   return String(text);
 }
 
+/**
+ * Groq (free plan, no card). OpenAI-compatible, so it takes the message shape this file already builds, including the
+ * data-URL images the OCR path sends. Its vision model caps a request at three images and bills each one as ~2k tokens,
+ * and its per-minute token budget is small, so it is a reader for a page or a photo rather than a whole-lesson writer.
+ */
+async function callGroq(env: Env, messages: ProviderMessage[], options: ProviderOptions, model: string) {
+  if (!env.GROQ_API_KEY) throw new Error('Groq is unavailable for this request');
+  return requestJson(GROQ_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_API_KEY}` },
+    body: JSON.stringify({
+      model,
+      messages,
+      max_completion_tokens: options.max_tokens || 8_000,
+      ...(options.temperature != null ? { temperature: options.temperature } : {}),
+      ...(options.response_format ? { response_format: options.response_format } : {}),
+    }),
+  }, 'groq', model, options.timeoutMs || 60_000);
+}
+
+function callGroqVision(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
+  return callGroq(env, messages, options, GROQ_VISION_MODEL);
+}
+
+function callGroqText(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
+  return callGroq(env, messages, options, GROQ_TEXT_MODEL);
+}
+
+/**
+ * Z.AI (GLM Flash). Both the vision and the text Flash models are priced at zero on their pricing page, so this is the
+ * provider that keeps answering when every metered quota is spent. Same request shape as Groq, different base URL.
+ */
+async function callZai(env: Env, messages: ProviderMessage[], options: ProviderOptions, model: string) {
+  if (!env.ZAI_API_KEY) throw new Error('Z.AI is unavailable for this request');
+  return requestJson(ZAI_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.ZAI_API_KEY}` },
+    body: JSON.stringify({
+      model,
+      messages,
+      max_tokens: options.max_tokens || 8_000,
+      ...(options.temperature != null ? { temperature: options.temperature } : {}),
+      ...(options.response_format ? { response_format: options.response_format } : {}),
+    }),
+  }, 'zai', model, options.timeoutMs || 60_000);
+}
+
+function callZaiVision(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
+  return callZai(env, messages, options, ZAI_VISION_MODEL);
+}
+
+function callZaiText(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
+  return callZai(env, messages, options, ZAI_TEXT_MODEL);
+}
+
+/** Last resort for text: Workers AI needs no key at all, so a text feature still answers when every keyed provider is
+ * spent. It shares the account's 10,000 free neurons a day with image generation, so it is the last entry, never first. */
+async function callWorkersAiText(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
+  const ai = env.AI;
+  if (!ai) throw new Error('Workers AI is unavailable for this request');
+  const prompt = messages
+    .map((message) => `${message.role}: ${contentText(message.content)}`.trim())
+    .join('\n\n');
+  const out = await ai.run(WORKERS_AI_TEXT_MODEL, {
+    messages: [{ role: 'user', content: prompt }],
+    max_tokens: options.max_tokens || 8_000,
+  }) as any;
+  const text = typeof out === 'string' ? out : (out?.response || '');
+  if (!String(text).trim()) throw new Error('Workers AI returned an empty response');
+  return String(text);
+}
+
+const RATE_LIMIT_COOLDOWN_MS = 60_000;
+const KEY_REJECTED_COOLDOWN_MS = 10 * 60_000;
+
+/**
+ * Per-provider cooldown. A spent quota is not a broken request: once a provider answers 429 (or rejects its key) the
+ * chain stops sending it work for a while, so the next request goes straight to a provider that can answer instead of
+ * paying a timeout first. Workers isolates are short-lived, so this is a fast local memory of "that one just said no",
+ * not a global health registry; the cost of forgetting it is one wasted attempt.
+ */
+const providerCooldowns = new Map<string, number>();
+
+/** Test hook: the cooldown outlives a single request, so a test starts from a clean slate. */
+export function resetProviderHealth() {
+  providerCooldowns.clear();
+}
+
+/** Which providers are cooling down and until when (epoch ms). Empty means every provider is available. */
+export function providerHealth(): Record<string, number> {
+  const now = Date.now();
+  const health: Record<string, number> = {};
+  for (const [provider, until] of providerCooldowns) if (until > now) health[provider] = until;
+  return health;
+}
+
+function isCoolingDown(provider: string) {
+  const until = providerCooldowns.get(provider);
+  if (!until) return false;
+  if (until > Date.now()) return true;
+  providerCooldowns.delete(provider);
+  return false;
+}
+
+/** 429 and a rejected key are worth remembering; a 5xx or an empty completion is usually a moment, so it is not. */
+function noteProviderFailure(provider: string, error: unknown) {
+  const status = error instanceof ProviderError ? error.status : undefined;
+  const message = error instanceof Error ? error.message : String(error);
+  const rateLimited = status === 429 || /429|rate limit|quota|too many requests/i.test(message);
+  const rejected = status === 401 || status === 402 || status === 403
+    || /401|402|403|unauthori[sz]ed|invalid api key/i.test(message);
+  if (!rateLimited && !rejected) return;
+  const wait = rejected
+    ? KEY_REJECTED_COOLDOWN_MS
+    : (error instanceof ProviderError && error.retryAfterMs) || RATE_LIMIT_COOLDOWN_MS;
+  if (providerCooldowns.size > 32) providerCooldowns.clear();
+  providerCooldowns.set(provider, Date.now() + wait);
+  console.warn(`${provider} cooling down for ${Math.round(wait / 1_000)}s`, message);
+}
+
+function noteProviderSuccess(provider: string) {
+  providerCooldowns.delete(provider);
+}
+
+/** Which providers this deployment can actually reach: a provider with no key is skipped, not reported as a failure. */
+function hasCredentials(env: Env, provider: string) {
+  switch (provider) {
+    case 'xkiro': return Boolean(env.XKIRO_API_KEY);
+    case 'inception': return Boolean(env.INCEPTION_API_KEY);
+    case 'workers-ai': return Boolean(env.AI);
+    case 'workers-ai-text': return Boolean(env.AI);
+    case 'groq': return Boolean(env.GROQ_API_KEY);
+    case 'zai': return Boolean(env.ZAI_API_KEY);
+    default: return false;
+  }
+}
+
 export function lowerReasoning(options: ProviderOptions): ProviderOptions {
   if (options.noReasoning) return options;
   const current = options.reasoning_effort || THINKING_REASONING_EFFORT;
@@ -153,13 +329,24 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
     : options.preferInception
       ? [[callInception, 'inception', INCEPTION_MODEL], [callXkiro, 'xkiro', XKIRO_VISION_MODEL]]
       : [[callXkiro, 'xkiro', XKIRO_VISION_MODEL], [callInception, 'inception', INCEPTION_MODEL]];
+  // Free tiers sit behind the paid chain: they answer when a quota is spent, and a deployment with no free key behaves
+  // exactly as it did before they existed. Text ends on Workers AI, which needs no key at all.
+  if (multimodal) attempts.push([callGroqVision, 'groq', GROQ_VISION_MODEL], [callZaiVision, 'zai', ZAI_VISION_MODEL]);
+  else attempts.push(
+    [callGroqText, 'groq', GROQ_TEXT_MODEL],
+    [callZaiText, 'zai', ZAI_TEXT_MODEL],
+    [callWorkersAiText, 'workers-ai-text', WORKERS_AI_TEXT_MODEL],
+  );
   // Skip providers that have no key, so a missing one is not reported as a failure.
-  const configured = attempts.filter(([, provider]) =>
-    provider === 'xkiro' ? env.XKIRO_API_KEY : provider === 'workers-ai' ? env.AI : env.INCEPTION_API_KEY);
-  if (configured.length) attempts.splice(0, attempts.length, ...configured);
+  const configured = attempts.filter(([, provider]) => hasCredentials(env, provider));
+  // Skip a provider that just answered 429 or rejected its key; if that would leave nothing, ignore the cooldown
+  // rather than fail the turn on a guess about the future.
+  const warm = configured.filter(([, provider]) => !isCoolingDown(provider));
+  const usable = warm.length ? warm : configured;
+  if (!usable.length) throw new Error('No AI provider is configured');
   let lastError: unknown;
   const failures: string[] = [];
-  for (const [call, provider, model] of attempts) {
+  for (const [call, provider, model] of usable) {
     let attemptOptions = options;
     // An empty completion is usually transient (Inception) or the whole token
     // budget spent on hidden reasoning (xKiro finish: length). Retry the same
@@ -168,6 +355,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
       try {
         const text = await call(env, messages, attemptOptions);
         options.validateResponse?.(text, provider, model);
+        noteProviderSuccess(provider);
         return { text, provider, model };
       } catch (error) {
         lastError = error;
@@ -178,12 +366,13 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
           continue;
         }
         failures.push(message);
+        noteProviderFailure(provider, error);
         break;
       }
     }
   }
   // With a fallback chain, say what every provider did so a failure is diagnosable.
-  if (attempts.length > 1 && failures.length > 1) throw new Error(failures.join(' | then | '));
+  if (usable.length > 1 && failures.length > 1) throw new Error(failures.join(' | then | '));
   throw lastError instanceof Error ? lastError : new Error('Configured AI provider failed');
 }
 
@@ -197,23 +386,38 @@ export async function streamProviderText(
   messages: ProviderMessage[],
   options: ProviderOptions,
   onDelta: (text: string) => void,
-  provider: 'xkiro' | 'inception' = 'xkiro',
+  provider: StreamProvider = 'xkiro',
 ): Promise<{ provider: string; model: string }> {
   const isX = provider === 'xkiro';
-  const key = isX ? env.XKIRO_API_KEY : env.INCEPTION_API_KEY;
-  const model = isX ? XKIRO_VISION_MODEL : INCEPTION_MODEL;
+  const key = provider === 'xkiro' ? env.XKIRO_API_KEY
+    : provider === 'inception' ? env.INCEPTION_API_KEY
+    : provider === 'groq' ? env.GROQ_API_KEY
+    : env.ZAI_API_KEY;
+  const model = provider === 'xkiro' ? XKIRO_VISION_MODEL
+    : provider === 'inception' ? INCEPTION_MODEL
+    : provider === 'groq' ? GROQ_TEXT_MODEL
+    : ZAI_TEXT_MODEL;
+  const url = provider === 'xkiro' ? XKIRO_URL
+    : provider === 'inception' ? INCEPTION_URL
+    : provider === 'groq' ? GROQ_URL
+    : ZAI_URL;
   if (!key) throw new Error(`${provider} is unavailable for this request`);
   const timeout = timeoutFor(options.timeoutMs || 120_000);
   try {
-    const response = await fetch(isX ? XKIRO_URL : INCEPTION_URL, {
+    const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
       body: JSON.stringify(isX
         ? { model, messages, stream: true, reasoning_effort: options.noReasoning ? 'none' : options.reasoning_effort || 'low', include_reasoning: false, max_tokens: options.max_tokens || 12_000, ...(options.temperature != null ? { temperature: options.temperature } : {}) }
-        : { model, messages, stream: true, reasoning_effort: options.noReasoning ? 'instant' : options.reasoning_effort || THINKING_REASONING_EFFORT, max_completion_tokens: options.max_tokens || 12_000, temperature: options.temperature ?? 0.7 }),
+        : provider === 'inception'
+          ? { model, messages, stream: true, reasoning_effort: options.noReasoning ? 'instant' : options.reasoning_effort || THINKING_REASONING_EFFORT, max_completion_tokens: options.max_tokens || 12_000, temperature: options.temperature ?? 0.7 }
+          // Groq and Z.AI both stream OpenAI-style events, so the reader below is unchanged for them.
+          : provider === 'groq'
+            ? { model, messages, stream: true, max_completion_tokens: options.max_tokens || 12_000, ...(options.temperature != null ? { temperature: options.temperature } : {}) }
+            : { model, messages, stream: true, max_tokens: options.max_tokens || 12_000, ...(options.temperature != null ? { temperature: options.temperature } : {}) }),
       signal: timeout.signal,
     });
-    if (!response.ok || !response.body) throw new Error(`${provider} ${model} stream failed (${response.status})`);
+    if (!response.ok || !response.body) throw new ProviderError(`${provider} ${model} stream failed (${response.status})`, response.status, retryAfterMs(response));
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let pending = '';
@@ -236,7 +440,11 @@ export async function streamProviderText(
       }
     }
     if (!total) throw new Error(`${provider} ${model} stream returned an empty response`);
+    noteProviderSuccess(provider);
     return { provider, model };
+  } catch (error) {
+    noteProviderFailure(provider, error);
+    throw error;
   } finally {
     timeout.dispose();
   }
