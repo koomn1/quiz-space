@@ -363,12 +363,14 @@ export function drawStoryCard(canvas: HTMLCanvasElement, options: StoryCardRende
   scoreGradient.addColorStop(1, AMBER);
   ctx.fillStyle = scoreGradient;
   ctx.font = `900 168px ${DISPLAY_FONT}`;
-  ctx.fillText(`${percentage}%`, cx, blockY + 182);
+  // Isolated too, so the percent sign cannot be pushed to the front of the number.
+  ctx.fillText(`\u2066${percentage}%\u2069`, cx, blockY + 182);
 
   ctx.fillStyle = MUTED;
   ctx.font = `700 36px ${BODY_FONT}`;
+  // The numbers are isolated so RTL order cannot flip "0 / 3" into "3 / 0".
   const scoreLine = isAr
-    ? `${score} / ${total} إجابات صحيحة`
+    ? `\u2066${score} / ${total}\u2069 إجابات صحيحة`
     : `${score} / ${total} correct answers`;
   ctx.fillText(scoreLine, cx, blockY + 252);
 
