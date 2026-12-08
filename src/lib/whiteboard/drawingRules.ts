@@ -232,3 +232,21 @@ export function dropClosedBorders(step: StepLike): StripResult {
   if (!removed.length) return { step, removed: [] };
   return { step: { ...step, nodes: kept }, removed };
 }
+
+/** A summary step, either by intent or by its own heading. */
+export function isSummaryStep(step: StepLike): boolean {
+  if ((step.intent ?? '') === 'summary') return true;
+  return /خلاصة|ملخص|\bsummary\b|\brecap\b/i.test(`${step.title ?? ''} ${step.narration ?? ''}`);
+}
+
+/**
+ * A summary recaps words. A drawing there either repeats a step already shown or carries a shape
+ * nothing in the caption names (the colonnade that read as a temple under a caption about silt), so a
+ * summary is drawn only when it is a map, and otherwise it is a text step.
+ */
+export function summaryAsText(step: StepLike): StripResult {
+  if (!isSummaryStep(step) || isLocationStep(step)) return { step, removed: [] };
+  const drawings = (step.nodes ?? []).filter(n => DRAWING_TYPES.has(n.type ?? ''));
+  if (!drawings.length) return { step, removed: [] };
+  return { step: asTextStep(step), removed: ['a summary drawing that names nothing in its own caption'] };
+}

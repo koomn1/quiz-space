@@ -9,7 +9,7 @@ import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFr
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
 import { needsTableRepair, noteTableRepair, repairedStepHasTable } from '../../lib/whiteboard/comparisonTable';
-import { asTextStep, dropClosedBorders, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from '../../lib/whiteboard/drawingRules';
+import { asTextStep, dropClosedBorders, isLocationStep, missingMapElements, stripUnjustifiedDrawings, summaryAsText } from '../../lib/whiteboard/drawingRules';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
 export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = false }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string; defaultOpen?: boolean }) {
@@ -137,6 +137,13 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
           current = asTextStep(current) as typeof current;
         }
       }
+    }
+
+    // A summary recaps words: a drawing there repeats an earlier step or names nothing in its caption.
+    const summarized = summaryAsText(current);
+    if (summarized.removed.length) {
+      noteTableRepair(`${label}: summary drawn as text (${summarized.removed[0]}).`);
+      current = summarized.step as typeof current;
     }
 
     const stripped = stripUnjustifiedDrawings(current, earlierSteps as never[]);

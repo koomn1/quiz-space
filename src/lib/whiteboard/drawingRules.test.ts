@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asTextStep, dropClosedBorders, openStrokes, repeatsEarlierDrawing, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
+import { asTextStep, dropClosedBorders, isSummaryStep, openStrokes, repeatsEarlierDrawing, summaryAsText, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
 
 const mapPath = { type: 'path', d: 'M 60 148 L 432 148 M 245 615 C 255 520 230 430 248 350 M 245 235 C 210 215 175 195 150 182' };
 const seaName = { type: 'text', text: 'البحر المتوسط' };
@@ -88,5 +88,18 @@ describe('a drawing that carries nothing is removed', () => {
     const river = { type: 'path', d: 'M 245 618 C 255 530 230 450 248 380 C 258 330 236 300 245 275 M 245 275 C 210 255 175 235 150 222 M 245 275 L 245 220 M 245 275 C 285 255 315 235 340 222' };
     const temple = { type: 'path', d: 'M 130 300 L 130 560 M 190 300 L 190 560 M 250 300 L 250 560 M 310 300 L 310 560 M 100 300 L 340 300 M 85 275 L 355 275' };
     expect(repeatsEarlierDrawing(temple, [{ nodes: [river] }])).toBe(false);
+  });
+  
+  it('turns a summary into a text step and keeps a map summary drawn', () => {
+    const colonnade = { type: 'path', d: 'M 150 300 L 150 560 M 210 300 L 210 560 M 270 300 L 270 560 M 120 300 L 340 300' };
+    const summary = { intent: 'summary', title: 'خلاصة: النيل يمنح الحياة', nodes: [{ type: 'text', text: 'خلاصة' }, { type: 'text', text: 'الفيضان يجلب الطمي' }, colonnade] };
+    expect(isSummaryStep(summary)).toBe(true);
+    const out = summaryAsText(summary);
+    expect(out.removed).toHaveLength(1);
+    expect(out.removed[0]).toContain('names nothing');
+    expect(out.step.nodes).toEqual([{ type: 'text', text: 'خلاصة' }, { type: 'text', text: 'الفيضان يجلب الطمي' }]);
+
+    const mapSummary = { intent: 'summary', title: 'خلاصة: موقع مصر', narration: 'أين تقع مصر على الخريطة', nodes: [{ type: 'text', text: 'موقع مصر' }, mapPath] };
+    expect(summaryAsText(mapSummary).removed).toHaveLength(0);
   });
   });
