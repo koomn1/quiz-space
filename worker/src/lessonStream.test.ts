@@ -40,3 +40,18 @@ describe('LessonStepScanner', () => {
     expect(ev.steps).toEqual([{ id: 'b' }]);
   });
 });
+
+describe('LessonStepScanner.finish', () => {
+  it('reads a title that came after the steps', () => {
+    const scanner = new LessonStepScanner();
+    const events = scanner.push('{"schema_version":1,"steps":[{"id":"s1","title":"نشأة الحضارة","narration":"ن","nodes":[]}],"title":"الحضارة المصرية القديمة","lang":"ar"}');
+    expect(events.steps).toHaveLength(1);
+    expect(scanner.finish()).toMatchObject({ title: 'الحضارة المصرية القديمة', lang: 'ar' });
+  });
+
+  it('returns nothing for an unfinished document', () => {
+    const scanner = new LessonStepScanner();
+    scanner.push('{"schema_version":1,"steps":[');
+    expect(scanner.finish()).toBeNull();
+  });
+});

@@ -51,6 +51,27 @@ export class LessonStepScanner {
     return out;
   }
 
+  /**
+   * Read the finished document for the fields that came after the steps array. The writer sometimes
+   * emits the title last, which leaves the streamed header empty and the lesson without its own title.
+   */
+  finish(): Record<string, unknown> | null {
+    const text = this.buf.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start < 0 || end <= start) return null;
+    try {
+      const parsed = JSON.parse(text.slice(start, end + 1));
+      if (!parsed || typeof parsed !== 'object') return null;
+      const out: Record<string, unknown> = {};
+      for (const key of ['title', 'lang', 'schema_version']) {
+        const v = (parsed as Record<string, unknown>)[key];
+        if (v !== undefined) out[key] = v;
+      }
+      return Object.keys(out).length ? out : null;
+    } catch { return null; }
+  }
+
   private readHeader(arrayPos: number): Record<string, unknown> {
     // Everything before the steps array is flat key/value pairs; close the object and parse it.
     const head = this.buf.slice(0, arrayPos).replace(/,?\s*"steps"\s*:\s*$/, '') + '}';

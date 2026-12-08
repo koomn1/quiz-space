@@ -598,6 +598,10 @@ export async function handleAiRoutes(
                 }
               };
               served = await streamProviderText(env, [{ role: 'user', content: attemptPrompt }], { max_tokens: 16_000, temperature: 0.4, timeoutMs: 120_000, noReasoning: true }, attemptDelta, provider);
+              // The writer sometimes puts the title after the steps, so the header sent at the start was empty.
+              // The finished document has it, and the client needs the lesson's own title, not a step's.
+              const finished = attemptScanner.finish();
+              if (finished && typeof finished.title === 'string' && finished.title.trim()) send('header', finished);
               if (fallbackFrom) served = { ...served, provider: `${fallbackFrom}>${served.provider}` };
               if (stepCount > 0 && stepCount < wanted && provider === 'inception') { fallbackFrom = provider; throw new Error('stream ended before all steps'); }
               break;

@@ -1227,11 +1227,31 @@ export function layoutLesson(lesson: WhiteboardLesson, opts: LayoutOptions = {})
   const problems: string[] = [];
   let carry: Box[] = [];
   const source = opts.generated ? assignStepGlyphs(lesson, fixes) : lesson;
-  const steps = source.steps.map((s, i) => {
+  const laid = source.steps.map((s, i) => {
     const rtl = (s.lang ?? lesson.lang) === 'ar';
     const r = layoutStep(s, i, rtl, fixes, problems, s.continues ? carry : [], opts);
     carry = r.boxes;
     return r.step;
+  });
+  // One picture per lesson: a step that redraws an earlier step's picture draws nothing instead.
+  // Only the pictures the writer drew itself: a glyph drawing carries a name and has its own
+  // one-object-per-lesson rule already.
+  const signature = (nodes: WhiteboardNode[]) => nodes
+    .filter(n => INK_TYPES.has(n.type) && !n.name)
+    .map(n => (n.d ?? `${n.type}:${n.x},${n.y},${n.w ?? ''},${n.h ?? ''},${n.x2 ?? ''},${n.y2 ?? ''}`).replace(/\s+/g, ' ').trim())
+    .sort()
+    .join('|');
+  const drawn = new Set<string>();
+  const rawSignatures = lesson.steps.map(st => signature(st.nodes));
+  const steps = laid.map((s, i) => {
+    const sig = rawSignatures[i] || signature(s.nodes);
+    if (!sig) return s;
+    if (drawn.has(sig)) {
+      fixes.push(`step ${i + 1}: repeats an earlier step's drawing, so this step draws nothing.`);
+      return { ...s, nodes: s.nodes.filter(n => !INK_TYPES.has(n.type)) };
+    }
+    drawn.add(sig);
+    return s;
   });
   // Keep the writer's numbers on every node, so a later read can lay out from content instead of
   // from this function's own output.

@@ -30,3 +30,26 @@ describe('a drawing the writer made', () => {
     expect(checked.ok).toBe(false);
   });
 });
+
+describe('one picture per lesson', () => {
+  it('drops a drawing that repeats an earlier step', () => {
+    const path = { id: 'd1', type: 'path', d: 'M 250 180 L 110 560 L 390 560 Z', color: 'ink' };
+    const step = (n: number) => ({
+      id: `s${n}`,
+      title: n === 1 ? 'بناء الأهرامات' : 'إنجازات الحضارة',
+      narration: 'شرح.',
+      layout: 'text+drawing',
+      nodes: [
+        { id: `h${n}`, type: 'text', x: 640, y: 100, text: n === 1 ? 'بناء الأهرامات' : 'إنجازات الحضارة', fontSize: 60, color: 'primary', align: 'center' },
+        { id: `b${n}`, type: 'text', x: 1200, y: 220, text: 'حجر فوق حجر', fontSize: 30, color: 'ink', align: 'start' },
+        { id: `c${n}`, type: 'text', x: 1200, y: 268, text: 'سحب على منحدرات', fontSize: 30, color: 'ink', align: 'start' },
+        { ...path, id: `p${n}` },
+      ],
+    });
+    const checked = validateAiLesson({ schema_version: 1, title: 'الحضارة المصرية القديمة', lang: 'ar', metadata: { source: 'ai', status: 'draft' }, steps: [step(1), step(2)] }, undefined, { generated: true });
+    expect(checked.ok).toBe(true);
+    const [first, second] = checked.lesson!.steps;
+    expect(first.nodes.some(n => n.type === 'path')).toBe(true);
+    expect(second.nodes.some(n => n.type === 'path')).toBe(false);
+  });
+});
