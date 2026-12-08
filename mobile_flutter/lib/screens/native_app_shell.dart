@@ -8,6 +8,7 @@ import '../design/qs_widgets.dart';
 import '../services/deep_link_service.dart';
 import '../widgets/nav_drawer.dart';
 import 'analytics_screen.dart';
+import 'categories_screen.dart';
 import 'cosmo_screen.dart';
 import 'discover_screen.dart';
 import 'home_screen.dart';
@@ -97,6 +98,14 @@ class _NativeAppShellState extends State<NativeAppShell> {
       selectedIcon: Icons.public_rounded,
       converted: false,
       page: DiscoverScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'categories',
+      label: 'التصنيفات',
+      title: 'التصنيفات',
+      icon: Icons.layers_outlined,
+      selectedIcon: Icons.layers_rounded,
+      page: CategoriesScreen(repository: widget.repository, onOpenQuiz: _openQuiz),
     ),
     _ShellTab(
       id: 'create',

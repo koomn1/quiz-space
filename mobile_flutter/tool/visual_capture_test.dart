@@ -17,6 +17,7 @@ import 'package:quizspace_mobile/screens/cosmo_screen.dart';
 import 'package:quizspace_mobile/screens/profile_screen.dart';
 import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
+import 'package:quizspace_mobile/screens/categories_screen.dart';
 import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
 /// Renders the converted screens at a 390x844 phone viewport and writes PNGs
@@ -371,6 +372,7 @@ void main() {
             destinations: const [
               QsNavDestination(id: 'landing', label: 'الرئيسية', icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
               QsNavDestination(id: 'explore', label: 'استكشاف', icon: Icons.public_outlined, selectedIcon: Icons.public_rounded),
+              QsNavDestination(id: 'categories', label: 'التصنيفات', icon: Icons.layers_outlined, selectedIcon: Icons.layers_rounded),
               QsNavDestination(id: 'create', label: 'إنشاء اختبار', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded),
               QsNavDestination(id: 'my-quizzes', label: 'اختباراتي', icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book_rounded),
               QsNavDestination(id: 'analytics', label: 'لوحة التحليلات', icon: Icons.insights_outlined, selectedIcon: Icons.insights_rounded),
@@ -427,6 +429,42 @@ void main() {
         selected: 6,
         body: WhiteboardScreen(initialLesson: lesson, enableAudio: false, initialStepMs: 2600),
       ),
+    );
+  });
+
+  testWidgets('capture categories', (tester) async {
+    await capture(
+      tester,
+      'native-12-categories',
+      shell(
+        title: 'التصنيفات',
+        selected: 2,
+        body: CategoriesView(
+          quizzes: [quiz, secondQuiz],
+          loading: false,
+          errorMessage: null,
+          onRetry: () {},
+          onOpenQuiz: (_) {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture categories loading', (tester) async {
+    await capture(
+      tester,
+      'native-12b-categories-loading',
+      shell(
+        title: 'التصنيفات',
+        selected: 2,
+        body: CategoriesView(
+          quizzes: const [],
+          loading: true,
+          errorMessage: null,
+          onRetry: () {},
+        ),
+      ),
+      disableAnimations: true,
     );
   });
 }
