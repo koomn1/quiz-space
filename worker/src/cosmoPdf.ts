@@ -183,7 +183,7 @@ export async function fillPdfForm(
   bytes: Uint8Array,
   values: Record<string, string>,
   opts: { flatten?: boolean } = {},
-): Promise<{ bytes: Uint8Array; filled: FilledField[]; flattened: boolean }> {
+): Promise<{ bytes: Uint8Array; filled: FilledField[]; flattened: boolean; drawn: string[]; skipped: string[] }> {
   const doc = await loadPdf(bytes);
   let fields: unknown[];
   try { fields = doc.getForm().getFields(); } catch { throw new PdfOpError('ما قدرتش أقرا حقول النموذج في الملف ده.'); }
@@ -255,6 +255,8 @@ export async function fillPdfForm(
     if (/cannot encode|WinAnsi/i.test(message)) throw arabicRefusal(filled);
     throw new PdfOpError('ما قدرتش أحفظ الملف بعد تعبئة الحقول. ما اتعملش أي ملف.');
   }
+  let drawn: string[] = filled.map((field) => field.name);
+  let skipped: string[] = [];
   if (flattened) {
     // Read the file we are about to hand over. A flattened form keeps no field to read back, so the check is what the
     // page itself draws: a value that never reached the page refuses the whole file and names its field.
@@ -262,8 +264,11 @@ export async function fillPdfForm(
     if (missing.length) {
       throw new PdfOpError(`القيم دي مش ظاهرة على الصفحة بعد التعبئة: ${missing.map((name) => `«${name}»`).join('، ')}. ما اتعملش أي ملف.`);
     }
+    // A checkbox draws no text of its own, so the page check cannot see it; it is reported as set but unseen.
+    skipped = filled.filter((field) => drawnNeedle(field.value) === null).map((field) => field.name);
+    drawn = filled.filter((field) => !skipped.includes(field.name)).map((field) => field.name);
   }
-  return { bytes: saved, filled, flattened };
+  return { bytes: saved, filled, flattened, drawn, skipped };
 }
 
 function arabicRefusal(filled: FilledField[]): PdfOpError {

@@ -162,6 +162,14 @@ describe('cosmo smoke: one request per tool', () => {
     expect(out.result).toContain('student.name = Youssef');
   });
 
+  it('a file reply is the sentence the check produced, not the model story about it', async () => {
+    replies.push(call('read_file', {}), call('pdf_fill_form', { fields: { 'student.name': 'Youssef' } }), 'سأعيد المحاولة على مربع الاختيار بعد شوية');
+    const out = await runCosmoPdfLoop(env, [{ role: 'system', content: 's' }], ctx(await pdfFormFixture()), {});
+    expect(out.action).toMatchObject({ type: 'file', format: 'pdf' });
+    expect(out.text).toContain('student.name = Youssef');
+    expect(out.text).not.toContain('سأعيد المحاولة');
+  });
+
   it('a PDF tool on a Word attachment is refused, not guessed at', async () => {
     const out = await runCosmoTool({ name: 'pdf_pages', args: { op: 'extract', ranges: '1' } }, { ...ctx(fixture('sample.docx', '')), state: { read: true } });
     expect(out.ok).toBe(false);

@@ -35,14 +35,17 @@ export const COSMO_PAGES = [
 ] as const;
 export type CosmoPage = typeof COSMO_PAGES[number];
 
+/** A file the user can download, plus the sentence the reply must carry: built from the check, never from the model. */
+type CosmoFileActionBase = { type: 'file'; title: string; receipt?: string };
+
 export type CosmoAction =
   | { type: 'navigate'; page: CosmoPage }
   | { type: 'quiz'; id: string }
   | { type: 'whiteboard'; topic: string }
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
-  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv'; title: string; content: string }
-  | { type: 'file'; format: 'pdf' | 'docx' | 'xlsx'; title: string; link: { url: string; path: string; expiresAt: string } }
-  | { type: 'file'; format: 'pdf'; title: string; chart: CosmoChartSpec };
+  | (CosmoFileActionBase & { format: 'txt' | 'md' | 'pdf' | 'csv'; content: string })
+  | (CosmoFileActionBase & { format: 'pdf' | 'docx' | 'xlsx'; link: { url: string; path: string; expiresAt: string } })
+  | (CosmoFileActionBase & { format: 'pdf'; chart: CosmoChartSpec });
 
 export interface CosmoToolCall { name: string; args: Record<string, unknown> }
 export interface CosmoToolOutcome { ok: boolean; result: string; action?: CosmoAction; label: string }
@@ -333,7 +336,14 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
         out = result.bytes;
         expectedPages = info.pages;
         title = `${baseName(att.name)} (معبّأ)`;
-        summary = `عبّيت ${result.filled.length} حقل: ${result.filled.map((field) => `${field.name} = ${field.value}`).join('، ')}`;
+        // The sentence is built from the read-back, not from what the model meant to do: the fields it verified in the
+        // saved file, and anything the check could not see.
+        const verified = result.flattened
+          ? `عبّيت ${result.filled.length} حقل واتأكدت إن القيم دي ظاهرة على الصفحة: ${result.filled.map((field) => `${field.name} = ${field.value}`).join('، ')}`
+          : `عبّيت ${result.filled.length} حقل واتأكدت من القيم دي في الملف: ${result.filled.map((field) => `${field.name} = ${field.value}`).join('، ')}`;
+        summary = result.skipped.length
+          ? `${verified}. و${result.skipped.map((name) => `«${name}»`).join('، ')} اتعلم في الملف، لكن علامته مش نص فمش قادر أتأكد إنها ظاهرة على الصفحة`
+          : verified;
       } else {
         const op = String(args.op ?? 'extract').trim().toLowerCase();
         if (op === 'merge') {
@@ -371,7 +381,7 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
         ok: true,
         label: 'جهّزت ملف PDF',
         result: `${summary}. الفحص التلقائي: ${review.pages} صفحة وكلها فيها محتوى. رابط التحميل (صالح ساعة): ${stored.url}`,
-        action: { type: 'file', format: 'pdf', title, link: stored },
+        action: { type: 'file', format: 'pdf', title, link: stored, receipt: `${summary}. الفحص التلقائي: ${review.pages} صفحة وكلها فيها محتوى.` },
       };
     }
     if (name === 'read_file' && ctx.attachment && isPdfFile(ctx.attachment.name, ctx.attachment.mimeType)) {
@@ -528,7 +538,12 @@ async function runCosmoToolLoop(
     const call = parseToolCall(result.text);
     if (!call) {
       const clean = sanitizeCosmoText(result.text);
-      if (action) return { text: url && !clean.includes(url) ? `${clean}\n\nرابط التحميل (صالح ساعة): ${url}` : clean, tool: last, action };
+      if (action) {
+        // A file's sentence comes from the check that produced it: the model may not describe a file it has not verified.
+        const receipt = (action as { receipt?: string }).receipt;
+        if (receipt) return { text: url ? `${receipt}\n\nرابط التحميل (صالح ساعة): ${url}` : receipt, tool: last, action };
+        return { text: url && !clean.includes(url) ? `${clean}\n\nرابط التحميل (صالح ساعة): ${url}` : clean, tool: last, action };
+      }
       // A file operation was asked for and nothing ran: that is a missed call, not an answer. One nudge, then the
       // honest failure text, so the user never reads "سأبدأ بفحص الملف" and gets no file.
       if (spec.nudge && !last && !nudged && round < COSMO_MAX_TOOL_ROUNDS) {
