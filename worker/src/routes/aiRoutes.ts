@@ -508,19 +508,21 @@ export async function handleAiRoutes(
       const wantedPart = typeof body.part === 'number' && Number.isFinite(body.part) ? body.part : 1;
       const { sections, parts, coverage } = planSourceParts(lessonRequest.sourceText, LESSON_PART_STEPS_MAX, wantedPart);
       const byIndex = new Map(sections.map(s => [s.index, s]));
-      const written: { section: (typeof sections)[number]; steps: any[] | null }[] = [];
-      for (const part of parts) {
+      // The sections of a part are independent, so they are written together: four sequential calls is
+      // four times the wait for the same lesson, and a part the student is waiting for should be as
+      // short as the provider allows. Promise.all keeps document order.
+      const written = (await Promise.all(parts.map(async part => {
         const section = byIndex.get(part.index);
-        if (!section) continue;
+        if (!section) return null;
         try {
           const out = await lessonModelText(env, buildSectionPrompt(lessonRequest, section, part, parts.length));
           const parsed: any = extractJson(out.text);
-          written.push({ section, steps: Array.isArray(parsed?.steps) ? parsed.steps : null });
+          return { section, steps: Array.isArray(parsed?.steps) ? parsed.steps : null };
         } catch (error) {
           console.warn(`Lesson section ${part.index} failed:`, error);
-          written.push({ section, steps: null });
+          return { section, steps: null };
         }
-      }
+      }))).filter((x): x is { section: (typeof sections)[number]; steps: any[] | null } => x !== null);
       const merged = mergeSectionLessons(written);
       const stitched = {
         schema_version: 1,
