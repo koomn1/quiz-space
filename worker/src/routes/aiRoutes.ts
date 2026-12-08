@@ -136,14 +136,33 @@ export function refersToMadeFile(prompt: string): boolean {
   return pointsAtIt && editVerb;
 }
 
+export interface CosmoAttachmentInput { data: string; mimeType: string; name: string }
+
+/**
+ * The files on one chat message. `attachments` carries the whole list (the browser sends both files there), and a
+ * message with only `attachment` keeps working exactly as before: the first file is the same file either way.
+ */
+export function cosmoAttachmentList(body: any): CosmoAttachmentInput[] {
+  const raw = Array.isArray(body?.attachments) && body.attachments.length ? body.attachments : [body?.attachment];
+  const list: CosmoAttachmentInput[] = [];
+  for (const item of raw.slice(0, COSMO_MAX_ATTACHMENTS)) {
+    if (!item || typeof item.data !== 'string' || !item.data) continue;
+    const mimeType = typeof item.mimeType === 'string' ? item.mimeType : '';
+    if (!mimeType) continue;
+    const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 120) : 'attachment';
+    list.push({ data: item.data, mimeType, name });
+  }
+  return list;
+}
+
+/** Two files in one message: a merge needs both, and the 10 MB ceiling is for the pair, not for each file. */
+export const COSMO_MAX_ATTACHMENTS = 2;
+
 export function hasCosmoAttachment(body: any): boolean {
-  const attachment = body.attachment;
-  const data = attachment && typeof attachment.data === 'string' ? attachment.data : '';
-  const mimeType = attachment && typeof attachment.mimeType === 'string' ? attachment.mimeType : '';
-  const needsVision = mimeType.startsWith('image/') || mimeType === 'application/pdf';
+  const needsVision = (mimeType: string) => mimeType.startsWith('image/') || mimeType === 'application/pdf';
   return Boolean(
     (body.image && typeof body.image.data === 'string' && typeof body.image.mimeType === 'string') ||
-      (data && mimeType && needsVision && data.length <= 40_000_000),
+      cosmoAttachmentList(body).some((item) => needsVision(item.mimeType) && item.data.length <= 40_000_000),
   );
 }
 
@@ -207,7 +226,7 @@ export async function lessonAttachmentSource(env: Env, attachment: { data: strin
   }
 }
 
-export async function buildCosmoUserContent(body: any, env: Env): Promise<any> {
+async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
   const prompt = typeof body.prompt === 'string' ? body.prompt : '';
   const attachment = body.attachment;
   const data = attachment && typeof attachment.data === 'string' ? attachment.data : '';
@@ -322,6 +341,28 @@ export async function buildCosmoUserContent(body: any, env: Env): Promise<any> {
     })}`;
   }
   return prompt;
+}
+
+/**
+ * The prompt plus the readable text of every attached file. The second file is labelled as the second file, because a
+ * merge or a comparison is only possible if the model can tell which text came from which upload.
+ */
+export async function buildCosmoUserContent(body: any, env: Env): Promise<any> {
+  const base = await buildCosmoPrimaryContent(body, env);
+  const list = cosmoAttachmentList(body);
+  if (list.length < 2) return base;
+  const blocks: string[] = [];
+  for (const attachment of list.slice(1)) {
+    let text = '';
+    try {
+      const source = await extractAttachmentText(attachment.data, attachment.mimeType, attachment.name);
+      if (source.text.trim()) text = formatSourceForModel(source);
+    } catch (error) {
+      console.warn('Cosmo second attachment extraction failed:', error);
+    }
+    blocks.push(`الملف الثاني «${attachment.name}» (مرفق تاني في نفس الرسالة):\n${text || 'مش قادر أقرا نص الملف ده.'}`);
+  }
+  return `${base}\n\n${blocks.join('\n\n')}`;
 }
 
 export async function gradeEssayWithFallback(
@@ -1091,9 +1132,11 @@ ${extraInstruction}`;
     messages.push({ role: 'system', content: buildCosmoSystemInstruction(body.systemInstruction, accountContext, body) });
     messages.push(...history);
     const hasAttachment = hasCosmoAttachment(body);
-    // Caps: one account cannot spend the day's allowance or post an unbounded file.
-    const attachmentB64 = body.attachment && typeof body.attachment.data === 'string' ? body.attachment.data : '';
-    if (attachmentB64 && uploadTooLarge(attachmentB64.length)) {
+    const attachmentInputs = cosmoAttachmentList(body);
+    // Caps: one account cannot spend the day's allowance or post an unbounded file. The 10 MB ceiling is the message's
+    // files together, so a second upload cannot slip another 10 MB past it.
+    const attachmentB64Length = attachmentInputs.reduce((sum, item) => sum + item.data.length, 0);
+    if (attachmentB64Length && uploadTooLarge(attachmentB64Length)) {
       return json({ error: COSMO_LIMIT_UPLOAD_TEXT, code: 'cosmo_upload_too_large' }, 413, headers);
     }
     if (!isAnswerReviewRequest && userId !== 'guest' && userId !== 'placeholder-user') {
@@ -1103,9 +1146,7 @@ ${extraInstruction}`;
     messages.push({ role: 'user', content: await buildCosmoUserContent(body, env) });
 
     {
-      let att = body.attachment && typeof body.attachment.data === 'string' && typeof body.attachment.name === 'string'
-        ? { data: body.attachment.data as string, mimeType: String(body.attachment.mimeType || ''), name: String(body.attachment.name) }
-        : null;
+      let att = attachmentInputs[0] ?? null;
       // "edit the Word file you just made", with nothing attached: load the caller's own latest generated file.
       if (!att && typeof body.prompt === 'string' && refersToMadeFile(body.prompt) && userId !== 'guest' && userId !== 'placeholder-user') {
         try {
@@ -1123,7 +1164,7 @@ ${extraInstruction}`;
         meta.setAiOperation('cosmo_chat');
         const work = [...messages];
         work[0] = { ...work[0], content: `${work[0].content}\n${COSMO_EDIT_INSTRUCTION}` };
-        const edited = await runCosmoEditLoop(env, work, { env, request, userId: String(userId), isGuest: false, attachment: att }, { reasoning_effort, preferInception: true });
+        const edited = await runCosmoEditLoop(env, work, { env, request, userId: String(userId), isGuest: false, attachment: att, attachments: attachmentInputs }, { reasoning_effort, preferInception: true });
         return json({ text: edited.text, cosmo_action: edited.action, cosmo_tool: edited.tool }, 200, headers);
       }
       // PDF page work (extract pages, merge, fill a form) runs on the attached PDF only, under the same
@@ -1134,7 +1175,7 @@ ${extraInstruction}`;
         meta.setAiOperation('cosmo_chat');
         const work = [...messages];
         work[0] = { ...work[0], content: `${work[0].content}\n${COSMO_PDF_INSTRUCTION}` };
-        const pdf = await runCosmoPdfLoop(env, work, { env, request, userId: String(userId), isGuest: false, attachment: att }, { reasoning_effort, preferInception: true });
+        const pdf = await runCosmoPdfLoop(env, work, { env, request, userId: String(userId), isGuest: false, attachment: att, attachments: attachmentInputs }, { reasoning_effort, preferInception: true });
         return json({ text: pdf.text, cosmo_action: pdf.action, cosmo_tool: pdf.tool }, 200, headers);
       }
     }

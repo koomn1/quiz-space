@@ -191,7 +191,7 @@ const UUID = /^[A-Za-z0-9_-]{6,64}$/;
 const safeLike = (q: string) => q.replace(/[*%,()\\:"'`<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 export interface CosmoAttachment { data: string; mimeType: string; name: string }
-export interface CosmoToolContext { env: Env; request: Request; userId: string; isGuest: boolean; attachment?: CosmoAttachment; state?: { read: boolean } }
+export interface CosmoToolContext { env: Env; request: Request; userId: string; isGuest: boolean; attachment?: CosmoAttachment; attachments?: CosmoAttachment[]; state?: { read: boolean } }
 
 const b64ToBytes = (b64: string) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const baseName = (n: string) => n.replace(/\.[A-Za-z0-9]+$/, '').slice(0, 90) || 'file';
@@ -347,18 +347,25 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
       } else {
         const op = String(args.op ?? 'extract').trim().toLowerCase();
         if (op === 'merge') {
-          const previous = await latestCosmoFile(ctx.env, ctx.userId, /\.pdf$/i);
-          if (!previous) {
-            return fail('مفيش ملف PDF سابق', 'مفيش ملف PDF عملته للمستخدم قبل كده أدمجه مع المرفق. الدمج بيشتغل مع آخر ملف PDF عمله كوزمو للمستخدم نفسه.');
+          // A merge of two uploads uses the second file from the same message. The latest file Cosmo made is only the
+          // fallback for a message that carried one file.
+          const second = (ctx.attachments ?? []).slice(1).find((item) => isPdfFile(item.name, item.mimeType));
+          const other = second
+            ? { name: second.name, bytes: b64ToBytes(second.data) }
+            : await latestCosmoFile(ctx.env, ctx.userId, /\.pdf$/i);
+          if (!other) {
+            return fail('مفيش ملف PDF تاني', 'الدمج محتاج ملفين: ارفع الملف التاني في نفس الرسالة، أو خلي الملف التاني يكون آخر ملف PDF عملته للمستخدم.');
           }
-          if (await sameBytes(source, previous.bytes)) {
-            return fail('نفس الملف', 'الملف المرفق هو نفسه آخر ملف PDF عملته، فمفيش حاجة تتدمج. ارفع الملف التاني.');
+          if (await sameBytes(source, other.bytes)) {
+            return fail('نفس الملف', 'الملفان اللي في الرسالة هما نفس الملف، فمفيش حاجة تتدمج. ارفع الملف التاني.');
           }
-          const previousInfo = await pdfInfo(previous.bytes);
-          out = await mergePdfDocs([source, previous.bytes]);
-          expectedPages = info.pages + previousInfo.pages;
-          title = `${baseName(att.name)} + ${baseName(previous.name)} (مدموج)`.slice(0, 120);
-          summary = `دمجت الملف المرفق (${info.pages} صفحة) مع آخر ملف PDF عملته للمستخدم (${previousInfo.pages} صفحة)`;
+          const otherInfo = await pdfInfo(other.bytes);
+          out = await mergePdfDocs([source, other.bytes]);
+          expectedPages = info.pages + otherInfo.pages;
+          title = `${baseName(att.name)} + ${baseName(other.name)} (مدموج)`.slice(0, 120);
+          summary = second
+            ? `دمجت الملفين بالترتيب اللي ارفقوا بيه: «${att.name}» (${info.pages} صفحة) وبعده «${second.name}» (${otherInfo.pages} صفحة)`
+            : `دمجت الملف المرفق (${info.pages} صفحة) مع آخر ملف PDF عملته للمستخدم (${otherInfo.pages} صفحة)`;
         } else if (op === 'extract') {
           const ranges = str(args.ranges, 80);
           if (!ranges) return fail('نطاق غير محدد', 'حدد الصفحات المطلوبة، مثال: 2-5 أو 3،7.');

@@ -346,6 +346,9 @@ export default function AIChat({
   const [inputText, setInputText] = useState('');
   const [selectedAttachment, setSelectedAttachment] = useState<ChatAttachment | null>(null);
   const selectedAttachmentRef = useRef<ChatAttachment | null>(null);
+  // A second file in the same message. Two is the cap, and the pair shares the one 10 MB ceiling.
+  const [extraAttachment, setExtraAttachment] = useState<ChatAttachment | null>(null);
+  const extraAttachmentRef = useRef<ChatAttachment | null>(null);
   const [activeFileAttachment, setActiveFileAttachment] = useState<ChatAttachment | null>(null);
   const activeFileAttachmentRef = useRef<ChatAttachment | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -635,6 +638,7 @@ export default function AIChat({
   const sendMessage = useCallback(async (text?: string, attachmentOverride?: ChatAttachment | null) => {
     const trimmed = (text ?? inputText).trim();
     const attachmentForRequest = attachmentOverride || selectedAttachment || selectedAttachmentRef.current;
+    const extraAttachmentForRequest = extraAttachmentRef.current;
     if (!trimmed && !attachmentForRequest) return;
     if (isAnalyzing) return;
 
@@ -659,6 +663,8 @@ export default function AIChat({
     }
     selectedAttachmentRef.current = null;
     setSelectedAttachment(null);
+    extraAttachmentRef.current = null;
+    setExtraAttachment(null);
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
     setIsAnalyzing(true);
     setStreamingText('');
@@ -795,6 +801,10 @@ export default function AIChat({
           currentPage,
           siteStatus,
           attachment: attachmentForAI ? { data: attachmentForAI.data, mimeType: attachmentForAI.mimeType, name: attachmentForAI.name, kind: attachmentForAI.kind } : undefined,
+          attachments: extraAttachmentForRequest ? [
+            ...(attachmentForAI ? [{ data: attachmentForAI.data, mimeType: attachmentForAI.mimeType, name: attachmentForAI.name, kind: attachmentForAI.kind }] : []),
+            { data: extraAttachmentForRequest.data, mimeType: extraAttachmentForRequest.mimeType, name: extraAttachmentForRequest.name, kind: extraAttachmentForRequest.kind },
+          ] : undefined,
           ocrText: ocrText || undefined,
           effort: effectiveEffort,
           signal: abortController.signal,
@@ -1206,6 +1216,22 @@ export default function AIChat({
         sizeBytes: file.size,
       };
 
+      // Two files is the cap, and the two together stay under the same 10 MB ceiling as one file: a merge needs both
+      // in one message, and the second one must not push the pair past what the worker accepts.
+      if (selectedAttachmentRef.current && !extraAttachmentRef.current) {
+        if ((selectedAttachmentRef.current.sizeBytes ?? 0) + file.size > 10 * 1024 * 1024) {
+          setLastError(isAr ? 'الملفان مع بعض أكبر من 10 ميجابايت. ارفع ملفًا أصغر.' : 'The two files together are larger than 10 MB.');
+          return;
+        }
+        extraAttachmentRef.current = attachment;
+        setExtraAttachment(attachment);
+        setLastError(null);
+        return;
+      }
+      if (selectedAttachmentRef.current && extraAttachmentRef.current) {
+        setLastError(isAr ? 'ملفان في الرسالة الواحدة كفاية. شيل واحد قبل ما تضيف التاني.' : 'Two files per message is the limit.');
+        return;
+      }
       selectedAttachmentRef.current = attachment;
       setSelectedAttachment(attachment);
       setActiveFileAttachment(attachment);
@@ -1571,6 +1597,30 @@ export default function AIChat({
                   className="p-1 rounded-full text-white bg-rose-500 hover:bg-rose-600 transition-colors shadow-xs ml-1 cursor-pointer"
                   title="إلغاء المرفق"
                   aria-label="إلغاء المرفق"
+                >
+                  <span className="text-xs">✕</span>
+                </button>
+              </div>
+            )}
+
+            {/* Second file in the same message: a merge needs both. */}
+            {selectedAttachment && extraAttachment && (
+              <div
+                className="relative flex w-full items-center gap-2.5 mb-2 rounded-2xl border px-2.5 py-2 shadow-sm"
+                style={{ background: theme.SURFACE, borderColor: 'rgba(42,195,187,0.3)' }}
+              >
+                <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB]">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div className="flex flex-col">
+                  <span dir="ltr" className="max-w-[200px] truncate text-xs font-bold" style={{ color: theme.FG }}>{extraAttachment.name}</span>
+                  <span className="text-xs text-emerald-400 font-medium">{isAr ? 'الملف التاني في نفس الرسالة' : 'Second file in this message'}</span>
+                </div>
+                <button
+                  onClick={() => { extraAttachmentRef.current = null; setExtraAttachment(null); }}
+                  className="p-1 rounded-full text-white bg-rose-500 hover:bg-rose-600 transition-colors shadow-xs ml-1 cursor-pointer"
+                  title="إلغاء المرفق التاني"
+                  aria-label="إلغاء المرفق التاني"
                 >
                   <span className="text-xs">✕</span>
                 </button>

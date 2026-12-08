@@ -388,7 +388,7 @@ export interface AiChatMessage {
 
 export async function askAI(
   prompt: string,
-  options: { model?: string; systemInstruction?: string; history?: AiChatMessage[]; image?: { data: string; mimeType: string }; attachment?: AiChatAttachment; currentPage?: string; siteStatus?: string; expectedAnswerCount?: number; effort?: string } = {},
+  options: { model?: string; systemInstruction?: string; history?: AiChatMessage[]; image?: { data: string; mimeType: string }; attachment?: AiChatAttachment; attachments?: AiChatAttachment[]; currentPage?: string; siteStatus?: string; expectedAnswerCount?: number; effort?: string } = {},
 ): Promise<{ text: string }> {
   try {
     return await workerRequest<{ text: string }>('/api/ai/chat', { prompt, ...options });
@@ -451,7 +451,7 @@ export type CosmoStreamEvent =
 
 export async function askAIStream(
   prompt: string,
-  options: { systemInstruction?: string; history?: AiChatMessage[]; image?: { data: string; mimeType: string }; attachment?: AiChatAttachment; ocrText?: string; currentPage?: string; siteStatus?: string; effort?: string; signal?: AbortSignal },
+  options: { systemInstruction?: string; history?: AiChatMessage[]; image?: { data: string; mimeType: string }; attachment?: AiChatAttachment; attachments?: AiChatAttachment[]; ocrText?: string; currentPage?: string; siteStatus?: string; effort?: string; signal?: AbortSignal },
   onChunk: (deltaText: string, fullTextSoFar: string) => void,
   onCosmoEvent?: (event: CosmoStreamEvent) => void,
 ): Promise<{ text: string }> {
@@ -459,7 +459,7 @@ export async function askAIStream(
   // often accept the SSE connection before validating a PDF/file part, which
   // caused Cosmo to answer that it could not read the attachment. The regular
   // route keeps the complete image/PDF payload available for model fallback.
-  if (options.image || options.attachment) {
+  if (options.image || options.attachment || (options.attachments && options.attachments.length)) {
     const result = await workerRequest<{
       text: string;
       cosmo_action?: unknown;
