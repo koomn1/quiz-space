@@ -151,6 +151,41 @@ export const GLYPHS: Record<string, Glyph> = {
       line(24, 36, 24, 50), line(38, 36, 38, 46), line(52, 36, 52, 50), line(66, 36, 66, 46), line(80, 36, 80, 50),
     ],
   },
+  /** A pyramid: two faces, the courses of stone, and the edge between the faces. */
+  pyramid: {
+    parts: [
+      poly([[50, 8], [8, 86], [92, 86]], true),
+      line(50, 8, 50, 86),
+      line(33, 50, 67, 50),
+      line(23, 68, 77, 68),
+    ],
+  },
+  /** A river: two banks with the water running between them. */
+  river: {
+    parts: [
+      poly([[6, 30], [26, 24], [46, 32], [66, 26], [94, 34]]),
+      poly([[6, 52], [26, 46], [46, 54], [66, 48], [94, 56]]),
+      poly([[10, 76], [30, 70], [50, 78], [70, 72], [90, 78]]),
+    ],
+  },
+  /** A cartouche with carved signs inside it: hieroglyphic writing. */
+  hieroglyphs: {
+    parts: [
+      rect(26, 8, 48, 84, 24),
+      line(40, 26, 60, 26),
+      circle(50, 44, 7),
+      poly([[42, 66], [50, 56], [58, 66]]),
+      line(50, 70, 50, 80),
+    ],
+  },
+  /** A cup seen from the side: body, handle and the line of the liquid. */
+  cup: {
+    parts: [
+      poly([[28, 24], [72, 24], [64, 84], [36, 84]], true),
+      arc(74, 44, 14, 270, 90),
+      line(34, 42, 66, 42),
+    ],
+  },
   laptop: {
     parts: [rect(22, 18, 56, 40, 4), poly([[10, 74], [90, 74], [80, 60], [20, 60]], true)],
   },
@@ -200,7 +235,7 @@ const TOKENS: Record<string, string> = {
   resistor: 'resistor', resistance: 'resistor', ohm: 'resistor', circuit: 'resistor',
   book: 'book', lesson: 'book', study: 'book', read: 'book', notes: 'book', notebook: 'book',
   clock: 'clock', time: 'clock', watch: 'clock', hour: 'clock', minute: 'clock',
-  water: 'drop', drop: 'drop', liquid: 'drop', rain: 'drop', evaporation: 'drop', river: 'drop', sea: 'drop',
+  water: 'drop', drop: 'drop', liquid: 'drop', rain: 'drop', evaporation: 'drop', sea: 'drop',
   sun: 'sun', heat: 'sun', solar: 'sun', day: 'sun',
   cloud: 'cloud', sky: 'cloud', weather: 'cloud', steam: 'cloud', vapor: 'cloud',
   tree: 'tree', plant: 'tree', leaf: 'tree', nature: 'tree', forest: 'tree', growth: 'tree',
@@ -218,6 +253,10 @@ const TOKENS: Record<string, string> = {
   star: 'star', important: 'star', favorite: 'star', goal: 'star', award: 'star',
   graph: 'graph', chart: 'graph', data: 'graph', increase: 'graph', decrease: 'graph', statistics: 'graph',
   scale: 'scale', balance: 'scale', weight: 'scale', mass: 'scale', compare: 'scale', justice: 'scale',
+  pyramid: 'pyramid', egypt: 'pyramid', tomb: 'pyramid', pharaoh: 'pyramid',
+  river: 'river', nile: 'river', stream: 'river',
+  hieroglyph: 'hieroglyphs', hieroglyphs: 'hieroglyphs', papyrus: 'hieroglyphs', cartouche: 'hieroglyphs',
+  cup: 'cup', mug: 'cup', glass: 'cup',
 };
 
 /** Split a sticker name/keyword into lowercase tokens ("mobile-phone" -> ["mobile","phone"]). */
@@ -231,7 +270,10 @@ const AR_TOKENS: Record<string, string> = {
   كسر: 'ruler', كسور: 'ruler', مقام: 'ruler', بسط: 'ruler', طرح: 'ruler', معادله: 'ruler', معادلات: 'ruler',
   قوه: 'gear', قوي: 'gear', حركه: 'car', تسارع: 'car', نيوتن: 'gear', قانون: 'gear', قوانين: 'gear',
   ضوء: 'sun', شمس: 'sun', شمسي: 'sun', حراره: 'sun', اشعه: 'sun', نهار: 'sun',
-  ماء: 'drop', مياه: 'drop', قطره: 'drop', مطر: 'rain', هطول: 'rain', امطار: 'rain', ثلج: 'rain', برد: 'rain', شتاء: 'rain', نهر: 'drop', بحر: 'drop', بحيره: 'drop', تبخر: 'drop', سائل: 'drop',
+  ماء: 'drop', مياه: 'drop', قطره: 'drop', مطر: 'rain', هطول: 'rain', امطار: 'rain', ثلج: 'rain', برد: 'rain', شتاء: 'rain', نهر: 'river', نيل: 'river', انهار: 'river', بحر: 'drop', بحيره: 'drop', تبخر: 'drop', سائل: 'drop',
+  هرم: 'pyramid', اهرام: 'pyramid', اهرامات: 'pyramid', مقبره: 'pyramid', فرعون: 'pyramid', فراعنه: 'pyramid',
+  هيروغليفي: 'hieroglyphs', هيروغليفيه: 'hieroglyphs', هيروغليفيا: 'hieroglyphs', برديه: 'hieroglyphs',
+  كوب: 'cup', كاس: 'cup', اكواب: 'cup', كوبايه: 'cup',
   سحاب: 'cloud', سحابه: 'cloud', بخار: 'cloud', تكثف: 'cloud', غيوم: 'cloud', سماء: 'cloud',
   قلب: 'heart', دم: 'heart', دموي: 'heart', دمويه: 'heart', شرايين: 'heart', نبض: 'heart', دوران: 'heart',
   كهرباء: 'plug', تيار: 'plug', جهد: 'plug', مقبس: 'plug', قابس: 'plug', سلك: 'plug', توصيل: 'plug', شحن: 'plug',
@@ -335,6 +377,10 @@ const RELATIVES: Record<string, string[]> = {
   battery: ['plug', 'bulb'],
   graph: ['ruler', 'scale'],
   ruler: ['graph', 'scale'],
+  pyramid: ['sun'],
+  river: ['drop', 'tree'],
+  hieroglyphs: ['book'],
+  cup: ['drop'],
 };
 
 /** Widen a lesson's subject to the glyphs that belong with it, so a water lesson may draw rain and sun. */
@@ -352,8 +398,17 @@ export function subjectFamily(seed: string[]): string[] {
 const RELATION = new Set(['cycle']);
 
 /** Every glyph the words name, most specific first, relationships last. */
+/** How specifically an Arabic word names its glyph: the length of the longest table key inside it. */
+function arScore(token: string): number {
+  const bare = token.replace(/^\u0627\u0644/, '');
+  let best = 0;
+  for (const key of Object.keys(AR_TOKENS)) if (bare.includes(key) && key.length > best) best = key.length;
+  return best;
+}
+
 export function glyphCandidates(raw: (string | undefined)[]): string[] {
   const found: string[] = [];
+  const arabic: { glyph: string; score: number }[] = [];
   for (const source of raw) {
     if (!source || !source.trim()) continue;
     for (const token of tokensOf(source)) {
@@ -362,9 +417,13 @@ export function glyphCandidates(raw: (string | undefined)[]): string[] {
     }
     for (const token of arTokensOf(source)) {
       const glyph = arMatch(token);
-      if (glyph && GLYPHS[glyph]) found.push(glyph);
+      if (glyph && GLYPHS[glyph]) arabic.push({ glyph, score: arScore(token) });
     }
   }
+  // A word that names a thing outright beats one that merely contains it: «الهيروغليفية» is
+  // hieroglyphs, not the «كتاب» (book) hiding inside «الكتابة».
+  arabic.sort((a, b) => b.score - a.score);
+  for (const hit of arabic) found.push(hit.glyph);
   const unique = [...new Set(found)];
   return [...unique.filter(g => !RELATION.has(g)), ...unique.filter(g => RELATION.has(g))];
 }

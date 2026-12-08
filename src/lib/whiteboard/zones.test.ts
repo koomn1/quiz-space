@@ -65,8 +65,17 @@ describe('the drawing follows the step intent', () => {
     { intent, nodes: [head('مثال: كوب ماء على النافذة'), body('b2', 'بعد ساعات ينقص الماء ويتبخر جزء منه'), sticker('d2', 'cloud-with-rain')] },
   ]);
 
-  it('draws nothing on an example step rather than a nearby object', () => {
+  it('draws the object an example names in its heading, never the one the writer attached', () => {
     const out = assignStepGlyphs(twoSteps('example'), []);
+    const drawn = out.steps[1].nodes.filter(n => n.type === 'sticker').map(n => n.name);
+    expect(drawn).toEqual(['cup']);
+  });
+
+  it('draws nothing on an example step whose heading names no object', () => {
+    const out = assignStepGlyphs(lesson([
+      { nodes: [head('التبخر'), body('b1', 'الشمس تسخن الماء فيتحول إلى بخار'), sticker('d1', 'sun')] },
+      { nodes: [head('مثال: خطوتان فقط'), body('b2', 'نتركه ساعة كاملة'), sticker('d2', 'cloud-with-rain')] },
+    ]), []);
     expect(out.steps[1].nodes.some(n => n.type === 'sticker')).toBe(false);
   });
 
@@ -107,9 +116,10 @@ describe('intent is read from the heading when the writer omits it', () => {
     { nodes: [head(title), body('b1', 'الشمس تسخن الماء فيتحول إلى بخار'), sticker('d1', 'cloud-with-rain')] },
   ]);
 
-  it('treats a «مثال:» step as an example and draws nothing', () => {
+  it('treats a «مثال:» step as an example and draws only the object it names', () => {
     const out = assignStepGlyphs(withTitle('مثال: كوب الماء على النافذة'), []);
-    expect(out.steps[0].nodes.some(n => n.type === 'sticker')).toBe(false);
+    const drawn = out.steps[0].nodes.filter(n => n.type === 'sticker').map(n => n.name);
+    expect(drawn).toEqual(['cup']);
   });
 
   it('treats a «خطأ شائع» step as a misconception and draws nothing', () => {

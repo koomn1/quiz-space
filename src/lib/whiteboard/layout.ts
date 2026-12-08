@@ -998,58 +998,177 @@ export function inferStepIntent(step: LessonStep): StepIntent {
   return 'explain';
 }
 
+const isDrawNode = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
+
+/** The area a drawing takes on the board, so an arrow that points into it can be tied to it. */
+function drawingBox(n: WhiteboardNode) {
+  const w = n.w ?? 220;
+  const h = n.h ?? 220;
+  return { x0: n.x, y0: n.y, x1: n.x + w, y1: n.y + h };
+}
+
+/**
+ * An arrow that points at a drawing belongs to that drawing: ownership is recorded on the arrow, so
+ * the drawing can take it away with itself. This is what left a lone arrow pointing at empty board
+ * when the intent rule removed the picture the arrow was drawn for.
+ */
+function attachLeaderArrows(nodes: WhiteboardNode[]): WhiteboardNode[] {
+  const boxes = nodes.filter(isDrawNode).map(d => ({ id: d.id, box: drawingBox(d) }));
+  if (!boxes.length) return nodes;
+  const slack = 40;
+  const ownerOf = (x: number, y: number) =>
+    boxes.find(({ box }) => x >= box.x0 - slack && x <= box.x1 + slack && y >= box.y0 - slack && y <= box.y1 + slack)?.id;
+  return nodes.map(n => {
+    if (n.type !== 'arrow') return n;
+    const owner = ownerOf(n.x, n.y) ?? ownerOf(n.x2 ?? n.x, n.y2 ?? n.y);
+    return owner ? { ...n, owner } : n;
+  });
+}
+
+/**
+ * Every way a step can end up drawing nothing goes through here, so nothing that only existed for
+ * the drawing is left behind on the board.
+ */
+function withoutDrawings(nodes: WhiteboardNode[]): WhiteboardNode[] {
+  const owned = new Set(nodes.filter(isDrawNode).map(n => n.id));
+  return nodes.filter(n => !isDrawNode(n) && !(n.owner && owned.has(n.owner)));
+}
+
+const STOP_WORDS = new Set([
+  'في', 'من', 'على', 'الى', 'عن', 'مع', 'هو', 'هي', 'هذا', 'هذه', 'ذلك', 'التي', 'الذي', 'ثم', 'او',
+  'لا', 'ما', 'ان', 'قد', 'كل', 'بين', 'كما', 'عند', 'حتى', 'هنا', 'هناك', 'و',
+]);
+const normaliseArabic = (s: string) => s
+  .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+  .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+  .replace(/\u0649/g, '\u064A')
+  .replace(/\u0629/g, '\u0647');
+
+function contentWords(text: string): string[] {
+  return normaliseArabic(text)
+    .split(/[^\u0621-\u064Aa-zA-Z]+/)
+    .map(w => w.replace(/^\u0648(?=.{3,})/, ''))
+    .filter(w => w.length > 1 && !STOP_WORDS.has(w));
+}
+
+/**
+ * A step that says its point twice teaches nothing twice. When the first line of a step restates the
+ * lines under it, the lead goes and the lines stay.
+ */
+function dropRestatingLead(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  const texts = nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
+  if (texts.length < 4) return nodes;
+  const heading = texts.find(n => n.align === 'center') ?? texts[0];
+  const body = texts.filter(n => n !== heading);
+  if (body.length < 3) return nodes;
+  const lead = body[0];
+  const rest = new Set(body.slice(1).flatMap(n => contentWords(n.text ?? '')));
+  const words = contentWords(lead.text ?? '');
+  if (words.length < 3) return nodes;
+  const covered = words.filter(w => rest.has(w)).length / words.length;
+  if (covered < 0.85) return nodes;
+  fixes.push(`${where}: the first line repeats the lines under it, so the repeat is gone.`);
+  return nodes.filter(n => n !== lead);
+}
+
+/** The object an example names in its own heading, when the board can draw it and has not used it. */
+function namedObjectGlyph(step: LessonStep, used: Set<string>): string {
+  const texts = step.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
+  const heading = texts.find(n => n.align === 'center') ?? texts[0];
+  // «مثال محلول» and «خطأ شائع» say what the step is, not what it is about: the word «محلول» must not
+  // hand an example a chemistry flask.
+  const sources = [step.title ?? '', heading?.text ?? '']
+    .map(t => t.replace(/مثال محلول|مثال|أمثلة|خطأ شائع|اعتقاد شائع|خلاصة|ملخص|مراجعة/g, ' '))
+    .filter(Boolean);
+  return glyphCandidates(sources).find(g => !used.has(glyphObject(g))) ?? '';
+}
+
 export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): WhiteboardLesson {
   const used = new Set<string>();
   // The lesson's own subject is the pool a step may fall back to.
   const family = subjectFamily(glyphCandidates([lesson.title]));
-  const steps = lesson.steps.map((s, i) => {
-    const isDraw = (n: WhiteboardNode) => n.type === 'sticker' || n.type === 'icon';
+  const steps = lesson.steps.map((raw, i) => {
+    const s: LessonStep = { ...raw, nodes: attachLeaderArrows(raw.nodes) };
+    const where = `step ${i + 1}`;
+    // A step says its point once: a lead line that restates the lines under it goes first, before the
+    // layout is chosen from what is left.
+    const deduped = dropRestatingLead(s.nodes, fixes, where);
+    const step: LessonStep = deduped.length === s.nodes.length ? s : { ...s, nodes: deduped };
     // A text, table or two-column step carries no drawing: the picture would have nowhere to sit, and
     // a table already says what the step is about.
-    const layout = inferStepLayout(s);
+    const layout = inferStepLayout(step);
     if (layout === 'text' || layout === 'table' || layout === 'columns') {
-      const without = s.nodes.filter(n => !isDraw(n));
-      if (without.length !== s.nodes.length) {
-        fixes.push(`step ${i + 1}: ${layout} layout, drawing removed (${s.nodes.length - without.length}).`);
-        return { ...s, nodes: without };
+      const without = withoutDrawings(step.nodes);
+      if (without.length !== step.nodes.length) {
+        fixes.push(`${where}: ${layout} layout, drawing removed (${step.nodes.length - without.length}).`);
+        return { ...step, nodes: without };
       }
-      return s;
+      return step;
     }
-    if (!s.nodes.some(isDraw)) return s;
-    // The drawing follows the step's intent before its words. An example draws the thing it names or
+    if (!step.nodes.some(isDrawNode)) return step;
+    // The drawing follows the step's intent before its words. An example draws the object it names or
     // nothing; a misconception draws the contrast, which this renderer cannot build from one object,
     // so it draws nothing; a summary draws the whole cycle, not one object out of it.
-    const intent = inferStepIntent(s);
-    if (intent === 'example' || intent === 'misconception') {
-      fixes.push(`step ${i + 1}: ${intent} step, no drawing (the picture belongs to the example or the contrast, not to one nearby object).`);
-      return { ...s, nodes: s.nodes.filter(n => !isDraw(n)) };
+    const intent = inferStepIntent(step);
+    if (intent === 'misconception') {
+      fixes.push(`${where}: misconception step, no drawing (the contrast is the picture).`);
+      return { ...step, nodes: withoutDrawings(step.nodes) };
     }
-    if (intent === 'summary') {
-      const words = [s.title ?? '', ...s.nodes.map(n => n.text ?? '')];
-      const glyph = !used.has(glyphObject('cycle')) && glyphCandidates(words).includes('cycle') ? 'cycle' : '';
+    if (intent === 'example') {
+      const glyph = namedObjectGlyph(step, used);
       if (!glyph) {
-        fixes.push(`step ${i + 1}: summary step with no relationship to draw, no drawing.`);
-        return { ...s, nodes: s.nodes.filter(n => !isDraw(n)) };
+        fixes.push(`${where}: example step names nothing the board can draw, no drawing.`);
+        return { ...step, nodes: withoutDrawings(step.nodes) };
       }
       used.add(glyphObject(glyph));
-      fixes.push(`step ${i + 1}: summary drawing (${glyph}).`);
-      return { ...s, nodes: s.nodes.map(n => (isDraw(n) ? { ...n, name: glyph, keyword: glyph } : n)) };
+      fixes.push(`${where}: example draws the object it names (${glyph}).`);
+      return { ...step, nodes: step.nodes.map(n => (isDrawNode(n) ? { ...n, name: glyph, keyword: glyph } : n)) };
     }
-    const texts = s.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
+    if (intent === 'summary') {
+      const words = [step.title ?? '', ...step.nodes.map(n => n.text ?? '')];
+      const glyph = !used.has(glyphObject('cycle')) && glyphCandidates(words).includes('cycle') ? 'cycle' : '';
+      if (!glyph) {
+        fixes.push(`${where}: summary step with no relationship to draw, no drawing.`);
+        return { ...step, nodes: withoutDrawings(step.nodes) };
+      }
+      used.add(glyphObject(glyph));
+      fixes.push(`${where}: summary drawing (${glyph}).`);
+      return { ...step, nodes: step.nodes.map(n => (isDrawNode(n) ? { ...n, name: glyph, keyword: glyph } : n)) };
+    }
+    const texts = step.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
     const heading = texts.find(n => n.align === 'center') ?? texts[0];
-    const sources = [heading?.text ?? '', ...texts.filter(n => n !== heading).map(n => n.text ?? '')];
+    const headingSources = [step.title ?? '', heading?.text ?? ''].filter(Boolean);
+    const bodySources = texts.filter(n => n !== heading).map(n => n.text ?? '');
+    // What may be drawn is the lesson's own subject plus whatever this step's heading names. A word
+    // that happens to sit in the body can choose among those; it can never pull in an object from
+    // another domain, which is how a water drop became the emblem of Egyptian civilisation.
+    const allowed = new Set([...family, ...glyphCandidates(headingSources)]);
+    // The heading picks first; the body can only choose among what the heading and the subject allow.
+    const candidates = [...new Set([...glyphCandidates(headingSources), ...glyphCandidates(bodySources)])]
+      .filter(g => allowed.has(g));
+    const sequence = [...headingSources, ...bodySources].some(t => /\u2190|ثم.+ثم|يستمر|لا يتوقف|بلا توقف|دوره|دورة/.test(t));
+    // Each drawing in a step gets its own object: two pictures in one step are never the same one.
+    const pick = (): string => {
+      if (sequence && !used.has(glyphObject('cycle'))) return 'cycle';
+      const free = candidates.find(g => !used.has(glyphObject(g)));
+      if (free) return free;
+      return family.find(g => !used.has(glyphObject(g))) ?? '';
+    };
     const chosen: string[] = [];
-    const nodes = s.nodes.flatMap(n => {
-      if (!isDraw(n)) return [n];
-      const glyph = resolveStepGlyph(sources, used, `${s.id}:${n.id}`, family);
-      // A step whose words name nothing in the lesson's subject keeps no drawing at all.
+    const nodes = step.nodes.flatMap(n => {
+      if (!isDrawNode(n)) return [n];
+      const glyph = pick();
       if (!glyph) return [];
       used.add(glyphObject(glyph));
       chosen.push(glyph);
       return [{ ...n, name: glyph, keyword: glyph }];
     });
-    fixes.push(`step ${i + 1}: drawing from this step's words (${chosen.join(', ') || 'none, text only'}).`);
-    return { ...s, nodes };
+    if (!chosen.length) {
+      fixes.push(`${where}: nothing in this step's heading or subject to draw, text only.`);
+      return { ...step, nodes: withoutDrawings(step.nodes) };
+    }
+    fixes.push(`${where}: drawing from this step's heading (${chosen.join(', ')}).`);
+    return { ...step, nodes };
   });
   return { ...lesson, steps };
 }

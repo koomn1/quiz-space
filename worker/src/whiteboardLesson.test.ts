@@ -17,6 +17,10 @@ describe('whiteboard lesson request', () => {
     expect(p).toContain('1280');
     expect(p).toContain('schema_version');
     expect(p).toContain('5 بالضبط');
+    // The Egypt generation: an example must stay inside the lesson's own subject, and a step says its
+    // point once instead of restating it in a lead line and again in the bullets under it.
+    expect(p).toContain('لا تكون خطوة المثال مسألة حسابية');
+    expect(p).toContain('إما جملة واحدة تحمل الادعاء');
   });
   it('accepts a png board snapshot on follow-ups and ignores other values', () => {
     const base = { question: 'لماذا؟', lang: 'ar', lessonTitle: 't', step: { title: '', narration: 'n', nodes: [] } };

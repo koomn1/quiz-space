@@ -73,6 +73,8 @@ export interface WhiteboardNode {
   fontSize?: number;
   color: NodeColor;
   align?: 'start' | 'center' | 'end';
+  /** Runtime only: the drawing node this arrow belongs to, so it leaves the board with that drawing. */
+  owner?: string;
   /**
    * The writer's own coordinates. Layout is a render-time function of content, so the numbers a node
    * arrived with are kept: every read lays out from these, never from a previous layout's output.
