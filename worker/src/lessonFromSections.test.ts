@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LESSON_SECTIONS_MAX, LESSON_TOTAL_STEPS_MAX, SECTION_MAX_STEPS, SECTION_MIN_STEPS,
-  buildSectionPrompt, gapStep, mergeSectionLessons, needsSections, planSectionSteps, planWholeFileLesson, planSourceParts } from './lessonFromSections';
+  buildSectionPrompt, gapStep, mergeSectionLessons, needsSections, planSectionSteps, planSourceCoverage, planWholeFileLesson, planSourceParts } from './lessonFromSections';
 import { sectionsCoverSource, type LessonSection } from './lessonSections';
 
 const section = (index: number, chars: number, title?: string): LessonSection => ({
