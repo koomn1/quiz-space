@@ -743,8 +743,8 @@ export async function askWhiteboardQuestion(input: { question: string; lang: 'ar
   return await workerRequest<{ step: unknown; model?: string }>('/api/ai/lesson-followup', { ...input, step: { ...input.step, title: input.step.title ?? '' } }, 120_000);
 }
 
-/** One step back for its table: a comparison or misconception step that arrived as prose. */
-export async function repairWhiteboardStep(input: { lang: 'ar' | 'en'; lessonTitle: string; step: { title?: string; narration: string; nodes: unknown[] }; reason: string }): Promise<{ step: unknown; model?: string }> {
+/** One step back for what it missed: its table (a comparison) or its map elements (a location step). */
+export async function repairWhiteboardStep(input: { lang: 'ar' | 'en'; lessonTitle: string; step: { title?: string; narration: string; nodes: unknown[] }; reason: string; kind: 'table' | 'map' }): Promise<{ step: unknown; model?: string }> {
   return await workerRequest<{ step: unknown; model?: string }>('/api/ai/lesson-step-repair', { ...input, step: { ...input.step, title: input.step.title ?? '' } }, 90_000);
 }
 

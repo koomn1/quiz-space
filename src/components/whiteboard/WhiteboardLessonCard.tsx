@@ -9,6 +9,7 @@ import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFr
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
 import { needsTableRepair, noteTableRepair, repairedStepHasTable } from '../../lib/whiteboard/comparisonTable';
+import { asTextStep, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from '../../lib/whiteboard/drawingRules';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
 export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = false }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string; defaultOpen?: boolean }) {
@@ -85,39 +86,67 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     l.steps.some(st => st.nodes.some(n => ['path', 'line', 'curve', 'ellipse', 'rectangle', 'sticker', 'icon'].includes(n.type)));
   const NO_INK_REBUILD = 'الدرس جاء بلا أي رسم. القاعدة الافتراضية أن ترسم كل خطوة موضوعها شيء مادي (نهر، هرم، معبد، شمس، جبل، نبات، أداة، جسم، جهاز) بأحد التركيبات أعلاه، ولا تترك الخطوة بلا رسم إلا في خلاصة أو تعريف مجرد أو مقارنة عن اعتقاد. أعد الدرس بالخطوات نفسها مع رسم واضح في كل خطوة ملموسة.';
 
-  // A comparison or a misconception step belongs in a table, and the writer kept answering it with two
-  // columns of prose instead. The prompt forbids that; this is the check behind it. The step goes back
-  // exactly once with the reason it came back (a missing table, or the schema warning that dropped the
-  // one it wrote), and a step that returns without a table is drawn as it is, with that recorded in
-  // window.__layoutFixes. No renderer ever guesses a table out of paired lines.
-  const repairTableStep = async (rawStep: unknown, index: number, warnings: string[] | undefined, title: string, lessonLang: 'ar' | 'en'): Promise<unknown> => {
-    const step = rawStep as { title?: string; narration?: string; intent?: string; nodes?: unknown[] };
-    const need = needsTableRepair(step, warnings);
-    if (!need.needed) return rawStep;
-    const label = `step ${index}`;
-    const lessonTitle = title || topic.trim() || (isAr ? 'درس' : 'Lesson');
+  // What a generated step is checked against before the board shows it. Three requirements, each one
+  // a rule rather than a preference: a comparison is a table, a location step carries the three map
+  // elements, and a drawing that carries nothing the step says (or repeats an earlier step's drawing)
+  // is removed. A step that cannot meet them goes back exactly once with the reason; whatever still
+  // fails is drawn honestly and the reason is left in window.__layoutFixes.
+  const sendStepBack = async (step: { title?: string; narration?: string; nodes?: unknown[] }, kind: 'table' | 'map', reason: string, lessonTitle: string, lessonLang: 'ar' | 'en'): Promise<unknown | null> => {
     try {
-      const res = await repairWhiteboardStep({ lang: lessonLang, lessonTitle, step: { title: step.title, narration: step.narration ?? '', nodes: step.nodes ?? [] }, reason: need.reason });
-      const alone = validateAiLesson({ schema_version: 1, id: 'table-repair', title: lessonTitle, lang: lessonLang, steps: [res.step] }, undefined, { generated: true });
-      if (alone.ok && alone.lesson && repairedStepHasTable(alone.lesson.steps[0])) {
-        noteTableRepair(`${label}: table drawn after one repair (was: ${need.reason}).`);
-        return res.step;
-      }
-      noteTableRepair(`${label}: comparison step came back without a table (${need.reason}); drawn as it is.`);
-      return rawStep;
+      const res = await repairWhiteboardStep({ lang: lessonLang, lessonTitle, step: { title: step.title, narration: step.narration ?? '', nodes: step.nodes ?? [] }, reason, kind });
+      const alone = validateAiLesson({ schema_version: 1, id: `repair-${kind}`, title: lessonTitle, lang: lessonLang, steps: [res.step] }, undefined, { generated: true });
+      return alone.ok && alone.lesson ? res.step : null;
     } catch {
-      noteTableRepair(`${label}: table repair failed (${need.reason}); drawn as it is.`);
-      return rawStep;
+      return null;
     }
   };
 
-  /** The whole-lesson path (an uploaded file, or the one-shot retry): the same check, step by step. */
-  const repairLessonTables = async (lesson: WhiteboardLesson, warnings: string[], model?: string): Promise<WhiteboardLesson> => {
+  const settleStep = async (rawStep: unknown, index: number, warnings: string[] | undefined, title: string, lessonLang: 'ar' | 'en', earlierSteps: unknown[]): Promise<unknown> => {
+    const label = `step ${index}`;
+    const lessonTitle = title || topic.trim() || (isAr ? 'درس' : 'Lesson');
+    let current = rawStep as { title?: string; narration?: string; intent?: string; nodes?: { type?: string }[] };
+
+    const need = needsTableRepair(current, warnings);
+    if (need.needed) {
+      const fixed = await sendStepBack(current, 'table', need.reason, lessonTitle, lessonLang);
+      if (fixed && repairedStepHasTable(fixed)) {
+        noteTableRepair(`${label}: table drawn after one repair (was: ${need.reason}).`);
+        current = fixed as typeof current;
+      } else {
+        noteTableRepair(`${label}: comparison step came back without a table (${need.reason}); drawn as it is.`);
+      }
+    }
+
+    if (isLocationStep(current)) {
+      const missing = missingMapElements(current);
+      if (missing.length) {
+        const fixed = await sendStepBack(current, 'map', missing.join('; '), lessonTitle, lessonLang);
+        if (fixed && missingMapElements(fixed as typeof current).length === 0) {
+          noteTableRepair(`${label}: map redrawn with its missing elements (${missing.join('; ')}).`);
+          current = fixed as typeof current;
+        } else {
+          // A map with no sea is a border with nothing to identify it: the step becomes text instead.
+          noteTableRepair(`${label}: location step kept missing ${missing.join('; ')} after one repair; drawn as a text step.`);
+          current = asTextStep(current) as typeof current;
+        }
+      }
+    }
+
+    const stripped = stripUnjustifiedDrawings(current, earlierSteps as never[]);
+    if (stripped.removed.length) {
+      noteTableRepair(`${label}: ${stripped.removed.length} drawing(s) removed (${stripped.removed.join('; ')}).`);
+      current = stripped.step as typeof current;
+    }
+    return current;
+  };
+
+  /** The whole-lesson path (an uploaded file, or the one-shot retry): the same checks, step by step. */
+  const settleLessonSteps = async (lesson: WhiteboardLesson, warnings: string[], model?: string): Promise<WhiteboardLesson> => {
     let changed = false;
     const steps: unknown[] = [];
     for (let i = 0; i < lesson.steps.length; i++) {
       const mine = warnings.filter(w => w.startsWith(`step ${i + 1},`));
-      const fixed = await repairTableStep(lesson.steps[i], i + 1, mine, lesson.title, lesson.lang);
+      const fixed = await settleStep(lesson.steps[i], i + 1, mine, lesson.title, lesson.lang, lesson.steps.slice(0, i));
       if (fixed !== lesson.steps[i]) changed = true;
       steps.push(fixed);
     }
@@ -166,7 +195,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             const lessonLang: 'ar' | 'en' = header.lang === 'en' ? 'en' : lang;
             const lessonTitle = typeof header.title === 'string' ? header.title : topic.trim();
             stepChain = stepChain.then(async () => {
-              const fixed = await repairTableStep(st, rawSteps.length + 1, alone.warnings, lessonTitle, lessonLang);
+              const fixed = await settleStep(st, rawSteps.length + 1, alone.warnings, lessonTitle, lessonLang, rawSteps);
               rawSteps.push(fixed);
               show();
             });
@@ -228,7 +257,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             continue;
           }
           // A comparison step that arrived as prose gets its table here, before the board shows it.
-          const withTables = await repairLessonTables(checked.lesson, checked.warnings, res.model);
+          const withTables = await settleLessonSteps(checked.lesson, checked.warnings, res.model);
           setDraft(withTables);
           setSourceMeta(res.source ?? null);
           // The file stays attached while the document has parts left to teach, so continuing can
