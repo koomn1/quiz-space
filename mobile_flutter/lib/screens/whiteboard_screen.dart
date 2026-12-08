@@ -18,7 +18,12 @@ import '../whiteboard/whiteboard_service.dart';
 import '../whiteboard/whiteboard_library.dart';
 
 class WhiteboardScreen extends StatefulWidget {
-  const WhiteboardScreen({super.key, this.initialLesson, this.enableAudio = true});
+  const WhiteboardScreen({
+    super.key,
+    this.initialLesson,
+    this.enableAudio = true,
+    this.initialStepMs = 0,
+  });
 
   /// Opens straight into the player with this lesson instead of generating
   /// one. Used by the capture harness and tests, where there is no network.
@@ -27,6 +32,10 @@ class WhiteboardScreen extends StatefulWidget {
   /// False keeps the teacher-voice player out of the widget tree, which the
   /// widget-test renderer cannot host (no platform channels there).
   final bool enableAudio;
+
+  /// Milliseconds into the first step the player opens at. Used by the capture
+  /// harness so a still can show the board mid-drawing instead of blank.
+  final double initialStepMs;
 
   @override
   State<WhiteboardScreen> createState() => _WhiteboardScreenState();
@@ -69,6 +78,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
     super.initState();
     if (widget.initialLesson != null) {
       _lesson = widget.initialLesson;
+      _tInStep = widget.initialStepMs;
       return;
     }
     _loadHistory();

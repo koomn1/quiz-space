@@ -425,7 +425,7 @@ void main() {
       shell(
         title: 'السبورة',
         selected: 6,
-        body: WhiteboardScreen(initialLesson: lesson, enableAudio: false),
+        body: WhiteboardScreen(initialLesson: lesson, enableAudio: false, initialStepMs: 2600),
       ),
     );
   });

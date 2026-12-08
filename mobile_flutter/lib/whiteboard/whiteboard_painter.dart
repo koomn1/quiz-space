@@ -116,7 +116,7 @@ class WhiteboardPainter extends CustomPainter {
 
   TextPainter _textPainter(String text, double fontSize, Color color, String? align, bool rtl) {
     final tp = TextPainter(
-      text: TextSpan(text: text, style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.w700, color: color, height: 1.2)),
+      text: TextSpan(text: text, style: TextStyle(fontFamily: 'Cairo', fontSize: fontSize, fontWeight: FontWeight.w700, color: color, height: 1.2)),
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       maxLines: 1,
     )..layout();
