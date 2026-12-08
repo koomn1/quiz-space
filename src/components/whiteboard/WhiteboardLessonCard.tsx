@@ -147,9 +147,11 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       setDraft(null);
       setFailed(true);
       setError(isAr ? 'تعذر تجهيز الدرس على السبورة. جرّب موضوعًا آخر أو أعد المحاولة.' : 'Could not lay the lesson out on the board. Try again or change the topic.');
-    } catch (e: any) {
+    } catch {
       setFailed(true);
-      setError(e?.message || (isAr ? 'تعذر توليد الدرس.' : 'Could not generate the lesson.'));
+      // Whatever the service said, the student reads one Arabic sentence, and it never repeats the
+      // notice below it.
+      setError(isAr ? 'تعذر توليد الدرس الآن. أعد المحاولة بعد قليل.' : 'Could not generate the lesson just now. Try again in a moment.');
     } finally { setBusy(false); }
   };
 

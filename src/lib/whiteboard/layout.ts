@@ -803,8 +803,10 @@ export function enforceDrawingSize(nodes: WhiteboardNode[], fixes: string[], whe
  * decides, so an older lesson still lays out the way it did before the field existed.
  */
 export function inferStepLayout(step: LessonStep): StepLayout {
-  if (step.layout) return step.layout;
+  // A table cannot live inside a two-column step: the columns layout places its own blocks and the
+  // table ends up drawn over the heading. A table node always means the table layout.
   if (step.nodes.some(n => n.type === 'table')) return 'table';
+  if (step.layout) return step.layout;
   if (step.nodes.some(n => n.type === 'sticker' || n.type === 'icon' || n.type === 'path' || n.type === 'curve')) return 'text+drawing';
   // Two parallel things side by side are two columns. The writer should choose it; when it does not,
   // the renderer does, because the layout is a rendering decision and never a reason to lose content.
