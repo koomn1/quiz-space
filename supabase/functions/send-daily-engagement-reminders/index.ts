@@ -2,9 +2,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import * as webpushModule from 'npm:web-push';
 
 const PRIMARY_PUSH_ORIGIN = 'https://www.quiz-space.live';
-// A device holds one subscription per web origin. Skip old QuizSpace origins so a device gets each message once.
+// A device can hold one subscription per web origin, so a device that also subscribed from an old origin
+// (pages.dev, koomn1.github.io) or before the origin column existed (origin null) would get every message twice.
+// Send to the primary origin only. Legacy rows are kept in the table, they are just never selected.
 // deno-lint-ignore no-explicit-any
-const isPrimaryOrLegacyFree = (s: any) => !s.origin || s.origin === PRIMARY_PUSH_ORIGIN || !/quiz-space/.test(String(s.origin));
+const isPrimaryOrigin = (s: any) => s.origin === PRIMARY_PUSH_ORIGIN;
 // npm:web-push is CommonJS: depending on the Deno build the API is on `default` or on the namespace itself.
 // deno-lint-ignore no-explicit-any
 const webpush: any = (webpushModule as any).default ?? webpushModule;
@@ -42,7 +44,7 @@ Deno.serve(async (req) => {
       adminClient.from('user_streaks').select('user_id, last_login_date').limit(5000),
     ]);
     if (subscriptionError) throw subscriptionError;
-    const subscriptions = (subscriptionsRaw ?? []).filter(isPrimaryOrLegacyFree);
+    const subscriptions = (subscriptionsRaw ?? []).filter(isPrimaryOrigin);
     if (streakError) throw streakError;
 
     const userIds = [...new Set((subscriptions ?? []).map((row: any) => String(row.user_id)).filter(Boolean))];

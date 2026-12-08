@@ -2,9 +2,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import * as webpushModule from 'npm:web-push';
 
 const PRIMARY_PUSH_ORIGIN = 'https://www.quiz-space.live';
-// A device holds one subscription per web origin. Skip old QuizSpace origins so a device gets each message once.
+// A device can hold one subscription per web origin, so a device that also subscribed from an old origin
+// (pages.dev, koomn1.github.io) or before the origin column existed (origin null) would get every message twice.
+// Send to the primary origin only. Legacy rows are kept in the table, they are just never selected.
 // deno-lint-ignore no-explicit-any
-const isPrimaryOrLegacyFree = (s: any) => !s.origin || s.origin === PRIMARY_PUSH_ORIGIN || !/quiz-space/.test(String(s.origin));
+const isPrimaryOrigin = (s: any) => s.origin === PRIMARY_PUSH_ORIGIN;
 // npm:web-push is CommonJS: depending on the Deno build the API is on `default` or on the namespace itself.
 // deno-lint-ignore no-explicit-any
 const webpush: any = (webpushModule as any).default ?? webpushModule;
@@ -56,7 +58,7 @@ Deno.serve(async (req) => {
     // Newest subscriptions first, capped: old accounts can hold dozens of dead endpoints.
     let { data: subs, error: subErr } = await admin.from('push_subscriptions').select('*').eq('user_id', n.user_id).order('updated_at', { ascending: false }).limit(MAX_SUBS);
     if (subErr) throw subErr;
-    subs = (subs ?? []).filter(isPrimaryOrLegacyFree);
+    subs = (subs ?? []).filter(isPrimaryOrigin);
     if (!subs?.length) { console.warn('dispatch: user has no push_subscriptions', n.user_id); return json({ sent: 0, reason: 'no subscriptions for user', user_id: n.user_id }); }
 
     webpush.setVapidDetails(
