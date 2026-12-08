@@ -182,9 +182,9 @@ class QuizCreatorForm extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl),
           children: [
-            QsEntrance(child: Text('إنشاء اختبار', style: QsType.hero(t).copyWith(fontSize: 24))),
+            QsEntrance(child: Text('استوديو صياغة الأسئلة والاختبارات', style: QsType.hero(t).copyWith(fontSize: 24))),
             const SizedBox(height: 6),
-            QsEntrance(index: 1, child: Text('اكتب اختبارك مباشرة داخل التطبيق. الحفظ يتم على الخادم بعد التحقق من حسابك.', style: QsType.small(t))),
+            QsEntrance(index: 1, child: Text('اختر طريقتك المفضلة لبدء صياغة اختبار حديث ومشاركته فوراً مع شبكتك العلمية.', style: QsType.small(t))),
             const SizedBox(height: QsSpace.lg),
             QsEntrance(
               index: 2,

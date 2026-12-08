@@ -10,12 +10,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
+import '../design/qs_motion.dart';
 import '../whiteboard/whiteboard_models.dart';
 import '../whiteboard/whiteboard_stickers.dart';
 import '../whiteboard/whiteboard_painter.dart';
 import '../whiteboard/whiteboard_service.dart';
 import '../whiteboard/whiteboard_library.dart';
-import '../widgets/native_fx.dart';
 
 class WhiteboardScreen extends StatefulWidget {
   const WhiteboardScreen({super.key});
@@ -401,7 +401,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text('اسحب بإصبعين للتكبير، وانقر مرتين للعودة.', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: Colors.grey)),
+              Text('اسحب بإصبعين للتكبير، وانقر مرتين للعودة.', textAlign: TextAlign.center, style: QsType.micro(t).copyWith(color: t.muted)),
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -410,25 +410,39 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
                     onPressed: _stepIndex > 0 ? () => _goTo(_stepIndex - 1) : null,
                     icon: const Icon(Icons.skip_next_rounded),
                     tooltip: 'السابقة',
+                    color: t.text,
+                    disabledColor: t.muted.withValues(alpha: .4),
                   ),
-                  FilledButton.icon(
+                  QsPrimaryButton(
+                    label: _playing ? 'إيقاف' : 'تشغيل',
+                    icon: _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                    height: 44,
+                    expand: false,
                     onPressed: () => _setPlaying(!_playing),
-                    icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                    label: Text(_playing ? 'إيقاف' : 'تشغيل'),
                   ),
                   IconButton(
                     onPressed: _stepIndex < lesson.steps.length - 1 ? () => _goTo(_stepIndex + 1) : null,
                     icon: const Icon(Icons.skip_previous_rounded),
                     tooltip: 'التالية',
+                    color: t.text,
+                    disabledColor: t.muted.withValues(alpha: .4),
                   ),
                 ],
               ),
-              Slider(
-                value: _stepIndex.toDouble(),
-                min: 0,
-                max: (lesson.steps.length - 1).toDouble(),
-                divisions: lesson.steps.length > 1 ? lesson.steps.length - 1 : 1,
-                onChanged: (v) => _goTo(v.round()),
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  activeTrackColor: t.primary,
+                  inactiveTrackColor: t.surfaceStrong,
+                  thumbColor: t.primary,
+                  overlayColor: t.primary.withValues(alpha: .12),
+                ),
+                child: Slider(
+                  value: _stepIndex.toDouble(),
+                  min: 0,
+                  max: (lesson.steps.length - 1).toDouble(),
+                  divisions: lesson.steps.length > 1 ? lesson.steps.length - 1 : 1,
+                  onChanged: (v) => _goTo(v.round()),
+                ),
               ),
               const SizedBox(height: 6),
               Row(
@@ -438,19 +452,26 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
                       controller: _askCtrl,
                       decoration: const InputDecoration(
                         hintText: 'عندك سؤال؟ اكتبه والمعلّم يجاوب على نفس السبورة',
-                        border: OutlineInputBorder(),
-                        isDense: true,
+                        prefixIcon: Icon(Icons.help_outline_rounded),
                       ),
                       onSubmitted: (_) => _ask(),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: _asking ? null : () => _ask(),
-                    icon: _asking
-                        ? const NativeLoadingDots(size: 4, color: Colors.white)
-                        : const Icon(Icons.send_rounded),
-                    label: Text(_asking ? 'يفكر…' : 'اسأل'),
+                  const SizedBox(width: QsSpace.sm),
+                  QsPressable(
+                    borderRadius: 999,
+                    onTap: _asking ? null : () => _ask(),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(color: _asking ? t.muted : t.coral, shape: BoxShape.circle),
+                      child: _asking
+                          ? Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: t.ivory.withValues(alpha: .8)),
+                            )
+                          : const Icon(Icons.send_rounded, color: Color(0xFF0F172A), size: 21),
+                    ),
                   ),
                 ],
               ),
@@ -460,24 +481,57 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
                 runSpacing: 4,
                 children: [
                   for (final chip in const ['أعد الشرح ببساطة', 'مثال آخر', 'لخصها'])
-                    ActionChip(label: Text(chip, style: const TextStyle(fontSize: 12)), onPressed: _asking ? null : () => _ask(chip)),
+                    _AskChip(label: chip, onTap: _asking ? null : () => _ask(chip)),
                 ],
               ),
               if (_askError != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(_askError!, style: const TextStyle(color: Colors.redAccent, fontSize: 12)),
+                  child: Text(_askError!, style: QsType.micro(t).copyWith(color: t.danger)),
                 ),
               const SizedBox(height: 4),
               Text(
                 'الخطوة ${_stepIndex + 1} / ${lesson.steps.length} — الصوت بمعلّم Munsit عند توفر الرصيد.',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 11, color: Colors.grey),
+                style: QsType.micro(t).copyWith(color: t.muted),
               ),
             ],
           ],
         ),
       ),
+      ),
+    );
+  }
+}
+
+/// Suggestion pill under the ask bar: the web's outlined chip on the tokens,
+/// tappable, instead of a Material ActionChip.
+class _AskChip extends StatelessWidget {
+  const _AskChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return Material(
+      color: t.surface,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: t.border),
+          ),
+          child: Text(
+            label,
+            style: QsType.small(t).copyWith(color: t.text, fontWeight: FontWeight.w700),
+          ),
+        ),
       ),
     );
   }

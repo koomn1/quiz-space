@@ -166,7 +166,7 @@ class CosmoView extends StatelessWidget {
                     minLines: 1,
                     maxLines: 4,
                     textInputAction: TextInputAction.newline,
-                    decoration: const InputDecoration(hintText: 'اكتب سؤالك لـCosmo...', prefixIcon: Icon(Icons.chat_bubble_outline_rounded)),
+                    decoration: const InputDecoration(hintText: 'اسأل كوزمو AI أي سؤال دراسي، أو اطلب تلخيص ملف، أو ابحث في اختباراتك...', prefixIcon: Icon(Icons.chat_bubble_outline_rounded)),
                   ),
                 ),
                 const SizedBox(width: QsSpace.sm),

@@ -340,7 +340,17 @@ class _IdentityCard extends StatelessWidget {
                       style: QsType.cardTitle(t).copyWith(color: t.ivory, fontSize: 18),
                     ),
                     if (profile.customId.isNotEmpty)
-                      Text('@${profile.customId}', style: QsType.micro(t).copyWith(color: t.ivory.withValues(alpha: .8))),
+                      // The @ is neutral: in the RTL card it lands after the id
+                      // ("youssef@") unless the handle gets its own LTR run.
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          '@${profile.customId}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: QsType.micro(t).copyWith(color: t.ivory.withValues(alpha: .8)),
+                        ),
+                      ),
                     if (profile.location.isNotEmpty)
                       Row(
                         children: [
