@@ -72,6 +72,10 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
 
   const all = [...saved, ...SAMPLE_LESSONS.filter(s => !saved.some(l => l.id === s.id))];
   const lesson = draft ?? all.find(l => l.id === selectedId) ?? SAMPLE_LESSONS[0];
+  // While a part of an uploaded file is being written the board holds nothing but the skeleton: a
+  // library lesson's title in the picker row and the sample label above it are another subject's
+  // heading sitting exactly where the answer will appear.
+  const writingFile = busy && !!file;
 
   // The writer is told to draw by default, so a lesson of three steps or more with no drawing at all is
   // not the lesson we asked for: it goes back once with that reminder. Text-only steps are fine; a
@@ -301,7 +305,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             </div>
           )}
 
-          {!draft && all.length > 1 && (
+          {!draft && !writingFile && all.length > 1 && (
             <div className="flex items-center gap-2">
               <select value={selectedId} onChange={e => { setSelectedId(e.target.value); setFailed(false); }} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs font-black px-3 py-2" aria-label={isAr ? 'دروسي المحفوظة' : 'My saved lessons'}>
                 {all.map(l => <option key={l.id} value={l.id}>{l.title}{l.metadata.source === 'ai' ? ' (AI)' : ` (${isAr ? 'مثال' : 'example'})`}</option>)}
@@ -339,7 +343,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             </div>
           ) : (
             <>
-              {!draft && SAMPLE_LESSONS.some(s => s.id === lesson.id) && (
+              {!draft && !writingFile && SAMPLE_LESSONS.some(s => s.id === lesson.id) && (
                 <p className="text-[11px] font-black text-slate-500 dark:text-slate-400" data-testid="whiteboard-sample-label">
                   {isAr ? 'درس مثال جاهز، ليس الدرس الذي طلبته.' : 'A ready-made example lesson, not the lesson you asked for.'}
                 </p>

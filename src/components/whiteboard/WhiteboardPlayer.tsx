@@ -6,7 +6,7 @@ import { boardProgress, buildTimeline, stepDurationMs } from '../../lib/whiteboa
 import { penTipForNode, curvePoint } from '../../lib/whiteboard/penTip';
 import { appendPoint, boardPoint, pointsToPath, type FreehandPoint, type FreehandStroke } from '../../lib/whiteboard/freehand';
 import { captureBoardPng } from '../../lib/whiteboard/boardSnapshot';
-import { BOARD_FONT_STACK } from '../../lib/whiteboard/textMetrics';
+import { BOARD_FONT_STACK, LATIN_FONT_STACK, LATIN_RUN } from '../../lib/whiteboard/textMetrics';
 import StrokeText from './StrokeText';
 
 /** ?strokes=1 draws the line as pen strokes instead of revealing the glyph through a clip. */
@@ -69,8 +69,8 @@ export function isolateLatinRuns(text: string): string {
   return text.replace(LATIN_RUN, m => `\u2066${m}\u2069`);
 }
 
-const LATIN_RUN = /[A-Za-z0-9](?:[A-Za-z0-9\s=+\-\u00d7\u00f7*/^<>\u2264\u2265\u2248().,%:;!?'"[\]]*[A-Za-z0-9)\]%])?/g;
-const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace";
+/** One face for Latin runs in both the drawing and the measuring, so a line is measured as it is drawn. */
+const MONO = LATIN_FONT_STACK;
 /** Latin words, commands and digits get a clear monospace face and their own LTR run inside Arabic text
  *  (the handwriting Arabic font draws them tiny and turns digits into Arabic-Indic forms). */
 function renderMixedText(text: string, rtl: boolean): React.ReactNode {
@@ -374,7 +374,7 @@ export function fitLabelsIntoBoxes(nodes: WhiteboardNode[]): WhiteboardNode[] {
  */
 function TableNode({ node, progress, rtl }: { node: WhiteboardNode; progress: number; rtl: boolean }) {
   const color = COLORS[node.color];
-  const geom = tableGeometryOf(node);
+  const geom = tableGeometryOf(node, rtl);
   if (!geom.width || !geom.height) return null;
   const rules = tableRules(node, geom, rtl);
   const cells = tableCells(node, geom, rtl);

@@ -86,6 +86,11 @@ export function validateAiLesson(raw: unknown, model?: string, opts?: { generate
   }
   // Layout: repair what can be repaired, reject lessons that would still overlap or clip.
   const layout = layoutLesson(checked.lesson, { generated: Boolean(opts?.generated) });
+  // Why a step lost its drawing, left where a person can read it when a frame looks wrong: the
+  // layout's own repair list, instead of a drawing going quietly missing.
+  if (opts?.generated && typeof window !== 'undefined') {
+    (window as unknown as { __layoutFixes?: { fixes: string[]; problems: string[] } }).__layoutFixes = { fixes: layout.fixes, problems: layout.problems };
+  }
   if (layout.problems.length > 0) {
     return { ok: false, errors: layout.problems, warnings: [...checked.warnings, ...layout.fixes] };
   }

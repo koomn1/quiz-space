@@ -20,6 +20,8 @@ const lessonOf = (title: string, steps: number) => ({
 
 // What the writer returns for the next generation, in order.
 const queue: Array<{ title: string; steps: number } | 'fail'> = [];
+// A file generation that never answers, so the card stays in its "a part is being written" state.
+let fileGeneration: Promise<never> | null = null;
 
 vi.mock('../../services/aiWorkerClient', () => ({
   streamWhiteboardLesson: async (_topic: string, _lang: string, _steps: number, _file: unknown, handlers: any) => {
@@ -30,7 +32,11 @@ vi.mock('../../services/aiWorkerClient', () => ({
     for (const st of lesson.steps) handlers.onStep(st);
     return { model: 'test' };
   },
-  generateWhiteboardLesson: async () => { throw new Error('one-shot must not be reached'); },
+  generateWhiteboardLesson: async () => {
+    if (fileGeneration) return fileGeneration as never;
+    throw new Error('one-shot must not be reached');
+  },
+  planLessonParts: async () => ({ partCount: 3, totalChars: 3000, parts: [{ index: 1, startChar: 0, coveredChars: 1000 }] }),
   askWhiteboardQuestion: async () => ({ step: {} }),
 }));
 
@@ -113,5 +119,24 @@ describe('WhiteboardLessonCard board', () => {
   it('says a sample lesson is an example, not the lesson that was asked for', async () => {
     render(<WhiteboardLessonCard lang="ar" isPremium defaultOpen />);
     expect(screen.getByTestId('whiteboard-sample-label').textContent).toContain('مثال');
+  });
+
+  it('shows only the skeleton while a file part is being written, with no sample title or label', async () => {
+    fileGeneration = new Promise<never>(() => {});
+    render(<WhiteboardLessonCard lang="ar" isPremium defaultOpen />);
+    // Before the file is picked, the sample is on the board and says so.
+    expect(screen.getByTestId('whiteboard-sample-label')).toBeTruthy();
+
+    const input = document.querySelector('input[type=file]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['حقيقة أولى عن مصر'], 'egypt.txt', { type: 'text/plain' })] } });
+    await waitFor(() => expect(screen.getByTestId('lesson-file-chip')).toBeTruthy());
+
+    fireEvent.click(screen.getByText('ولّد درسًا بالذكاء الاصطناعي'));
+    await waitFor(() => expect(screen.getByTestId('whiteboard-generating-skeleton')).toBeTruthy());
+    // No other subject's heading sits where the answer will appear: no picker row, no sample label.
+    expect(screen.queryByTestId('whiteboard-sample-label')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText(new RegExp(SAMPLE_LESSONS[0].title))).toBeNull();
+    fileGeneration = null;
   });
 });

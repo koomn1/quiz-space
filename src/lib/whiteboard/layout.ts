@@ -19,13 +19,13 @@ const GAP = 10;
 export interface Box { x0: number; y0: number; x1: number; y1: number }
 
 /** Width of board text, measured with the real font in the browser (see textMetrics). */
-export function textWidth(text: string, fontSize: number): number {
-  return measureTextWidth(text, fontSize);
+export function textWidth(text: string, fontSize: number, rtl = false): number {
+  return measureTextWidth(text, fontSize, rtl);
 }
 
 export function textBox(node: WhiteboardNode, rtl: boolean): Box {
   const size = node.fontSize ?? 32;
-  const ink = measureTextInk(node.text ?? '', size);
+  const ink = measureTextInk(node.text ?? '', size, rtl);
   const align = node.align ?? 'start';
   const left = align === 'center' ? node.x - ink.width / 2 : (align === 'start') === rtl ? node.x - ink.width : node.x;
   return { x0: left, x1: left + ink.width, y0: node.y - ink.ascent, y1: node.y + ink.descent };
@@ -36,10 +36,10 @@ const contains = (outer: Box, inner: Box) => inner.x0 >= outer.x0 && inner.x1 <=
 const shapeBox = (n: WhiteboardNode): Box => ({ x0: n.x, y0: n.y, x1: n.x + (n.w ?? 0), y1: n.y + (n.h ?? 0) });
 
 /** Text drawn inside a rectangle/ellipse is centred in the shape by the player. */
-export function shapeTextBox(node: WhiteboardNode): Box | null {
+export function shapeTextBox(node: WhiteboardNode, rtl = false): Box | null {
   if (!node.text) return null;
   const size = node.fontSize ?? 32;
-  const ink = measureTextInk(node.text, size);
+  const ink = measureTextInk(node.text, size, rtl);
   const cx = node.x + (node.w ?? 0) / 2;
   const cy = node.y + (node.h ?? 0) / 2 + size / 3;
   return { x0: cx - ink.width / 2, x1: cx + ink.width / 2, y0: cy - ink.ascent, y1: cy + ink.descent };
@@ -332,12 +332,12 @@ export function enforceReadableText(nodes: WhiteboardNode[], rtl: boolean, fixes
     const anchorRoom = Math.max(320, Math.min(1180, room));
     // A line that fits the whole board is never broken into a narrow column just because its anchor
     // leaves little room: the anchor moves inward (fitInto below) instead of the line wrapping.
-    const widestSourceLine = Math.max(...sourceLines.map(line => textWidth(line, size)));
+    const widestSourceLine = Math.max(...sourceLines.map(line => textWidth(line, size, rtl)));
     const maxW = widestSourceLine <= SAFE.right - SAFE.left ? SAFE.right - SAFE.left : anchorRoom;
-    const wrap = (s: number) => sourceLines.flatMap(line => (isUnbreakableRun(line) ? [line] : wrappedLines(line, s, maxW)));
+    const wrap = (s: number) => sourceLines.flatMap(line => (isUnbreakableRun(line) ? [line] : wrappedLines(line, s, maxW, rtl)));
     let lines = wrap(size);
     // Too wide even after wrapping (a long word, an equation, a crowded half of the board): shrink, never break.
-    while (Math.max(...lines.map(l => textWidth(l, size))) > maxW && size > MIN_TEXT_SIZE) {
+    while (Math.max(...lines.map(l => textWidth(l, size, rtl))) > maxW && size > MIN_TEXT_SIZE) {
       size -= 2;
       lines = wrap(size);
     }
@@ -683,7 +683,7 @@ export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes:
       const size = n.fontSize ?? BODY_TARGET;
       const measure = textZone.right - textZone.left;
       const x = rtl ? Math.min(n.x, textZone.right) : Math.max(n.x, textZone.left);
-      const lines = wrappedLines(n.text ?? '', size, measure);
+      const lines = wrappedLines(n.text ?? '', size, measure, rtl);
       if (lines.length > 1) {
         const lineStep = Math.ceil(textInkHeight(size)) + 12;
         const startY = Math.round(n.y - ((lines.length - 1) * lineStep) / 2);
@@ -716,12 +716,27 @@ export function layoutTwoColumns(nodes: WhiteboardNode[], rtl: boolean, fixes: s
   const body = texts.filter(t => t !== heading);
   if (body.length < 2) return nodes;
   const colWidth = Math.floor((COLUMN_ZONE.right - COLUMN_ZONE.left - COLUMN_GUTTER) / 2);
-  const size = body[0].fontSize ?? BODY_TARGET;
+  let size = body[0].fontSize ?? BODY_TARGET;
   // One grid for both columns, spaced for the ink rather than the em box, so no line is nudged later.
-  const step = Math.ceil(textInkHeight(size)) + 14;
-  // Wrap each line into the column measure first, so both columns hold the same width.
+  const stepFor = (s: number) => Math.ceil(textInkHeight(s)) + 14;
+  // Wrap each line into the column measure first, so both columns hold the same width. A line is
+  // measured in the face it will be drawn in (Latin runs are monospace on an Arabic board), and the
+  // type comes down until every line fits its column: an English sentence in the board font measured
+  // 29% narrow and ran off the board edge.
+  const wrapAll = (s: number) => body.flatMap(b => wrappedLines(b.text ?? '', s, colWidth, rtl).map(t => ({ node: b, text: t })));
+  let wrapped = wrapAll(size);
+  while (wrapped.some(l => measureTextWidth(l.text, size, rtl) > colWidth) && size > MIN_TEXT_SIZE) {
+    size -= 2;
+    wrapped = wrapAll(size);
+  }
+  const step = stepFor(size);
   const lines: { node: WhiteboardNode; text: string; id: string }[] = [];
-  body.forEach(b => wrappedLines(b.text ?? '', size, colWidth).forEach((t, i) => lines.push({ node: b, text: t, id: i === 0 ? b.id : `${b.id}-w${i}` })));
+  const seen = new Map<string, number>();
+  wrapped.forEach(({ node, text }) => {
+    const n = (seen.get(node.id) ?? 0) + 1;
+    seen.set(node.id, n);
+    lines.push({ node, text, id: n === 1 ? node.id : `${node.id}-w${n}` });
+  });
   const half = Math.ceil(lines.length / 2);
   const first = lines.slice(0, half);
   const second = lines.slice(half);
@@ -763,7 +778,7 @@ export function layoutTableStep(nodes: WhiteboardNode[], rtl: boolean, fixes: st
   const bodySize = BODY_TARGET;
   const lineStep = Math.ceil(textInkHeight(bodySize)) + 14;
   for (const line of body) {
-    const parts = wrappedLines(line.text ?? '', bodySize, width);
+    const parts = wrappedLines(line.text ?? '', bodySize, width, rtl);
     parts.forEach((t, i) => {
       cursor += lineStep;
       out.push({ ...line, id: i === 0 ? line.id : `${line.id}-w${i}`, text: t, x: rtl ? right : left, y: cursor, align: 'start', fontSize: bodySize });
@@ -771,8 +786,8 @@ export function layoutTableStep(nodes: WhiteboardNode[], rtl: boolean, fixes: st
   }
   const tableTop = Math.round(cursor + INK_BELOW_EM * bodySize + 30);
   const available = BAND.bottom - tableTop;
-  let geom = tableGeometry(table.rows, tableFontSize(BODY_TARGET), width);
-  while (geom.height > available && geom.fontSize > 20) geom = tableGeometry(table.rows, geom.fontSize - 1, width);
+  let geom = tableGeometry(table.rows, tableFontSize(BODY_TARGET), width, rtl);
+  while (geom.height > available && geom.fontSize > 20) geom = tableGeometry(table.rows, geom.fontSize - 1, width, rtl);
   out.push({ ...table, x: left, y: tableTop, w: geom.width, h: Math.min(available, geom.height), fontSize: geom.fontSize });
   fixes.push(`${where}: table (${table.rows.length} rows, ${geom.colWidths.length} columns, cells at ${geom.fontSize}) drawn across the board.`);
   return out;
@@ -899,7 +914,11 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const readable = opts.generated ? fitBodyToBand(deduped, rtl, fixes, where) : centreBodyBlock(deduped, rtl, fixes, where);
   // A generated step is laid out in two fixed zones; the legacy heuristics below are only for
   // lessons authored before the zones existed, where the writer's own coordinates still matter.
-  const layout = inferStepLayout(step);
+  // A step that carries the writer's own ink keeps it, whatever layout the writer labelled: a drawing
+  // that exists is never thrown away because the step was tagged "text". A table or a two-column step
+  // still has no room for one.
+  const declared = inferStepLayout(step);
+  const layout = declared === 'text' && step.nodes.some(n => INK_TYPES.has(n.type)) ? 'text+drawing' : declared;
   // A table or a two-column step has no drawing, so it has nothing for an arrow to connect: an arrow
   // left in by the writer draws a rule across the board, which is the stray mark we banned.
   const withoutArrows = layout === 'table' || layout === 'columns'
@@ -933,15 +952,15 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
     if ((n.type !== 'rectangle' && n.type !== 'ellipse') || !n.text) return;
     let size = n.fontSize ?? 32;
     const maxW = (n.w ?? 0) * (n.type === 'ellipse' ? 0.7 : 0.9);
-    while (textWidth(n.text, size) > maxW && size > MIN_TEXT_SIZE) size -= 2;
+    while (textWidth(n.text, size, rtl) > maxW && size > MIN_TEXT_SIZE) size -= 2;
     if (size !== (n.fontSize ?? 32)) { n.fontSize = size; fixes.push(`${where}, shape ${i + 1}: label shrunk to fit.`); }
-    if (textWidth(n.text, size) > maxW) problems.push(`${where}, shape ${i + 1}: label does not fit its shape.`);
+    if (textWidth(n.text, size, rtl) > maxW) problems.push(`${where}, shape ${i + 1}: label does not fit its shape.`);
   });
   // 3) Resolve text-vs-text overlaps by nudging later text down, then check what is left.
   // Drawing carried over from earlier steps is fixed: new text moves around it, never over it.
   const placed: Box[] = [...fixed];
   nodes.forEach((n, i) => {
-    const box = n.type === 'text' ? textBox(n, rtl) : shapeTextBox(n);
+    const box = n.type === 'text' ? textBox(n, rtl) : shapeTextBox(n, rtl);
     if (!box) return;
     let moved = 0;
     let guard = 0;
@@ -1044,16 +1063,24 @@ function withoutDrawings(nodes: WhiteboardNode[]): WhiteboardNode[] {
 const INK_TYPES = new Set(['path', 'line', 'curve']);
 
 function inkBounds(n: WhiteboardNode) {
+  // A path is drawn from its own geometry: its x/y are only the top-left of that geometry, so they
+  // add nothing, and a path whose x/y were left at zero is still the box its commands describe.
+  if (n.d) {
+    const nums = (n.d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
+    if (!xs.length) return { x0: n.x, y0: n.y, x1: n.x, y1: n.y };
+    return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  }
   const xs: number[] = [n.x];
   const ys: number[] = [n.y];
   if (n.x2 !== undefined) xs.push(n.x2);
   if (n.y2 !== undefined) ys.push(n.y2);
+  if (n.cx !== undefined) xs.push(n.cx);
+  if (n.cy !== undefined) ys.push(n.cy);
   if (n.w !== undefined) xs.push(n.x + n.w);
   if (n.h !== undefined) ys.push(n.y + n.h);
-  if (n.d) {
-    const nums = (n.d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-    for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
-  }
   return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
 }
 
@@ -1065,7 +1092,10 @@ function inkBounds(n: WhiteboardNode) {
 export function enforceDrawingSafety(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
   const ink = nodes.filter(n => INK_TYPES.has(n.type));
   if (!ink.length) return nodes;
-  const zone = { left: ZONE_DRAW.left - 4, right: ZONE_DRAW.right - 12, top: 150, bottom: 660 };
+  // The drawing space is the writer's rectangle plus a small tolerance. The right edge stops short of
+  // the text column, so a drawing that reaches the words is still refused; the old edge sat 2px inside
+  // the rectangle the prompt named, so a drawing that obeyed the prompt could still be thrown away.
+  const zone = { left: SAFE.left, right: ZONE_TEXT.left - 4, top: 150, bottom: 660 };
   const commands = ink.reduce((sum, n) => sum + ((n.d?.match(/[MLQCAZ]/gi) ?? []).length), 0);
   const outside = ink.filter(n => {
     const b = inkBounds(n);

@@ -43,6 +43,46 @@ const AR = /[\u0600-\u06FF]/;
 const ARABIC_MARKS = /[\u0640\u064B-\u0652\u0670]/;
 
 /**
+ * The face the player draws Latin runs in when the board is Arabic: monospace, so a formula or an
+ * English term keeps its own left-to-right order. It is ~29% wider than the Arabic board font at the
+ * same size, so a line measured in the board font and then drawn in this one runs past its column and
+ * clips at the board edge. Measurement therefore has to follow the same rule as the drawing.
+ */
+export const LATIN_FONT_STACK = "ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace";
+
+/** A run of Latin letters, digits, spaces and operators inside board text (one left-to-right object). */
+export const LATIN_RUN = /[A-Za-z0-9](?:[A-Za-z0-9\s=+\-\u00d7\u00f7*/^<>\u2264\u2265\u2248().,%:;!?'"[\]]*[A-Za-z0-9)\]%])?/g;
+
+export interface TextSegment { text: string; latin: boolean }
+
+/**
+ * How the player will draw this text, split into runs: Latin runs on an Arabic board (and Latin runs
+ * inside Arabic text) are drawn in the monospace face, everything else in the board font.
+ */
+export function textSegments(text: string, rtl: boolean): TextSegment[] {
+  if (!text) return [];
+  if (!AR.test(text)) return [{ text, latin: rtl }];
+  const out: TextSegment[] = [];
+  let last = 0;
+  for (const m of text.matchAll(LATIN_RUN)) {
+    const i = m.index ?? 0;
+    if (i > last) out.push({ text: text.slice(last, i), latin: false });
+    out.push({ text: m[0], latin: true });
+    last = i + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last), latin: false });
+  return out;
+}
+
+/** Test seam: measure a run without a canvas, so the Latin/board font split can be exercised in node. */
+let runMeasurer: ((text: string, fontSize: number, latin: boolean) => number) | null = null;
+export function setRunMeasurer(fn: ((text: string, fontSize: number, latin: boolean) => number) | null): void {
+  runMeasurer = fn;
+  widthCache.clear();
+  inkCache.clear();
+}
+
+/**
  * Calibrated advance width without a canvas: Arabic ~0.34em per letter (tashkeel and tatweel are
  * zero-width), Latin/digits ~0.58em, spaces 0.26em. Slightly generous so we never under-measure.
  */
@@ -60,22 +100,29 @@ export function estimateTextWidth(text: string, fontSize: number): number {
   return em * fontSize;
 }
 
-/** Width of `text` drawn on the board at `fontSize`, measured with the real font when possible. */
-export function measureTextWidth(text: string, fontSize: number): number {
+/** Width of one run, in the face it will be drawn in. */
+function runWidth(text: string, fontSize: number, latin: boolean): number {
   if (!text) return 0;
+  if (runMeasurer) return runMeasurer(text, fontSize, latin);
   const ctx = canvasContext();
   if (!ctx) return estimateTextWidth(text, fontSize);
-  const key = `${fontSize}\u0000${text}`;
+  try {
+    ctx.font = `${BOARD_FONT_WEIGHT} ${fontSize}px ${latin ? LATIN_FONT_STACK : BOARD_FONT_STACK}`;
+    const width = ctx.measureText(text).width;
+    if (Number.isFinite(width) && width > 0) return width;
+  } catch {
+    /* fall through to the estimate */
+  }
+  return estimateTextWidth(text, fontSize);
+}
+
+/** Width of `text` drawn on the board at `fontSize`, measured with the real fonts when possible. */
+export function measureTextWidth(text: string, fontSize: number, rtl = false): number {
+  if (!text) return 0;
+  const key = `${fontSize}\u0000${rtl ? 'r' : 'l'}\u0000${text}`;
   const hit = widthCache.get(key);
   if (hit !== undefined) return hit;
-  let width = 0;
-  try {
-    ctx.font = `${BOARD_FONT_WEIGHT} ${fontSize}px ${BOARD_FONT_STACK}`;
-    width = ctx.measureText(text).width;
-  } catch {
-    width = 0;
-  }
-  if (!Number.isFinite(width) || width <= 0) width = estimateTextWidth(text, fontSize);
+  const width = textSegments(text, rtl).reduce((sum, seg) => sum + runWidth(seg.text, fontSize, seg.latin), 0);
   if (widthCache.size > 5000) widthCache.clear();
   widthCache.set(key, width);
   return width;
@@ -123,27 +170,30 @@ const inkCache = new Map<string, TextInk>();
  * above and below the baseline. Using the real ink (instead of a fixed em ratio) keeps collision
  * checks honest: a line of digits does not reach 0.55em below its baseline, a line ending in ج does.
  */
-export function measureTextInk(text: string, fontSize: number): TextInk {
-  const key = `${fontSize}\u0000${text}`;
+export function measureTextInk(text: string, fontSize: number, rtl = false): TextInk {
+  const key = `${fontSize}\u0000${rtl ? 'r' : 'l'}\u0000${text}`;
   const hit = inkCache.get(key);
   if (hit) return hit;
   const ctx = canvasContext();
-  let ink: TextInk = estimateTextInk(text, fontSize);
+  let ink: TextInk = { ...estimateTextInk(text, fontSize), width: measureTextWidth(text, fontSize, rtl) };
   if (ctx) {
-    try {
-      ctx.font = `${BOARD_FONT_WEIGHT} ${fontSize}px ${BOARD_FONT_STACK}`;
-      const m = ctx.measureText(text);
-      const width = Number.isFinite(m.width) && m.width > 0 ? m.width : ink.width;
-      const asc = Number.isFinite(m.actualBoundingBoxAscent) ? m.actualBoundingBoxAscent : 0;
-      const desc = Number.isFinite(m.actualBoundingBoxDescent) ? m.actualBoundingBoxDescent : 0;
-      ink = {
-        width,
-        ascent: Math.max(asc, fontSize * 0.5),
-        descent: Math.max(desc, fontSize * 0.14),
-      };
-    } catch {
-      /* keep the estimate */
+    let ascent = fontSize * INK_ABOVE_EM;
+    let descent = fontSize * (DESCENDERS.test(text) ? INK_BELOW_EM : 0.18);
+    for (const seg of textSegments(text, rtl)) {
+      try {
+        ctx.font = `${BOARD_FONT_WEIGHT} ${fontSize}px ${seg.latin ? LATIN_FONT_STACK : BOARD_FONT_STACK}`;
+        const m = ctx.measureText(seg.text);
+        ascent = Math.max(ascent, Number.isFinite(m.actualBoundingBoxAscent) ? m.actualBoundingBoxAscent : 0);
+        descent = Math.max(descent, Number.isFinite(m.actualBoundingBoxDescent) ? m.actualBoundingBoxDescent : 0);
+      } catch {
+        /* keep the estimate for this run */
+      }
     }
+    ink = {
+      width: measureTextWidth(text, fontSize, rtl),
+      ascent: Math.max(ascent, fontSize * 0.5),
+      descent: Math.max(descent, fontSize * 0.14),
+    };
   }
   if (inkCache.size > 5000) inkCache.clear();
   inkCache.set(key, ink);
@@ -163,13 +213,13 @@ export function splitSourceLines(text: string): string[] {
 }
 
 /** Width of the widest line once `text` is wrapped at spaces to `maxWidth`; used to pick a font size. */
-export function wrappedLines(text: string, fontSize: number, maxWidth: number): string[] {
+export function wrappedLines(text: string, fontSize: number, maxWidth: number, rtl = false): string[] {
   const words = text.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let cur = '';
   for (const word of words) {
     const next = cur ? `${cur} ${word}` : word;
-    if (cur && measureTextWidth(next, fontSize) > maxWidth) {
+    if (cur && measureTextWidth(next, fontSize, rtl) > maxWidth) {
       lines.push(cur);
       cur = word;
     } else {

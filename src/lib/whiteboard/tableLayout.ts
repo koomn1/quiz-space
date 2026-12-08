@@ -27,11 +27,11 @@ export function tableFontSize(bodySize: number): number {
   return Math.max(24, Math.min(30, Math.round(bodySize * 0.8)));
 }
 
-const columnWidths = (rows: string[][], fontSize: number): number[] => {
+const columnWidths = (rows: string[][], fontSize: number, rtl: boolean): number[] => {
   const cols = Math.max(...rows.map(r => r.length));
   const widths: number[] = [];
   for (let c = 0; c < cols; c += 1) {
-    const widest = Math.max(...rows.map(r => measureTextInk(r[c] ?? '', fontSize).width), 0);
+    const widest = Math.max(...rows.map(r => measureTextInk(r[c] ?? '', fontSize, rtl).width), 0);
     widths.push(Math.max(TABLE_MIN_COL, Math.ceil(widest) + TABLE_CELL_PAD * 2));
   }
   return widths;
@@ -41,14 +41,14 @@ const columnWidths = (rows: string[][], fontSize: number): number[] => {
  * Size a table to its own content, then shrink it to the width it is given. A table never spills
  * outside the space the layout handed it: the type comes down until the columns fit.
  */
-export function tableGeometry(rows: string[][], fontSize: number, maxWidth: number): TableGeometry {
+export function tableGeometry(rows: string[][], fontSize: number, maxWidth: number, rtl = false): TableGeometry {
   const usable = rows.filter(r => r.some(c => c.trim() !== ''));
   if (!usable.length) return { fontSize, colWidths: [], rowHeights: [], width: 0, height: 0 };
   let size = fontSize;
-  let widths = columnWidths(usable, size);
+  let widths = columnWidths(usable, size, rtl);
   while (size > 20 && widths.reduce((a, b) => a + b, 0) > maxWidth) {
     size -= 1;
-    widths = columnWidths(usable, size);
+    widths = columnWidths(usable, size, rtl);
   }
   const total = widths.reduce((a, b) => a + b, 0);
   if (total > maxWidth && total > 0) {
@@ -102,10 +102,10 @@ export function rowEdges(node: WhiteboardNode, geom: TableGeometry): number[] {
   return edges;
 }
 
-export function tableGeometryOf(node: WhiteboardNode): TableGeometry {
+export function tableGeometryOf(node: WhiteboardNode, rtl = false): TableGeometry {
   const rows = (node.rows ?? []).filter(r => r.some(c => c.trim() !== ''));
   const size = node.fontSize ?? 30;
-  const base = tableGeometry(rows, size, Math.max(node.w ?? 900, TABLE_MIN_COL * 2));
+  const base = tableGeometry(rows, size, Math.max(node.w ?? 900, TABLE_MIN_COL * 2), rtl);
   // The layout gives the table a height; spare height is shared over the rows so the table reads as a
   // board object rather than a strip. The rule lives here so the player and the layout agree.
   const spare = Math.max(0, (node.h ?? base.height) - base.height);
