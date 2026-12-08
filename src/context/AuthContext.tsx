@@ -5,6 +5,7 @@ import { getDefaultAvatar } from '../constants/profileAssets';
 import type { Session, User } from '@supabase/supabase-js';
 import { isStrongPassword, passwordRequirementMessage } from '../lib/passwordPolicy';
 import { getAuthRedirectUrl } from '../lib/authRedirect';
+import { reloadOnceAfterSignIn } from '../lib/signInReload';
 import { SITE_URL } from '../lib/siteUrl';
 import { requestGoogleIdToken } from '../lib/googleIdentity';
 import { Capacitor } from '@capacitor/core';
@@ -214,6 +215,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let syncGeneration = 0;
+    // A completed sign-in gets one full reload, because the first paint after it can settle at the phone
+    // layout that only a manual refresh fixes. These flags describe this page load, not the session.
+    let signedOutSeenThisLoad = false;
+    let recoveryFlowSeen = false;
 
     const syncSession = async (nextSession: Session | null) => {
       const generation = ++syncGeneration;
@@ -222,6 +227,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         nextUser?.app_metadata?.provider === 'email' ||
         nextUser?.identities?.some((identity) => identity.provider === 'email'),
       );
+
+      if (!nextSession) signedOutSeenThisLoad = true;
 
       try {
         if (nextUser && !nextUser.email_confirmed_at && isEmailIdentity) {
@@ -293,7 +300,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (authorizationCode || hash.includes('access_token')) {
           window.history.replaceState({}, document.title, `${callbackUrl.pathname}${callbackUrl.search}`);
-          if (!callbackUrl.hash.includes('type=recovery')) window.location.hash = '#/dashboard/landing';
+          if (!callbackUrl.hash.includes('type=recovery')) {
+            window.location.hash = '#/dashboard/landing';
+            // Coming back from the OAuth redirect is a sign-in too: same single reload, same guard.
+            reloadOnceAfterSignIn();
+          }
         }
       } catch (error) {
         console.error('OAuth callback could not be completed', error);
@@ -309,8 +320,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+      if (event === 'PASSWORD_RECOVERY') {
+        recoveryFlowSeen = true;
+        setPasswordRecovery(true);
+      }
       if (event === 'SIGNED_OUT') setPasswordRecovery(false);
+      // Signing in from a signed-out page, by Google or by email and password, is the transition that
+      // gets the reload. A restored session on load arrives as INITIAL_SESSION, so a refresh never does.
+      if (event === 'SIGNED_IN' && nextSession && !recoveryFlowSeen && signedOutSeenThisLoad) {
+        reloadOnceAfterSignIn();
+      }
       // Supabase recommends not awaiting network/database work directly in
       // the auth callback; defer it to avoid blocking the session lock.
       window.setTimeout(() => { void syncSession(nextSession); }, 0);
