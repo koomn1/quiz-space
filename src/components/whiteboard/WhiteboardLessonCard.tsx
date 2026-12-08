@@ -4,10 +4,11 @@ import { SAMPLE_LESSONS } from '../../lib/whiteboard/sampleLessons';
 import type { WhiteboardLesson } from '../../lib/whiteboard/lessonSchema';
 import { loadSavedLessons, removeSavedLesson, saveReviewedLesson, setLessonLibraryAccount, validateAiLesson, validateBranchStep } from '../../lib/whiteboard/lessonDrafts';
 import { tashkeelDensity } from '../../lib/whiteboard/lessonSchema';
-import { askWhiteboardQuestion, generateWhiteboardLesson, planLessonParts, streamWhiteboardLesson, type LessonAttachment, type LessonSourceCoverage } from '../../services/aiWorkerClient';
+import { askWhiteboardQuestion, generateWhiteboardLesson, planLessonParts, repairWhiteboardStep, streamWhiteboardLesson, type LessonAttachment, type LessonSourceCoverage } from '../../services/aiWorkerClient';
 import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFromServer } from '../../services/whiteboardLibrary';
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
+import { needsTableRepair, noteTableRepair, repairedStepHasTable } from '../../lib/whiteboard/comparisonTable';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
 export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = false }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string; defaultOpen?: boolean }) {
@@ -84,11 +85,55 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     l.steps.some(st => st.nodes.some(n => ['path', 'line', 'curve', 'ellipse', 'rectangle', 'sticker', 'icon'].includes(n.type)));
   const NO_INK_REBUILD = 'الدرس جاء بلا أي رسم. القاعدة الافتراضية أن ترسم كل خطوة موضوعها شيء مادي (نهر، هرم، معبد، شمس، جبل، نبات، أداة، جسم، جهاز) بأحد التركيبات أعلاه، ولا تترك الخطوة بلا رسم إلا في خلاصة أو تعريف مجرد أو مقارنة عن اعتقاد. أعد الدرس بالخطوات نفسها مع رسم واضح في كل خطوة ملموسة.';
 
+  // A comparison or a misconception step belongs in a table, and the writer kept answering it with two
+  // columns of prose instead. The prompt forbids that; this is the check behind it. The step goes back
+  // exactly once with the reason it came back (a missing table, or the schema warning that dropped the
+  // one it wrote), and a step that returns without a table is drawn as it is, with that recorded in
+  // window.__layoutFixes. No renderer ever guesses a table out of paired lines.
+  const repairTableStep = async (rawStep: unknown, index: number, warnings: string[] | undefined, title: string, lessonLang: 'ar' | 'en'): Promise<unknown> => {
+    const step = rawStep as { title?: string; narration?: string; intent?: string; nodes?: unknown[] };
+    const need = needsTableRepair(step, warnings);
+    if (!need.needed) return rawStep;
+    const label = `step ${index}`;
+    const lessonTitle = title || topic.trim() || (isAr ? 'درس' : 'Lesson');
+    try {
+      const res = await repairWhiteboardStep({ lang: lessonLang, lessonTitle, step: { title: step.title, narration: step.narration ?? '', nodes: step.nodes ?? [] }, reason: need.reason });
+      const alone = validateAiLesson({ schema_version: 1, id: 'table-repair', title: lessonTitle, lang: lessonLang, steps: [res.step] }, undefined, { generated: true });
+      if (alone.ok && alone.lesson && repairedStepHasTable(alone.lesson.steps[0])) {
+        noteTableRepair(`${label}: table drawn after one repair (was: ${need.reason}).`);
+        return res.step;
+      }
+      noteTableRepair(`${label}: comparison step came back without a table (${need.reason}); drawn as it is.`);
+      return rawStep;
+    } catch {
+      noteTableRepair(`${label}: table repair failed (${need.reason}); drawn as it is.`);
+      return rawStep;
+    }
+  };
+
+  /** The whole-lesson path (an uploaded file, or the one-shot retry): the same check, step by step. */
+  const repairLessonTables = async (lesson: WhiteboardLesson, warnings: string[], model?: string): Promise<WhiteboardLesson> => {
+    let changed = false;
+    const steps: unknown[] = [];
+    for (let i = 0; i < lesson.steps.length; i++) {
+      const mine = warnings.filter(w => w.startsWith(`step ${i + 1},`));
+      const fixed = await repairTableStep(lesson.steps[i], i + 1, mine, lesson.title, lesson.lang);
+      if (fixed !== lesson.steps[i]) changed = true;
+      steps.push(fixed);
+    }
+    if (!changed) return lesson;
+    const rechecked = validateAiLesson({ ...lesson, steps }, model, { generated: true });
+    return rechecked.ok && rechecked.lesson ? rechecked.lesson : lesson;
+  };
+
   /** Returns true when a lesson (possibly with fewer steps than asked, but at least 3) was produced from the stream. */
   const streamGenerate = async (): Promise<boolean> => {
     const stableId = `ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     let header: Record<string, unknown> = {};
     const rawSteps: unknown[] = [];
+    // Steps are repaired in order, one at a time, so a step is shown once and only after its table
+    // question is settled; the stream itself never waits for a repair it does not need.
+    let stepChain: Promise<void> = Promise.resolve();
     const build = (model?: string) => validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: rawSteps }, model, { generated: true });
     const show = (model?: string) => {
       const checked = build(model);
@@ -117,9 +162,18 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
           const diag = ((window as unknown as { __lessonDiag?: { steps: unknown[] } }).__lessonDiag ??= { steps: [] });
           diag.steps.push(alone.ok ? { ok: true } : { ok: false, errors: (alone.errors ?? []).slice(0, 4) });
           if (!alone.ok) console.warn('[lesson] step dropped', alone.errors);
-          if (alone.ok) { rawSteps.push(st); show(); }
+          if (alone.ok) {
+            const lessonLang: 'ar' | 'en' = header.lang === 'en' ? 'en' : lang;
+            const lessonTitle = typeof header.title === 'string' ? header.title : topic.trim();
+            stepChain = stepChain.then(async () => {
+              const fixed = await repairTableStep(st, rawSteps.length + 1, alone.warnings, lessonTitle, lessonLang);
+              rawSteps.push(fixed);
+              show();
+            });
+          }
         },
       });
+      await stepChain;
       if (rawSteps.length >= 3 && show(model)) { setFile(null); return true; }
     } catch (e: any) {
       if (e?.status === 401 || e?.status === 403 || e?.status === 422 || e?.status === 400) throw e;
@@ -173,7 +227,9 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             lastProblems = [NO_INK_REBUILD];
             continue;
           }
-          setDraft(checked.lesson);
+          // A comparison step that arrived as prose gets its table here, before the board shows it.
+          const withTables = await repairLessonTables(checked.lesson, checked.warnings, res.model);
+          setDraft(withTables);
           setSourceMeta(res.source ?? null);
           // The file stays attached while the document has parts left to teach, so continuing can
           // reach the next part; it is dropped once the whole file has been covered.

@@ -89,7 +89,11 @@ export function validateAiLesson(raw: unknown, model?: string, opts?: { generate
   // Why a step lost its drawing, left where a person can read it when a frame looks wrong: the
   // layout's own repair list, instead of a drawing going quietly missing.
   if (opts?.generated && typeof window !== 'undefined') {
-    (window as unknown as { __layoutFixes?: { fixes: string[]; problems: string[] } }).__layoutFixes = { fixes: layout.fixes, problems: layout.problems };
+    const w = window as unknown as { __layoutFixes?: { fixes: string[]; problems: string[]; tableRepairs?: string[] } };
+    // Every pass rewrites the log, so the table repairs noted between passes are carried over instead
+    // of being wiped by the next validation.
+    const tableRepairs = w.__layoutFixes?.tableRepairs;
+    w.__layoutFixes = { fixes: layout.fixes, problems: layout.problems, ...(tableRepairs && tableRepairs.length ? { tableRepairs } : {}) };
   }
   if (layout.problems.length > 0) {
     return { ok: false, errors: layout.problems, warnings: [...checked.warnings, ...layout.fixes] };

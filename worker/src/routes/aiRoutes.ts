@@ -18,7 +18,7 @@ import {
   ANSWER_REVIEW_MODEL_TIMEOUT_MS,
   type AiRequestOptions,
 } from '../services/answerReviewService';
-import { buildFollowUpPrompt, buildLessonPrompt, normaliseLessonSource, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX, LESSON_SOURCE_HARD_MAX } from '../whiteboardLesson';
+import { buildFollowUpPrompt, buildLessonPrompt, buildStepRepairPrompt, normaliseLessonSource, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, parseStepRepairRequest, LESSON_SOURCE_MAX, LESSON_SOURCE_HARD_MAX } from '../whiteboardLesson';
 import { LESSON_PART_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planSourceCoverage, planSourceParts } from '../lessonFromSections';
 import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
@@ -704,6 +704,32 @@ export async function handleAiRoutes(
       validateResponse: text => { extractJson(text); },
     });
     return json({ step: extractJson(followUpResult.text), model: `${followUpResult.provider}/${followUpResult.model}` }, 200, headers);
+  }
+
+  if (path === '/api/ai/lesson-step-repair') {
+    meta.setAiOperation('lesson-step-repair');
+    if (userId === 'guest' || userId === 'placeholder-user') {
+      return json({ error: 'Authentication required' }, 401, headers);
+    }
+    const repair = parseStepRepairRequest(body);
+    if (!repair) {
+      return json({ error: 'Invalid step repair request' }, 400, headers);
+    }
+    if (!(await hasGoldOrDiamondAccess(request, env, userId))) {
+      return json({ error: 'AI whiteboard lessons are available on the Gold and Diamond plans only.', code: 'plan_required' }, 403, headers);
+    }
+    // One step, one table: the answer is short, so a low-effort call with a tight budget is enough,
+    // and a repair that fails costs the step its table, never the lesson.
+    meta.setAiProvider('inception>xkiro');
+    const repairResult = await generateWithProviderChain(env, [{ role: 'user', content: buildStepRepairPrompt(repair) }], {
+      max_tokens: 8_000,
+      temperature: 0.2,
+      timeoutMs: 60_000,
+      reasoning_effort: 'low',
+      noReasoning: true,
+      validateResponse: text => { extractJson(text); },
+    });
+    return json({ step: extractJson(repairResult.text), model: `${repairResult.provider}/${repairResult.model}` }, 200, headers);
   }
 
   if (path === '/api/ai/lesson-tts') {

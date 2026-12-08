@@ -1,6 +1,6 @@
 import { sectionSource } from './lessonSections';
 import { describe, expect, it } from 'vitest';
-import { buildFollowUpPrompt, buildLessonPrompt, detectSourceLanguage, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, normaliseLessonSource } from './whiteboardLesson';
+import { buildFollowUpPrompt, buildLessonPrompt, buildStepRepairPrompt, detectSourceLanguage, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, parseStepRepairRequest, normaliseLessonSource } from './whiteboardLesson';
 
 describe('whiteboard lesson request', () => {
   it('accepts a normal topic and clamps the step count', () => {
@@ -109,5 +109,28 @@ describe('normaliseLessonSource', () => {
     const out = normaliseLessonSource(raw);
     expect(out.length).toBeGreaterThan(100_000);
     expect(sectionSource(out).length).toBeGreaterThan(4);
+  });
+});
+
+describe('the table rule and the step that goes back for its table', () => {
+  it('tells the writer a comparison is a table and never a columns layout', () => {
+    const p = buildLessonPrompt({ topic: 'التبخر والتكاثف', lang: 'ar', steps: 5 });
+    expect(p).toContain('قاعدة الجدول');
+    expect(p).toContain('لا تُكتب هذه الخطوة أعمدةً');
+    expect(p).toContain('خطوة مقارنة بلا عنصر table مرفوضة وتُعاد');
+    expect(p).toContain('صف رأس يسمّي كل عمود');
+  });
+
+  it('parses a step repair request and asks for exactly one table', () => {
+    const req = parseStepRepairRequest({ lang: 'ar', lessonTitle: 'التبخر', step: { title: 'خطأ شائع', narration: 'الماء لا يوصل الكهرباء.', nodes: [{ type: 'text', text: 'الخطأ' }] }, reason: 'no table node: the step arrived as prose' });
+    expect(req).not.toBeNull();
+    expect(req!.reason).toBe('no table node: the step arrived as prose');
+    expect(req!.step.nodes).toHaveLength(1);
+    const p = buildStepRepairPrompt(req!);
+    expect(p).toContain('عنصر table واحد');
+    expect(p).toContain('خطأ شائع');
+    expect(p).toContain('الخطأ | الصواب');
+    expect(parseStepRepairRequest({})).toBeNull();
+    expect(parseStepRepairRequest({ step: { title: '', narration: '' } })).toBeNull();
   });
 });
