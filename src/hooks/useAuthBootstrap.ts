@@ -11,6 +11,8 @@ import { supabase } from '../lib/supabaseClient';
 import type { UserStats } from '../types';
 
 const BOOTSTRAP_REQUEST_TIMEOUT_MS = 5_000;
+/** How long the first paint waits for the heavy stats read before filling it in later. */
+const STATS_BOOTSTRAP_BUDGET_MS = 800;
 
 /** Stops one slow request from holding the loading screen; the request itself keeps running. */
 export function withBootstrapTimeout<T>(promise: PromiseLike<T>, ms = BOOTSTRAP_REQUEST_TIMEOUT_MS): Promise<T> {
@@ -219,17 +221,17 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
           }
         }
 
-        // Sync profile into Firestore 'users' collection
-        try {
-          // Only sync avatar_url from auth provider if user hasn't set a custom photo
-          // This preserves the user's chosen avatar/cover after refresh or re-login
-          await withBootstrapTimeout(saveUserProfile(user.id, finalName, undefined, user.email || undefined));
-        } catch (e) {
-          console.error("Error setting user profile: ", e);
-        }
+        // Sync the profile row, but never hold the first paint for it. On a cold Supabase
+        // start this write alone ran past the 5 s bootstrap limit and the loading screen
+        // stayed up waiting for it. The write still happens; nothing waits on it now.
+        void withBootstrapTimeout(saveUserProfile(user.id, finalName, undefined, user.email || undefined))
+          .catch((e) => console.error('Error setting user profile: ', e));
 
+        // The full stats read is the heavy one (several queries). Give it a short budget so
+        // a cold start cannot hold the screen; the fallback below fills the real numbers in
+        // the background when it overruns.
         try {
-          const stats = await withBootstrapTimeout(getUserProfileStats(user.id));
+          const stats = await withBootstrapTimeout(getUserProfileStats(user.id), STATS_BOOTSTRAP_BUDGET_MS);
           if (stats) {
             setUserStats(stats);
             setIsUserPremium(!!stats.isPremium);
