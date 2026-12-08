@@ -182,8 +182,8 @@ export const GLYPHS: Record<string, Glyph> = {
   cup: {
     parts: [
       poly([[28, 24], [72, 24], [64, 84], [36, 84]], true),
-      arc(74, 44, 14, 270, 90),
-      line(34, 42, 66, 42),
+      arc(78, 50, 11, 285, 75),
+      line(36, 40, 62, 40),
     ],
   },
   laptop: {
