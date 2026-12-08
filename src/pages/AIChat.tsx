@@ -63,6 +63,7 @@ import { MessageRow, Message } from '../components/cosmo/CosmoMessageRow';
 import { CreatedQuizMeta } from '../components/cosmo/CosmoQuizShowcase';
 import { uploadCosmoFileWithRepair, PdfReviewError } from '../lib/cosmoFile';
 import { looksScanned, ocrAttachment } from '../lib/cosmoOcr';
+import { cosmoErrorMessage } from '../lib/cosmoErrors';
 import { CosmoToolChips, type CosmoToolChip, type CosmoUiAction } from '../components/cosmo/CosmoToolChips';
 import {
   StreamingRow,
@@ -904,11 +905,8 @@ export default function AIChat({
         return;
       }
       console.error(err);
-      const reason = err instanceof Error ? err.message.trim().slice(0, 360) : '';
-      const detail = reason && reason !== 'empty' ? reason : '';
-      setLastError(detail
-        ? (isAr ? `فشل Cosmo: ${detail}` : `Cosmo failed: ${detail}`)
-        : (isAr ? 'حدث خطأ أثناء معالجة الرد. اضغط إعادة المحاولة.' : 'Error generating reply. Tap retry.'));
+      // A provider name, a model name or a status code is a log line, never something a student reads.
+      setLastError(cosmoErrorMessage(err, isAr));
       setStreamingText('');
     } finally {
       setIsAnalyzing(false);

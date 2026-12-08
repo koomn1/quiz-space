@@ -1,0 +1,21 @@
+/**
+ * What a student sees when Cosmo fails. A provider name, a model name and a status code are diagnostics, not an
+ * explanation: they belong in the log, and the person gets one clean line in their own language.
+ */
+const PROVIDER_DIAGNOSTIC = /(failed \(\d{3}\)|rate.?limit|too many requests|\b(429|500|502|503|504)\b|xkiro|cohere|inception|mercury|workers ai|provider)/i;
+
+export const COSMO_BUSY_TEXT = 'كوزمو مشغول دلوقتي ومقدرتش أرد. جرّب تاني بعد دقيقة.';
+export const COSMO_BUSY_TEXT_EN = 'Cosmo is busy right now and could not answer. Try again in a minute.';
+export const COSMO_GENERIC_TEXT = 'حدث خطأ أثناء معالجة الرد. اضغط إعادة المحاولة.';
+export const COSMO_GENERIC_TEXT_EN = 'Something went wrong while answering. Tap retry.';
+
+/** True when the message is the provider's own words and must not be shown. */
+export const isProviderDiagnostic = (message: string): boolean => PROVIDER_DIAGNOSTIC.test(message);
+
+/** The line to put on screen: the app's own Arabic for a provider problem, the original text for a real one. */
+export function cosmoErrorMessage(error: unknown, isAr: boolean): string {
+  const raw = error instanceof Error ? error.message.trim() : '';
+  if (!raw || raw === 'empty') return isAr ? COSMO_GENERIC_TEXT : COSMO_GENERIC_TEXT_EN;
+  if (isProviderDiagnostic(raw)) return isAr ? COSMO_BUSY_TEXT : COSMO_BUSY_TEXT_EN;
+  return raw.slice(0, 300);
+}

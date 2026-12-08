@@ -108,6 +108,34 @@ async function callXkiro(env: Env, messages: ProviderMessage[], options: Provide
   }, 'xkiro', XKIRO_VISION_MODEL, options.timeoutMs || 90_000);
 }
 
+export const WORKERS_AI_VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
+
+/**
+ * The vision fallback. A rate limit on the primary reader used to end the turn, because the vision chain had exactly
+ * one entry: a 429 is a provider answering, not a broken request, so it has to fall through like any other failure.
+ * Workers AI needs no key of its own; the binding is the credential.
+ */
+async function callWorkersAiVision(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
+  const ai = env.AI;
+  if (!ai) throw new Error('Workers AI is unavailable for this request');
+  let image = '';
+  let prompt = '';
+  for (const message of messages) {
+    if (!Array.isArray(message.content)) { if (typeof message.content === 'string') prompt += `${message.content}\n`; continue; }
+    for (const part of message.content as Array<Record<string, any>>) {
+      if (part?.type === 'text' && typeof part.text === 'string') prompt += `${part.text}\n`;
+      const url = part?.image_url?.url;
+      if (!image && typeof url === 'string' && url.startsWith('data:')) image = url;
+    }
+  }
+  if (!image) throw new Error('Workers AI got no image to read');
+  const bytes = Uint8Array.from(atob(image.slice(image.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+  const out = await ai.run(WORKERS_AI_VISION_MODEL, { image: [...bytes], prompt: prompt.trim().slice(0, 8_000) || 'صف الصورة.', max_tokens: options.max_tokens || 3_000 }) as any;
+  const text = typeof out === 'string' ? out : (out?.response || out?.description || '');
+  if (!String(text).trim()) throw new Error('Workers AI returned an empty response');
+  return String(text);
+}
+
 export function lowerReasoning(options: ProviderOptions): ProviderOptions {
   if (options.noReasoning) return options;
   const current = options.reasoning_effort || THINKING_REASONING_EFFORT;
@@ -117,12 +145,17 @@ export function lowerReasoning(options: ProviderOptions): ProviderOptions {
 export async function generateWithProviderChain(env: Env, messages: ProviderMessage[], options: ProviderOptions = {}): Promise<{ text: string; provider: string; model: string }> {
   const multimodal = isMultimodal(messages);
   const attempts: Array<[ProviderCall, string, string]> = multimodal
-    ? [[callXkiro, 'xkiro', XKIRO_VISION_MODEL]]
+    ? [
+        [callXkiro, 'xkiro', XKIRO_VISION_MODEL],
+        // A 429 from the primary reader must not end the turn: this is the fallback that exists for it.
+        ...(env.AI ? [[callWorkersAiVision, 'workers-ai', WORKERS_AI_VISION_MODEL] as [ProviderCall, string, string]] : []),
+      ]
     : options.preferInception
       ? [[callInception, 'inception', INCEPTION_MODEL], [callXkiro, 'xkiro', XKIRO_VISION_MODEL]]
       : [[callXkiro, 'xkiro', XKIRO_VISION_MODEL], [callInception, 'inception', INCEPTION_MODEL]];
   // Skip providers that have no key, so a missing one is not reported as a failure.
-  const configured = attempts.filter(([, provider]) => (provider === 'xkiro' ? env.XKIRO_API_KEY : env.INCEPTION_API_KEY));
+  const configured = attempts.filter(([, provider]) =>
+    provider === 'xkiro' ? env.XKIRO_API_KEY : provider === 'workers-ai' ? env.AI : env.INCEPTION_API_KEY);
   if (configured.length) attempts.splice(0, attempts.length, ...configured);
   let lastError: unknown;
   const failures: string[] = [];
