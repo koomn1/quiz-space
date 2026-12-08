@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateLesson, stripDiacritics } from './lessonSchema';
+import { validateAiLesson } from './lessonDrafts';
 import { buildTimeline, estimateNarrationMs, nodeProgress, stepIndexAt, visibleChars } from './timeline';
 
 const base = () => ({
@@ -197,5 +198,28 @@ describe('sticker aliases', () => {
     expect(badResult.ok).toBe(true);
     expect(badResult.lesson!.steps[0].nodes[0].unresolved).toBe(true);
     expect(badResult.warnings.join(' ')).toMatch(/unknown sticker "toaster-oven" replaced/);
+  });
+
+  it('sends back a step whose board text is an English sentence in an Arabic lesson', () => {
+    const lesson = {
+      schema_version: 1, lang: 'ar', title: 'درس',
+      steps: [{ title: 'خطوة', narration: 'شَرْحٌ', nodes: [
+        { type: 'text', x: 60, y: 60, text: 'الخطأ: بناها العبيد' },
+        { type: 'text', x: 60, y: 260, text: 'The correction is that they were built by paid workers.' },
+      ] }],
+    };
+    const res = validateAiLesson(lesson, undefined, { generated: true });
+    expect(res.ok).toBe(false);
+    expect((res.errors ?? []).join(' ')).toMatch(/English text on an Arabic board/);
+  });
+
+  it('keeps a short English term in an Arabic lesson', () => {
+    const lesson = {
+      schema_version: 1, lang: 'ar', title: 'درس',
+      steps: [{ title: 'خطوة', narration: 'شَرْحٌ', nodes: [
+        { type: 'text', x: 60, y: 60, text: 'قانون نيوتن (Newton)' },
+      ] }],
+    };
+    expect(validateAiLesson(lesson, undefined, { generated: true }).ok).toBe(true);
   });
 });

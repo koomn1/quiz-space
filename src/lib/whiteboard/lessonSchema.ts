@@ -371,6 +371,15 @@ export function validateLesson(input: unknown): ValidationResult {
       }
       nodes.push(node);
     });
+    // An Arabic lesson carries Arabic on the board. A whole English sentence is the writer slipping into
+    // its own language, not a proper term: send the step back instead of showing it to a student.
+    if (lang === 'ar') {
+      const english = nodes.find(n => typeof n.text === 'string' && !/[\u0600-\u06FF]/.test(n.text) && (n.text.match(/[A-Za-z]{2,}/g) || []).length >= 2);
+      if (english) {
+        errors.push(`${where}: English text on an Arabic board ("${String(english.text).slice(0, 40)}"). Write the board text in Arabic.`);
+        return;
+      }
+    }
     if (rawStep.layout !== undefined && !STEP_LAYOUTS.includes(rawStep.layout as StepLayout)) {
       warnings.push(`${where}: unknown layout "${String(rawStep.layout).slice(0, 20)}" ignored.`);
     }
