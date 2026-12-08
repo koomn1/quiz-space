@@ -257,23 +257,27 @@ class QuizSolveView extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  Flexible(
-                    child: QsPill(label: 'الناشر: ${quiz.creatorName.isEmpty ? 'Quiz Space' : quiz.creatorName}', tone: QsPillTone.neutral),
+                  const SizedBox(width: QsSpace.sm),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: QsPill(label: 'الناشر: ${quiz.creatorName.isEmpty ? 'Quiz Space' : quiz.creatorName}', tone: QsPillTone.neutral),
+                    ),
                   ),
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.md, QsSpace.page, 0),
-              child: Row(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _SolveTab(label: 'حل', icon: Icons.description_outlined, active: true),
-                  const SizedBox(width: 6),
                   _SolveTab(label: 'كروت', icon: Icons.style_outlined, active: false),
-                  const Spacer(),
                   QsPill(label: '${page + 1}/$total', icon: Icons.view_agenda_outlined, tone: QsPillTone.neutral),
-                  const SizedBox(width: 6),
                   QsPill(label: '${(progress * 100).round()}%', icon: Icons.check_circle_outline_rounded, tone: QsPillTone.teal),
                 ],
               ),
@@ -386,12 +390,17 @@ class QuizSolveView extends StatelessWidget {
                         ),
                       ),
                     ),
-                  const Spacer(),
-                  Text(
-                    'السؤال ${page + 1} من $total',
-                    style: QsType.micro(t).copyWith(color: t.text, fontSize: 12.5),
+                  const SizedBox(width: QsSpace.sm),
+                  Expanded(
+                    child: Text(
+                      'السؤال ${page + 1} من $total',
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: QsType.micro(t).copyWith(color: t.text, fontSize: 12.5),
+                    ),
                   ),
-                  const SizedBox(width: QsSpace.md),
+                  const SizedBox(width: QsSpace.sm),
                   QsPressable(
                     borderRadius: QsRadius.chip,
                     onTap: () => onNext(),

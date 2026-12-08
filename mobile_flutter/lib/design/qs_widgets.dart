@@ -81,9 +81,13 @@ class QsPill extends StatelessWidget {
             Icon(icon, size: 14, color: filled ? t.ivory : color),
             const SizedBox(width: 5),
           ],
-          Text(
-            label,
-            style: QsType.micro(t).copyWith(color: filled ? t.ivory : color, fontWeight: FontWeight.w800),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: QsType.micro(t).copyWith(color: filled ? t.ivory : color, fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),
