@@ -15,10 +15,13 @@ run_sql() {
   echo "HTTP ${code}"
   cat /tmp/out.json
   echo
-  if [ "${code}" != "200" ]; then
-    echo "FAILED: ${label}" >&2
-    exit 1
-  fi
+  case "${code}" in
+    2*) ;;
+    *)
+      echo "FAILED: ${label}" >&2
+      exit 1
+      ;;
+  esac
 }
 
 if [ "${mode}" = "apply" ]; then
