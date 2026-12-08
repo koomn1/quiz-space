@@ -27,7 +27,7 @@ class QsAchievement {
   final IconData icon;
   final bool unlocked;
 
-  /// The web's badge artwork (public/badges/badge-<id>.webp), bundled.
+  /// The web's badge artwork (`public/badges/badge-<id>.webp`), bundled.
   String get artAsset => 'assets/badges/badge-$id.webp';
 }
 
