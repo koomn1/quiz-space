@@ -61,7 +61,7 @@ const qsCategoryTracks = [
     title: 'أسئلة عامة ومتنوعة',
     icon: Icons.info_outline_rounded,
     tone: Color(0xFF10B981),
-    keywords: const [],
+    keywords: [],
   ),
 ];
 
