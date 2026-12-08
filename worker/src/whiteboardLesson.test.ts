@@ -1,5 +1,6 @@
+import { sectionSource } from './lessonSections';
 import { describe, expect, it } from 'vitest';
-import { buildFollowUpPrompt, buildLessonPrompt, detectSourceLanguage, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest } from './whiteboardLesson';
+import { buildFollowUpPrompt, buildLessonPrompt, detectSourceLanguage, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, normaliseLessonSource } from './whiteboardLesson';
 
 describe('whiteboard lesson request', () => {
   it('accepts a normal topic and clamps the step count', () => {
@@ -90,5 +91,23 @@ describe('buildLessonPrompt with a source file', () => {
     expect(detectSourceLanguage('Evaporation Condensation Precipitation Collection')).toBe('en');
     expect(detectSourceLanguage('الخلية وحدة البناء الأساسية في الكائنات الحية وتتكون من غشاء وسيتوبلازم ونواة')).toBe('ar');
     expect(detectSourceLanguage('H2O + CO2 = H2CO3, 3 + 4 = 7')).toBeNull();
+  });
+});
+
+describe('normaliseLessonSource', () => {
+  it('keeps the paragraph breaks the sectioner splits on', () => {
+    const raw = 'بند 1: نص.\n\nبند 2: نص.\n\n\n\nبند 3: نص.   \n';
+    const out = normaliseLessonSource(raw);
+    expect(out).toContain('بند 1: نص.\n\nبند 2');
+    expect(out).not.toContain('\n\n\n');
+    expect(out.endsWith('بند 3: نص.')).toBe(true);
+  });
+
+  it('sections a long document instead of collapsing it into one', () => {
+    const filler = 'تحدث المصري القديم عن الزراعة والري والحصاد، وبنى المعابد من الحجر، وكتب بالهيروغليفية، واحتفل بالفيضان كل عام.';
+    const raw = Array.from({ length: 900 }, (_, i) => `بند ${i + 1}: ${filler}`).join('\n\n');
+    const out = normaliseLessonSource(raw);
+    expect(out.length).toBeGreaterThan(100_000);
+    expect(sectionSource(out).length).toBeGreaterThan(4);
   });
 });

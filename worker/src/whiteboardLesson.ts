@@ -15,6 +15,17 @@ export interface LessonRequest {
 
 export const LESSON_ATTACHMENT_MAX = 14_000_000; // base64 chars ≈ 10 MB of file
 export const LESSON_SOURCE_MAX = 20_000; // characters of extracted source fed to one prompt
+
+/**
+ * Tidy an extracted document for the lesson writer without destroying its paragraph breaks.
+ * The sectioner splits on blank lines, so collapsing them turns a whole book into one section and the
+ * lesson is then written from a single prompt that cannot hold it: that is how the end of a long file
+ * went missing without anyone being told.
+ */
+export function normaliseLessonSource(text: string): string {
+  return text.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 /** The whole extracted file is kept this far: a long document is written section by section. */
 export const LESSON_SOURCE_HARD_MAX = 2_000_000;
 const LESSON_ATTACHMENT_MIME = /^(application\/pdf|image\/(png|jpeg|webp)|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|application\/msword|text\/plain)$/;

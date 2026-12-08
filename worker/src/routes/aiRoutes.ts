@@ -18,7 +18,7 @@ import {
   ANSWER_REVIEW_MODEL_TIMEOUT_MS,
   type AiRequestOptions,
 } from '../services/answerReviewService';
-import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX, LESSON_SOURCE_HARD_MAX } from '../whiteboardLesson';
+import { buildFollowUpPrompt, buildLessonPrompt, normaliseLessonSource, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX, LESSON_SOURCE_HARD_MAX } from '../whiteboardLesson';
 import { LESSON_PART_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planSourceCoverage, planSourceParts } from '../lessonFromSections';
 import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
@@ -180,7 +180,8 @@ export async function lessonAttachmentSource(env: Env, attachment: { data: strin
   const { data, mimeType, name } = attachment;
   // The whole file is kept: a long document is written section by section, so the model's
   // per-prompt budget is a per-section matter, not a reason to throw the end of the file away.
-  const cap = (t: string) => t.replace(/\s+\n/g, '\n').trim().slice(0, LESSON_SOURCE_HARD_MAX);
+  // Paragraph breaks are what the sectioner splits on, so they survive the cap.
+  const cap = (t: string) => normaliseLessonSource(t).slice(0, LESSON_SOURCE_HARD_MAX);
   try {
     if (mimeType === 'text/plain') {
       const text = new TextDecoder('utf-8').decode(Uint8Array.from(atob(data), c => c.charCodeAt(0)));
