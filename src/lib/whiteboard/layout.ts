@@ -1,5 +1,6 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, type LessonStep, type StepLayout, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
 import { glyphCandidates, glyphObject, resolveStepGlyph, subjectFamily } from './diagrams';
+import type { StepIntent } from './lessonSchema';
 import {
   boardLineStep, INK_ABOVE_EM, INK_BELOW_EM, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines,
   textInkHeight, wrappedLines,
@@ -983,6 +984,20 @@ export interface LayoutOptions {
  * the lesson already used is never handed out again. The topic alone is not a source, because that is
  * what made five steps draw the same picture.
  */
+/**
+ * What a step is for. The writer is asked to declare it, but a model that skips the field must not
+ * change how the board is drawn, so the heading decides when the field is missing. The heading is the
+ * one thing the writer gets right every time.
+ */
+export function inferStepIntent(step: LessonStep): StepIntent {
+  if (step.intent) return step.intent;
+  const words = [step.title ?? '', ...step.nodes.filter(n => n.type === 'text').map(n => n.text ?? '')].join(' ');
+  if (/خطأ|مفهوم خاطئ|اعتقاد|misconception|wrong idea/i.test(words)) return 'misconception';
+  if (/مثال|أمثلة|example/i.test(words)) return 'example';
+  if (/خلاصة|ملخص|مراجعة|الدورة كاملة|summary|review/i.test(words)) return 'summary';
+  return 'explain';
+}
+
 export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): WhiteboardLesson {
   const used = new Set<string>();
   // The lesson's own subject is the pool a step may fall back to.
@@ -1004,7 +1019,7 @@ export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): Whi
     // The drawing follows the step's intent before its words. An example draws the thing it names or
     // nothing; a misconception draws the contrast, which this renderer cannot build from one object,
     // so it draws nothing; a summary draws the whole cycle, not one object out of it.
-    const intent = s.intent ?? 'explain';
+    const intent = inferStepIntent(s);
     if (intent === 'example' || intent === 'misconception') {
       fixes.push(`step ${i + 1}: ${intent} step, no drawing (the picture belongs to the example or the contrast, not to one nearby object).`);
       return { ...s, nodes: s.nodes.filter(n => !isDraw(n)) };

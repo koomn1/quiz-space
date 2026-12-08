@@ -101,3 +101,31 @@ describe('a generated step keeps no stray connector', () => {
     expect(out.lesson.steps[0].nodes.some(n => n.type === 'arrow')).toBe(true);
   });
 });
+
+describe('intent is read from the heading when the writer omits it', () => {
+  const withTitle = (title: string) => lesson([
+    { nodes: [head(title), body('b1', 'الشمس تسخن الماء فيتحول إلى بخار'), sticker('d1', 'cloud-with-rain')] },
+  ]);
+
+  it('treats a «مثال:» step as an example and draws nothing', () => {
+    const out = assignStepGlyphs(withTitle('مثال: كوب الماء على النافذة'), []);
+    expect(out.steps[0].nodes.some(n => n.type === 'sticker')).toBe(false);
+  });
+
+  it('treats a «خطأ شائع» step as a misconception and draws nothing', () => {
+    const out = assignStepGlyphs(withTitle('خطأ شائع: الماء يختفي'), []);
+    expect(out.steps[0].nodes.some(n => n.type === 'sticker')).toBe(false);
+  });
+
+  it('draws the cycle on a summary step', () => {
+    const out = assignStepGlyphs(withTitle('خلاصة: دورة الماء كاملة'), []);
+    const draws = out.steps[0].nodes.filter(n => n.type === 'sticker' || n.type === 'icon') as any[];
+    expect(draws.length).toBe(1);
+    expect(draws[0].name).toBe('cycle');
+  });
+
+  it('keeps a plain explain step drawing', () => {
+    const out = assignStepGlyphs(withTitle('كيف يتبخر الماء؟'), []);
+    expect(out.steps[0].nodes.some(n => n.type === 'sticker')).toBe(true);
+  });
+});
