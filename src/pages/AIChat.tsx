@@ -157,6 +157,28 @@ type LocalChatMessage = {
 
 type CosmoFileAction = Extract<CosmoUiAction, { type: 'file' }>;
 /** A saved file spec is user-visible data from storage: accept only the exact shape. */
+/**
+ * The last few turns, bounded by characters rather than by a message count: a chat full of long summaries would
+ * otherwise send far more text than a short one, and a chat of one-line messages would send too little context.
+ */
+const COSMO_HISTORY_MAX_MESSAGES = 12;
+const COSMO_HISTORY_MAX_CHARS = 24_000;
+
+export function recentHistoryForCosmo(messages: Array<{ role: string; text: string }>): Array<{ role: 'model' | 'user'; text: string }> {
+  const out: Array<{ role: 'model' | 'user'; text: string }> = [];
+  let used = 0;
+  for (let i = messages.length - 1; i >= 0 && out.length < COSMO_HISTORY_MAX_MESSAGES; i--) {
+    const text = messages[i].text || '';
+    if (used + text.length > COSMO_HISTORY_MAX_CHARS) {
+      if (!out.length) out.unshift({ role: messages[i].role === 'assistant' ? 'model' : 'user', text: text.slice(-COSMO_HISTORY_MAX_CHARS) });
+      break;
+    }
+    used += text.length;
+    out.unshift({ role: messages[i].role === 'assistant' ? 'model' : 'user', text });
+  }
+  return out;
+}
+
 function readCosmoFile(v: unknown): CosmoFileAction | undefined {
   const f = v as Partial<CosmoFileAction> | null | undefined;
   if (!f || f.type !== 'file' || !['pdf', 'txt', 'md', 'csv', 'docx', 'xlsx'].includes(String(f.format))) return undefined;
@@ -729,7 +751,7 @@ export default function AIChat({
       const { text: fullText } = await askAIStream(
         promptForCosmo,
         {
-          history: messages.slice(-6).map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', text: m.text })),
+          history: recentHistoryForCosmo(messages),
           systemInstruction,
           currentPage,
           siteStatus,
@@ -1106,8 +1128,10 @@ export default function AIChat({
     const isImage = inferredMime.startsWith('image/');
     const isDocument = inferredMime === 'application/pdf' || inferredMime.includes('wordprocessingml') || inferredMime === 'application/msword' || inferredMime.includes('spreadsheetml') || inferredMime === 'application/vnd.ms-excel' || inferredMime.includes('presentationml') || inferredMime === 'application/vnd.ms-powerpoint' || inferredMime === 'text/markdown' || inferredMime === 'text/plain' || /\.(pdf|docx|doc|xlsx|xls|pptx|ppt|md|txt)$/i.test(file.name);
 
-    if ((!isImage && !isDocument) || file.size > 25 * 1024 * 1024) {
-      setLastError(isAr ? 'الملف غير مدعوم أو أكبر من 25 ميجابايت.' : 'Unsupported file or file exceeds 25 MB.');
+    // 10 MB is the server's own cap: refusing here means the user gets the message instead of a slow upload that is
+    // then rejected, and the two numbers must stay equal.
+    if ((!isImage && !isDocument) || file.size > 10 * 1024 * 1024) {
+      setLastError(isAr ? 'الملف غير مدعوم أو أكبر من 10 ميجابايت. اضغط الملف أو ارفع جزءًا منه.' : 'Unsupported file, or larger than 10 MB. Compress it or upload part of it.');
       return;
     }
 
