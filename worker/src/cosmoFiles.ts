@@ -4,7 +4,7 @@ import type { Env } from './platform';
 export const COSMO_FILES_BUCKET = 'cosmo-generated-files';
 export const COSMO_FILE_TTL_SECONDS = 3600;
 export const COSMO_FILE_MAX_BYTES = 8 * 1024 * 1024;
-const MIME: Record<string, string> = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', csv: 'text/csv; charset=utf-8' };
+const MIME: Record<string, string> = { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', csv: 'text/csv; charset=utf-8' };
 
 let bucketReady = false;
 
@@ -40,6 +40,11 @@ async function ensureBucket(env: Env) {
  * minutes after, and the link only ever being shown to the owner in their own chat. Do not "fix" this into an
  * identity-bound stream without solving the no-session download case first.
  */
+/** Whether this format can be stored and signed. Every kind an edit tool can produce has to be in here. */
+export function storableFormat(format: string): boolean {
+  return Boolean(MIME[format]);
+}
+
 export async function storeCosmoFile(env: Env, userId: string, format: string, bytes: ArrayBuffer): Promise<{ url: string; path: string; expiresAt: string }> {
   if (!MIME[format]) throw new Error('unsupported format');
   await ensureBucket(env);

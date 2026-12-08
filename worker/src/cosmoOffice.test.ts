@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { editDocx, editPptx, editXlsx, readDocx, readPptx, readXlsx } from './cosmoOffice';
+import { storableFormat } from './cosmoFiles';
 
 const load = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${n}`, import.meta.url)));
 
@@ -53,5 +54,15 @@ describe('editPptx', () => {
   it('refuses text that is not in the deck instead of returning an unchanged copy', async () => {
     await expect(editPptx(load('sample.pptx'), { replacements: [{ find: 'not in this deck', replace: 'x' }] }))
       .rejects.toThrow(/ما لقيتش النص/);
+  });
+});
+
+describe('office kinds are storable', () => {
+  it('can store and sign every kind the edit tools produce', () => {
+    // A kind that the edit tool can produce but storage rejects fails at the last step, after the user was told the
+    // file was edited: that is how edit_pptx shipped and returned a generic error.
+    for (const format of ['docx', 'xlsx', 'pptx', 'pdf']) {
+      expect(storableFormat(format)).toBe(true);
+    }
   });
 });
