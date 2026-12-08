@@ -123,4 +123,12 @@ describe('a drawing that carries nothing is removed', () => {
     expect(drawingsOutsideBox({ nodes: [inside] })).toBe(false);
     expect(drawingsOutsideBox({ nodes: [outside] })).toBe(true);
   });
+  
+  it('reads an arrow drawn with line primitives as an arrow', () => {
+    const shaft = { type: 'line', x: 250, y: 200, x2: 250, y2: 400 };
+    const headA = { type: 'line', x: 250, y: 400, x2: 220, y2: 350 };
+    const headB = { type: 'line', x: 250, y: 400, x2: 280, y2: 350 };
+    expect(hasArrowhead([shaft, headA, headB])).toBe(true);
+    expect(hasArrowhead([shaft])).toBe(false);
+  });
   });

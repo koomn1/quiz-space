@@ -310,10 +310,13 @@ const length = (pts: [number, number][]): number => {
  * Geometry, not a keyword, because the writer has to actually draw the connection.
  */
 export function hasArrowhead(nodes: NodeLike[] | undefined): boolean {
-  const strokes = (nodes ?? [])
-    .filter(n => n.type === 'path' && n.d)
-    .flatMap(n => subpaths(n.d!))
-    .map(pts => ({ pts, len: length(pts), a: pts[0], b: pts[pts.length - 1] }));
+  // The writer draws an arrow with paths, with lines, or with curves: all three carry a head.
+  const strokes = (nodes ?? []).flatMap(node => {
+    if (node.type === 'path' && node.d) return subpaths(node.d);
+    if (node.type === 'line') return [[[node.x ?? 0, node.y ?? 0], [node.x2 ?? 0, node.y2 ?? 0]] as [number, number][]];
+    if (node.type === 'curve') return [[[node.x ?? 0, node.y ?? 0], [node.cx ?? 0, node.cy ?? 0], [node.x2 ?? 0, node.y2 ?? 0]] as [number, number][]];
+    return [];
+  }).map(pts => ({ len: length(pts), a: pts[0], b: pts[pts.length - 1] }));
   if (strokes.length < 2) return false;
   const near = (p: [number, number], q: [number, number], d: number) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= d;
   const short = strokes.filter(s => s.len >= 8 && s.len <= 80);
@@ -332,7 +335,7 @@ export function hasArrowhead(nodes: NodeLike[] | undefined): boolean {
   return false;
 }
 
-const SEQUENCE = /ثم|بعدها|بعد ذلك|بعد أن|يؤدي|تؤدي|يسبب|تسبب|بسبب|فيصير|فتصير|يتحول|فتتحول|يعود|تعود|مرحلة|مراحل|دورة|يليه|ينتج|تنتج|\bthen\b|\bleads to\b|\bcauses\b|\bcycle\b|\bstage\b|\bprocess\b/i;
+const SEQUENCE = /ثم|بعدها|بعد ذلك|بعد أن|يؤدي|تؤدي|يسبب|تسبب|بسبب|فيصير|فتصير|يتحول|فتتحول|يعود|تعود|مرحلة|مراحل|دورة|يليه|ينتج|تنتج|يتكثف|يتبخر|يتصعد|يتسرب|يسقط|يذوب|يتجمد|يرتفع|ينزل|\bthen\b|\bleads to\b|\bcauses\b|\bcycle\b|\bstage\b|\bprocess\b/i;
 
 /** A board whose own words describe a sequence or a cycle, so the drawing has to connect its parts. */
 export function isProcessStep(step: StepLike): boolean {
