@@ -51,3 +51,21 @@ describe('detectFileIntent', () => {
     expect(detectFileIntent('اشرح لي الخلية')).toBe(false);
   });
 });
+
+import { enforceFileTruth, sanitizeCosmoText, COSMO_FILE_FAILED_TEXT } from './cosmoTools';
+describe('file truth', () => {
+  it('strips invented tool tags but keeps ordinary text', () => {
+    const raw = 'دلوقتي هأنشئ ملف\n<create_file>\nfilename="a.pdf"\ncontent=""\n</create_file>\nتم';
+    expect(sanitizeCosmoText(raw)).not.toMatch(/create_file|filename/);
+    expect(sanitizeCosmoText('<made_up_tool x="1">abc={1}</made_up_tool> ok')).toBe('ok');
+    expect(sanitizeCosmoText('اكتب <user_id> هنا')).toContain('<user_id>');
+  });
+  it('never lets a reply claim a file that was not produced', () => {
+    expect(enforceFileTruth('تم إنشاء الملف بنجاح ✅', false, true)).toBe(COSMO_FILE_FAILED_TEXT);
+    expect(enforceFileTruth('الملف جاهز، زر التنزيل تحت', false, false)).toBe(COSMO_FILE_FAILED_TEXT);
+    expect(enforceFileTruth('اشرح لي الخلية', false, false)).toBe('اشرح لي الخلية');
+    expect(enforceFileTruth('الملف جاهز', true, true)).toBe('الملف جاهز');
+    expect(detectFileIntent('لخص الملف ده في ملف PDF', true)).toBe(true);
+    expect(detectFileIntent('لخص الملف ده في ملف PDF', false)).toBe(false);
+  });
+});

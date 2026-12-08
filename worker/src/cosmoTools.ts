@@ -71,10 +71,58 @@ const FILE_MAKE_HINT = /(لخص|لخّص|تلخيص|ملخص|اعمل|أعمل|�
 const FILE_FROM_SOURCE = /(من\s+(?:هذا\s+|ده\s+|ال)?(?:ملف|مرفق|pdf)|المرفق|الملف\s+(?:المرفق|ده|هذا)|from\s+(?:the|this)\s+(?:file|attachment|pdf))/i;
 
 /** Deterministic check: the user clearly asks Cosmo to produce a file (not to read one they attached). */
-export function detectFileIntent(prompt: string): boolean {
+export function detectFileIntent(prompt: string, hasAttachment = false): boolean {
   const text = (prompt || '').trim();
   if (!text || text.length > 2000) return false;
-  return FILE_FORMAT_HINT.test(text) && FILE_MAKE_HINT.test(text) && !FILE_FROM_SOURCE.test(text);
+  if (!FILE_FORMAT_HINT.test(text) || !FILE_MAKE_HINT.test(text)) return false;
+  // "summarise THIS file as a PDF" with a file attached is still a request for a new file; without an attachment
+  // "from the file" refers to something we do not have, so the model should ask.
+  return hasAttachment || !FILE_FROM_SOURCE.test(text);
+}
+
+export const COSMO_FILE_NUDGE = 'المستخدم يطلب ملفًا جديدًا تنشئه أنت. نفّذ الآن بنداء create_file فقط، بدون أي نص آخر. اكتب في content الملخص الكامل والمرتب لمحتوى الملف المرفق الفعلي (كل الأقسام والأمثلة والمعادلات المهمة فيه، لا تخترع)، بلغة طلب المستخدم، وأبقِ المصطلحات العلمية بالإنجليزية بين قوسين عند أول ظهور. استخدم عناوين # و## ونقاطًا تبدأ بـ - . والمطلوب الافتراضي pdf إلا إذا طلب غيره. اكتب الرد كله هكذا فقط: <tool_call>{"name":"create_file","args":{"format":"pdf","title":"عنوان الملف","content":"المحتوى الكامل"}}</tool_call>';
+
+/** Any tag-shaped block the model invents (tool calls, results, snake_case pseudo-tags) must never reach the user as text. */
+export function sanitizeCosmoText(text: string): string {
+  const known = '(?:tool_call|tool_result|function_calls?|invoke|create_file|generate_quiz|open_page|open_quiz|web_search|summarize_text|explain_on_whiteboard|search_my_quizzes|search_public_quizzes|antml[a-z_:]*)';
+  return text
+    .replace(new RegExp(`<(${known})\\b[^>]*>[\\s\\S]*?</\\1>`, 'gi'), '')
+    .replace(new RegExp(`</?${known}\\b[^>]*>`, 'gi'), '')
+    // Any other invented snake_case pair that carries key=value or JSON is a pseudo tool call, not prose.
+    .replace(/<([a-z]+_[a-z_]+)\b[^>]*>(?=[^<]*[={])[\s\S]*?<\/\1>/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+const FILE_CLAIM = /(تم\s+(?:إنشاء|انشاء|تجهيز|إعداد|اعداد)\s+(?:ال)?ملف|(?:ال)?ملف\s+(?:جاهز|اتعمل|اتجهز)|جهّزت\s+(?:لك\s+)?(?:ال)?ملف|جهزت\s+(?:لك\s+)?(?:ال)?ملف|هأنشئ\s+ملف|(?:the\s+)?file\s+(?:is\s+)?(?:ready|created)|زر\s+التنزيل)/i;
+export const COSMO_FILE_DONE_TEXT = 'جهّزت لك الملف، تقدر تنزّله من الزر تحت الرسالة.';
+export const COSMO_FILE_FAILED_TEXT = 'ما قدرتش أجهّز الملف المرة دي، ومفيش ملف اتعمل. جرّب تطلبه تاني، ولو الملف كبير اطلب ملخص جزء منه.';
+
+/** A success claim must be earned: without a real file action the reply may not say a file was made. */
+export function enforceFileTruth(text: string, madeFile: boolean, attemptedDelivery: boolean): string {
+  const clean = sanitizeCosmoText(text);
+  if (madeFile) return clean;
+  return attemptedDelivery || FILE_CLAIM.test(clean) ? COSMO_FILE_FAILED_TEXT : clean;
+}
+
+/** One retry that forces the model to deliver the file through the real tool. */
+export async function deliverFileViaTool(
+  env: Env,
+  work: any[],
+  priorText: string,
+  ctx: CosmoToolContext,
+  genOptions: Record<string, unknown>,
+): Promise<{ outcome: CosmoToolOutcome; retryText: string } | null> {
+  try {
+    const next = [...work, { role: 'assistant', content: priorText || '...' }, { role: 'user', content: COSMO_FILE_NUDGE }];
+    const retry = await generateWithProviderChain(env, next, { timeoutMs: 90_000, ...genOptions } as never);
+    const call = parseToolCall(retry.text);
+    if (!call || call.name !== 'create_file') return null;
+    return { outcome: await runCosmoTool(call, ctx), retryText: retry.text };
+  } catch (error) {
+    console.warn('cosmo file delivery retry failed', error);
+    return null;
+  }
 }
 
 export interface QuizIntent { topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }

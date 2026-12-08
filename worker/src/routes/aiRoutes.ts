@@ -24,7 +24,7 @@ import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
-import { COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, detectFileIntent, detectQuizIntent, parseToolCall, runCosmoTool } from '../cosmoTools';
+import { COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, COSMO_FILE_DONE_TEXT, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1072,7 +1072,23 @@ ${extraInstruction}`;
     // a clear "make me a quiz" request must always start the real generation pipeline in the browser.
     let cosmoAction: unknown;
     let cosmoTool: unknown;
-    if (!isAnswerReview) {
+    let madeFile = false;
+    const askedFile = !isAnswerReview && detectFileIntent(typeof body.prompt === 'string' ? body.prompt : '', hasAttachment);
+    if (askedFile) {
+      const toolCtx = { env, request, userId: String(userId), isGuest: userId === 'guest' || userId === 'placeholder-user' };
+      const own = parseToolCall(text);
+      const delivered = own?.name === 'create_file'
+        ? { outcome: await runCosmoTool(own, toolCtx) }
+        : await deliverFileViaTool(env, messages, text, toolCtx, { reasoning_effort, preferInception: true });
+      if (delivered?.outcome.action) {
+        cosmoTool = { name: 'create_file', status: 'done', label: delivered.outcome.label };
+        cosmoAction = delivered.outcome.action;
+        madeFile = true;
+        text = COSMO_FILE_DONE_TEXT;
+      }
+    }
+    if (!isAnswerReview) text = enforceFileTruth(text, madeFile, askedFile);
+    if (!isAnswerReview && !madeFile) {
       const intent = detectQuizIntent(typeof body.prompt === 'string' ? body.prompt : '');
       if (intent) {
         const outcome = await runCosmoTool(
@@ -1152,26 +1168,19 @@ ${extraInstruction}`;
             );
             result = await generateWithProviderChain(env, work, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
           }
-          // Safety net: "summarise X as a PDF" must end with a real file. If the model answered in prose (or asked for an
-          // attachment nobody mentioned), ask it once more to deliver the file through the same tool.
-          if (!madeFile && !startedQuiz && !hasCosmoAttachment(body) && detectFileIntent(typeof body.prompt === 'string' ? body.prompt : '')) {
-            work.push(
-              { role: 'assistant', content: result.text },
-              { role: 'user', content: 'المستخدم يطلب ملفًا جديدًا تنشئه أنت. نفّذ الآن بنداء create_file فقط، بالمحتوى الكامل للملف الذي طلبه، بدون أي نص آخر.' },
-            );
-            const retry = await generateWithProviderChain(env, work, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
-            const fileCall = parseToolCall(retry.text);
-            if (fileCall?.name === 'create_file') {
-              send({ cosmo_tool: { name: 'create_file', status: 'running' } });
-              const outcome = await runCosmoTool(fileCall, { env, request, userId: String(userId), isGuest });
-              send({ cosmo_tool: { name: 'create_file', status: outcome.ok ? 'done' : 'error', label: outcome.label } });
-              if (outcome.action) {
-                send({ cosmo_action: outcome.action });
-                madeFile = true;
-                result = { ...retry, text: 'جهّزت لك الملف، تقدر تنزّله من الزر تحت الرسالة.' };
-              }
+          // Safety net: "summarise X as a PDF" must end with a real file, and a reply may only say a file was made
+          // when the server really produced one. Same tool, same checks as the attachment route.
+          const askedFile = !startedQuiz && detectFileIntent(typeof body.prompt === 'string' ? body.prompt : '', hasCosmoAttachment(body));
+          if (askedFile && !madeFile) {
+            const delivered = await deliverFileViaTool(env, work, result.text, { env, request, userId: String(userId), isGuest }, { reasoning_effort, preferInception: true });
+            if (delivered?.outcome.action) {
+              send({ cosmo_tool: { name: 'create_file', status: 'done', label: delivered.outcome.label } });
+              send({ cosmo_action: delivered.outcome.action });
+              madeFile = true;
+              result = { ...result, text: COSMO_FILE_DONE_TEXT };
             }
           }
+          result = { ...result, text: enforceFileTruth(result.text, madeFile, askedFile) };
           // Safety net: a clear "make me a quiz" request must always start the real generation pipeline, even when
           // the model answers with narration instead of the tool block. Same tool, same arguments, same client path.
           const forcedQuiz = startedQuiz ? null : detectQuizIntent(typeof body.prompt === 'string' ? body.prompt : '');
