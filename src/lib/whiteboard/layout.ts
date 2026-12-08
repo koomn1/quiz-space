@@ -1071,15 +1071,21 @@ function dropRestatingLead(nodes: WhiteboardNode[], fixes: string[], where: stri
   return nodes.filter(n => n !== lead);
 }
 
+/**
+ * Words that say what a step is for, not what it is about: «الفكرة» is not a light bulb, «بناء هرم» is
+ * not a leaf, and «مثال محلول» is not a chemistry flask. They are removed before a heading is read for
+ * something to draw.
+ */
+const ROLE_WORDS = /مثال محلول|مثال|أمثلة|خطأ شائع|اعتقاد شائع|خلاصة|ملخص|مراجعة|الفكرة|فكرة|تمهيد|مقدمة|تعريف|ملاحظة|تطبيق|نشاط|الخطوة|خطوة/g;
+const stripRoleWords = (t: string) => t.replace(ROLE_WORDS, ' ');
+
 /** The object an example names in its own heading, when the board can draw it and has not used it. */
 function namedObjectGlyph(step: LessonStep, used: Set<string>): string {
   const texts = step.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
   const heading = texts.find(n => n.align === 'center') ?? texts[0];
   // «مثال محلول» and «خطأ شائع» say what the step is, not what it is about: the word «محلول» must not
   // hand an example a chemistry flask.
-  const sources = [step.title ?? '', heading?.text ?? '']
-    .map(t => t.replace(/مثال محلول|مثال|أمثلة|خطأ شائع|اعتقاد شائع|خلاصة|ملخص|مراجعة/g, ' '))
-    .filter(Boolean);
+  const sources = [step.title ?? '', heading?.text ?? ''].map(stripRoleWords).filter(t => t.trim());
   return glyphCandidates(sources).find(g => !used.has(glyphObject(g))) ?? '';
 }
 
@@ -1137,7 +1143,7 @@ export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): Whi
     }
     const texts = step.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
     const heading = texts.find(n => n.align === 'center') ?? texts[0];
-    const headingSources = [step.title ?? '', heading?.text ?? ''].filter(Boolean);
+    const headingSources = [step.title ?? '', heading?.text ?? ''].map(stripRoleWords).filter(t => t.trim());
     const bodySources = texts.filter(n => n !== heading).map(n => n.text ?? '');
     // What may be drawn is the lesson's own subject plus whatever this step's heading names. A word
     // that happens to sit in the body can choose among those; it can never pull in an object from

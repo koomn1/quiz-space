@@ -265,7 +265,7 @@ const tokensOf = (value: string) => value.toLowerCase().split(/[^a-z]+/).filter(
 /** Arabic keywords carry the lesson's real subject; the sticker catalog is English, so map both. */
 const AR_TOKENS: Record<string, string> = {
   نبات: 'tree', نباتات: 'tree', نبته: 'leaf', ورقه: 'leaf', ورق: 'leaf', شجر: 'tree', شجره: 'tree', بذره: 'tree', نمو: 'tree', زرع: 'tree',
-  ضوئي: 'leaf', ضوئيه: 'leaf', بناء: 'leaf', خليه: 'cell', خلايا: 'cell', عضيه: 'cell', عضيات: 'cell',
+  ضوئي: 'leaf', ضوئيه: 'leaf', خليه: 'cell', خلايا: 'cell', عضيه: 'cell', عضيات: 'cell',
   حيوان: 'tree', حيوانيه: 'tree', حيوانات: 'tree', فقاريات: 'tree', لافقاريات: 'tree', تصنيف: 'tree',
   كسر: 'ruler', كسور: 'ruler', مقام: 'ruler', بسط: 'ruler', طرح: 'ruler', معادله: 'ruler', معادلات: 'ruler',
   قوه: 'gear', قوي: 'gear', حركه: 'car', تسارع: 'car', نيوتن: 'gear', قانون: 'gear', قوانين: 'gear',

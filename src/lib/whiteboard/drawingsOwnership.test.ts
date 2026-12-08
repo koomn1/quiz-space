@@ -147,6 +147,24 @@ describe('the drawing follows the heading and the lesson subject', () => {
   });
 });
 
+describe('a word that names the step role is not an object', () => {
+  it('draws nothing for «الفكرة» instead of a light bulb', () => {
+    const lesson = build([{
+      id: 's1', narration: 'شرح', title: 'الفكرة: التوحيد وتأسيس الحضارة',
+      nodes: [head('الفكرة: التوحيد وتأسيس الحضارة'), t('a', 900, 300, 'الملك مينا وحد مصر'), t('b', 900, 360, 'نشأت دولة مركزية قوية'), sticker()],
+    }], 'الحضارة المصرية القديمة');
+    expect(draws(lesson!, 0)).toEqual([]);
+  });
+
+  it('draws the pyramid for «مثال: بناء هرم خوفو» instead of a leaf for «بناء»', () => {
+    const lesson = build([{
+      id: 's1', narration: 'شرح', title: 'مثال: بناء هرم خوفو',
+      nodes: [head('مثال: بناء هرم خوفو'), t('a', 900, 300, '2.3 مليون حجر'), t('b', 900, 360, 'استغرق البناء 20 عاما'), sticker()],
+    }], 'الحضارة المصرية القديمة');
+    expect(draws(lesson!, 0)).toEqual(['pyramid']);
+  });
+});
+
 describe('the four new glyphs', () => {
   it('are in the catalog and answer their Arabic words', () => {
     for (const g of ['pyramid', 'river', 'hieroglyphs', 'cup']) expect(GLYPHS[g]).toBeTruthy();
