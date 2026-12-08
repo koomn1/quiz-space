@@ -54,9 +54,15 @@ export async function checkCosmoQuota(env: Env, userId: string, kind: 'request' 
   try {
     usage = await cosmoUsageToday(env, userId);
   } catch (error) {
-    console.warn('cosmo quota count failed', error);
+    console.error('cosmo quota count threw, failing open', { user_id: userId, kind, error });
   }
-  if (!usage) return { ok: true, usage: null };
+  if (!usage) {
+    // Loud on purpose: a sustained Supabase problem must show up as a burst of errors, not as silence.
+    if (env.SUPABASE_URL && !env.SUPABASE_URL.includes('placeholder')) {
+      console.error('cosmo quota unavailable, allowing the request (fail-open)', { user_id: userId, kind });
+    }
+    return { ok: true, usage: null };
+  }
   if (kind === 'request' && usage.requests >= COSMO_DAILY_REQUESTS) {
     return { ok: false, status: 429, code: 'cosmo_daily_requests', message: COSMO_LIMIT_REQUESTS_TEXT };
   }

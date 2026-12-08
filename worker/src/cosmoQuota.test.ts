@@ -38,11 +38,15 @@ describe('cosmo daily caps', () => {
     counts(119, 0);
     expect((await checkCosmoQuota(env, 'u1', 'file')).ok).toBe(true);
   });
-  it('lets the request through when the counter itself is unavailable, rather than taking Cosmo down', async () => {
+  it('lets the request through when the counter itself is unavailable, and logs it as an error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 500 })));
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const verdict = await checkCosmoQuota(env, 'u1', 'request');
     expect(verdict.ok).toBe(true);
     if (verdict.ok) expect(verdict.usage).toBeNull();
+    expect(spy).toHaveBeenCalled();
+    expect(JSON.stringify(spy.mock.calls)).toContain('u1');
+    spy.mockRestore();
   });
   it('caps uploads at the byte limit', () => {
     expect(uploadTooLarge(1000)).toBe(false);
