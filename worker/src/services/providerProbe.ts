@@ -46,6 +46,14 @@ function retryAfterMsFrom(response: Response): number | undefined {
   return undefined;
 }
 
+/** The binding has no timeout of its own; without this one a stuck run would hold the whole probe open. */
+function withProbeTimeout<T>(work: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Workers AI did not answer within ${PROBE_TIMEOUT_MS}ms`)), PROBE_TIMEOUT_MS);
+    work.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+  });
+}
+
 async function probeChatProvider(url: string, key: string, body: Record<string, unknown>): Promise<ProbeResult> {
   const started = Date.now();
   const controller = new AbortController();
@@ -106,7 +114,7 @@ export async function probeProvider(env: Env, provider: string): Promise<ProbeRe
       if (!env.AI) return { ok: false, latencyMs: 0, status: null, message: 'no binding' };
       const started = Date.now();
       try {
-        await env.AI.run(WORKERS_AI_TEXT_MODEL, { messages, max_tokens: 1 });
+        await withProbeTimeout(env.AI.run(WORKERS_AI_TEXT_MODEL, { messages, max_tokens: 1 }));
         return { ok: true, latencyMs: Date.now() - started, status: 200, message: '' };
       } catch (error) {
         return {

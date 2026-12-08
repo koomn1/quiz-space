@@ -170,14 +170,28 @@ export class ProviderHealth {
     const map = await this.load();
     const now = Date.now();
     const due = providersToProbe(map, now, force);
-    await Promise.all(due.map(async provider => {
-      const result = await probeProvider(this.env, provider);
-      map[provider] = applyOutcome(map[provider], {
-        ok: result.ok,
-        latencyMs: result.latencyMs,
-        error: result.ok ? undefined : { status: result.status, message: result.message, retryAfterMs: result.retryAfterMs },
-      }, Date.now());
-    }));
+    try {
+      await Promise.all(due.map(async provider => {
+        const result = await probeProvider(this.env, provider);
+        map[provider] = applyOutcome(map[provider], {
+          ok: result.ok,
+          latencyMs: result.latencyMs,
+          error: result.ok ? undefined : { status: result.status, message: result.message, retryAfterMs: result.retryAfterMs },
+        }, Date.now());
+      }));
+    } catch (error) {
+      // Keep the reason the run died, then re-arm: a probe that throws once must not leave the object silent forever
+      // with every parked provider stuck behind a probe that will never come.
+      const message = error instanceof Error ? error.message : String(error);
+      await this.state.storage.put('lastProbeError', message);
+      console.error('provider probe run failed', message);
+      const retryAt = Date.now() + PARKED_PROBE_BASE_MS;
+      for (const key of Object.keys(map)) map[key] = { ...map[key], nextProbeAt: new Date(retryAt).toISOString() };
+      await this.state.storage.put(STORAGE_KEY, map);
+      await this.state.storage.setAlarm(retryAt);
+      throw error;
+    }
+    await this.state.storage.delete('lastProbeError');
     await this.save(map);
     return map;
   }
@@ -222,6 +236,10 @@ export class ProviderHealth {
   }
 
   async alarm(): Promise<void> {
-    await this.probeDue(false);
+    try {
+      await this.probeDue(false);
+    } catch {
+      // probeDue stored the reason and re-armed; nothing else to do until that next moment.
+    }
   }
 }
