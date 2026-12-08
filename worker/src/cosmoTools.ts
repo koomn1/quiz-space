@@ -21,13 +21,14 @@ export type CosmoAction =
   | { type: 'navigate'; page: CosmoPage }
   | { type: 'quiz'; id: string }
   | { type: 'whiteboard'; topic: string }
-  | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' };
+  | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
+  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv'; title: string; content: string };
 
 export interface CosmoToolCall { name: string; args: Record<string, unknown> }
 export interface CosmoToolOutcome { ok: boolean; result: string; action?: CosmoAction; label: string }
 
 const PAGE_AR: Record<string, string> = { explore: 'استكشف', 'my-quizzes': 'اختباراتي', create: 'إنشاء اختبار', leaderboard: 'المتصدرين', achievements: 'الإنجازات', bookmarks: 'المحفوظات', classrooms: 'الفصول', profile: 'الملف الشخصي', settings: 'الإعدادات', community: 'المجتمع', rewards: 'المكافآت', store: 'المتجر', notifications: 'الإشعارات', analytics: 'التحليلات', categories: 'التصنيفات' };
-const TOOL_NAMES = ['search_my_quizzes', 'search_public_quizzes', 'web_search', 'summarize_text', 'open_page', 'open_quiz', 'explain_on_whiteboard', 'generate_quiz'] as const;
+const TOOL_NAMES = ['search_my_quizzes', 'search_public_quizzes', 'web_search', 'summarize_text', 'open_page', 'open_quiz', 'explain_on_whiteboard', 'generate_quiz', 'create_file'] as const;
 
 export const COSMO_TOOL_INSTRUCTION = `
 أدوات متاحة لك (استخدمها فقط عندما تلزم فعلًا، والمحادثة العادية تُجاب مباشرة بدون أدوات):
@@ -39,6 +40,7 @@ export const COSMO_TOOL_INSTRUCTION = `
 - open_quiz {"id": "معرّف اختبار ظهر في نتيجة بحث"}: يفتح اختبارًا.
 - explain_on_whiteboard {"topic": "..."}: يجهّز شرحًا على السبورة (لأعضاء Gold وDiamond).
 - generate_quiz {"topic": "عنوان الموضوع أو طلب المستخدم", "amount": 0, "difficulty": "سهل | متوسط | صعب", "mode": "generate | extract"}: يبدأ توليد اختبار حقيقي بنفس مسار زر التوليد (من الملف المرفق في المحادثة إن وُجد، وإلا من الموضوع). amount = 0 يعني أن العدد يُحدَّد تلقائيًا، أو رقم بين 3 و 500 إذا طلبه المستخدم. mode = extract فقط إذا طلب المستخدم استخراج الأسئلة الموجودة في الملف كما هي، وغير ذلك generate.
+- create_file {"format": "pdf | txt | md | csv", "title": "عنوان الملف", "content": "المحتوى الكامل"}: ينشئ ملفًا حقيقيًا يحمّله المستخدم من المحادثة. استخدمه عندما يطلب المستخدم ملفًا أو PDF أو txt أو تلخيصًا في ملف. اكتب في content المحتوى النهائي كاملًا وجاهزًا للتسليم بلغة المستخدم: عناوين بـ # و ##، ونقاط تبدأ بـ - ، وفقرات قصيرة، بدون أي مقدمة أو كلام موجّه للمستخدم داخل الملف. الافتراضي pdf للتلخيصات والشروحات، وtxt للنص الخام، وcsv للجداول. إن طلب تلخيص ملف أو نص مرفق فلخّص المحتوى الفعلي المقروء فقط ولا تخترع. بعد النداء أخبره بجملة واحدة أن الملف جاهز وأن زر التنزيل تحت الرسالة، ولا تكرر محتوى الملف في الرد.
 للنداء اكتب الرد كله هكذا فقط وبدون أي نص آخر: <tool_call>{"name":"اسم_الأداة","args":{...}}</tool_call>
 ثم ستصلك النتيجة داخل <tool_result>، وبعدها أجب المستخدم بلغته. نادِ أداة واحدة في كل مرة، ولا تخترع نتائج.
 إذا طلب المستخدم توليد كويز أو اختبار أو استخراج أسئلة (من ملف مرفق أو من موضوع)، استخدم generate_quiz ولا تكتب الأسئلة بنفسك في المحادثة. إذا طلب اختبارًا من ملف ولا يوجد ملف مرفق في المحادثة، اطلب منه إرفاق الملف أولًا بدل النداء. بعد نجاح النداء أخبره بجملة أو جملتين أن التوليد بدأ وأن الاختبار سيظهر هنا عند اكتماله، ولا تعدّد أسئلة.
@@ -159,6 +161,13 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
         result: 'بدأ توليد الاختبار الآن بنفس مسار زر التوليد، وسيظهر في المحادثة عند اكتماله.',
         action: { type: 'generate_quiz', topic, amount, difficulty, mode },
       };
+    }
+    if (name === 'create_file') {
+      const title = str(args.title, 120);
+      const content = str(args.content, 40_000);
+      const format = ['pdf', 'txt', 'md', 'csv'].includes(String(args.format)) ? (String(args.format) as 'pdf' | 'txt' | 'md' | 'csv') : 'pdf';
+      if (!title || !content) return fail('ملف غير صالح', 'العنوان أو المحتوى فارغ أو أطول من المسموح.');
+      return { ok: true, label: `جهّزت الملف (${format.toUpperCase()})`, result: 'الملف جاهز وسيظهر للمستخدم زر تنزيل تحت ردك.', action: { type: 'file', format, title, content } };
     }
     if (name === 'explain_on_whiteboard') {
       const topic = str(args.topic, 200);

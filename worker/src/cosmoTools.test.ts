@@ -30,4 +30,14 @@ describe('cosmo tool calls', () => {
     expect(detectQuizIntent('اشرح لي الأسئلة دي')).toBeNull();
     expect(detectQuizIntent('ازاي أذاكر بسرعة؟')).toBeNull();
   });
+  it('create_file returns a validated file action and rejects empty or guest requests', async () => {
+    const ctx = { env: {} as never, request: new Request('https://x.test'), userId: 'u1', isGuest: false };
+    expect(parseToolCall('<tool_call>{"name":"create_file","args":{"title":"t","content":"c"}}</tool_call>')?.name).toBe('create_file');
+    const ok = await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: 'ملخص الخلية', content: '# الخلية\n- النواة' } }, ctx);
+    expect(ok.action).toEqual({ type: 'file', format: 'pdf', title: 'ملخص الخلية', content: '# الخلية\n- النواة' });
+    expect((await runCosmoTool({ name: 'create_file', args: { format: 'exe', title: 'x', content: 'y' } }, ctx)).action).toMatchObject({ format: 'pdf' });
+    expect((await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: '', content: 'y' } }, ctx)).ok).toBe(false);
+    expect((await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: 'x', content: 'y'.repeat(40_001) } }, ctx)).ok).toBe(false);
+    expect((await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: 'x', content: 'y' } }, { ...ctx, isGuest: true })).ok).toBe(false);
+  });
 });
