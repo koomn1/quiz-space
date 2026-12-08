@@ -8,12 +8,23 @@
  * and Firefox.
  */
 
+import { SITE_URL } from './siteUrl';
+
 export const STORY_CARD_WIDTH = 1080;
 export const STORY_CARD_HEIGHT = 1920;
 
 const assetBase = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 
 export const STORY_CARD_LOGO_URL = `${assetBase}brand/quizspace-logo-512.webp`;
+
+/** The address printed on the card: the host the site actually answers on. */
+export const STORY_CARD_SITE_LABEL = (() => {
+  try {
+    return new URL(SITE_URL).host;
+  } catch {
+    return 'www.quiz-space.live';
+  }
+})();
 
 export interface StoryCardBackground {
   id: string;
@@ -58,6 +69,7 @@ const PAD = 84;
 const BODY_FONT = '"Cairo", "Inter", system-ui, sans-serif';
 const DISPLAY_FONT = '"Space Grotesk", "Cairo", "Inter", sans-serif';
 const MONO_FONT = '"JetBrains Mono", ui-monospace, monospace';
+
 
 export interface StoryCardRenderOptions {
   userName: string;
@@ -391,5 +403,5 @@ export function drawStoryCard(canvas: HTMLCanvasElement, options: StoryCardRende
   ctx.fillStyle = 'rgba(252,246,238,0.72)';
   ctx.font = `500 32px ${MONO_FONT}`;
   ctx.textAlign = isAr ? 'left' : 'right';
-  ctx.fillText('quizspace.app', isAr ? PAD : W - PAD, 1748);
+  ctx.fillText(STORY_CARD_SITE_LABEL, isAr ? PAD : W - PAD, 1748);
 }
