@@ -62,6 +62,22 @@ export async function storeCosmoFile(env: Env, userId: string, format: string, b
   return { url: `${base(env)}${rel}`, path, expiresAt: new Date(Date.now() + COSMO_FILE_TTL_SECONDS * 1000).toISOString() };
 }
 
+/**
+ * The caller's own most recent generated file, read back from their own folder. This is how "edit the file you just made"
+ * works without the client re-uploading anything: the path is built from the authenticated user id, never from text the
+ * model produced, so it cannot reach another account's object.
+ */
+export async function latestCosmoFile(env: Env, userId: string): Promise<{ path: string; name: string; bytes: Uint8Array } | null> {
+  if (!cosmoFilesConfigured(env)) return null;
+  const entries = (await list(env, userId)).filter((e) => e.id && /\.(docx|xlsx)$/i.test(e.name));
+  if (!entries.length) return null;
+  const newest = entries.sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''))[0];
+  const path = `${userId}/${newest.name}`;
+  const res = await fetch(`${base(env)}/object/${COSMO_FILES_BUCKET}/${path}`, { headers: auth(env) });
+  if (!res.ok) return null;
+  return { path, name: newest.name, bytes: new Uint8Array(await res.arrayBuffer()) };
+}
+
 type Entry = { name: string; id: string | null; created_at?: string | null };
 async function list(env: Env, prefix: string): Promise<Entry[]> {
   const res = await fetch(`${base(env)}/object/list/${COSMO_FILES_BUCKET}`, {

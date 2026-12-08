@@ -25,6 +25,7 @@ import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
 import { COSMO_LIMIT_UPLOAD_TEXT, checkCosmoQuota, uploadTooLarge } from '../cosmoQuota';
+import { latestCosmoFile } from '../cosmoFiles';
 import { COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, detectEditIntent, runCosmoEditLoop, COSMO_FILE_DONE_TEXT, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
@@ -124,6 +125,15 @@ export function buildCosmoSystemInstruction(clientInstruction: unknown, accountC
     0,
     14_000,
   );
+}
+
+/** The user points at a file Cosmo itself made earlier ("the file you made", "الملف اللي عملته"). */
+export function refersToMadeFile(prompt: string): boolean {
+  const text = (prompt || '').trim();
+  if (!text || text.length > 600) return false;
+  const pointsAtIt = /(اللي\s+(?:عملته|أنشأته|انشأته|جهزته)|الذي\s+(?:عملته|أنشأته)|الملف\s+(?:السابق|الأخير|ده|اللي\s+فوق)|same\s+file|the\s+file\s+you\s+(?:made|created))/i.test(text);
+  const editVerb = /(عدّل|عدل|غيّر|غير|بدّل|بدل|أضف|اضف|ضيف|احذف|املأ|حدّث|صحّح|edit|change|replace|add|append|fix|update)/i.test(text);
+  return pointsAtIt && editVerb;
 }
 
 export function hasCosmoAttachment(body: any): boolean {
@@ -1053,9 +1063,22 @@ ${extraInstruction}`;
     messages.push({ role: 'user', content: await buildCosmoUserContent(body, env) });
 
     {
-      const att = body.attachment && typeof body.attachment.data === 'string' && typeof body.attachment.name === 'string'
+      let att = body.attachment && typeof body.attachment.data === 'string' && typeof body.attachment.name === 'string'
         ? { data: body.attachment.data as string, mimeType: String(body.attachment.mimeType || ''), name: String(body.attachment.name) }
         : null;
+      // "edit the Word file you just made", with nothing attached: load the caller's own latest generated file.
+      if (!att && typeof body.prompt === 'string' && refersToMadeFile(body.prompt) && userId !== 'guest' && userId !== 'placeholder-user') {
+        try {
+          const last = await latestCosmoFile(env, userId);
+          if (last) {
+            let bin = '';
+            for (let i = 0; i < last.bytes.length; i += 0x8000) bin += String.fromCharCode(...last.bytes.subarray(i, i + 0x8000));
+            att = { data: btoa(bin), mimeType: '', name: last.name };
+          }
+        } catch (error) {
+          console.warn('cosmo latest file lookup failed', error);
+        }
+      }
       if (!isAnswerReviewRequest && att && userId !== 'guest' && userId !== 'placeholder-user' && detectEditIntent(typeof body.prompt === 'string' ? body.prompt : '', att)) {
         meta.setAiOperation('cosmo_chat');
         const work = [...messages];
