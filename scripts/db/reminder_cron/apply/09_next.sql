@@ -5,5 +5,6 @@ with c as (
   from c
 )
 select now() at time zone 'Africa/Cairo' as now_cairo,
-       cairo_14 as next_fire_cairo,
-       (cairo_14 at time zone 'Africa/Cairo') as next_fire_utc;
+       n.cairo_14 as next_fire_cairo,
+       (n.cairo_14 at time zone 'Africa/Cairo') as next_fire_utc
+from n;
