@@ -127,6 +127,13 @@ describe('cosmo smoke: one request per tool', () => {
     expect(out.text).toContain('http');
   });
 
+  it('a file turn that answers in prose instead of calling a tool is retried, not shown', async () => {
+    replies.push('سأبدأ بفحص الملف لمعرفة الحقول.', call('read_file', {}), call('pdf_pages', { op: 'extract', ranges: '2-3' }), 'استخرجت الصفحتين');
+    const out = await runCosmoPdfLoop(env, [{ role: 'system', content: 's' }], ctx(await pdfFixture(5)), {});
+    expect(out.action).toMatchObject({ type: 'file', format: 'pdf' });
+    expect(out.text).not.toContain('سأبدأ بفحص الملف');
+  });
+
   it('pdf_pages refuses a page past the end by number and makes no file', async () => {
     const out = await runCosmoTool({ name: 'pdf_pages', args: { op: 'extract', ranges: '2-9' } }, { ...ctx(await pdfFixture(3)), state: { read: true } });
     expect(out.ok).toBe(false);

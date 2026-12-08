@@ -453,6 +453,7 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
 
 export const COSMO_EDIT_INSTRUCTION = `
 أنت تعدّل ملف Word (docx) أو Excel (xlsx) أرفقه المستخدم. ردّ بلغة المستخدم، ونفّذ بالأدوات بدل وصف ما يمكن عمله.
+أول خطوة دايمًا: نادي read_file. ممنوع ترد بكلام إنك هتبدأ أو هتفحص الملف من غير نداء أداة.
 أدواتك فقط:
 - read_file {}: يقرأ الملف المرفق (فقرات Word أو شيتات وخلايا Excel). نادِه أولًا دائمًا قبل أي تعديل.
 - edit_docx {"replacements":[{"find":"النص الأصلي بالحرف","replace":"النص الجديد"}],"append":["فقرة تُضاف في آخر الملف"]}: ينتج ملفًا جديدًا ولا يلمس الأصل. find لازم يطابق النص الموجود فعلًا كما قرأته.
@@ -475,6 +476,7 @@ export const COSMO_EDIT_LIMIT_TEXT = `وصلت للحد الأقصى (${COSMO_MA
 
 export const COSMO_PDF_INSTRUCTION = `
 أنت تعدّل ملف PDF أرفقه المستخدم: تستخرج صفحات، أو تدمج، أو تعبّي نموذج. ردّ بلغة المستخدم، ونفّذ بالأدوات بدل وصف ما يمكن عمله.
+أول خطوة دايمًا: نادي read_file. ممنوع ترد بكلام إنك هتبدأ أو هتفحص الملف من غير نداء أداة.
 أدواتك فقط:
 - read_file {}: يقرأ الملف المرفق ويرجّع عدد الصفحات وأسماء حقول النموذج الحقيقية وقيمها. نادِه أولًا دائمًا.
 - pdf_pages {"op": "extract", "ranges": "2-5,8"}: يستخرج الصفحات في ملف PDF جديد. الترقيم يبدأ من 1 والنطاق شامل.
@@ -489,6 +491,12 @@ export const COSMO_PDF_FAILED_TEXT = 'ما قدرتش أجهّز ملف الـPD
 export const COSMO_PDF_LIMIT_TEXT = `وصلت للحد الأقصى (${COSMO_MAX_TOOL_ROUNDS} خطوات) قبل ما تكتمل العملية، ومفيش ملف جديد اتعمل. جرّب تطلب خطوة أصغر.`;
 
 const PDF_OP_VERB = /(استخرج|استخراج|اطلع|طلّع|طلع|افصل|فصل|اقسم|قسّم|قسم|اشيل|شيل|احذف|امسح|ادمج|دمج|أدمج|ضم|اضم|أضم|عبّي|عبي|املأ|املا|فورم|نموذج|صفحات|صفحة|pages?|merge|split|extract|combine|fill)/i;
+
+/**
+ * Sent back when a file turn ended with no tool call. A file operation is a call, not a sentence about a call: the
+ * model sometimes answered "سأبدأ بفحص الملف" and stopped, and the user got nothing at all.
+ */
+export const COSMO_TOOL_NUDGE = 'مفيش أداة اتنادت في الرد اللي فات، والعملية على الملف لازم تتنفّذ بالأدوات. نادي read_file الأول دلوقتي، وبعد ما ترجع النتيجة نادي الأداة المناسبة. اكتب الرد كله tool_call واحد فقط وبدون أي كلام تاني.';
 
 /** A PDF is attached and the user asks for page work on it, not for a summary of what it says. */
 export function detectPdfIntent(prompt: string, att?: { name: string; mimeType: string } | null): boolean {
@@ -507,12 +515,13 @@ async function runCosmoToolLoop(
   work: any[],
   ctx: CosmoToolContext,
   genOptions: Record<string, unknown>,
-  spec: { tools: readonly string[]; failedText: string; limitText: string; builtText: string },
+  spec: { tools: readonly string[]; failedText: string; limitText: string; builtText: string; nudge: string },
 ): Promise<{ text: string; tool?: { name: string; status: 'done' | 'error'; label: string }; action?: CosmoAction }> {
   const state = { read: false };
   const toolCtx: CosmoToolContext = { ...ctx, state };
   let last: { name: string; status: 'done' | 'error'; label: string } | undefined;
   let action: CosmoAction | undefined;
+  let nudged = false;
   let url = '';
   for (let round = 0; round <= COSMO_MAX_TOOL_ROUNDS; round++) {
     const result = await generateWithProviderChain(env, work, { timeoutMs: 60_000, ...genOptions } as never);
@@ -520,8 +529,19 @@ async function runCosmoToolLoop(
     if (!call) {
       const clean = sanitizeCosmoText(result.text);
       if (action) return { text: url && !clean.includes(url) ? `${clean}\n\nرابط التحميل (صالح ساعة): ${url}` : clean, tool: last, action };
-      // No file was made: the reply may not claim one was.
-      return { text: FILE_CLAIM.test(clean) || !clean ? spec.failedText : clean, tool: last, action };
+      // A file operation was asked for and nothing ran: that is a missed call, not an answer. One nudge, then the
+      // honest failure text, so the user never reads "سأبدأ بفحص الملف" and gets no file.
+      if (spec.nudge && !last && !nudged && round < COSMO_MAX_TOOL_ROUNDS) {
+        nudged = true;
+        work.push(
+          { role: 'assistant', content: result.text },
+          { role: 'user', content: `<tool_result name="none" ok="false">\n${spec.nudge}\n</tool_result>` },
+        );
+        continue;
+      }
+      // No file was made: the reply may not claim one was, and after a nudge that still called nothing it is not a
+      // reply at all.
+      return { text: nudged || FILE_CLAIM.test(clean) || !clean ? spec.failedText : clean, tool: last, action };
     }
     if (round === COSMO_MAX_TOOL_ROUNDS) {
       return { text: action ? sanitizeCosmoText(`${spec.builtText}${url ? `\nرابط التحميل (صالح ساعة): ${url}` : ''}`) : spec.limitText, tool: last, action };
@@ -553,6 +573,7 @@ export async function runCosmoEditLoop(
     failedText: COSMO_EDIT_FAILED_TEXT,
     limitText: COSMO_EDIT_LIMIT_TEXT,
     builtText: 'تم إنشاء الملف المعدّل.',
+    nudge: COSMO_TOOL_NUDGE,
   });
 }
 
@@ -568,5 +589,6 @@ export async function runCosmoPdfLoop(
     failedText: COSMO_PDF_FAILED_TEXT,
     limitText: COSMO_PDF_LIMIT_TEXT,
     builtText: 'تم إنشاء الملف.',
+    nudge: COSMO_TOOL_NUDGE,
   });
 }
