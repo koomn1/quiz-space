@@ -1,8 +1,17 @@
-import React, { useRef, useState } from 'react';
-import { X, Download, Share2, Star, Check, Loader2, Award, QrCode } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { X, Download, Share2, Check, Loader2 } from 'lucide-react';
 import { showToast } from './Toast';
-import { MainLogo } from './MainLogo';
+import { useAuth } from '../context/AuthContext';
 import { resolveProfileImageUrl } from '../constants/profileAssets';
+import {
+  STORY_CARD_BACKGROUNDS,
+  STORY_CARD_HEIGHT,
+  STORY_CARD_LOGO_URL,
+  STORY_CARD_WIDTH,
+  drawStoryCard,
+  loadCardImage,
+  prepareStoryCardFonts,
+} from '../lib/storyCard';
 
 export interface StoryCardModalProps {
   isOpen: boolean;
@@ -29,155 +38,216 @@ export const StoryCardModal: React.FC<StoryCardModalProps> = ({
   lang = 'ar',
   quizId,
 }) => {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [isExporting, setIsExporting] = useState(false);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { user } = useAuth();
   const isAr = lang === 'ar';
 
-  if (!isOpen) return null;
+  const [backgroundId, setBackgroundId] = useState(STORY_CARD_BACKGROUNDS[0].id);
+  const [isExporting, setIsExporting] = useState(false);
+  const [assets, setAssets] = useState<{
+    logo: HTMLImageElement | null;
+    photo: HTMLImageElement | null;
+    frame: HTMLImageElement | null;
+    background: HTMLImageElement | null;
+    fontsReady: boolean;
+  }>({ logo: null, photo: null, frame: null, background: null, fontsReady: false });
 
-  const percentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+  const photoSource = useMemo(() => {
+    const raw = userPhoto || user?.photoURL || '';
+    return raw ? resolveProfileImageUrl(raw) : '';
+  }, [userPhoto, user?.photoURL]);
+
+  const selectedBackground = useMemo(
+    () => STORY_CARD_BACKGROUNDS.find((bg) => bg.id === backgroundId) || STORY_CARD_BACKGROUNDS[0],
+    [backgroundId],
+  );
+
   const quizUrl = typeof window !== 'undefined'
     ? `${window.location.origin}${window.location.pathname}?quiz=${quizId || ''}`
     : '';
 
+  // Fonts, the brand mark and the user's own photo only need loading once per open.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    (async () => {
+      await prepareStoryCardFonts();
+      const [logo, photo, frame] = await Promise.all([
+        loadCardImage(STORY_CARD_LOGO_URL),
+        photoSource ? loadCardImage(photoSource) : Promise.resolve(null),
+        activeFrameUrl ? loadCardImage(activeFrameUrl) : Promise.resolve(null),
+      ]);
+      if (cancelled) return;
+      setAssets((prev) => ({ ...prev, logo, photo, frame, fontsReady: true }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, photoSource, activeFrameUrl]);
+
+  // The chosen background, loaded before it is drawn so the export never races it.
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    (async () => {
+      const image = await loadCardImage(selectedBackground.url);
+      if (cancelled) return;
+      setAssets((prev) => ({ ...prev, background: image }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, selectedBackground.url]);
+
+  // The on-screen canvas is the export canvas: same pixels, no second renderer.
+  useEffect(() => {
+    if (!isOpen || !assets.fontsReady) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    drawStoryCard(canvas, {
+      userName,
+      quizTitle,
+      score,
+      totalQuestions,
+      lang,
+      background: assets.background,
+      photo: assets.photo,
+      logo: assets.logo,
+      frame: assets.frame,
+    });
+  }, [
+    isOpen,
+    assets.fontsReady,
+    assets.background,
+    assets.photo,
+    assets.logo,
+    assets.frame,
+    userName,
+    quizTitle,
+    score,
+    totalQuestions,
+    lang,
+  ]);
+
+  if (!isOpen) return null;
+
   const handleDownloadImage = async () => {
-    if (!cardRef.current || isExporting) return;
+    const canvas = canvasRef.current;
+    if (!canvas || isExporting) return;
     setIsExporting(true);
     try {
-      const html2canvasModule = await import('html2canvas');
-      const html2canvas = (html2canvasModule.default || html2canvasModule) as any;
-      const canvas = await html2canvas(cardRef.current, {
-        scale: 2.5,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: '#031717',
-      });
-      const dataUrl = canvas.toDataURL('image/png');
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('Canvas produced no image');
+      const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      link.download = `quizspace-story-${Date.now()}.png`;
-      link.href = dataUrl;
+      link.href = objectUrl;
+      link.download = `quizspace-achievement-${Date.now()}.png`;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
       link.click();
-      showToast('success', isAr ? 'تم تحميل بطاقة الستوري بنجاح!' : 'Story card downloaded successfully!');
-    } catch (err: any) {
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 15_000);
+      showToast('success', isAr ? 'تم تحميل بطاقة الإنجاز!' : 'Achievement card downloaded!');
+    } catch (err) {
       console.error('[StoryCard] export failed', err);
-      showToast('error', isAr ? 'تعذر تصدير الصورة.' : 'Failed to export story card.');
+      showToast('error', isAr ? 'تعذر تصدير الصورة.' : 'Failed to export the card.');
     } finally {
       setIsExporting(false);
     }
   };
 
   const handleCopyLink = () => {
-    if (quizUrl) {
-      navigator.clipboard.writeText(quizUrl);
-      showToast('success', isAr ? 'تم نسخ رابط الاختبار!' : 'Quiz link copied to clipboard!');
-    }
+    if (!quizUrl) return;
+    navigator.clipboard.writeText(quizUrl);
+    showToast('success', isAr ? 'تم نسخ رابط الاختبار!' : 'Quiz link copied to clipboard!');
   };
 
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4 backdrop-blur-md overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-label={isAr ? 'بطاقة الإنجاز' : 'Achievement card'}
     >
-      <div className="relative my-auto flex flex-col items-center max-w-sm w-full">
-        {/* Close button */}
+      <div className="relative my-auto flex w-full max-w-sm flex-col items-center">
         <button
           type="button"
           onClick={onClose}
           className="absolute -top-12 end-0 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20"
           title={isAr ? 'إغلاق' : 'Close'}
+          aria-label={isAr ? 'إغلاق' : 'Close'}
         >
           <X className="h-5 w-5" />
         </button>
 
-        {/* 9:16 Story Card Canvas */}
-        <div
-          ref={cardRef}
-          className="relative w-full aspect-[9/16] overflow-hidden rounded-[32px] border border-[#2AC3BB]/30 bg-gradient-to-b from-[#031717] via-[#072424] to-[#010b0b] p-6 text-[#FCF6EE] shadow-2xl flex flex-col justify-between"
-          style={{ minHeight: '520px' }}
-        >
-          {/* Ambient Lighting Orbs */}
-          <div className="pointer-events-none absolute -top-16 -end-16 h-48 w-48 rounded-full bg-[#007472]/40 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 -start-16 h-48 w-48 rounded-full bg-[#EE8361]/25 blur-3xl" />
+        <div className="relative w-full overflow-hidden rounded-[32px] border border-[#2AC3BB]/30 shadow-2xl">
+          <canvas
+            ref={canvasRef}
+            width={STORY_CARD_WIDTH}
+            height={STORY_CARD_HEIGHT}
+            className="block h-auto w-full"
+            aria-label={isAr ? 'معاينة بطاقة الإنجاز' : 'Achievement card preview'}
+          />
+        </div>
 
-          {/* Top Brand Bar */}
-          <div className="relative z-10 flex items-center justify-between border-b border-[#2AC3BB]/15 pb-4">
-            <MainLogo size="sm" showText />
-            <span className="rounded-full bg-[#EE8361]/20 px-3 py-1 text-xs font-black uppercase tracking-wider text-[#EE8361] border border-[#EE8361]/30">
-              {isAr ? 'إنجاز جديد' : 'ACHIEVEMENT'}
-            </span>
-          </div>
-
-          {/* Center Identity & Score */}
-          <div data-allow-download className="relative z-10 my-auto flex flex-col items-center text-center space-y-4 py-4">
-            {/* User Avatar with Frame */}
-            <div className="relative flex h-28 w-28 items-center justify-center">
-              <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-[#2AC3BB]/40 bg-[#031717] shadow-xl">
-                {userPhoto ? (
+        {/* Background choice */}
+        <div className="mt-4 w-full">
+          <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-white/60">
+            {isAr ? 'اختار الخلفية' : 'Pick a background'}
+          </p>
+          <div className="grid grid-cols-4 gap-2">
+            {STORY_CARD_BACKGROUNDS.map((bg) => {
+              const active = bg.id === backgroundId;
+              return (
+                <button
+                  key={bg.id}
+                  type="button"
+                  onClick={() => setBackgroundId(bg.id)}
+                  aria-pressed={active}
+                  aria-label={isAr ? bg.labelAr : bg.labelEn}
+                  title={isAr ? bg.labelAr : bg.labelEn}
+                  className={`relative aspect-[9/16] overflow-hidden rounded-xl border-2 transition ${
+                    active
+                      ? 'border-[#2AC3BB] ring-2 ring-[#2AC3BB]/40'
+                      : 'border-white/15 opacity-80 hover:opacity-100'
+                  }`}
+                >
                   <img
-                    src={resolveProfileImageUrl(userPhoto)}
-                    alt={userName}
+                    src={bg.url}
+                    alt=""
+                    loading="lazy"
                     className="h-full w-full object-cover"
-                    crossOrigin="anonymous"
                   />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-[#007472] text-2xl font-black text-[#FCF6EE]">
-                    {userName?.[0]?.toUpperCase() || 'U'}
-                  </div>
-                )}
-              </div>
-              {activeFrameUrl && (
-                <img
-                  src={activeFrameUrl}
-                  alt="Frame"
-                  crossOrigin="anonymous"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-contain scale-125"
-                />
-              )}
-            </div>
-
-            {/* Name */}
-            <div>
-              <h3 className="text-base font-black text-[#FCF6EE]">{userName}</h3>
-              <p className="text-xs text-[#8BAEAD] mt-0.5 line-clamp-1 max-w-[240px]">{quizTitle}</p>
-            </div>
-
-            {/* Big Score Display */}
-            <div className="rounded-3xl border border-[#2AC3BB]/30 bg-[#007472]/20 px-6 py-4 backdrop-blur-md shadow-inner flex flex-col items-center">
-              <span className="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-[#2AC3BB] via-[#FCF6EE] to-[#EE8361] bg-clip-text text-transparent">
-                {percentage}%
-              </span>
-              <span className="text-xs font-bold text-[#8BAEAD] mt-1">
-                {score} / {totalQuestions} {isAr ? 'إجابات صحيحة' : 'Correct'}
-              </span>
-            </div>
-          </div>
-
-          {/* Footer with QuizSpace Verification */}
-          <div className="relative z-10 flex items-center justify-between border-t border-[#2AC3BB]/15 pt-3 text-xs text-[#8BAEAD]">
-            <div className="flex items-center gap-1.5 font-bold">
-              <Star className="h-3.5 w-3.5 text-[#2AC3BB]" />
-              <span>{isAr ? 'تم الاختبار عبر كوزمو الذكي' : 'Verified on QuizSpace AI'}</span>
-            </div>
-            <span className="font-mono text-[#FCF6EE]/70">quizspace.app</span>
+                  {active && (
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2AC3BB] text-[#031717]">
+                        <Check className="h-4 w-4" strokeWidth={3} />
+                      </span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Modal Controls */}
-        <div className="mt-4 flex w-full gap-2.5">
+        <div className="mt-3 flex w-full gap-2.5">
           <button
             type="button"
             disabled={isExporting}
             onClick={handleDownloadImage}
-            className="flex-1 flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-[#007472] px-4 py-2.5 text-xs font-black text-[#FCF6EE] shadow-lg shadow-[#007472]/30 transition hover:bg-[#005e5c] active:scale-98 disabled:opacity-50"
+            className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl bg-[#EE8361] px-4 py-2.5 text-xs font-black text-[#031717] shadow-lg shadow-[#EE8361]/25 transition hover:brightness-105 active:scale-98 disabled:opacity-50"
           >
             {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-            <span>{isAr ? 'تحميل الستوري (PNG)' : 'Download Story (PNG)'}</span>
+            <span>{isAr ? 'تحميل الصورة (PNG)' : 'Download image (PNG)'}</span>
           </button>
           <button
             type="button"
             onClick={handleCopyLink}
             className="flex min-h-11 items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-black text-[#FCF6EE] transition hover:bg-white/20"
             title={isAr ? 'نسخ الرابط' : 'Copy link'}
+            aria-label={isAr ? 'نسخ الرابط' : 'Copy link'}
           >
             <Share2 className="h-4 w-4" />
           </button>
