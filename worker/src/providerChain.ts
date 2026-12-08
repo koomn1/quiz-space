@@ -331,7 +331,11 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
       : [[callXkiro, 'xkiro', XKIRO_VISION_MODEL], [callInception, 'inception', INCEPTION_MODEL]];
   // Free tiers sit behind the paid chain: they answer when a quota is spent, and a deployment with no free key behaves
   // exactly as it did before they existed. Text ends on Workers AI, which needs no key at all.
-  if (multimodal) attempts.push([callGroqVision, 'groq', GROQ_VISION_MODEL], [callZaiVision, 'zai', ZAI_VISION_MODEL]);
+  if (multimodal) {
+    // The free readers go ahead of Workers AI: both read Arabic better than the 11B model, and Workers AI's neurons are
+    // a 10,000-a-day budget shared with image generation, so it should be the last thing asked, not the second.
+    attempts.splice(1, 0, [callGroqVision, 'groq', GROQ_VISION_MODEL], [callZaiVision, 'zai', ZAI_VISION_MODEL]);
+  }
   else attempts.push(
     [callGroqText, 'groq', GROQ_TEXT_MODEL],
     [callZaiText, 'zai', ZAI_TEXT_MODEL],
