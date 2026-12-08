@@ -35,7 +35,10 @@ describe('cosmo tool calls', () => {
     expect(parseToolCall('<tool_call>{"name":"create_file","args":{"title":"t","content":"c"}}</tool_call>')?.name).toBe('create_file');
     const ok = await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: 'ملخص الخلية', content: '# الخلية\n- النواة' } }, ctx);
     expect(ok.action).toEqual({ type: 'file', format: 'pdf', title: 'ملخص الخلية', content: '# الخلية\n- النواة' });
-    expect((await runCosmoTool({ name: 'create_file', args: { format: 'exe', title: 'x', content: 'y' } }, ctx)).action).toMatchObject({ format: 'pdf' });
+    // An unsupported format used to be quietly turned into a PDF, which let a reply describe a file nobody asked for.
+    const refused = await runCosmoTool({ name: 'create_file', args: { format: 'exe', title: 'x', content: 'y' } }, ctx);
+    expect(refused.ok).toBe(false);
+    expect(refused.action).toBeUndefined();
     expect((await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: '', content: 'y' } }, ctx)).ok).toBe(false);
     expect((await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: 'x', content: 'y'.repeat(40_001) } }, ctx)).ok).toBe(false);
     expect((await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: 'x', content: 'y' } }, { ...ctx, isGuest: true })).ok).toBe(false);

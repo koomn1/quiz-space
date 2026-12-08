@@ -232,7 +232,12 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
     if (name === 'create_file') {
       const title = str(args.title, 120);
       const content = str(args.content, 40_000);
-      const format = ['pdf', 'txt', 'md', 'csv'].includes(String(args.format)) ? (String(args.format) as 'pdf' | 'txt' | 'md' | 'csv') : 'pdf';
+      // An unsupported format is refused, never quietly turned into a PDF: the reply would then describe a file the
+      // user did not ask for.
+      if (!['pdf', 'txt', 'md', 'csv'].includes(String(args.format))) {
+        return fail('صيغة غير مدعومة', `الصيغة «${String(args.format).slice(0, 20)}» غير مدعومة. الصيغ المتاحة: pdf، txt، md، csv. لم يتم إنشاء أي ملف.`);
+      }
+      const format = String(args.format) as 'pdf' | 'txt' | 'md' | 'csv';
       if (!title || !content) return fail('ملف غير صالح', 'العنوان أو المحتوى فارغ أو أطول من المسموح.');
       return { ok: true, label: `جهّزت الملف (${format.toUpperCase()})`, result: 'الملف جاهز وسيظهر للمستخدم زر تنزيل تحت ردك.', action: { type: 'file', format, title, content } };
     }
@@ -253,7 +258,8 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
       }
       if (name === 'edit_docx' && kind !== 'docx') return fail('الأداة غلط', 'الملف المرفق ليس Word، استخدم edit_xlsx.');
       if (name === 'edit_xlsx' && kind !== 'xlsx') return fail('الأداة غلط', 'الملف المرفق ليس Excel، استخدم edit_docx.');
-      if (ctx.state && !ctx.state.read) return fail('اقرأ الملف أولًا', 'لازم تنادي read_file وتقرأ الملف قبل أي تعديل. لم يحدث أي تعديل.');
+      // Default deny: without a read in this conversation there is no edit, whichever path called the tool.
+      if (!ctx.state?.read) return fail('اقرأ الملف أولًا', 'لازم تنادي read_file وتقرأ الملف قبل أي تعديل. لم يحدث أي تعديل.');
       if (!cosmoFilesConfigured(ctx.env)) return fail('تخزين الملفات غير متاح', 'تخزين الملفات المعدّلة غير مفعّل حاليًا.');
       const quota = await checkCosmoQuota(ctx.env, ctx.userId, 'file');
       if (!quota.ok) return fail('الحد اليومي للملفات', COSMO_LIMIT_FILES_TEXT);
