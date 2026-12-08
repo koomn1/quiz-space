@@ -886,6 +886,73 @@ export function fitBodyToBand(nodes: WhiteboardNode[], rtl: boolean, fixes: stri
   return out;
 }
 
+/** Scales one path's coordinates, keeping arc radii in proportion and the flags untouched. */
+export function scalePath(d: string, sx: number, sy: number, dx: number, dy: number): string {
+  const tokens = d.match(/[MLQCTSAZ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? [];
+  const out: string[] = [];
+  let i = 0;
+  const num = () => Number(tokens[i++]);
+  const px = (v: number) => (v * sx + dx).toFixed(1);
+  const py = (v: number) => (v * sy + dy).toFixed(1);
+  while (i < tokens.length) {
+    const cmd = tokens[i++];
+    const c = cmd.toUpperCase();
+    if (c === 'Z') { out.push(cmd); continue; }
+    if (c === 'M' || c === 'L' || c === 'T') {
+      const x = num(), y = num();
+      out.push(`${cmd} ${px(x)} ${py(y)}`);
+    } else if (c === 'C') {
+      const x1 = num(), y1 = num(), x2 = num(), y2 = num(), x = num(), y = num();
+      out.push(`${cmd} ${px(x1)} ${py(y1)} ${px(x2)} ${py(y2)} ${px(x)} ${py(y)}`);
+    } else if (c === 'S' || c === 'Q') {
+      const x1 = num(), y1 = num(), x = num(), y = num();
+      out.push(`${cmd} ${px(x1)} ${py(y1)} ${px(x)} ${py(y)}`);
+    } else if (c === 'A') {
+      const rx = num(), ry = num(), rot = num(), laf = num(), saf = num(), x = num(), y = num();
+      out.push(`${cmd} ${(rx * sx).toFixed(1)} ${(ry * sy).toFixed(1)} ${rot} ${laf} ${saf} ${px(x)} ${py(y)}`);
+    } else {
+      out.push(cmd);
+    }
+  }
+  return out.join(' ');
+}
+
+/**
+ * The object of a board takes the space it is given. The writer picks its own scale, so a drawing that
+ * comes back small in a corner is scaled to the drawing box and centred in it, strokes and all. A
+ * drawing already at the right size is left exactly as drawn.
+ */
+export function fitDrawingsToBox(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+  const ink = nodes.filter(n => INK_TYPES.has(n.type));
+  if (!ink.length) return nodes;
+  const boxes = ink.map(n => inkBounds(n));
+  const b = {
+    x0: Math.min(...boxes.map(x => x.x0)), y0: Math.min(...boxes.map(x => x.y0)),
+    x1: Math.max(...boxes.map(x => x.x1)), y1: Math.max(...boxes.map(x => x.y1)),
+  };
+  const w = b.x1 - b.x0;
+  const h = b.y1 - b.y0;
+  if (w < 4 || h < 4) return nodes;
+  const target = { left: 52, right: 456, top: 182, bottom: 628 };
+  let scale = Math.min((target.right - target.left) / w, (target.bottom - target.top) / h);
+  if (scale > 0.92 && scale < 1.15) return nodes;
+  scale = Math.min(scale, 3.5);
+  const cx = (b.x0 + b.x1) / 2;
+  const cy = (b.y0 + b.y1) / 2;
+  const dx = (target.left + target.right) / 2 - cx * scale;
+  const dy = (target.top + target.bottom) / 2 - cy * scale;
+  const scaled = nodes.map(node => {
+    if (!INK_TYPES.has(node.type)) return node;
+    if (node.type === 'path' && node.d) return { ...node, d: scalePath(node.d, scale, scale, dx, dy) };
+    const mapX = (v?: number) => (v === undefined ? v : v * scale + dx);
+    const mapY = (v?: number) => (v === undefined ? v : v * scale + dy);
+    const mapW = (v?: number) => (v === undefined ? v : v * scale);
+    return { ...node, x: mapX(node.x), y: mapY(node.y), x2: mapX(node.x2), y2: mapY(node.y2), cx: mapX(node.cx), cy: mapY(node.cy), w: mapW(node.w), h: mapW(node.h) };
+  });
+  fixes.push(`${where}: drawing scaled ${scale.toFixed(2)}x to fill the drawing box.`);
+  return scaled;
+}
+
 /** Two lines that say the same thing are a defect: the heading already carries it. A body line that
  *  repeats the step heading (the writer sometimes answers the title by copying it) is dropped. */
 export function dropHeadingEcho(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
@@ -917,6 +984,7 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const aligned = alignBodyMargin(centred, rtl, fixes, where);
   const deduped = opts.generated ? dropHeadingEcho(aligned, fixes, where) : aligned;
   const readable = opts.generated ? fitBodyToBand(deduped, rtl, fixes, where) : centreBodyBlock(deduped, rtl, fixes, where);
+  const drawn = opts.generated ? fitDrawingsToBox(readable, fixes, where) : readable;
   // A generated step is laid out in two fixed zones; the legacy heuristics below are only for
   // lessons authored before the zones existed, where the writer's own coordinates still matter.
   // A step that carries the writer's own ink keeps it, whatever layout the writer labelled: a drawing

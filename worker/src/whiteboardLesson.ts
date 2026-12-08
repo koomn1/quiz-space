@@ -247,8 +247,9 @@ export interface StepRepairRequest {
   step: { title: string; narration: string; nodes: unknown[] };
   /** Why the step came back: the schema warning that dropped its table, the missing map elements, or no table at all. */
   reason: string;
-  /** Which requirement the step missed: a comparison belongs in a table, a location step in a readable map. */
-  kind: 'table' | 'map';
+  /** Which requirement the step missed: a comparison belongs in a table, a location step in a readable map,
+   *  a process in arrows, and a drawing inside its rectangle. */
+  kind: 'table' | 'map' | 'arrow' | 'bounds';
 }
 
 export function parseStepRepairRequest(body: any): StepRepairRequest | null {
@@ -266,13 +267,15 @@ export function parseStepRepairRequest(body: any): StepRepairRequest | null {
     lessonTitle: clip(body?.lessonTitle, 120),
     step: { title, narration, nodes },
     reason: clip(body?.reason, 300),
-    kind: body?.kind === 'map' ? 'map' : 'table',
+    kind: body?.kind === 'map' ? 'map' : body?.kind === 'arrow' ? 'arrow' : body?.kind === 'bounds' ? 'bounds' : 'table',
   };
 }
 
 export function buildStepRepairPrompt(req: StepRepairRequest): string {
   const language = req.lang === 'ar' ? 'العربية' : 'English';
   if (req.kind === 'map') return buildMapRepairPrompt(req);
+  if (req.kind === 'arrow') return buildArrowRepairPrompt(req);
+  if (req.kind === 'bounds') return buildBoundsRepairPrompt(req);
   return `أنت معلم تعيد كتابة خطوة واحدة من درس على سبورة. عنوان خطوة «${req.lessonTitle}» أو شرحها مقارنة أو خطأ شائع، وقاعدة السبورة أن هذه الخطوة تُكتب جدولًا واحدًا لا نصًا ولا عمودين.
 سبب إعادتها: ${req.reason || 'لا يوجد عنصر جدول في الخطوة.'}
 الخطوة كما وصلت: ${JSON.stringify(req.step)}
@@ -285,6 +288,41 @@ export function buildStepRepairPrompt(req: StepRepairRequest): string {
 - إن كانت الخطوة عن خطأ شائع فصف الرأس يسمّي الطرفين صريحًا «الخطأ | الصواب»، وكل صف يضع الاعتقاد الخاطئ في عموده والصواب في عموده.
 - كل خلية تحمل معنى من الخطوة نفسها: الجدول يعيد ترتيب ما قالته الخطوة في خلايا، ولا يخترع معلومة جديدة.
 - layout "table"، وintent "misconception" إن كانت الخطوة عن خطأ شائع وإلا "explain".`;
+}
+
+/**
+ * A process or cycle board whose parts are not connected. The arrows are the answer: each cause to its
+ * result, drawn in the drawing box in the same order as the labels, one arrow per transition.
+ */
+function buildArrowRepairPrompt(req: StepRepairRequest): string {
+  const language = req.lang === 'ar' ? 'العربية' : 'English';
+  return `أنت معلم تعيد رسم خطوة على سبورة. الخطوة تصف تسلسلًا أو سببًا ونتيجة، ورسمها لا يصل أجزاءها بأسهم: ${req.reason || 'لا يوجد سهم واحد بين أجزاء العملية.'}
+الخطوة كما وصلت: ${JSON.stringify(req.step)}
+أعد الخطوة نفسها JSON صالحًا فقط (بدون markdown) بهذا الشكل:
+{"id":"s1","title":"عنوان الخطوة","intent":"explain","layout":"text+drawing","narration":"الشرح كما هو","nodes":[{"id":"t1","type":"text","x":640,"y":100,"text":"عنوان الخطوة","fontSize":60,"color":"primary","align":"center"},{"id":"d1","type":"path","d":"M 250 210 L 250 300 M 228 272 L 250 300 M 272 272 L 250 300 M 250 380 L 250 470 M 228 442 L 250 470 M 272 442 L 250 470 M 250 550 L 250 620 M 228 592 L 250 620 M 272 592 L 250 620","color":"ink"},{"id":"t2","type":"text","x":1180,"y":300,"text":"السبب الأول","fontSize":30,"color":"ink","align":"start"},{"id":"t3","type":"text","x":1180,"y":400,"text":"ما ينتج عنه","fontSize":30,"color":"ink","align":"start"},{"id":"t4","type":"text","x":1180,"y":500,"text":"النتيجة الأخيرة","fontSize":30,"color":"ink","align":"start"}]}
+القواعد:
+- أبقِ title وnarration والlabels كما هي باللغة نفسها، ولا تخترع معلومة جديدة.
+- ارسم الأسهم في مستطيل الرسم (x من 40 إلى 450 و y من 170 إلى 640): لكل انتقال في الخطوة سهم واحد من أعلى إلى أسفل، ورأس كل سهم شرطتان قصيرتان عند نهايته كما في المثال.
+- عدد الأسهم بعدد الانتقالات بين ما تسمّيه الخطوة، والأسهم على خط واحد أو خطين متوازيين، وترتيبها من أعلى إلى أسفل هو ترتيب السبب ثم النتيجة.
+- لا ترسم شيئًا آخر غير الأسهم، ولا تكرر labels خارج ما في الخطوة.
+- كل نص بلغة ${language} فقط، وكل إحداثي داخل الحدود.`;
+}
+
+/**
+ * A drawing that left its rectangle came back with nothing to show. The same drawing goes back inside
+ * the box, drawn large enough to fill it, because a lesson cannot return missing the thing it teaches.
+ */
+function buildBoundsRepairPrompt(req: StepRepairRequest): string {
+  const language = req.lang === 'ar' ? 'العربية' : 'English';
+  return `أنت معلم تعيد رسم خطوة على سبورة. رسم الخطوة خرج من مستطيل الرسم الذي له، فلم يُرسم شيء: ${req.reason || 'الرسم خارج الحدود.'}
+الخطوة كما وصلت: ${JSON.stringify(req.step)}
+أعد الخطوة نفسها JSON صالحًا فقط (بدون markdown) بهذا الشكل:
+{"id":"s1","title":"عنوان الخطوة","intent":"explain","layout":"text+drawing","narration":"الشرح كما هو","nodes":[{"id":"t1","type":"text","x":640,"y":100,"text":"عنوان الخطوة","fontSize":60,"color":"primary","align":"center"},{"id":"d1","type":"path","d":"M 250 190 L 120 620 L 380 620 Z M 250 190 L 250 620 M 185 400 L 315 400","color":"ink"},{"id":"t2","type":"text","x":1180,"y":300,"text":"سطر الشرح الأول","fontSize":30,"color":"ink","align":"start"}]}
+القواعد:
+- أبقِ title وnarration والlabels كما هي باللغة نفسها.
+- أعد رسم الشكل نفسه الذي في الخطوة، لكن بكل إحداثي داخل مستطيل الرسم: x من 40 إلى 450 و y من 170 إلى 640، واملأ المستطيل بالشكل من أعلى 190 إلى 620.
+- لا تخرج بأي نقطة خارج هذه الحدود، ولا تلمس عمود النص على اليمين.
+- كل نص بلغة ${language} فقط.`;
 }
 
 /**

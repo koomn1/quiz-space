@@ -744,7 +744,7 @@ export async function askWhiteboardQuestion(input: { question: string; lang: 'ar
 }
 
 /** One step back for what it missed: its table (a comparison) or its map elements (a location step). */
-export async function repairWhiteboardStep(input: { lang: 'ar' | 'en'; lessonTitle: string; step: { title?: string; narration: string; nodes: unknown[] }; reason: string; kind: 'table' | 'map' }): Promise<{ step: unknown; model?: string }> {
+export async function repairWhiteboardStep(input: { lang: 'ar' | 'en'; lessonTitle: string; step: { title?: string; narration: string; nodes: unknown[] }; reason: string; kind: 'table' | 'map' | 'arrow' | 'bounds' }): Promise<{ step: unknown; model?: string }> {
   return await workerRequest<{ step: unknown; model?: string }>('/api/ai/lesson-step-repair', { ...input, step: { ...input.step, title: input.step.title ?? '' } }, 90_000);
 }
 

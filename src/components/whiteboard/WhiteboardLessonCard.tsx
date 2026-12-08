@@ -9,7 +9,7 @@ import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFr
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
 import { needsTableRepair, noteTableRepair, repairedStepHasTable } from '../../lib/whiteboard/comparisonTable';
-import { asTextStep, dropClosedBorders, isLocationStep, missingMapElements, stripUnjustifiedDrawings, summaryAsText } from '../../lib/whiteboard/drawingRules';
+import { asTextStep, drawingsOutsideBox, dropClosedBorders, hasArrowhead, isLocationStep, missingMapElements, needsArrow, stripUnjustifiedDrawings, summaryAsText } from '../../lib/whiteboard/drawingRules';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
 export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = false }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string; defaultOpen?: boolean }) {
@@ -91,7 +91,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
   // elements, and a drawing that carries nothing the step says (or repeats an earlier step's drawing)
   // is removed. A step that cannot meet them goes back exactly once with the reason; whatever still
   // fails is drawn honestly and the reason is left in window.__layoutFixes.
-  const sendStepBack = async (step: { title?: string; narration?: string; nodes?: unknown[] }, kind: 'table' | 'map', reason: string, lessonTitle: string, lessonLang: 'ar' | 'en'): Promise<unknown | null> => {
+  const sendStepBack = async (step: { title?: string; narration?: string; nodes?: unknown[] }, kind: 'table' | 'map' | 'arrow' | 'bounds', reason: string, lessonTitle: string, lessonLang: 'ar' | 'en'): Promise<unknown | null> => {
     try {
       const res = await repairWhiteboardStep({ lang: lessonLang, lessonTitle, step: { title: step.title, narration: step.narration ?? '', nodes: step.nodes ?? [] }, reason, kind });
       const alone = validateAiLesson({ schema_version: 1, id: `repair-${kind}`, title: lessonTitle, lang: lessonLang, steps: [res.step] }, undefined, { generated: true });
@@ -117,6 +117,18 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       }
     }
 
+    // A drawing that leaves its rectangle is dropped by the renderer, and a lesson cannot come back
+    // missing the thing it teaches: it goes back once to be redrawn inside the box.
+    if (drawingsOutsideBox(current)) {
+      const fixed = await sendStepBack(current, 'bounds', 'the drawing leaves its rectangle', lessonTitle, lessonLang);
+      if (fixed && !drawingsOutsideBox(fixed as never)) {
+        noteTableRepair(`${label}: drawing redrawn inside its rectangle.`);
+        current = fixed as typeof current;
+      } else {
+        noteTableRepair(`${label}: drawing still leaves its rectangle after one repair; the renderer keeps what fits.`);
+      }
+    }
+
     if (isLocationStep(current)) {
       // No invented border: a closed outline is not Egypt's real coast, and a wrong outline is a wrong fact.
       // Only the closed strokes go, because the sea, the river and the delta often share one path.
@@ -136,6 +148,18 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
           noteTableRepair(`${label}: location step kept missing ${missing.join('; ')} after one repair; drawn as a text step.`);
           current = asTextStep(current) as typeof current;
         }
+      }
+    }
+
+    // A process or cycle board has to join cause to effect: labels with no arrowhead go back once.
+    if (needsArrow(current)) {
+      const fixed = await sendStepBack(current, 'arrow', 'labels with no arrow between them', lessonTitle, lessonLang);
+      const fixedNodes = (fixed as { nodes?: { type?: string; d?: string }[] } | null)?.nodes;
+      if (fixed && hasArrowhead(fixedNodes)) {
+        noteTableRepair(`${label}: arrows drawn between the parts of the process.`);
+        current = fixed as typeof current;
+      } else {
+        noteTableRepair(`${label}: process board still has no arrow after one repair; drawn as it is.`);
       }
     }
 

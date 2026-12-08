@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asTextStep, dropClosedBorders, isSummaryStep, openStrokes, repeatsEarlierDrawing, summaryAsText, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
+import { asTextStep, drawingsOutsideBox, dropClosedBorders, hasArrowhead, isSummaryStep, needsArrow, openStrokes, repeatsEarlierDrawing, summaryAsText, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
 
 const mapPath = { type: 'path', d: 'M 60 148 L 432 148 M 245 615 C 255 520 230 430 248 350 M 245 235 C 210 215 175 195 150 182' };
 const seaName = { type: 'text', text: 'البحر المتوسط' };
@@ -101,5 +101,26 @@ describe('a drawing that carries nothing is removed', () => {
 
     const mapSummary = { intent: 'summary', title: 'خلاصة: موقع مصر', narration: 'أين تقع مصر على الخريطة', nodes: [{ type: 'text', text: 'موقع مصر' }, mapPath] };
     expect(summaryAsText(mapSummary).removed).toHaveLength(0);
+  });
+  
+  it('finds an arrowhead and asks a process board for one', () => {
+    const chain = { type: 'path', d: 'M 250 210 L 250 300 M 228 272 L 250 300 M 272 272 L 250 300 M 250 380 L 250 470 M 228 442 L 250 470 M 272 442 L 250 470' };
+    const labels = [
+      { type: 'text', text: 'الشمس تسخن الماء', align: 'start' },
+      { type: 'text', text: 'يتحول إلى بخار', align: 'start' },
+    ];
+    expect(hasArrowhead([chain])).toBe(true);
+    const plain = { type: 'path', d: 'M 150 300 L 150 560 M 210 300 L 210 560 M 270 300 L 270 560' };
+    expect(hasArrowhead([plain])).toBe(false);
+    const process = { title: 'يتحول الماء إلى بخار', narration: 'الشمس تسخن الماء ثم يتحول إلى بخار', nodes: [...labels, plain] };
+    expect(needsArrow(process)).toBe(true);
+    expect(needsArrow({ ...process, nodes: [...labels, chain] })).toBe(false);
+  });
+
+  it('flags a drawing that leaves its rectangle', () => {
+    const inside = { type: 'path', d: 'M 100 200 L 300 200 L 300 500' };
+    const outside = { type: 'path', d: 'M 100 200 L 640 200' };
+    expect(drawingsOutsideBox({ nodes: [inside] })).toBe(false);
+    expect(drawingsOutsideBox({ nodes: [outside] })).toBe(true);
   });
   });

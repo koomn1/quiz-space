@@ -18,6 +18,9 @@ export interface NodeLike {
   y?: number;
   x2?: number;
   y2?: number;
+  cx?: number;
+  cy?: number;
+  align?: string;
   w?: number;
   h?: number;
   text?: string;
@@ -249,4 +252,102 @@ export function summaryAsText(step: StepLike): StripResult {
   const drawings = (step.nodes ?? []).filter(n => DRAWING_TYPES.has(n.type ?? ''));
   if (!drawings.length) return { step, removed: [] };
   return { step: asTextStep(step), removed: ['a summary drawing that names nothing in its own caption'] };
+}
+
+/** The box the writer is told to draw inside. */
+export const DRAW_BOX = { left: 40, right: 470, top: 170, bottom: 640 } as const;
+
+const INK = new Set(['path', 'line', 'curve', 'ellipse', 'rectangle']);
+
+/** The four corners of a drawing node, so a stroke outside its rectangle can be found. */
+export function inkBounds(node: NodeLike): { x0: number; y0: number; x1: number; y1: number } {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  if (node.d) {
+    const n = numbers(node.d);
+    for (let i = 0; i + 1 < n.length; i += 2) {
+      xs.push(n[i]);
+      ys.push(n[i + 1]);
+    }
+  }
+  for (const [x, y] of [[node.x, node.y], [node.x2, node.y2], [node.cx, node.cy]] as [number | undefined, number | undefined][]) {
+    if (x !== undefined) xs.push(x);
+    if (y !== undefined) ys.push(y);
+  }
+  if (node.x !== undefined && node.w !== undefined) xs.push(node.x + node.w);
+  if (node.y !== undefined && node.h !== undefined) ys.push(node.y + node.h);
+  if (!xs.length || !ys.length) return { x0: 0, y0: 0, x1: 0, y1: 0 };
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+/**
+ * A drawing that leaves the rectangle the writer was given is the same failure as a board with no
+ * arrow: the lesson comes back missing the thing it was teaching. It goes back once instead of being
+ * dropped silently by the renderer.
+ */
+export function drawingsOutsideBox(step: StepLike, tolerance = 16): boolean {
+  return (step.nodes ?? []).some(node => {
+    if (!INK.has(node.type ?? '')) return false;
+    const b = inkBounds(node);
+    return b.x0 < DRAW_BOX.left - tolerance || b.x1 > DRAW_BOX.right + tolerance || b.y0 < DRAW_BOX.top - tolerance || b.y1 > DRAW_BOX.bottom + tolerance;
+  });
+}
+
+/** One stroke as a polyline, split at every M so an arrowhead's two short strokes are their own. */
+function subpaths(d: string): [number, number][][] {
+  const parts = d.match(/[Mm][^Mm]*/g) ?? [];
+  return parts.map(part => points(part)).filter(pts => pts.length >= 2);
+}
+
+const length = (pts: [number, number][]): number => {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return total;
+};
+
+/**
+ * An arrow is a line with a head: two short strokes that meet at a point at the end of a longer one.
+ * Geometry, not a keyword, because the writer has to actually draw the connection.
+ */
+export function hasArrowhead(nodes: NodeLike[] | undefined): boolean {
+  const strokes = (nodes ?? [])
+    .filter(n => n.type === 'path' && n.d)
+    .flatMap(n => subpaths(n.d!))
+    .map(pts => ({ pts, len: length(pts), a: pts[0], b: pts[pts.length - 1] }));
+  if (strokes.length < 2) return false;
+  const near = (p: [number, number], q: [number, number], d: number) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= d;
+  const short = strokes.filter(s => s.len >= 8 && s.len <= 80);
+  const long = strokes.filter(s => s.len >= 55);
+  for (let i = 0; i < short.length; i++) {
+    for (let j = i + 1; j < short.length; j++) {
+      const one = short[i];
+      const two = short[j];
+      const tips: [number, number][] = [];
+      for (const p of [one.a, one.b]) for (const q of [two.a, two.b]) if (near(p, q, 14)) tips.push(p);
+      if (!tips.length) continue;
+      // The head sits on the end of a longer stroke: that is what makes it an arrow and not a corner.
+      if (long.some(l => tips.some(t => near(l.a, t, 26) || near(l.b, t, 26)))) return true;
+    }
+  }
+  return false;
+}
+
+const SEQUENCE = /ثم|بعدها|بعد ذلك|بعد أن|يؤدي|تؤدي|يسبب|تسبب|بسبب|فيصير|فتصير|يتحول|فتتحول|يعود|تعود|مرحلة|مراحل|دورة|يليه|ينتج|تنتج|\bthen\b|\bleads to\b|\bcauses\b|\bcycle\b|\bstage\b|\bprocess\b/i;
+
+/** A board whose own words describe a sequence or a cycle, so the drawing has to connect its parts. */
+export function isProcessStep(step: StepLike): boolean {
+  if (isSummaryStep(step) || isLocationStep(step)) return false;
+  return SEQUENCE.test(`${step.title ?? ''} ${step.narration ?? ''}`);
+}
+
+/** The labels a board carries besides its heading. */
+export function labelCount(step: StepLike): number {
+  return (step.nodes ?? []).filter(n => n.type === 'text' && (n.align ?? 'start') !== 'center' && (n.text ?? '').trim().length > 1).length;
+}
+
+/** A process or cycle board with two or more labels and no arrowhead never joined cause to effect. */
+export function needsArrow(step: StepLike): boolean {
+  if (!isProcessStep(step)) return false;
+  if (labelCount(step) < 2) return false;
+  return !hasArrowhead(step.nodes);
 }
