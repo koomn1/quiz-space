@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asTextStep, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
+import { asTextStep, dropClosedBorders, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
 
 const mapPath = { type: 'path', d: 'M 60 148 L 432 148 M 245 615 C 255 520 230 430 248 350 M 245 235 C 210 215 175 195 150 182' };
 const seaName = { type: 'text', text: 'البحر المتوسط' };
@@ -50,4 +50,21 @@ describe('a drawing that carries nothing is removed', () => {
     expect(out.removed).toEqual([]);
     expect(out.step.nodes).toHaveLength(2);
   });
-});
+
+  it('drops the same shape minus a line, which is how a summary repeats a map', () => {
+    const map = { type: 'path', d: 'M 60 190 L 432 190 M 70 220 C 160 212 330 212 420 220 C 412 350 370 520 340 620 C 260 632 170 632 150 620 C 110 490 76 350 70 220 Z M 245 618 C 255 530 230 450 248 380' };
+    const landOnly = { type: 'path', d: 'M 70 220 C 160 212 330 212 420 220 C 412 350 370 520 340 620 C 260 632 170 632 150 620 C 110 490 76 350 70 220 Z' };
+    const out = stripUnjustifiedDrawings({ title: 'خلاصة', nodes: [{ type: 'text', text: 'خلاصة' }, landOnly] }, [{ title: 'موقع مصر القديمة', nodes: [map] }]);
+    expect(out.removed).toHaveLength(1);
+    expect(out.removed[0]).toContain('already showed');
+    expect(out.step.nodes).toEqual([{ type: 'text', text: 'خلاصة' }]);
+  });
+
+  it('drops a closed border from a map step and keeps the sea and the river', () => {
+    const border = { type: 'path', d: 'M 70 220 C 160 212 330 212 420 220 C 412 350 370 520 340 620 Z' };
+    const out = dropClosedBorders({ title: 'موقع مصر القديمة', nodes: [border, mapPath, seaName] });
+    expect(out.removed).toHaveLength(1);
+    expect(out.removed[0]).toContain('invented border');
+    expect(out.step.nodes).toEqual([mapPath, seaName]);
+  });
+  });

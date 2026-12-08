@@ -9,7 +9,7 @@ import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFr
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
 import { needsTableRepair, noteTableRepair, repairedStepHasTable } from '../../lib/whiteboard/comparisonTable';
-import { asTextStep, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from '../../lib/whiteboard/drawingRules';
+import { asTextStep, dropClosedBorders, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from '../../lib/whiteboard/drawingRules';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
 export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = false }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string; defaultOpen?: boolean }) {
@@ -129,6 +129,12 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
           noteTableRepair(`${label}: location step kept missing ${missing.join('; ')} after one repair; drawn as a text step.`);
           current = asTextStep(current) as typeof current;
         }
+      }
+      // No invented border: a closed outline is not Egypt's real coast, and a wrong outline is a wrong fact.
+      const unbordered = dropClosedBorders(current);
+      if (unbordered.removed.length) {
+        noteTableRepair(`${label}: closed border removed from the map step (${unbordered.removed[0]}).`);
+        current = unbordered.step as typeof current;
       }
     }
 

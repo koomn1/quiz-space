@@ -33,6 +33,18 @@ export function collectLessonTextLines(lesson: any): LessonTextLine[] {
     if (typeof step?.title === 'string' && clean(step.title)) lines.push({ id: `title:${si}`, text: clean(step.title) });
     const nodes = Array.isArray(step?.nodes) ? step.nodes : [];
     nodes.forEach((n: any, ni: number) => {
+      if (n?.type === 'table' && Array.isArray(n.rows)) {
+        // A table cell is a line of the lesson too. A wrong word there is unmissable: it sits in a box
+        // the student reads as a definition, so cells go through the same proofread as the board text.
+        n.rows.forEach((row: any, ri: number) => {
+          if (!Array.isArray(row)) return;
+          row.forEach((cell: any, ci: number) => {
+            const text = typeof cell === 'string' ? clean(cell) : '';
+            if (text) lines.push({ id: `cell:${si}:${ni}:${ri}:${ci}`, text });
+          });
+        });
+        return;
+      }
       if (n?.type !== 'text' || typeof n.text !== 'string') return;
       const text = clean(n.text);
       if (text) lines.push({ id: `node:${si}:${ni}`, text });
@@ -52,6 +64,7 @@ ${lines.map(l => `${l.id} :: ${l.text}`).join('\n')}
 - اسم معهود بلا «ال» حيث يلزمها («يسقط مطر» ← «يسقط المطر»).
 - شظية ليست جملة تامة («يصل الآخر للأنهار» ← «ويصل الباقي إلى الأنهار»).
 - تركيب منقول حرفيًا عن الإنجليزية، أو عامية في درس فصيح.
+- خلية جدول (معرّفها يبدأ بـcell:) كلمة أو كلمتان فقط: صحّح الكلمة الخطأ أو التركيب الذي لا معنى له، ولا تزد الخلية على كلمتين، ولا تغيّر معلومة صحيحة.
 - عنوان خطوة على شكل سؤال لا يجيب عنه السطر الأول من خطوته: أعد صياغة السطر الأول ليجيب عن السؤال صريحًا، ولا تغيّر عنوان الخطوة ولا المعنى.
 لا تصحّح سطرًا سليمًا، ولا تغيّر معنى سطر، ولا تزد طوله على ${REVIEW_LINE_MAX} حرفًا، ولا تترجم ولا تخلط لغتين: السطر العربي يبقى عربيًا والإنجليزي يبقى إنجليزيًا. لا تذكر كلمة tryIt ولا تصف السبورة.
 
@@ -87,6 +100,12 @@ export function applyLessonTextFixes(lesson: any, fixes: LessonTextFix[]): any {
     const title = byId.get(`title:${si}`);
     const nodes = Array.isArray(step?.nodes)
       ? step.nodes.map((n: any, ni: number) => {
+        if (n?.type === 'table' && Array.isArray(n.rows)) {
+          const rows = n.rows.map((row: any, ri: number) => (Array.isArray(row)
+            ? row.map((cell: any, ci: number) => byId.get(`cell:${si}:${ni}:${ri}:${ci}`) ?? cell)
+            : row));
+          return { ...n, rows };
+        }
         if (n?.type !== 'text') return n;
         const text = byId.get(`node:${si}:${ni}`);
         return text && text !== n.text ? { ...n, text } : n;

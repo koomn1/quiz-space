@@ -96,6 +96,29 @@ export function drawingSignature(nodes: NodeLike[] | undefined): string[] {
     });
 }
 
+/** The strokes a drawing is made of, rounded to the board grid, so the same shape matches. */
+const pointKeys = (d: string | undefined): string[] =>
+  (d ? points(d) : []).map(([x, y]) => `${Math.round(x / 12) * 12},${Math.round(y / 12) * 12}`);
+
+/**
+ * A drawing that is most of an earlier step's drawing is the same drawing: the summary that redrew
+ * the map without its sea is the same shape minus a line, and comparing whole nodes never caught it.
+ */
+export function repeatsEarlierDrawing(node: NodeLike, earlierSteps: StepLike[] = []): boolean {
+  if (node.type !== 'path' || !node.d) return false;
+  const mine = pointKeys(node.d);
+  if (mine.length < 6) return false;
+  for (const step of earlierSteps) {
+    for (const other of step.nodes ?? []) {
+      if (other.type !== 'path' || !other.d) continue;
+      const theirs = new Set(pointKeys(other.d));
+      const shared = mine.filter(k => theirs.has(k)).length;
+      if (shared / mine.length >= 0.8) return true;
+    }
+  }
+  return false;
+}
+
 export interface StripResult {
   /** The step without the drawings that carried nothing. */
   step: StepLike;
@@ -118,6 +141,7 @@ export function stripUnjustifiedDrawings(step: StepLike, earlierSteps: StepLike[
   for (const node of drawings) {
     const sig = drawingSignature([node])[0];
     if (earlier.has(sig)) { removed.push(`a drawing this lesson already showed (${node.type})`); continue; }
+    if (repeatsEarlierDrawing(node, earlierSteps)) { removed.push('a drawing most of which an earlier step already showed'); continue; }
     keep.add(node);
   }
   const survivors = drawings.filter(n => keep.has(n));
@@ -135,4 +159,20 @@ export function stripUnjustifiedDrawings(step: StepLike, earlierSteps: StepLike[
 export function asTextStep(step: StepLike): StepLike {
   const nodes = (step.nodes ?? []).filter(n => !DRAWING_TYPES.has(n.type ?? ''));
   return { ...step, nodes };
+}
+
+/** A closed outline in a location step is an invented border: the real coastline is not a shape we can draw. */
+export function isClosedOutline(node: NodeLike): boolean {
+  return node.type === 'path' && /z/i.test(node.d ?? '');
+}
+
+/** Drops a closed border from a map step, keeping the river, the delta and the sea. */
+export function dropClosedBorders(step: StepLike): StripResult {
+  const nodes = step.nodes ?? [];
+  const borders = nodes.filter(n => isClosedOutline(n));
+  if (!borders.length) return { step, removed: [] };
+  return {
+    step: { ...step, nodes: nodes.filter(n => !isClosedOutline(n)) },
+    removed: borders.map(() => 'a closed outline of the country, which is an invented border'),
+  };
 }
