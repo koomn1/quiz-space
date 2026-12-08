@@ -2,15 +2,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RouteContext } from '../routes';
 import { AI_MODEL_HEALTH_PATH, handleAdminAiRoutes, isAdminUser } from './adminAiRoutes';
 
+const probeSpy = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('../services/providerHealthClient', async importOriginal => {
+  const actual = await importOriginal<typeof import('../services/providerHealthClient')>();
+  return { ...actual, forceProbeNow: probeSpy };
+});
+
 const env = {
   SUPABASE_URL: 'https://x.supabase.co',
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
   XKIRO_API_KEY: 'k',
 } as any;
 
-function context(path: string, userId: string): RouteContext {
+function context(path: string, userId: string, body: unknown = {}): RouteContext {
   return {
-    request: new Request(`https://worker.dev${path}`, { method: 'POST' }),
+    request: new Request(`https://worker.dev${path}`, { method: 'POST', body: JSON.stringify(body) }),
     env,
     headers: {},
     userId,
@@ -19,7 +25,10 @@ function context(path: string, userId: string): RouteContext {
   };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  probeSpy.mockClear();
+});
 
 describe('handleAdminAiRoutes', () => {
   it('leaves every other route alone', async () => {
@@ -32,6 +41,26 @@ describe('handleAdminAiRoutes', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ is_admin: false }]), { status: 200 })));
     const user = await handleAdminAiRoutes(context(AI_MODEL_HEALTH_PATH, 'user-1'));
     expect(user?.status).toBe(403);
+  });
+
+  it('never probes the providers for a guest or a non-admin', async () => {
+    const guest = await handleAdminAiRoutes(context(AI_MODEL_HEALTH_PATH, 'guest', { probeNow: true }));
+    expect(guest?.status).toBe(401);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify([{ is_admin: false }]), { status: 200 })));
+    const user = await handleAdminAiRoutes(context(AI_MODEL_HEALTH_PATH, 'user-1', { probeNow: true }));
+    expect(user?.status).toBe(403);
+    expect(probeSpy).not.toHaveBeenCalled();
+  });
+
+  it('probes every provider only once the caller is confirmed admin', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/rest/v1/users')) return new Response(JSON.stringify([{ is_admin: true }]), { status: 200 });
+      return new Response(JSON.stringify([]), { status: 200 });
+    }));
+    const response = await handleAdminAiRoutes(context(AI_MODEL_HEALTH_PATH, 'admin-1', { probeNow: true }));
+    expect(response?.status).toBe(200);
+    expect(probeSpy).toHaveBeenCalledTimes(1);
   });
 
   it('cannot confirm an admin without the service key', async () => {
