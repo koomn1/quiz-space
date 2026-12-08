@@ -127,6 +127,12 @@ export async function adoptDeployedBuildIfAny(): Promise<boolean> {
 /** Checks for a newer build when the tab becomes visible, regains focus, and every few minutes. */
 export function startBuildWatcher(): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return () => undefined;
+  // Support can read which build a phone is actually running instead of guessing from a screenshot.
+  try {
+    document.documentElement.dataset.build = APP_BUILD_ID;
+  } catch {
+    /* diagnostics only */
+  }
   let stopped = false;
   const check = () => {
     if (stopped) return;

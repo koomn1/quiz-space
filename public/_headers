@@ -32,6 +32,9 @@
 /version.json
   Cache-Control: no-store, must-revalidate
 
+/quiz-space/version.json
+  Cache-Control: no-store, must-revalidate
+
 # Global security and performance headers
 /*
   X-Frame-Options: DENY
