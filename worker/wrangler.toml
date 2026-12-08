@@ -5,6 +5,8 @@ compatibility_date = "2026-07-24"
 # Set secrets with `npx wrangler secret put <NAME>`; never add them here.
 # Required: INCEPTION_API_KEY, XKIRO_API_KEY, SUPABASE_URL, SUPABASE_ANON_KEY,
 # ALLOWED_ORIGIN
+# Optional free-tier fallbacks, each switched on only by its own secret:
+# GROQ_API_KEY (Groq Cloud), ZAI_API_KEY (Z.AI / GLM Flash). Workers AI needs no key.
 
 [triggers]
 crons = ["*/15 * * * *"]
