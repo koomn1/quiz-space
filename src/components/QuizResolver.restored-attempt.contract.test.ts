@@ -5,19 +5,32 @@ import { describe, expect, it } from 'vitest';
 const source = readFileSync(resolve(process.cwd(), 'src/components/QuizResolver.tsx'), 'utf8');
 
 /**
- * The real sequence this pins: open a quiz whose stored session says it is completed but holds no
- * answers (the answers were never written, or the stored session outlived them). The auto-save used
- * to submit that as an all-null answer set, the server refused it, and the result screen sat on
- * "جارٍ اعتماد الدرجة من الخادم" with no score and no way out. The guard has to run before the
- * submit call, and only for a restored completed session, so a timed-out live attempt still saves.
+ * The real sequence this pins: a quiz opens with a stored session marked completed that holds no
+ * answers (they were never written, or the stored session outlived them). The auto-save used to
+ * submit that all-null answer set, the server refused it with "Answer count does not match quiz",
+ * and the result screen sat on "جارٍ اعتماد الدرجة من الخادم" with no score and no way out.
+ *
+ * The check has to key off the answers themselves, not off a "restored" flag: the flag is cleared
+ * on remount while the restored state survives, which is exactly how the first attempt at this fix
+ * failed on a live quiz.
  */
-describe('a restored completed session with no answers is never submitted', () => {
-  const guardAt = source.indexOf('if (restoredCompletedRef.current && !recordedAnswers.some');
+describe('a completed attempt with no recorded answers is never submitted', () => {
+  const guardAt = source.indexOf('if (!recordedAnswers.some(answer => answer !== null))');
   const submitAt = source.indexOf('await submitQuizAttempt(');
 
   it('guards before the submit call', () => {
     expect(guardAt).toBeGreaterThan(-1);
     expect(submitAt).toBeGreaterThan(guardAt);
+  });
+
+  it('does not depend on a restore flag that a remount can clear', () => {
+    expect(source).not.toContain('restoredCompletedRef');
+  });
+
+  it('counts a typed essay answer as recorded', () => {
+    const guard = source.slice(guardAt - 900, submitAt);
+    expect(guard).toContain("question.type === 'essay'");
+    expect(guard).toContain('essayText');
   });
 
   it('adopts the score the server already holds when there is one', () => {
@@ -33,12 +46,9 @@ describe('a restored completed session with no answers is never submitted', () =
     expect(source).toContain('لا توجد إجابات محفوظة لهذه المحاولة');
   });
 
-  it('only skips a session restored as completed, so a timed-out live attempt still saves', () => {
-    expect(source).toContain('if (parsed.isQuizCompleted === true) restoredCompletedRef.current = true;');
-  });
-
-  it('clears the flag when the student retakes', () => {
-    expect(source).toContain('restoredCompletedRef.current = false;');
-    expect(source).toContain('setAttemptHasNoAnswers(false);');
+  it('clears the notice when the student retakes', () => {
+    const retakeAt = source.indexOf('const handleRetake');
+    expect(retakeAt).toBeGreaterThan(-1);
+    expect(source.slice(retakeAt, retakeAt + 900)).toContain('setAttemptHasNoAnswers(false);');
   });
 });

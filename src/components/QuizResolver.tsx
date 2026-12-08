@@ -178,9 +178,6 @@ export default function QuizResolver({
   const [isSharingCommunity, setIsSharingCommunity] = React.useState(false);
   const attemptKeyRef = React.useRef<string>('');
   const autoSaveStartedRef = React.useRef<string | null>(null);
-  // True when the completed screen came back from a stored session instead of from answers
-  // taken in this page. Only then can the session be complete with no answers in it.
-  const restoredCompletedRef = React.useRef(false);
   // The result save starts as soon as the final answer is submitted. Keep the
   // in-flight promise so a fast tap on "Submit & Finish" waits for that same
   // write instead of racing a second request against it.
@@ -193,7 +190,6 @@ export default function QuizResolver({
     attemptKeyRef.current = createAttemptKey();
     autoSaveStartedRef.current = null;
     autoSavePromiseRef.current = null;
-    restoredCompletedRef.current = false;
     setAttemptHasNoAnswers(false);
   }, [quizId, createAttemptKey]);
   const isDailyQuiz = quizId.startsWith('daily-');
@@ -554,8 +550,18 @@ export default function QuizResolver({
           // answer set the server refuses, which used to leave the result screen on "جارٍ اعتماد
           // الدرجة من الخادم" forever. Show the result the server already holds instead, and say
           // plainly when there is none.
-          const recordedAnswers = quiz.questions.map((_, index) => (Number.isInteger(userAnswers[index]) ? userAnswers[index] : null));
-          if (restoredCompletedRef.current && !recordedAnswers.some(answer => answer !== null)) {
+          const recordedAnswers = quiz.questions.map((question, index) => {
+            if (question.type === 'essay') {
+              const essayText = typeof essayAnswers[index] === 'string' ? essayAnswers[index].trim() : '';
+              return essayText ? index : null;
+            }
+            return Number.isInteger(userAnswers[index]) ? userAnswers[index] : null;
+          });
+          // A real attempt can only reach this point after something was recorded, so an empty
+          // answer set always means the completed screen was restored, never typed. Check the
+          // answers themselves rather than a restore flag: a remount clears a flag while the
+          // restored state stays.
+          if (!recordedAnswers.some(answer => answer !== null)) {
             if (!isGuest && userId) {
               try {
                 const ownCompletions = (await getCompletionsByQuizId(quizId)).filter(completion => completion.takerId === userId);
@@ -718,7 +724,6 @@ export default function QuizResolver({
                 if (Array.isArray(parsed.essayAnswers)) resolvedEssayAnswers = parsed.essayAnswers;
                 if (typeof parsed.score === 'number') setScore(parsed.score);
                 if (typeof parsed.isQuizCompleted === 'boolean') setIsQuizCompleted(parsed.isQuizCompleted);
-                if (parsed.isQuizCompleted === true) restoredCompletedRef.current = true;
                 if (typeof parsed.isAnswersFrozen === 'boolean') setIsAnswersFrozen(parsed.isAnswersFrozen);
                 if (parsed.selectedIdx !== undefined) setSelectedIdx(parsed.selectedIdx);
                 if (typeof parsed.essayAnswerText === 'string') setEssayAnswerText(parsed.essayAnswerText);
@@ -1176,7 +1181,6 @@ export default function QuizResolver({
     attemptKeyRef.current = createAttemptKey();
     autoSaveStartedRef.current = null;
     autoSavePromiseRef.current = null;
-    restoredCompletedRef.current = false;
     setAttemptHasNoAnswers(false);
     setRating(5);
     setIsTimeOut(false);
