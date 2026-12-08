@@ -42,6 +42,7 @@ fi
 run_sql "cron jobs" "$dir/apply/08_jobs.sql"
 run_sql "next 14:00 Cairo" "$dir/apply/09_next.sql"
 run_sql "scheduler" "$dir/apply/10_scheduler.sql"
+run_sql "skip reasons" "$dir/apply/11_diag.sql"
 
 if [ "${mode}" != "read" ]; then
   run_sql "fire once by hand" "$dir/fire.sql"
