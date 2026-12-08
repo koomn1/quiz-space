@@ -10,6 +10,7 @@ import { isWebSearchEnabled, searchWebWithTavily } from './services/webSearchSer
 import { generateWithProviderChain } from './providerChain';
 import { editDocx, editXlsx, OfficeEditError, officeKind, readDocx, readXlsx, type DocxEdit, type XlsxEdit } from './cosmoOffice';
 import { storeCosmoFile, cosmoFilesConfigured } from './cosmoFiles';
+import { COSMO_LIMIT_FILES_TEXT, checkCosmoQuota, logCosmoFileGenerated } from './cosmoQuota';
 
 export const COSMO_MAX_TOOL_ROUNDS = 10;
 
@@ -254,6 +255,8 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
       if (name === 'edit_xlsx' && kind !== 'xlsx') return fail('الأداة غلط', 'الملف المرفق ليس Excel، استخدم edit_docx.');
       if (ctx.state && !ctx.state.read) return fail('اقرأ الملف أولًا', 'لازم تنادي read_file وتقرأ الملف قبل أي تعديل. لم يحدث أي تعديل.');
       if (!cosmoFilesConfigured(ctx.env)) return fail('تخزين الملفات غير متاح', 'تخزين الملفات المعدّلة غير مفعّل حاليًا.');
+      const quota = await checkCosmoQuota(ctx.env, ctx.userId, 'file');
+      if (!quota.ok) return fail('الحد اليومي للملفات', COSMO_LIMIT_FILES_TEXT);
       try {
         let edited: { bytes: Uint8Array; summary: string; review: string };
         if (name === 'edit_docx') {
@@ -265,6 +268,7 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
           edited = { bytes: e.bytes, summary: e.summary, review: `فحص تلقائي للملف الجديد: ${again.sheets.map(s => `«${s.name}» ${s.rows} صف`).join('، ')}` };
         }
         const stored = await storeCosmoFile(ctx.env, ctx.userId, kind, edited.bytes.buffer.slice(edited.bytes.byteOffset, edited.bytes.byteOffset + edited.bytes.byteLength) as ArrayBuffer);
+        await logCosmoFileGenerated(ctx.env, ctx.request.headers.get('Authorization') || '', ctx.userId);
         const title = `${baseName(att.name)} (معدّل)`;
         return {
           ok: true,

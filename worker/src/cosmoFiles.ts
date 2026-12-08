@@ -31,6 +31,15 @@ async function ensureBucket(env: Env) {
   throw new Error(`bucket create failed (${res.status})`);
 }
 
+/**
+ * DELIBERATE DECISION: the download link is a bearer capability, not identity-bound. Anyone who holds a signed URL can
+ * fetch the bytes until it expires, exactly like a share link. This was chosen on purpose: the links are tapped from
+ * WhatsApp on a phone, where the browser has no session, so a route that required the caller's token would fail at the
+ * moment the feature is used. What protects the file is the rest of this design: unguessable uuid paths in a private
+ * bucket (no public object route, a tokenless sign request is refused), a 60-minute signature, deletion within 15
+ * minutes after, and the link only ever being shown to the owner in their own chat. Do not "fix" this into an
+ * identity-bound stream without solving the no-session download case first.
+ */
 export async function storeCosmoFile(env: Env, userId: string, format: string, bytes: ArrayBuffer): Promise<{ url: string; path: string; expiresAt: string }> {
   if (!MIME[format]) throw new Error('unsupported format');
   await ensureBucket(env);

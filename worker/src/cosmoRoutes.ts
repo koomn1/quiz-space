@@ -1,6 +1,7 @@
 import { getCosmoAccountContext } from './auth';
 import { buildCosmoMessages, generateText } from './aiService';
 import { COSMO_FILE_MAX_BYTES, cosmoFileStatus, cosmoFilesConfigured, storeCosmoFile } from './cosmoFiles';
+import { COSMO_LIMIT_FILES_TEXT, checkCosmoQuota, logCosmoFileGenerated } from './cosmoQuota';
 import { json, type RouteContext, type RouteResult, routePath } from './routes';
 
 export async function handleCosmoRoutes(context: RouteContext): Promise<RouteResult> {
@@ -27,8 +28,12 @@ export async function handleCosmoRoutes(context: RouteContext): Promise<RouteRes
     if (!['pdf', 'txt', 'md', 'csv'].includes(format)) return json({ error: 'Unsupported format' }, 400, context.headers);
     const bytes = await context.request.arrayBuffer();
     if (!bytes.byteLength || bytes.byteLength > COSMO_FILE_MAX_BYTES) return json({ error: 'File is empty or too large.' }, 413, context.headers);
+    const quota = await checkCosmoQuota(context.env, context.userId, 'file');
+    if (!quota.ok) return json({ error: COSMO_LIMIT_FILES_TEXT, code: quota.code }, quota.status, context.headers);
     try {
-      return json(await storeCosmoFile(context.env, context.userId, format, bytes), 200, context.headers);
+      const stored = await storeCosmoFile(context.env, context.userId, format, bytes);
+      await logCosmoFileGenerated(context.env, context.authHeader, context.userId);
+      return json(stored, 200, context.headers);
     } catch (error) {
       console.error('cosmo file store failed', error);
       return json({ error: 'Could not store the file.' }, 502, context.headers);

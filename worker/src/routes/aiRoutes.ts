@@ -24,6 +24,7 @@ import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
+import { COSMO_LIMIT_UPLOAD_TEXT, checkCosmoQuota, uploadTooLarge } from '../cosmoQuota';
 import { COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, detectEditIntent, runCosmoEditLoop, COSMO_FILE_DONE_TEXT, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
@@ -1038,6 +1039,15 @@ ${extraInstruction}`;
     messages.push({ role: 'system', content: buildCosmoSystemInstruction(body.systemInstruction, accountContext, body) });
     messages.push(...history);
     const hasAttachment = hasCosmoAttachment(body);
+    // Caps: one account cannot spend the day's allowance or post an unbounded file.
+    const attachmentB64 = body.attachment && typeof body.attachment.data === 'string' ? body.attachment.data : '';
+    if (attachmentB64 && uploadTooLarge(attachmentB64.length)) {
+      return json({ error: COSMO_LIMIT_UPLOAD_TEXT, code: 'cosmo_upload_too_large' }, 413, headers);
+    }
+    if (!isAnswerReviewRequest && userId !== 'guest' && userId !== 'placeholder-user') {
+      const quota = await checkCosmoQuota(env, userId, 'request');
+      if (!quota.ok) return json({ error: quota.message, code: quota.code }, quota.status, headers);
+    }
     messages.push({ role: 'user', content: await buildCosmoUserContent(body, env) });
 
     {
@@ -1172,6 +1182,10 @@ ${extraInstruction}`;
     ];
     meta.setAiOperation('cosmo_chat');
     const isGuest = userId === 'guest' || userId === 'placeholder-user';
+    if (!isGuest) {
+      const quota = await checkCosmoQuota(env, userId, 'request');
+      if (!quota.ok) return json({ error: quota.message, code: quota.code }, quota.status, headers);
+    }
     const encoder = new TextEncoder();
     const stream = new ReadableStream({
       async start(controller) {
