@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LESSON_SECTIONS_MAX, LESSON_TOTAL_STEPS_MAX, SECTION_MAX_STEPS, SECTION_MIN_STEPS,
-  buildSectionPrompt, gapStep, mergeSectionLessons, needsSections, planSectionSteps, planWholeFileLesson,
-} from './lessonFromSections';
+  buildSectionPrompt, gapStep, mergeSectionLessons, needsSections, planSectionSteps, planWholeFileLesson, planSourceParts } from './lessonFromSections';
 import { sectionsCoverSource, type LessonSection } from './lessonSections';
 
 const section = (index: number, chars: number, title?: string): LessonSection => ({
@@ -94,5 +93,38 @@ describe('stitching sections into one lesson', () => {
   it('names a gap step after its section, or by number when it has no title', () => {
     expect(gapStep(3).title).toBe('القسم 3');
     expect(gapStep(3, '## الباب الثالث').title).toBe('الباب الثالث');
+  });
+});
+
+describe('planSourceParts', () => {
+  const source = Array.from({ length: 3600 }, (_, i) => `بند ${i + 1}: تحدث المصري القديم عن الزراعة والري والحصاد، وبنى المعابد من الحجر، وكتب بالهيروغليفية على جدران المقابر، واحتفل بالفيضان كل عام.`).join('\n\n');
+
+  it('splits a long document into parts and says which part it is writing', () => {
+    const first = planSourceParts(source, 24, 1);
+    expect(source.length).toBeGreaterThan(400_000);
+    expect(first.coverage.partCount).toBeGreaterThan(1);
+    expect(first.coverage.partIndex).toBe(1);
+    expect(first.coverage.startChar).toBe(0);
+    expect(first.coverage.coveredChars).toBeLessThan(first.coverage.totalChars);
+    expect(first.coverage.totalChars).toBe(source.length);
+    expect(first.sections.length).toBeLessThanOrEqual(8);
+  });
+
+  it('continues where the previous part stopped and the last part reaches the end', () => {
+    const first = planSourceParts(source, 24, 1);
+    const second = planSourceParts(source, 24, 2);
+    // Sections are trimmed, so a part can start a few characters of whitespace after the previous one ended.
+    expect(second.coverage.startChar).toBeGreaterThanOrEqual(first.coverage.coveredChars);
+    expect(second.coverage.startChar - first.coverage.coveredChars).toBeLessThan(50);
+    expect(second.coverage.coveredChars).toBeGreaterThan(first.coverage.coveredChars);
+    const last = planSourceParts(source, 24, first.coverage.partCount);
+    expect(last.coverage.coveredChars).toBe(last.coverage.totalChars);
+    expect(last.coverage.partIndex).toBe(last.coverage.partCount);
+  });
+
+  it('never asks for a part that does not exist', () => {
+    const beyond = planSourceParts(source, 24, 99);
+    expect(beyond.coverage.partIndex).toBe(beyond.coverage.partCount);
+    expect(beyond.sections.length).toBeGreaterThan(0);
   });
 });

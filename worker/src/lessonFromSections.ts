@@ -120,3 +120,42 @@ export function planWholeFileLesson(sourceText: string, wanted?: number): { sect
   const sections = sectionSource(sourceText);
   return { sections, parts: planSectionSteps(sections, wanted) };
 }
+
+/** Where one request's share of a document starts and ends, and how many requests the file needs. */
+export interface SourceCoverage {
+  /** 1-based part this request writes. */
+  partIndex: number;
+  /** How many parts the whole document needs. */
+  partCount: number;
+  /** Character offset in the document where this part starts. */
+  startChar: number;
+  /** Character offset in the document this part reaches. */
+  coveredChars: number;
+  /** Length of the document as the server received it. */
+  totalChars: number;
+}
+
+/**
+ * One request's share of a long document. A file longer than one request can write is split into
+ * parts, and each part says which one it is: a lesson that covers part 1 of 3 has to say so, or the
+ * student is taught the beginning of their book and never told the rest exists.
+ */
+export function planSourceParts(sourceText: string, wanted?: number, partIndex = 1): { sections: LessonSection[]; parts: SectionPart[]; coverage: SourceCoverage } {
+  // Offsets come from the normalised text, so the totals are measured on the same text the sections were cut from.
+  const normalised = sourceText.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  const all = sectionSource(sourceText);
+  const partCount = Math.max(1, Math.ceil(all.length / LESSON_SECTIONS_MAX));
+  const wantedPart = Math.min(Math.max(1, Math.floor(partIndex) || 1), partCount);
+  const slice = all.slice((wantedPart - 1) * LESSON_SECTIONS_MAX, wantedPart * LESSON_SECTIONS_MAX);
+  return {
+    sections: slice,
+    parts: planSectionSteps(slice, wanted),
+    coverage: {
+      partIndex: wantedPart,
+      partCount,
+      startChar: slice.length ? slice[0].start : 0,
+      coveredChars: slice.length ? slice[slice.length - 1].end : 0,
+      totalChars: normalised.length,
+    },
+  };
+}

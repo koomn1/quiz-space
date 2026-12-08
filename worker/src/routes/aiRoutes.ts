@@ -19,7 +19,7 @@ import {
   type AiRequestOptions,
 } from '../services/answerReviewService';
 import { buildFollowUpPrompt, buildLessonPrompt, parseFollowUpRequest, parseLessonAttachment, parseLessonRequest, LESSON_SOURCE_MAX, LESSON_SOURCE_HARD_MAX } from '../whiteboardLesson';
-import { LESSON_TOTAL_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planWholeFileLesson } from '../lessonFromSections';
+import { LESSON_TOTAL_STEPS_MAX, buildSectionPrompt, mergeSectionLessons, needsSections, planSourceParts } from '../lessonFromSections';
 import { reviewLessonStep, reviewLessonText } from '../lessonTextReview';
 import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
@@ -503,7 +503,9 @@ export async function handleAiRoutes(
     // A document too long for one prompt is written section by section and stitched back together,
     // in document order, with a visible gap step where a section could not be written.
     if (lessonRequest.sourceText && needsSections(lessonRequest.sourceText)) {
-      const { sections, parts } = planWholeFileLesson(lessonRequest.sourceText, LESSON_TOTAL_STEPS_MAX);
+      // Which part of a long document this request writes: 1 unless the student asked to continue.
+      const wantedPart = typeof body.part === 'number' && Number.isFinite(body.part) ? body.part : 1;
+      const { sections, parts, coverage } = planSourceParts(lessonRequest.sourceText, LESSON_TOTAL_STEPS_MAX, wantedPart);
       const byIndex = new Map(sections.map(s => [s.index, s]));
       const written: { section: (typeof sections)[number]; steps: any[] | null }[] = [];
       for (const part of parts) {
@@ -526,7 +528,7 @@ export async function handleAiRoutes(
         steps: merged.steps,
       };
       const lesson = await reviewLessonText(env, stitched);
-      return json({ lesson, model: 'sectioned', sections: parts.length, gaps: merged.gaps, duplicatesDropped: merged.duplicatesDropped }, 200, headers);
+      return json({ lesson, model: 'sectioned', sections: parts.length, source: coverage, gaps: merged.gaps, duplicatesDropped: merged.duplicatesDropped }, 200, headers);
     }
     const generated = await lessonModelText(env, buildLessonPrompt(lessonRequest));
     meta.setAiProvider(generated.model.split('/')[0]);
@@ -557,6 +559,11 @@ export async function handleAiRoutes(
       }
       streamRequest.sourceText = sourceText;
       streamRequest.sourceName = streamAttachment.name;
+      if (needsSections(sourceText)) {
+        // A long file is written part by part, never from one prompt: streaming it would teach the
+        // beginning of the document and silently drop the rest.
+        return json({ error: 'A long file is taught in parts.', code: 'source_needs_sections' }, 409, headers);
+      }
     }
     meta.setAiProvider('inception>xkiro');
     const prompt = buildLessonPrompt(streamRequest);

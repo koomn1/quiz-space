@@ -4,7 +4,7 @@ import { SAMPLE_LESSONS } from '../../lib/whiteboard/sampleLessons';
 import type { WhiteboardLesson } from '../../lib/whiteboard/lessonSchema';
 import { loadSavedLessons, removeSavedLesson, saveReviewedLesson, setLessonLibraryAccount, validateAiLesson, validateBranchStep } from '../../lib/whiteboard/lessonDrafts';
 import { tashkeelDensity } from '../../lib/whiteboard/lessonSchema';
-import { askWhiteboardQuestion, generateWhiteboardLesson, streamWhiteboardLesson, type LessonAttachment } from '../../services/aiWorkerClient';
+import { askWhiteboardQuestion, generateWhiteboardLesson, streamWhiteboardLesson, type LessonAttachment, type LessonSourceCoverage } from '../../services/aiWorkerClient';
 import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFromServer } from '../../services/whiteboardLibrary';
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
@@ -28,6 +28,9 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
   // the card says so and offers a retry instead of quietly showing a sample.
   const [failed, setFailed] = useState(false);
   const [file, setFile] = useState<{ name: string; attachment: LessonAttachment } | null>(null);
+  // Which part of a long uploaded document this board holds, and how many parts the file needs.
+  const [sourceMeta, setSourceMeta] = useState<LessonSourceCoverage | null>(null);
+  const partRef = useRef(1);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Point the cache at the signed-in account, then reconcile with the server library.
@@ -125,7 +128,9 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       // Layout measures the real board font, so make sure it is in before the lesson is checked.
       await ensureBoardFonts();
       // Stream first: the board starts playing as soon as step 1 is valid. Any stream failure falls back to the one-shot call below.
-      const streamed = await streamGenerate();
+      // A file is always written by the sectioned path, never streamed from one prompt: streaming a long
+      // document teaches its beginning and silently drops the rest.
+      const streamed = file ? false : await streamGenerate();
       let lastProblems: string[] = [];
       if (streamed) {
         const d = (window as unknown as { __draft?: { steps: { nodes: { type: string }[] }[] } }).__draft;
@@ -140,7 +145,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
           setError(isAr ? 'توليد الدرس استغرق وقتًا أطول من المعتاد وتوقفنا. أعد المحاولة بعد قليل.' : 'Generating the lesson took too long, so we stopped. Please try again in a moment.');
           return;
         }
-        const res = await generateWhiteboardLesson(topic.trim(), lang, 5, lastProblems.length ? lastProblems : undefined, file?.attachment);
+        const res = await generateWhiteboardLesson(topic.trim(), lang, 5, lastProblems.length ? lastProblems : undefined, file?.attachment, partRef.current);
         const checked = validateAiLesson(res.lesson, res.model, { generated: true });
         if (checked.ok && checked.lesson) {
           // The teacher voice needs diacritized narration; regenerate when the model skipped the tashkeel, but never fail the lesson on the last attempt.
@@ -155,7 +160,11 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             continue;
           }
           setDraft(checked.lesson);
-          setFile(null); // the file was consumed into this draft; a next generate starts clean
+          setSourceMeta(res.source ?? null);
+          // The file stays attached while the document has parts left to teach, so continuing can
+          // reach the next part; it is dropped once the whole file has been covered.
+          const moreParts = !!res.source && res.source.partIndex < res.source.partCount;
+          if (!moreParts) setFile(null);
           return;
         }
         lastProblems = checked.errors;
@@ -222,7 +231,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             <div className="flex flex-wrap items-center gap-2">
               <input value={topic} onChange={e => setTopic(e.target.value)} maxLength={400} placeholder={isAr ? 'اكتب موضوع الدرس (مثال: دورة الماء)' : 'Lesson topic (e.g. the water cycle)'}
                 className="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" aria-label={isAr ? 'موضوع الدرس' : 'Lesson topic'} />
-              <button type="button" onClick={generate} disabled={busy || (topic.trim().length < 3 && !file)} className="uipro-btn-tactile inline-flex items-center gap-2 bg-primary text-white font-black text-xs px-4 py-2.5 rounded-xl disabled:opacity-50">
+              <button type="button" onClick={() => { partRef.current = 1; setSourceMeta(null); void generate(); }} disabled={busy || (topic.trim().length < 3 && !file)} className="uipro-btn-tactile inline-flex items-center gap-2 bg-primary text-white font-black text-xs px-4 py-2.5 rounded-xl disabled:opacity-50">
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Star className="w-4 h-4" />}{isAr ? 'ولّد درسًا بالذكاء الاصطناعي' : 'Generate with AI'}
               </button>
               <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} className="hidden" aria-hidden="true"
@@ -244,6 +253,31 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             </p>
           )}
           {error && <p role="alert" className="flex items-center gap-2 text-xs text-rose-500"><AlertTriangle className="w-4 h-4" />{error}</p>}
+          {sourceMeta && sourceMeta.partCount > 1 && (
+            <div data-testid="whiteboard-source-parts" className="rounded-2xl border border-sky-300/60 bg-sky-50 dark:bg-sky-500/10 p-3 text-xs space-y-2">
+              <p className="font-black text-sky-800 dark:text-sky-200">
+                {isAr
+                  ? `هذا الدرس يغطي الجزء ${sourceMeta.partIndex} من ${sourceMeta.partCount} من ملفك: من الحرف ${sourceMeta.startChar.toLocaleString('en-US')} إلى الحرف ${sourceMeta.coveredChars.toLocaleString('en-US')} من ${sourceMeta.totalChars.toLocaleString('en-US')}.`
+                  : `This lesson covers part ${sourceMeta.partIndex} of ${sourceMeta.partCount} of your file: characters ${sourceMeta.startChar.toLocaleString('en-US')} to ${sourceMeta.coveredChars.toLocaleString('en-US')} of ${sourceMeta.totalChars.toLocaleString('en-US')}.`}
+              </p>
+              {sourceMeta.partIndex < sourceMeta.partCount ? (
+                <>
+                  <p className="text-sky-700/80 dark:text-sky-200/80">
+                    {isAr ? 'بقية الملف لم تُشرح بعد. تابع بالجزء التالي ليُدرَّس الملف كاملًا.' : 'The rest of the file has not been taught yet. Continue with the next part to cover it.'}
+                  </p>
+                  <button type="button" data-testid="whiteboard-next-part" disabled={busy}
+                    onClick={() => { partRef.current = sourceMeta.partIndex + 1; void generate(); }}
+                    className="inline-flex items-center gap-1.5 bg-primary text-white font-black px-3 py-2 rounded-xl disabled:opacity-50">
+                    {isAr ? `تابع بالجزء ${sourceMeta.partIndex + 1} من ${sourceMeta.partCount}` : `Continue with part ${sourceMeta.partIndex + 1} of ${sourceMeta.partCount}`}
+                  </button>
+                </>
+              ) : (
+                <p className="text-sky-700/80 dark:text-sky-200/80">
+                  {isAr ? 'هذا آخر جزء في الملف، والدرس غطى الملف كله.' : 'This is the last part of the file; the lesson covered all of it.'}
+                </p>
+              )}
+            </div>
+          )}
 
           {!draft && all.length > 1 && (
             <div className="flex items-center gap-2">
