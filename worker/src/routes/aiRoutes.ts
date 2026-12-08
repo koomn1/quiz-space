@@ -26,7 +26,7 @@ import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
 import { COSMO_LIMIT_UPLOAD_TEXT, checkCosmoQuota, uploadTooLarge } from '../cosmoQuota';
 import { latestCosmoFile } from '../cosmoFiles';
-import { COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_TOOL_INSTRUCTION, detectEditIntent, runCosmoEditLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
+import { COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectPdfIntent, runCosmoEditLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1099,6 +1099,17 @@ ${extraInstruction}`;
         work[0] = { ...work[0], content: `${work[0].content}\n${COSMO_EDIT_INSTRUCTION}` };
         const edited = await runCosmoEditLoop(env, work, { env, request, userId: String(userId), isGuest: false, attachment: att }, { reasoning_effort, preferInception: true });
         return json({ text: edited.text, cosmo_action: edited.action, cosmo_tool: edited.tool }, 200, headers);
+      }
+      // PDF page work (extract pages, merge, fill a form) runs on the attached PDF only, under the same
+      // read-before-edit guard as Word and Excel. A quiz-extraction request is left to the quiz pipeline.
+      if (!isAnswerReviewRequest && att && userId !== 'guest' && userId !== 'placeholder-user'
+        && !detectQuizIntent(typeof body.prompt === 'string' ? body.prompt : '')
+        && detectPdfIntent(typeof body.prompt === 'string' ? body.prompt : '', att)) {
+        meta.setAiOperation('cosmo_chat');
+        const work = [...messages];
+        work[0] = { ...work[0], content: `${work[0].content}\n${COSMO_PDF_INSTRUCTION}` };
+        const pdf = await runCosmoPdfLoop(env, work, { env, request, userId: String(userId), isGuest: false, attachment: att }, { reasoning_effort, preferInception: true });
+        return json({ text: pdf.text, cosmo_action: pdf.action, cosmo_tool: pdf.tool }, 200, headers);
       }
     }
     const isAnswerReview = isAnswerReviewRequest;

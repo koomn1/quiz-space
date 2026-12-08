@@ -4,12 +4,13 @@
  * repo root. It needs no credentials and no network; the model and storage are the only things faked.
  */
 import { readFileSync } from 'node:fs';
+import { PDFDocument } from 'pdf-lib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const replies: string[] = [];
 vi.mock('./providerChain', () => ({ generateWithProviderChain: vi.fn(async () => ({ text: replies.shift() ?? 'تم', provider: 'smoke', model: 'smoke' })) }));
 
-import { runCosmoTool, runCosmoEditLoop } from './cosmoTools';
+import { runCosmoTool, runCosmoEditLoop, runCosmoPdfLoop } from './cosmoTools';
 
 const env = {
   SUPABASE_URL: 'https://smoke.supabase.co',
@@ -25,6 +26,21 @@ const ctx = (attachment?: { data: string; mimeType: string; name: string }) => (
   ...(attachment ? { attachment } : {}),
 });
 const fixture = (name: string, mimeType = '') => ({ data: readFileSync(new URL(`./fixtures/${name}`, import.meta.url)).toString('base64'), mimeType, name });
+
+/** A real PDF, built in memory so no binary fixture has to live in the repo. */
+const pdfFixture = async (pages: number) => {
+  const doc = await PDFDocument.create();
+  for (let i = 0; i < pages; i += 1) doc.addPage([595, 842]).drawText(`page ${i + 1}`, { x: 40, y: 800, size: 12 });
+  return { data: Buffer.from(await doc.save()).toString('base64'), mimeType: 'application/pdf', name: 'مذكرة.pdf' };
+};
+
+const pdfFormFixture = async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([595, 842]);
+  page.drawText('form', { x: 40, y: 800, size: 12 });
+  doc.getForm().createTextField('student.name').addToPage(page, { x: 40, y: 700, width: 240, height: 24 });
+  return { data: Buffer.from(await doc.save()).toString('base64'), mimeType: 'application/pdf', name: 'نموذج.pdf' };
+};
 const call = (name: string, args: unknown) => `<tool_call>${JSON.stringify({ name, args })}</tool_call>`;
 
 beforeEach(() => {
@@ -103,6 +119,47 @@ describe('cosmo smoke: one request per tool', () => {
     const out = await runCosmoTool({ name: 'edit_docx', args: { replacements: [{ find: '5000', replace: '1' }] } }, ctx(fixture('sample.docx', '')));
     expect(out.ok).toBe(false);
     expect(out.result).toContain('read_file');
+  });
+
+  it('pdf_pages extracts the pages asked for and returns a new PDF with its one-hour link', async () => {
+    replies.push(call('read_file', {}), call('pdf_pages', { op: 'extract', ranges: '2-3' }), 'استخرجت الصفحتين');
+    const out = await runCosmoPdfLoop(env, [{ role: 'system', content: 's' }], ctx(await pdfFixture(5)), {});
+    expect(out.action).toMatchObject({ type: 'file', format: 'pdf' });
+    expect(out.text).toContain('http');
+  });
+
+  it('pdf_pages refuses a page past the end by number and makes no file', async () => {
+    const out = await runCosmoTool({ name: 'pdf_pages', args: { op: 'extract', ranges: '2-9' } }, { ...ctx(await pdfFixture(3)), state: { read: true } });
+    expect(out.ok).toBe(false);
+    expect(out.result).toContain('الصفحة 9 مش موجودة في الملف، عدد صفحاته 3');
+    expect(out.action).toBeUndefined();
+  });
+
+  it('pdf_pages refuses a PDF operation before read_file', async () => {
+    const out = await runCosmoTool({ name: 'pdf_pages', args: { op: 'extract', ranges: '1' } }, ctx(await pdfFixture(2)));
+    expect(out.ok).toBe(false);
+    expect(out.result).toContain('read_file');
+  });
+
+  it('pdf_fill_form refuses a field name that is not in the document, with the real list', async () => {
+    const out = await runCosmoTool({ name: 'pdf_fill_form', args: { fields: { 'student.nam': 'Youssef' } } }, { ...ctx(await pdfFormFixture()), state: { read: true } });
+    expect(out.ok).toBe(false);
+    expect(out.result).toContain('student.nam');
+    expect(out.result).toContain('student.name');
+    expect(out.action).toBeUndefined();
+  });
+
+  it('pdf_fill_form fills a real field and returns the stored file', async () => {
+    const out = await runCosmoTool({ name: 'pdf_fill_form', args: { fields: { 'student.name': 'Youssef' } } }, { ...ctx(await pdfFormFixture()), state: { read: true } });
+    expect(out.ok).toBe(true);
+    expect(out.action).toMatchObject({ type: 'file', format: 'pdf' });
+    expect(out.result).toContain('student.name = Youssef');
+  });
+
+  it('a PDF tool on a Word attachment is refused, not guessed at', async () => {
+    const out = await runCosmoTool({ name: 'pdf_pages', args: { op: 'extract', ranges: '1' } }, { ...ctx(fixture('sample.docx', '')), state: { read: true } });
+    expect(out.ok).toBe(false);
+    expect(out.result).toContain('PDF');
   });
 
   it('a guest cannot use the tools at all', async () => {

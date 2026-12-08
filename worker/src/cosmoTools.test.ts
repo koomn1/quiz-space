@@ -69,6 +69,8 @@ describe('file truth', () => {
     expect(fileDeliveryText({ type: 'file', format: 'csv', title: 'x', content: 'y' })).toBe(COSMO_FILE_PREPARING_TEXT);
     // A Word or Excel edit is built on the server, so it really is ready.
     expect(fileDeliveryText({ type: 'file', format: 'docx', title: 'x', link: { url: 'u', path: 'p', expiresAt: 'e' } })).toBe(COSMO_FILE_DONE_TEXT);
+    // So is a PDF the server built (pages extracted, merged, a form filled): it has a link, not text to draw.
+    expect(fileDeliveryText({ type: 'file', format: 'pdf', title: 'x', link: { url: 'u', path: 'p', expiresAt: 'e' } })).toBe(COSMO_FILE_DONE_TEXT);
     // The line the student reads must never say ready while the card says building.
     expect(COSMO_FILE_PREPARING_TEXT).not.toMatch(/جاهز|جهّزت/);
   });

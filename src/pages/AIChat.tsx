@@ -190,9 +190,10 @@ function readCosmoFile(v: unknown): CosmoFileAction | undefined {
     ? { url: l.url, path: l.path, expiresAt: l.expiresAt }
     : undefined;
   const hasText = typeof f.content === 'string' && f.content.length > 0 && f.content.length <= 40_000;
-  // Word/Excel edits are stored on the server only: they need a link. Text files need their text.
+  // Word/Excel edits and PDF page work are stored on the server only: they need a link. Text files need their text.
   if (f.format === 'docx' || f.format === 'xlsx') return link ? { type: 'file', format: f.format, title: f.title.slice(0, 120), link } : undefined;
-  if (!hasText) return undefined;
+  // A PDF the server built (pages extracted, merged, a form filled) has a link and no text to redraw.
+  if (!hasText) return link ? { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), link } : undefined;
   return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content as string, ...(link ? { link } : {}), ...((f as { building?: unknown }).building === true ? { building: true } : {}) };
 }
 

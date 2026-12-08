@@ -22,6 +22,8 @@ const RUNNING_LABELS_AR: Record<string, string> = {
   generate_quiz: 'أبدأ توليد الاختبار...',
   create_file: 'أجهّز الملف...',
   read_file: 'بقرأ المرفق...',
+  pdf_pages: 'بجهّز ملف PDF...',
+  pdf_fill_form: 'بعبّي النموذج...',
   ocr: 'بقرأ الصفحات المصوّرة...',
 };
 

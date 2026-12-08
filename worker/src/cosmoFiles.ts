@@ -67,9 +67,9 @@ export async function storeCosmoFile(env: Env, userId: string, format: string, b
  * works without the client re-uploading anything: the path is built from the authenticated user id, never from text the
  * model produced, so it cannot reach another account's object.
  */
-export async function latestCosmoFile(env: Env, userId: string): Promise<{ path: string; name: string; bytes: Uint8Array } | null> {
+export async function latestCosmoFile(env: Env, userId: string, pattern: RegExp = /\.(docx|xlsx)$/i): Promise<{ path: string; name: string; bytes: Uint8Array } | null> {
   if (!cosmoFilesConfigured(env)) return null;
-  const entries = (await list(env, userId)).filter((e) => e.id && /\.(docx|xlsx)$/i.test(e.name));
+  const entries = (await list(env, userId)).filter((e) => e.id && pattern.test(e.name));
   if (!entries.length) return null;
   const newest = entries.sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''))[0];
   const path = `${userId}/${newest.name}`;
