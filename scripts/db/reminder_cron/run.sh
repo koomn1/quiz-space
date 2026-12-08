@@ -26,7 +26,7 @@ run_sql() {
 
 if [ "${mode}" = "apply" ]; then
   esc=$(printf '%s' "${CRON_SECRET}" | sed "s/'/''/g")
-  jq -Rs --arg s "$esc" 'split("__SECRET__") | join($s)' < "$dir/secret.sql" > /tmp/secret_filled.sql
+  jq -Rsr --arg s "$esc" 'split("__SECRET__") | join($s)' < "$dir/secret.sql" > /tmp/secret_filled.sql
   run_sql "extensions before" "$dir/apply/00_versions.sql"
   run_sql "create pg_cron" "$dir/apply/01_pgcron.sql"
   run_sql "create pg_net" "$dir/apply/02_pgnet.sql"
