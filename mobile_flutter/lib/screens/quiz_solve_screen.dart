@@ -476,7 +476,7 @@ class _TimerBox extends StatelessWidget {
     final t = context.qs;
     final minutes = remainingSeconds ~/ 60;
     final seconds = remainingSeconds % 60;
-    final clock = '${minutes}:${seconds.toString().padLeft(2, '0')}';
+    final clock = '$minutes:${seconds.toString().padLeft(2, '0')}';
     final low = remainingSeconds > 0 && remainingSeconds <= 30;
     return Align(
       alignment: AlignmentDirectional.centerEnd,
