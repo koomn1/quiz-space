@@ -1,0 +1,154 @@
+name: DB reminder cron (one-off)
+
+# One-off helper: installs the daily engagement reminder as a pg_cron job inside Supabase
+# and fires it once so the real function response is visible. Runs only when dispatched by hand.
+# The cron job lives in the database, so this file is disposable once it has done its job.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'apply (install job + fire once) or fire (fire only) or read (read job back)'
+        required: true
+        default: 'read'
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install and fire
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CRON_SECRET: ${{ secrets.PROMOTION_CRON_SECRET }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          ref=eqfrxrsstatryaetgerw
+          q() {
+            label="$1"
+            sqlfile="$2"
+            echo "===== ${label}"
+            jq -Rs '{query: .}' < "$sqlfile" > /tmp/body.json
+            code=$(curl -sS -o /tmp/out.json -w '%{http_code}' -X POST \
+              "https://api.supabase.com/v1/projects/${ref}/database/query" \
+              -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+              -H 'Content-Type: application/json' \
+              --data @/tmp/body.json)
+            echo "HTTP ${code}"
+            cat /tmp/out.json
+            echo
+            if [ "${code}" != "200" ]; then
+              echo "query failed: ${label}" >&2
+              exit 1
+            fi
+          }
+
+          cat > /tmp/q_versions.sql <<'SQL'
+          select extname, extversion from pg_extension where extname in ('pg_cron','pg_net') order by extname;
+          SQL
+
+          cat > /tmp/q_jobs.sql <<'SQL'
+          select jobid, jobname, schedule, command, active from cron.job order by jobid;
+          SQL
+
+          cat > /tmp/q_fire.sql <<'SQL'
+          select private.fire_daily_engagement_reminder() as request_id;
+          SQL
+
+          cat > /tmp/q_responses.sql <<'SQL'
+          select id, status_code, error_msg, left(content, 800) as content, created from net._http_response order by id desc limit 3;
+          SQL
+
+          cat > /tmp/q_next.sql <<'SQL'
+          with c as (
+            select (date_trunc('day', now() at time zone 'Africa/Cairo') + interval '14 hours') as today_14
+          ), n as (
+            select case when (today_14 at time zone 'Africa/Cairo') > now() then today_14 else today_14 + interval '1 day' end as cairo_14
+            from c
+          )
+          select cairo_14 as next_fire_cairo_local,
+                 (cairo_14 at time zone 'Africa/Cairo') as next_fire_utc,
+                 now() as now_utc,
+                 (now() at time zone 'Africa/Cairo') as now_cairo;
+          SQL
+
+          if [ "${MODE}" = "apply" ]; then
+            printf 'create extension if not exists pg_cron;\n' > /tmp/q1.sql
+            q "create pg_cron" /tmp/q1.sql
+            printf 'create extension if not exists pg_net;\n' > /tmp/q2.sql
+            q "create pg_net" /tmp/q2.sql
+            q "extensions" /tmp/q_versions.sql
+
+            cat > /tmp/secret.tpl.sql <<'SQL'
+            do $do$ begin
+              if exists (select 1 from vault.secrets where name = 'promotion_cron_secret') then
+                perform vault.update_secret((select id from vault.secrets where name = 'promotion_cron_secret'), '__SECRET__');
+              else
+                perform vault.create_secret('__SECRET__', 'promotion_cron_secret', 'PROMOTION_CRON_SECRET used by the pg_cron daily reminder');
+              end if;
+            end $do$;
+            SQL
+            python3 - "$CRON_SECRET" <<'PY'
+import pathlib, sys
+p = pathlib.Path('/tmp/secret.tpl.sql')
+s = p.read_text()
+s = s.replace('__SECRET__', sys.argv[1].replace("'", "''"))
+pathlib.Path('/tmp/q3.sql').write_text(s)
+PY
+            q "store cron secret in vault" /tmp/q3.sql
+
+            cat > /tmp/q4.sql <<'SQL'
+            create schema if not exists private;
+            create or replace function private.fire_daily_engagement_reminder()
+            returns bigint
+            language plpgsql
+            security definer
+            set search_path = public, net, vault
+            as $do$
+            declare
+              s text;
+              r bigint;
+            begin
+              select decrypted_secret into s from vault.decrypted_secrets where name = 'promotion_cron_secret';
+              if s is null then
+                raise exception 'promotion_cron_secret missing from vault';
+              end if;
+              select net.http_post(
+                url := 'https://eqfrxrsstatryaetgerw.supabase.co/functions/v1/send-daily-engagement-reminders',
+                headers := jsonb_build_object('Content-Type', 'application/json', 'x-promotion-cron-secret', s),
+                body := '{}'::jsonb,
+                timeout_milliseconds := 60000
+              ) into r;
+              return r;
+            end;
+            $do$;
+            revoke all on function private.fire_daily_engagement_reminder() from public;
+            SQL
+            q "create caller function" /tmp/q4.sql
+
+            cat > /tmp/q5.sql <<'SQL'
+            do $do$ begin
+              if exists (select 1 from cron.job where jobname = 'daily-engagement-reminder') then
+                perform cron.unschedule('daily-engagement-reminder');
+              end if;
+            end $do$;
+            select cron.schedule(
+              'daily-engagement-reminder',
+              '0 11,12 * * *',
+              'select private.fire_daily_engagement_reminder() where extract(hour from (now() at time zone ''Africa/Cairo''))::int = 14'
+            );
+            SQL
+            q "schedule the job" /tmp/q5.sql
+          fi
+
+          q "jobs" /tmp/q_jobs.sql
+          q "next 14:00 Cairo" /tmp/q_next.sql
+
+          if [ "${MODE}" != "read" ]; then
+            q "fire once by hand" /tmp/q_fire.sql
+            sleep 20
+            q "function response" /tmp/q_responses.sql
+          fi
