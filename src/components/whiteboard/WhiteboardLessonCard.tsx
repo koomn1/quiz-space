@@ -241,7 +241,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             <div className="flex flex-wrap items-center gap-2">
               <input value={topic} onChange={e => setTopic(e.target.value)} maxLength={400} placeholder={isAr ? 'اكتب موضوع الدرس (مثال: دورة الماء)' : 'Lesson topic (e.g. the water cycle)'}
                 className="flex-1 min-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-2 text-xs" aria-label={isAr ? 'موضوع الدرس' : 'Lesson topic'} />
-              <button type="button" onClick={() => { partRef.current = 1; setSourceMeta(null); void generate(); }} disabled={busy || (topic.trim().length < 3 && !file)} className="uipro-btn-tactile inline-flex items-center gap-2 bg-primary text-white font-black text-xs px-4 py-2.5 rounded-xl disabled:opacity-50">
+              <button type="button" onClick={() => { partRef.current = 1; void generate(); }} disabled={busy || (topic.trim().length < 3 && !file)} className="uipro-btn-tactile inline-flex items-center gap-2 bg-primary text-white font-black text-xs px-4 py-2.5 rounded-xl disabled:opacity-50">
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Star className="w-4 h-4" />}{isAr ? 'ولّد درسًا بالذكاء الاصطناعي' : 'Generate with AI'}
               </button>
               <input ref={fileInputRef} type="file" accept={FILE_ACCEPT} className="hidden" aria-hidden="true"
