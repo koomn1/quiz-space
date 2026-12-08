@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AI_ATTEMPT_OPERATION,
+  failureLabel,
+  formatAgo,
+  formatLatency,
+  formatPercent,
+  isAttemptLog,
+  modelState,
+  normalizeSnapshot,
+  parseHttpStatus,
+  secondsUntil,
+  tierLabel,
+} from './aiModelMonitoring';
+
+const model = (over: Record<string, any> = {}) => ({
+  provider: 'xkiro',
+  model: 'cohere/command-a-plus',
+  configured: true,
+  attempts: 10,
+  successes: 9,
+  failures: 1,
+  successRate: 0.9,
+  ...over,
+});
+
+describe('isAttemptLog', () => {
+  it('separates one provider attempt from a whole request', () => {
+    expect(isAttemptLog({ operation: AI_ATTEMPT_OPERATION })).toBe(true);
+    expect(isAttemptLog({ operation: 'lesson-generate' })).toBe(false);
+    expect(isAttemptLog(null)).toBe(false);
+  });
+});
+
+describe('parseHttpStatus', () => {
+  it('reads the status out of a recorded cause', () => {
+    expect(parseHttpStatus('HTTP 429: quota exceeded')).toBe(429);
+    expect(parseHttpStatus('HTTP 503: upstream down')).toBe(503);
+    expect(parseHttpStatus('timed out')).toBeNull();
+    expect(parseHttpStatus(undefined)).toBeNull();
+  });
+});
+
+describe('modelState', () => {
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  it('calls a provider that just refused work cooling down, whatever its history says', () => {
+    expect(modelState(model(), { xkiro: now + 60_000 }, now)).toBe('cooling');
+    expect(modelState(model(), { xkiro: now - 1 }, now)).toBe('ok');
+  });
+  it('separates a missing key from a quiet model', () => {
+    expect(modelState(model({ configured: false }), {}, now)).toBe('no-key');
+    expect(modelState(model({ attempts: 0, successes: 0, failures: 0, successRate: null }), {}, now)).toBe('idle');
+  });
+  it('marks a model that only fails, and one that mostly fails', () => {
+    expect(modelState(model({ attempts: 4, successes: 0, failures: 4, successRate: 0 }), {}, now)).toBe('failing');
+    expect(modelState(model({ attempts: 10, successes: 4, failures: 6, successRate: 0.4 }), {}, now)).toBe('degraded');
+  });
+  it('does not call a model degraded on one unlucky request', () => {
+    expect(modelState(model({ attempts: 1, successes: 0, failures: 1, successRate: 0 }), {}, now)).toBe('failing');
+    expect(modelState(model({ attempts: 2, successes: 1, failures: 1, successRate: 0.5 }), {}, now)).toBe('ok');
+  });
+});
+
+describe('formatting', () => {
+  it('keeps latency readable at both scales', () => {
+    expect(formatLatency(340)).toBe('340ms');
+    expect(formatLatency(1250)).toBe('1.3s');
+    expect(formatLatency(null)).toBe('—');
+  });
+  it('renders a rate and a time in the reader language', () => {
+    expect(formatPercent(0.833)).toBe('83%');
+    expect(formatPercent(null)).toBe('—');
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    expect(formatAgo('2026-12-08T11:56:00Z', now, true)).toBe('قبل 4 د');
+    expect(formatAgo('2026-12-08T11:56:00Z', now, false)).toBe('4m ago');
+    expect(formatAgo(null, now, true)).toBe('—');
+  });
+  it('never renders a negative countdown', () => {
+    expect(secondsUntil(1000, 5000)).toBe(0);
+    expect(secondsUntil(9000, 5000)).toBe(4);
+    expect(secondsUntil(null, 5000)).toBe(0);
+  });
+  it('names a cause in both languages', () => {
+    expect(failureLabel('rate_limit', true)).toContain('429');
+    expect(failureLabel('auth', false)).toBe('Key rejected');
+    expect(failureLabel('something-new', false)).toBe('Unclassified error');
+    expect(tierLabel('free', true)).toBe('مجاني');
+  });
+});
+
+describe('normalizeSnapshot', () => {
+  it('survives a partial payload without inventing numbers', () => {
+    const snapshot = normalizeSnapshot({
+      generatedAt: '2026-12-08T12:00:00Z',
+      windowHours: 24,
+      coolingDown: { groq: 1700000000000 },
+      models: [{ key: 'groq/openai/gpt-oss-120b', provider: 'groq', model: 'openai/gpt-oss-120b', attempts: 3, successes: 2, failures: 1, successRate: 0.66 }],
+      failures: [{ provider: 'groq', model: 'openai/gpt-oss-120b', category: 'rate_limit', httpStatus: 429, message: 'HTTP 429: quota', count: 1, lastSeenAt: '2026-12-08T11:00:00Z' }],
+      attempts: [{ provider: 'groq', model: 'openai/gpt-oss-120b', status: 'success', latencyMs: 700, createdAt: '2026-12-08T11:59:00Z' }],
+      totals: { attempts: 3, successes: 2, failures: 1 },
+    });
+    expect(snapshot.models[0]).toMatchObject({ key: 'groq/openai/gpt-oss-120b', attempts: 3 });
+    expect(snapshot.failures[0]).toMatchObject({ httpStatus: 429, count: 1 });
+    expect(snapshot.attempts[0]).toMatchObject({ status: 'success', latencyMs: 700 });
+    expect(snapshot.coolingDown.groq).toBe(1700000000000);
+  });
+
+  it('returns empty collections for junk instead of throwing', () => {
+    const snapshot = normalizeSnapshot(null);
+    expect(snapshot.models).toEqual([]);
+    expect(snapshot.failures).toEqual([]);
+    expect(snapshot.attempts).toEqual([]);
+    expect(snapshot.totals).toEqual({ attempts: 0, successes: 0, failures: 0 });
+  });
+});

@@ -25,6 +25,8 @@ import { EssayReviewModal } from '../components/EssayReviewModal';
 import AdminSubscriptions from '../components/AdminSubscriptions';
 import AdminOffersPanel from '../components/AdminOffersPanel';
 import AdminVerificationBadgesPanel from '../components/AdminVerificationBadgesPanel';
+import AdminAiModelHealth from '../components/AdminAiModelHealth';
+import { isAttemptLog } from '../lib/aiModelMonitoring';
 import OverlayPortal from '../components/OverlayPortal';
 import { showToast, showAppMessage } from '../components/Toast';
 import { CountUp, ShinyText } from '../components/reactbits';
@@ -118,6 +120,8 @@ export default function AdminDashboard({
   const [adminMessages, setAdminMessages] = useState<any[]>([]);
   const [newAdminMsgText, setNewAdminMsgText] = useState('');
   const [aiLogs, setAiLogs] = useState<any[]>([]);
+  // Per-attempt rows explain one provider's answer; the request cards and the request table show whole requests only.
+  const aiRequestLogs = aiLogs.filter((log) => !isAttemptLog(log));
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   const [aiMonitoringError, setAiMonitoringError] = useState<string | null>(null);
   const [rewardBalances, setRewardBalances] = useState<Record<string, any>>({});
@@ -1263,21 +1267,23 @@ export default function AdminDashboard({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60">
                     <p className="text-xs font-bold text-slate-600 dark:text-slate-400">{isAr ? 'إجمالي الطلبات (آخر 100)' : 'Total Requests'}</p>
-                    <h4 className="text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">{aiLogs.length}</h4>
+                    <h4 className="text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">{aiRequestLogs.length}</h4>
                   </div>
                   <div className="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60">
                     <p className="text-xs font-bold text-slate-600 dark:text-slate-400">{isAr ? 'متوسط زمن الاستجابة' : 'Avg Latency'}</p>
                     <h4 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-                      {aiLogs.length > 0 ? Math.round(aiLogs.reduce((acc, log) => acc + (log.latency_ms || 0), 0) / aiLogs.length) : 0} ms
+                      {aiRequestLogs.length > 0 ? Math.round(aiRequestLogs.reduce((acc, log) => acc + (log.latency_ms || 0), 0) / aiRequestLogs.length) : 0} ms
                     </h4>
                   </div>
                   <div className="p-5 rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60">
                     <p className="text-xs font-bold text-slate-600 dark:text-slate-400">{isAr ? 'معدل النجاح' : 'Success Rate'}</p>
                     <h4 className="text-2xl font-black text-[#007472] dark:text-[#2AC3BB] mt-1 tabular-nums">
-                      {aiLogs.length > 0 ? Math.round((aiLogs.filter(l => l.status === 'success').length / aiLogs.length) * 100) : 0}%
+                      {aiRequestLogs.length > 0 ? Math.round((aiRequestLogs.filter(l => l.status === 'success').length / aiRequestLogs.length) * 100) : 0}%
                     </h4>
                   </div>
                 </div>
+
+                <AdminAiModelHealth lang={isAr ? 'ar' : 'en'} />
 
                 <div className="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60">
                   <div className="overflow-x-auto">
@@ -1286,19 +1292,21 @@ export default function AdminDashboard({
                         <tr>
                           <th className="px-4 py-3 text-start">{isAr ? 'العملية' : 'Operation'}</th>
                           <th className="px-4 py-3 text-start">{isAr ? 'المزود' : 'Provider'}</th>
+                          <th className="px-4 py-3 text-start">{isAr ? 'الموديل' : 'Model'}</th>
                           <th className="px-4 py-3 text-start">{isAr ? 'الحالة' : 'Status'}</th>
                           <th className="px-4 py-3 text-start">{isAr ? 'الزمن' : 'Latency'}</th>
                           <th className="px-4 py-3 text-start">{isAr ? 'التاريخ' : 'Date'}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                        {aiLogs.length === 0 ? (
-                          <tr><td colSpan={5} className="text-center py-8 text-slate-500 font-bold">{isAr ? 'لا توجد سجلات حالياً.' : 'No logs recorded.'}</td></tr>
+                        {aiRequestLogs.length === 0 ? (
+                          <tr><td colSpan={6} className="text-center py-8 text-slate-500 font-bold">{isAr ? 'لا توجد سجلات حالياً.' : 'No logs recorded.'}</td></tr>
                         ) : (
-                          aiLogs.slice(0, 40).map((log, i) => (
+                          aiRequestLogs.slice(0, 40).map((log, i) => (
                             <tr key={log.id || i} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
                               <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">{log.operation}</td>
                               <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{log.provider}</td>
+                              <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-300">{log.model || '—'}</td>
                               <td className="px-4 py-3">
                                 <span className={`px-2 py-0.5 rounded text-xs font-black ${log.status === 'success' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'}`}>
                                   {log.status === 'success' ? 'OK' : 'ERR'}
