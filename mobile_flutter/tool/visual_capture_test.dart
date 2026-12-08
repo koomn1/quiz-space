@@ -18,6 +18,7 @@ import 'package:quizspace_mobile/screens/profile_screen.dart';
 import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
 import 'package:quizspace_mobile/screens/categories_screen.dart';
+import 'package:quizspace_mobile/screens/achievements_screen.dart';
 import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
 /// Renders the converted screens at a 390x844 phone viewport and writes PNGs
@@ -376,6 +377,7 @@ void main() {
               QsNavDestination(id: 'create', label: 'إنشاء اختبار', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded),
               QsNavDestination(id: 'my-quizzes', label: 'اختباراتي', icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book_rounded),
               QsNavDestination(id: 'analytics', label: 'لوحة التحليلات', icon: Icons.insights_outlined, selectedIcon: Icons.insights_rounded),
+              QsNavDestination(id: 'achievements', label: 'سجل الإنجازات', icon: Icons.workspace_premium_outlined, selectedIcon: Icons.workspace_premium_rounded),
               QsNavDestination(id: 'aichat', label: 'المساعد كوزمو', icon: Icons.auto_fix_high_outlined, selectedIcon: Icons.auto_fix_high_rounded),
               QsNavDestination(id: 'whiteboard', label: 'السبورة الذكية', icon: Icons.draw_outlined, selectedIcon: Icons.draw_rounded),
               QsNavDestination(id: 'settings', label: 'الإعدادات', icon: Icons.settings_outlined, selectedIcon: Icons.settings_rounded),
@@ -465,6 +467,23 @@ void main() {
         ),
       ),
       disableAnimations: true,
+    );
+  });
+
+  testWidgets('capture achievements', (tester) async {
+    await capture(
+      tester,
+      'native-13-achievements',
+      shell(
+        title: 'سجل الإنجازات',
+        selected: 6,
+        body: AchievementsView(
+          profile: profile,
+          loading: false,
+          errorMessage: null,
+          onRetry: () {},
+        ),
+      ),
     );
   });
 }

@@ -7,6 +7,7 @@ import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 import '../services/deep_link_service.dart';
 import '../widgets/nav_drawer.dart';
+import 'achievements_screen.dart';
 import 'analytics_screen.dart';
 import 'categories_screen.dart';
 import 'cosmo_screen.dart';
@@ -131,6 +132,14 @@ class _NativeAppShellState extends State<NativeAppShell> {
       selectedIcon: Icons.insights_rounded,
       converted: false,
       page: AnalyticsScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'achievements',
+      label: 'سجل الإنجازات',
+      title: 'سجل الإنجازات',
+      icon: Icons.workspace_premium_outlined,
+      selectedIcon: Icons.workspace_premium_rounded,
+      page: AchievementsScreen(repository: widget.repository),
     ),
     _ShellTab(
       id: 'aichat',

@@ -240,12 +240,15 @@ class QsIconTile extends StatelessWidget {
 
 /// Dashboard metric tile: icon, big number, muted label.
 class QsStatCard extends StatelessWidget {
-  const QsStatCard({super.key, required this.value, required this.label, required this.icon, this.tone});
+  const QsStatCard({super.key, required this.value, required this.label, required this.icon, this.tone, this.labelMaxLines = 1});
 
   final String value;
   final String label;
   final IconData icon;
   final Color? tone;
+
+  /// Narrow cards in a two-column grid need a second line for the label.
+  final int labelMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -269,7 +272,7 @@ class QsStatCard extends StatelessWidget {
                   child: Text(value, maxLines: 1, style: QsType.metric(t)),
                 ),
                 const SizedBox(height: 2),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: QsType.micro(t)),
+                Text(label, maxLines: labelMaxLines, overflow: TextOverflow.ellipsis, style: QsType.micro(t)),
               ],
             ),
           ),
