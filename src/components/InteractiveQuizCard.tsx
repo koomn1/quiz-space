@@ -10,7 +10,8 @@ import ParallaxTiltCard from './ParallaxTiltCard';
 import { getQuizTakersUnique, getCompletionsByQuizId, getBookmarkedQuizIds, addBookmark, removeBookmark } from '../lib/db';
 import { QuizCompletion } from '../types';
 import { createPortal } from 'react-dom';
-import { createQuizPdfBytes, downloadQuizPdfBytes, getQuizPdfFileName } from '../lib/quizPdf';
+import { downloadQuizPdfBytes } from '../lib/quizPdf';
+import { createQuizPdfPro, getQuizPdfProFileName, printQuizPdfPro, type QuizPdfVariant } from '../lib/quizPdfPro';
 import { EssayReviewModal } from './EssayReviewModal';
 
 gsap.registerPlugin(useGSAP);
@@ -129,9 +130,6 @@ export function InteractiveQuizCard({
   const [pdfStudentName, setPdfStudentName] = useState('');
   const [pdfExamDate, setPdfExamDate] = useState('');
   const [pdfScore, setPdfScore] = useState('');
-  const [pdfPageFormat, setPdfPageFormat] = useState<'a4' | 'letter'>('a4');
-  const [pdfOrientation, setPdfOrientation] = useState<'portrait' | 'landscape'>('portrait');
-  const [pdfShowAnswers, setPdfShowAnswers] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
   useGSAP(() => {
@@ -147,13 +145,10 @@ export function InteractiveQuizCard({
     setPdfStudentName('');
     setPdfExamDate(new Date().toLocaleDateString(isAr ? 'ar-EG' : 'en-US'));
     setPdfScore('');
-    setPdfPageFormat('a4');
-    setPdfOrientation('portrait');
-    setPdfShowAnswers(false);
     setPdfSettingsOpen(true);
   };
 
-  const downloadPdf = async () => {
+  const downloadPdf = async (variant: QuizPdfVariant) => {
     setPdfSettingsOpen(false);
     try {
       const parsedScore = pdfScore.trim() === '' ? null : Number(pdfScore);
@@ -165,12 +160,9 @@ export function InteractiveQuizCard({
         examDate: pdfExamDate,
         score: Number.isFinite(parsedScore) ? parsedScore : null,
         essayAnswerHeight,
-        pageFormat: pdfPageFormat,
-        orientation: pdfOrientation,
-        showAnswers: pdfShowAnswers,
       };
-      const bytes = await createQuizPdfBytes(quiz, branding);
-      downloadQuizPdfBytes(bytes, getQuizPdfFileName(quiz, branding));
+      const bytes = await createQuizPdfPro(quiz, { variant, branding });
+      downloadQuizPdfBytes(bytes, getQuizPdfProFileName(quiz, variant));
     } catch (error) {
       console.error('Quiz PDF export failed:', error);
       showAppMessage(isAr ? 'تعذر إنشاء ملف PDF حالياً. حاول مرة أخرى.' : 'Could not create the PDF right now. Please try again.');
@@ -226,44 +218,26 @@ export function InteractiveQuizCard({
     </button>
   );
 
-  const printQuiz = () => {
-    // Open synchronously from the click handler, then wait until the new
-    // document has loaded before invoking print. Calling print immediately
-    // after document.write can produce a blank print preview on mobile Chrome.
-    const printWindow = window.open('about:blank', '_blank');
-    if (!printWindow) return;
-
-    const escapeHtml = (value: unknown) => String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
-    const questionsHtml = questions.map((question, index) => {
-      const options = Array.isArray(question.options) && question.options.length
-        ? `<table class="options-table"><tbody>${question.options.map((option, optionIndex) => `<tr><td class="choice-box">□</td><td class="choice-label">${String.fromCharCode(65 + optionIndex)}.</td><td>${escapeHtml(option)}</td></tr>`).join('')}</tbody></table>`
-        : `<div class="answer-area"></div>`;
-      return `<table class="question-table"><tbody><tr><td class="question-number">${index + 1}</td><td><div class="question-text">${escapeHtml(question.text)}</div>${options}</td></tr></tbody></table>`;
-    }).join('');
-    const html = `<!doctype html><html lang="${isAr ? 'ar' : 'en'}" dir="${isAr ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${escapeHtml(pdfTitle)}</title><style>
-      *{box-sizing:border-box}body{font-family:Arial,"Tahoma",sans-serif;color:#111827;max-width:900px;margin:0 auto;padding:28px;line-height:1.65;background:#fff}header{border-bottom:3px solid #4f46e5;padding-bottom:18px;margin-bottom:18px}h1{font-size:26px;margin:0 0 5px;color:#312e81}p{color:#475569;margin:0 0 18px}.meta{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px;margin:16px 0 22px}.meta div{border:1px solid #cbd5e1;border-radius:8px;min-height:42px;padding:8px 10px;font-size:12px;color:#475569}.meta strong{color:#111827;display:block;font-size:10px;margin-bottom:3px}.meta span{display:block;margin-top:4px}.question-table{width:100%;border-collapse:separate;border-spacing:0;margin:0 0 14px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;break-inside:avoid}.question-table td{vertical-align:top}.question-number{width:42px;background:#eef2ff;color:#3730a3;font-size:18px;font-weight:bold;text-align:center;padding:14px 8px;border-left:1px solid #cbd5e1}.question-text{font-size:15px;font-weight:bold;padding:13px 14px 8px}.options-table{width:calc(100% - 28px);border-collapse:collapse;margin:0 14px 13px;font-size:12px}.options-table td{border:1px solid #e2e8f0;padding:7px 8px}.choice-box{width:26px;text-align:center;font-size:18px}.choice-label{width:28px;color:#4f46e5;font-weight:bold}.answer-area{height:${essayAnswerHeight}px;border:1px dashed #94a3b8;border-radius:7px;margin:4px 14px 14px;padding:9px}.footer-note{margin-top:18px;text-align:center;font-size:10px;color:#94a3b8}@media print{body{padding:0;max-width:none}.question-table{break-inside:avoid}header{margin-top:0}.meta div{min-height:38px}}
-    </style></head><body><header><h1>${escapeHtml(pdfTitle)}</h1><p>${escapeHtml(pdfDescription)}</p></header><section class="meta"><div><strong>اسم الطالب / Student name</strong><span>${escapeHtml(pdfStudentName || '____________________________')}</span></div><div><strong>الدرجة / Score</strong><span>${escapeHtml(pdfScore || '____')}</span></div><div><strong>التاريخ / Date</strong><span>${escapeHtml(pdfExamDate || '____________________________')}</span></div></section>${questionsHtml}<p class="footer-note">Quiz Space · ${questions.length} questions</p></body></html>`;
-
-    let printed = false;
-    const printWhenReady = () => {
-      if (printed || printWindow.closed) return;
-      printed = true;
-      printWindow.focus();
-      printWindow.print();
-    };
-    printWindow.onafterprint = () => printWindow.close();
-    printWindow.onload = printWhenReady;
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-    // Some mobile browsers do not emit load again for document.write().
-    window.setTimeout(printWhenReady, 500);
+  const printQuiz = async () => {
+    setPdfSettingsOpen(false);
+    try {
+      const result = await printQuizPdfPro(quiz, {
+        branding: {
+          institutionName: quiz.creatorName || '',
+          pdfTitle,
+          pdfDescription,
+          studentName: pdfStudentName,
+          examDate: pdfExamDate,
+          essayAnswerHeight,
+        },
+      });
+      if (result === 'opened') {
+        showAppMessage(isAr ? 'افتح الملف ثم اختر «مشاركة» ← «طباعة».' : 'Open the file, then choose Share → Print.');
+      }
+    } catch (error) {
+      console.error('Quiz print failed:', error);
+      showAppMessage(isAr ? 'تعذر تجهيز نسخة الطباعة حالياً.' : 'Could not prepare the print copy right now.');
+    }
   };
 
   const downloadFile = (filename: string, content: string, mimeType: string) => {
@@ -420,11 +394,7 @@ export function InteractiveQuizCard({
               <div><label className="mb-1 block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'التاريخ' : 'Date'}</label><input value={pdfExamDate} onChange={(event) => setPdfExamDate(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-[#007472] dark:focus:border-[#2AC3BB] focus:ring-2 focus:ring-[#007472]/20 dark:border-slate-700 dark:bg-slate-900/80 dark:text-white" /></div>
             </div>
             <div><label className="mb-1 block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'الدرجة (اختياري)' : 'Score (optional)'}</label><input type="number" min={0} max={quiz.questions.length} value={pdfScore} onChange={(event) => setPdfScore(event.target.value)} placeholder={`____ / ${quiz.questions.length}`} className="w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-[#007472] dark:focus:border-[#2AC3BB] focus:ring-2 focus:ring-[#007472]/20 dark:border-slate-700 dark:bg-slate-900/80 dark:text-white" /></div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'حجم الورق' : 'Paper size'}<select value={pdfPageFormat} onChange={(event) => setPdfPageFormat(event.target.value as 'a4' | 'letter')} className="mt-1 w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"><option value="a4">A4</option><option value="letter">Letter</option></select></label>
-              <label className="block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'اتجاه الصفحة' : 'Orientation'}<select value={pdfOrientation} onChange={(event) => setPdfOrientation(event.target.value as 'portrait' | 'landscape')} className="mt-1 w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-900/80 dark:text-white"><option value="portrait">{isAr ? 'رأسي' : 'Portrait'}</option><option value="landscape">{isAr ? 'أفقي' : 'Landscape'}</option></select></label>
-            </div>
-            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#007472]/20/70 bg-[#007472]/60 px-3 py-3 text-xs font-black text-[#007472] dark:text-[#2AC3BB] dark:border-[#2AC3BB]/20 dark:bg-[#007472]/20 dark:text-[#007472] dark:text-[#2AC3BB]"><input type="checkbox" checked={pdfShowAnswers} onChange={(event) => setPdfShowAnswers(event.target.checked)} className="h-4 w-4 accent-violet-600" />{isAr ? 'إظهار الإجابات الصحيحة في ملف المدرّس' : 'Show correct answers in teacher copy'}</label>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs font-bold leading-5 text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">{isAr ? 'التصميم الجديد بمقاس A4 رأسي. الإجابات تُختار من زر التصدير بالأسفل.' : 'The new layout is fixed to A4 portrait. Answers are chosen with the export buttons below.'}</div>
           </div>
           <aside className="rounded-2xl border border-[#007472]/20/70 bg-[#007472]/70 p-4 dark:border-[#2AC3BB]/20 dark:bg-[#007472]/20">
             <h4 className="text-sm font-black text-slate-800 dark:text-slate-100">{isAr ? 'مساحة إجابة المقالي' : 'Essay answer space'}</h4>
@@ -436,8 +406,9 @@ export function InteractiveQuizCard({
           </aside>
         </div>
         <div className="flex flex-wrap gap-2 border-t border-slate-200/80 p-4 dark:border-slate-800/80">
-          <button type="button" onClick={printQuiz} className="flex-1 rounded-2xl border border-[#007472]/20 bg-[#007472] px-4 py-3 text-xs font-black text-[#007472] dark:text-[#2AC3BB] hover:bg-[#007472] dark:border-[#007472]/50 dark:bg-[#007472]/30 dark:text-[#007472] dark:text-[#2AC3BB]"><Printer className="me-1 inline h-4 w-4" />{isAr ? 'معاينة الطباعة' : 'Print preview'}</button>
-          <button type="button" onClick={downloadPdf} className="flex-1 rounded-2xl bg-gradient-to-r from-primary to-[#2AC3BB] px-4 py-3 text-xs font-black text-white shadow-lg shadow-primary/20"><Download className="me-1 inline h-4 w-4" />{isAr ? 'إنشاء PDF' : 'Create PDF'}</button>
+          <button type="button" onClick={printQuiz} className="flex-1 rounded-2xl border border-[#007472]/20 bg-[#007472]/5 px-4 py-3 text-xs font-black text-[#007472] hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]"><Printer className="me-1 inline h-4 w-4" />{isAr ? 'طباعة' : 'Print'}</button>
+          <button type="button" onClick={() => downloadPdf('paper')} className="flex-1 rounded-2xl bg-gradient-to-r from-primary to-[#2AC3BB] px-4 py-3 text-xs font-black text-white shadow-lg shadow-primary/20"><Download className="me-1 inline h-4 w-4" />{isAr ? 'ورقة أسئلة' : 'Question paper'}</button>
+          <button type="button" onClick={() => downloadPdf('answers')} className="flex-1 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-500 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-600/20"><CheckCircle2 className="me-1 inline h-4 w-4" />{isAr ? 'نسخة بالإجابات' : 'Answer copy'}</button>
         </div>
       </div>
     </div>,

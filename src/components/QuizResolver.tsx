@@ -26,6 +26,8 @@ import QuizCountdownTimer from './QuizCountdownTimer';
 import EssayGradingStatus from './EssayGradingStatus';
 import { playChimeSound } from '../lib/chime';
 import { createQuizPdfBytes, downloadQuizPdfBytes, getQuizPdfFileName } from '../lib/quizPdf';
+import { printQuizPdfPro, quizPdfProBranding, type QuizPdfVariant } from '../lib/quizPdfPro';
+import { QuizPdfExportDialog } from './QuizPdfExportDialog';
 import QuestionMedia from './QuestionMedia';
 
 import { translations } from '../lib/i18n';
@@ -156,6 +158,7 @@ export default function QuizResolver({
 
   // Review states
   const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
+  const [pdfDialogOpen, setPdfDialogOpen] = React.useState(false);
   const [takerName, setTakerName] = React.useState(userName || '');
   const [rating, setRating] = React.useState<number>(5);
   const [feedback, setFeedback] = React.useState('');
@@ -1213,44 +1216,53 @@ export default function QuizResolver({
     }
   };
 
-  // Print friendly / Export PDF trigger
-  const handlePrintQuiz = () => {
-    window.print();
+  // Print the exam paper: the browser prints the generated PDF, so paper matches the download.
+  const handlePrintQuiz = async () => {
+    if (!quiz) return;
+    try {
+      const result = await printQuizPdfPro(quiz, { branding: quizPdfProBranding(quiz) });
+      if (result === 'opened') showAppMessage('افتح الملف ثم اختر «مشاركة» ← «طباعة».');
+    } catch (error) {
+      console.error('Quiz print failed:', error);
+      showAppMessage('تعذر تجهيز نسخة الطباعة حالياً. حاول مرة أخرى.');
+    }
   };
 
-  // Export a clean question sheet: answers, scores, explanations, and review state are never included.
-  const handleExportPDF = async () => {
+  // Export opens the two layouts: question paper (no answers) and answer copy.
+  const handleExportPDF = () => {
+    if (!quiz) return;
     setIsGeneratingPdf(true);
+    setPdfDialogOpen(true);
+  };
+
+  const closePdfDialog = () => {
+    setPdfDialogOpen(false);
+    setIsGeneratingPdf(false);
+  };
+
+  // Keep the export history the previous export wrote.
+  // The previous jsPDF export stays reachable until the new layouts are proven.
+  const handleLegacyExport = async () => {
+    if (!quiz) return;
+    const pdfBranding = {
+      institutionName: quiz.creatorName || 'منصة Quiz Space',
+      primaryColor: null,
+      studentName: userName || null,
+      score: isQuizCompleted ? score : null,
+    };
+    const bytes = await createQuizPdfBytes(quiz, pdfBranding);
+    downloadQuizPdfBytes(bytes, getQuizPdfFileName(quiz, pdfBranding));
+  };
+
+  const handlePdfExported = async (_variant: QuizPdfVariant, bytes: Uint8Array, fileName: string) => {
+    if (!quiz) return;
+    const shouldPersist = Boolean(userId && userId !== 'guest' && userId !== 'anonymous');
+    if (!shouldPersist) return;
     try {
-      const shouldPersist = Boolean(userId && userId !== 'guest' && userId !== 'anonymous');
-      const pdfBranding = {
-        institutionName: quiz.creatorName || 'منصة Quiz Space',
-        primaryColor: null,
-        studentName: userName || null,
-        score: isQuizCompleted ? score : null,
-      };
-      const bytes = await createQuizPdfBytes(quiz, pdfBranding);
-      const fileName = getQuizPdfFileName(quiz, pdfBranding);
-      let historySaved = false;
-
-      if (shouldPersist) {
-        try {
-          await savePdfExport(userId, quiz, bytes, fileName);
-          historySaved = true;
-        } catch (historyError) {
-          console.warn('PDF was generated but export history could not be saved:', historyError);
-        }
-      }
-
-      downloadQuizPdfBytes(bytes, fileName);
-      if (shouldPersist && !historySaved) {
-        showAppMessage('تم تنزيل ملف PDF، لكن تعذر حفظه في سجل التصدير حالياً. يمكنك المحاولة مرة أخرى لاحقاً.');
-      }
-    } catch (err: any) {
-      console.error('Error generating clean quiz PDF:', err);
-      showAppMessage(`حدث خطأ أثناء تصدير الاختبار. يرجى المحاولة مرة أخرى.${err?.message ? `\n(${err.message})` : ''}`);
-    } finally {
-      setIsGeneratingPdf(false);
+      await savePdfExport(userId, quiz, bytes, fileName);
+    } catch (historyError) {
+      console.warn('PDF was generated but export history could not be saved:', historyError);
+      showAppMessage('تم تنزيل ملف PDF، لكن تعذر حفظه في سجل التصدير حالياً. يمكنك المحاولة مرة أخرى لاحقاً.');
     }
   };
 
@@ -2137,12 +2149,12 @@ export default function QuizResolver({
                 {isGeneratingPdf ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>جاري تصدير التقرير...</span>
+                    <span>جاري التصدير...</span>
                   </>
                 ) : (
                   <>
                     <Download className="w-4 h-4" />
-                    <span>تصدير وثيقة PDF مفصلة</span>
+                    <span>تصدير PDF</span>
                   </>
                 )}
               </button>
@@ -2152,7 +2164,7 @@ export default function QuizResolver({
                 className="flex items-center gap-1.5 px-4.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-semibold text-xs border border-slate-200/50 dark:border-slate-600 transition-colors cursor-pointer"
               >
                 <Printer className="w-4 h-4" />
-                <span>تحميل / طباعة بصيغة PDF</span>
+                <span>طباعة ورقة الأسئلة</span>
               </button>
 
               {onShareQuiz && (
@@ -2713,6 +2725,18 @@ export default function QuizResolver({
             </div>
           </div>
         </div>
+      )}
+
+      {quiz && (
+        <QuizPdfExportDialog
+          open={pdfDialogOpen}
+          quiz={quiz}
+          isAr
+          branding={quizPdfProBranding(quiz)}
+          onClose={closePdfDialog}
+          onExported={handlePdfExported}
+          onLegacyExport={handleLegacyExport}
+        />
       )}
 
       {/* Story Card Modal */}

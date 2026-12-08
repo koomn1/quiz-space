@@ -11,6 +11,8 @@ import { EssayReviewModal } from '../components/EssayReviewModal';
 import { PremiumNameTag } from '../components/PremiumNameTag';
 import { getCompletionsByQuizId, getPendingEssayReviews, getQuizTakersUnique } from '../lib/db';
 import { createQuizPdfBytes, downloadQuizPdfBytes, getQuizPdfFileName } from '../lib/quizPdf';
+import { printQuizPdfPro, quizPdfProBranding } from '../lib/quizPdfPro';
+import { QuizPdfExportDialog } from '../components/QuizPdfExportDialog';
 import ShinyText from '../components/ShinyText';
 import ElectricBorder from '../components/ElectricBorder';
 
@@ -49,6 +51,7 @@ export function MyQuizzes({
   const [attemptsQuiz, setAttemptsQuiz] = useState<Quiz | null>(null);
   const [attempts, setAttempts] = useState<QuizCompletion[]>([]);
   const [attemptsLoading, setAttemptsLoading] = useState(false);
+  const [pdfDialogQuiz, setPdfDialogQuiz] = useState<Quiz | null>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
   const checkPendingReviews = async () => {
@@ -76,7 +79,7 @@ export function MyQuizzes({
     };
   }, [attemptsQuiz]);
 
-  const exportQuizPdf = async (quiz: Quiz) => {
+  const exportQuizPdfLegacy = async (quiz: Quiz) => {
     try {
       const branding = {
         institutionName: quiz.creatorName || '',
@@ -95,29 +98,16 @@ export function MyQuizzes({
     }
   };
 
-  const printQuiz = (quiz: Quiz) => {
-    const printWindow = window.open('about:blank', '_blank');
-    if (!printWindow) return;
-    const escapeHtml = (value: unknown) => String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
-    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
-    const questionsHtml = questions.map((question, index) => {
-      const options = Array.isArray(question.options) && question.options.length
-        ? `<ol>${question.options.map((option) => `<li>${escapeHtml(option)}</li>`).join('')}</ol>`
-        : '<div class="answer-space"></div>';
-      return `<article><h3>${index + 1}. ${escapeHtml(question.text)}</h3>${options}</article>`;
-    }).join('');
-    printWindow.document.write(`<!doctype html><html lang="${isAr ? 'ar' : 'en'}" dir="${isAr ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>${escapeHtml(quiz.title)}</title><style>body{font-family:Arial,Tahoma,sans-serif;max-width:900px;margin:0 auto;padding:28px;color:#111827;line-height:1.7}h1{color:#312e81;border-bottom:3px solid #4f46e5;padding-bottom:12px}article{break-inside:avoid;border:1px solid #cbd5e1;border-radius:10px;padding:12px 16px;margin:0 0 14px}h3{margin:0 0 8px;font-size:16px}ol{margin:0;padding-inline-start:24px}.answer-space{height:100px;border:1px dashed #94a3b8;border-radius:8px}@media print{body{padding:0}article{break-inside:avoid}}</style></head><body><h1>${escapeHtml(quiz.title)}</h1><p>${escapeHtml(quiz.description || '')}</p>${questionsHtml}</body></html>`);
-    printWindow.document.close();
-    printWindow.focus();
-    window.setTimeout(() => {
-      printWindow.print();
-      printWindow.close();
-    }, 400);
+  const printQuiz = async (quiz: Quiz) => {
+    try {
+      const result = await printQuizPdfPro(quiz, { branding: quizPdfProBranding(quiz) });
+      if (result === 'opened') {
+        showAppMessage(isAr ? 'افتح الملف ثم اختر «مشاركة» ← «طباعة».' : 'Open the file, then choose Share → Print.');
+      }
+    } catch (error) {
+      console.error('Quiz print failed:', error);
+      showAppMessage(isAr ? 'تعذر تجهيز نسخة الطباعة حالياً. حاول مرة أخرى.' : 'Could not prepare the print copy right now. Please try again.');
+    }
   };
 
   const openAttempts = async (quiz: Quiz) => {
@@ -305,7 +295,7 @@ export function MyQuizzes({
 
                   <div className="pt-3.5 mt-4 border-t border-slate-200/60 dark:border-white/10 space-y-3">
                   <div className="flex flex-wrap items-center gap-2" dir={isAr ? 'rtl' : 'ltr'}>
-                    <button type="button" onClick={() => exportQuizPdf(quiz)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#007472]/20 bg-[#007472]/5 px-3 py-2 text-xs font-black text-[#007472] transition hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]" title={isAr ? 'تصدير الاختبار كملف PDF' : 'Export quiz as PDF'}>
+                    <button type="button" onClick={() => setPdfDialogQuiz(quiz)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#007472]/20 bg-[#007472]/5 px-3 py-2 text-xs font-black text-[#007472] transition hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]" title={isAr ? 'تصدير الاختبار كملف PDF' : 'Export quiz as PDF'}>
                       <Download className="h-3.5 w-3.5" />
                       <span>{isAr ? 'PDF' : 'PDF'}</span>
                     </button>
@@ -411,6 +401,17 @@ export function MyQuizzes({
           </div>
         </div>,
         document.body,
+      )}
+
+      {pdfDialogQuiz && (
+        <QuizPdfExportDialog
+          open
+          quiz={pdfDialogQuiz}
+          isAr={isAr}
+          branding={quizPdfProBranding(pdfDialogQuiz)}
+          onClose={() => setPdfDialogQuiz(null)}
+          onLegacyExport={() => exportQuizPdfLegacy(pdfDialogQuiz)}
+        />
       )}
 
       <EssayReviewModal
