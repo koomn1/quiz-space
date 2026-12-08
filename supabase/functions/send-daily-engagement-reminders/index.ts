@@ -1,5 +1,13 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import * as webpushModule from 'npm:web-push';
+import {
+  inReminderWindow,
+  localDayKey,
+  localDayStartUtc,
+  localHour,
+  REMINDER_WINDOW_END_HOUR,
+  REMINDER_WINDOW_START_HOUR,
+} from '../_shared/sendWindow.ts';
 
 const PRIMARY_PUSH_ORIGIN = 'https://www.quiz-space.live';
 // A device can hold one subscription per web origin, so a device that also subscribed from an old origin
@@ -32,12 +40,23 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const now = new Date();
+    const localDay = localDayKey(now);
+    const localHourNow = localHour(now);
+    const window = `${REMINDER_WINDOW_START_HOUR}-${REMINDER_WINDOW_END_HOUR}`;
+    // The scheduled fire can land at any hour. Outside the civil window it is a successful no-op:
+    // nothing is marked as sent, so the next fire inside the window still delivers today's reminder once.
+    if (!inReminderWindow(now)) {
+      return new Response(JSON.stringify({ sent: 0, skipped: 0, removed: 0, reason: 'outside_send_window', date: localDay, local_hour: localHourNow, window }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    // The app writes streak days as UTC dates, so that comparison keeps the UTC date.
+    const today = now.toISOString().slice(0, 10);
+    // "Already reminded today" is the user's own day, so a fire that arrives hours late still counts as today.
+    const dayStart = localDayStartUtc(now).toISOString();
     const adminClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',
     );
-    const today = new Date().toISOString().slice(0, 10);
-    const dayStart = `${today}T00:00:00.000Z`;
 
     const [{ data: subscriptionsRaw, error: subscriptionError }, { data: streaks, error: streakError }] = await Promise.all([
       adminClient.from('push_subscriptions').select('id, user_id, endpoint, p256dh, auth, origin').limit(5000),
@@ -95,7 +114,7 @@ Deno.serve(async (req) => {
     }
 
     if (expiredIds.length) await adminClient.from('push_subscriptions').delete().in('id', expiredIds);
-    return new Response(JSON.stringify({ sent, skipped, removed: expiredIds.length, date: today }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ sent, skipped, removed: expiredIds.length, date: localDay, local_hour: localHourNow, window }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (error) {
     console.error('Daily engagement reminder failed:', error instanceof Error ? error.message : 'unknown error');
     return new Response(JSON.stringify({ error: 'daily_reminder_failed' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
