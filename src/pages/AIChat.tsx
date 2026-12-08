@@ -151,7 +151,17 @@ type LocalChatMessage = {
   createdAt: string;
   createdQuizId?: string;
   createdQuiz?: CreatedQuizMeta;
+  cosmoFile?: CosmoFileAction;
 };
+
+type CosmoFileAction = Extract<CosmoUiAction, { type: 'file' }>;
+/** A saved file spec is user-visible data from storage: accept only the exact shape. */
+function readCosmoFile(v: unknown): CosmoFileAction | undefined {
+  const f = v as Partial<CosmoFileAction> | null | undefined;
+  if (!f || f.type !== 'file' || !['pdf', 'txt', 'md', 'csv'].includes(String(f.format))) return undefined;
+  if (typeof f.title !== 'string' || typeof f.content !== 'string' || !f.title || !f.content || f.content.length > 40_000) return undefined;
+  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content };
+}
 
 const localChatKey = (userId?: string | null) => `spacequiz-cosmo-${userId || 'guest'}`;
 
@@ -453,6 +463,7 @@ export default function AIChat({
         hadImage: message.hadImage,
         createdAt: message.createdAt,
         createdQuiz: (message.metadata?.createdQuiz as CreatedQuizMeta | undefined) || undefined,
+        cosmoFile: readCosmoFile(message.metadata?.cosmoFile),
       }));
       const history = [...mergedById.values()].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
       setMessages(history.map(m => ({
@@ -462,6 +473,7 @@ export default function AIChat({
         attachmentName: m.attachmentName,
         timestamp: new Date(m.createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
         createdQuiz: m.createdQuiz,
+        actions: readCosmoFile(m.cosmoFile) ? [readCosmoFile(m.cosmoFile) as CosmoFileAction] : undefined,
       })));
 
       try {
@@ -741,6 +753,7 @@ export default function AIChat({
       updateAgentStep('solve', 'done');
       updateAgentStep('verify', 'active');
       setMessages(prev => [...prev, { id: aiMsgId, role: 'assistant', text: fullText, timestamp: userMsg.timestamp, mode: effectiveMode, tools: liveToolsRef.current.length ? [...liveToolsRef.current] : undefined, actions: liveActionsRef.current.length ? [...liveActionsRef.current] : undefined, animateFrom: revealedCharsRef.current }]);
+      const fileAction = readCosmoFile(liveActionsRef.current.find(a => a.type === 'file'));
       const quizAction = liveActionsRef.current.find((a): a is Extract<CosmoUiAction, { type: 'generate_quiz' }> => a.type === 'generate_quiz');
       const quizAttachment = activeFileAttachmentRef.current;
       setLiveTools([]);
@@ -760,7 +773,7 @@ export default function AIChat({
 
       if (!isIncognito && currentConvId) {
         const updated = readLocalChatData(userId);
-        const localCosmoMessage: LocalChatMessage = { id: aiMsgId, role: 'cosmo', text: fullText, hadImage: false, createdAt: new Date().toISOString() };
+        const localCosmoMessage: LocalChatMessage = { id: aiMsgId, role: 'cosmo', text: fullText, hadImage: false, createdAt: new Date().toISOString(), ...(fileAction ? { cosmoFile: fileAction } : {}) };
         updated.messages[currentConvId] = [...(updated.messages[currentConvId] || []), localCosmoMessage];
         const conv = updated.conversations.find(c => c.id === currentConvId);
         if (conv) conv.updatedAt = new Date().toISOString();
@@ -772,6 +785,7 @@ export default function AIChat({
           await saveAIChatMessage(userId, 'cosmo', fullText, false, currentConvId, {
             clientMessageId: aiMsgId,
             mode: effectiveMode,
+            ...(fileAction ? { metadata: { cosmoFile: fileAction } } : {}),
           });
         } catch (saveError) {
           console.error('Cosmo assistant message save failed:', saveError);
