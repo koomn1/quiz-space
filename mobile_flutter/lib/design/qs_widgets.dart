@@ -261,7 +261,13 @@ class QsStatCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: QsType.metric(t)),
+                // Big numbers (XP runs to seven digits) shrink to fit instead of
+                // clipping to an ellipsis inside the card.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(value, maxLines: 1, style: QsType.metric(t)),
+                ),
                 const SizedBox(height: 2),
                 Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: QsType.micro(t)),
               ],

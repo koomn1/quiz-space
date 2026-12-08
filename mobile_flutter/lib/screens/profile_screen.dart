@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
-import '../widgets/native_fx.dart';
+import '../design/qs_motion.dart';
+import '../design/qs_tokens.dart';
+import '../design/qs_widgets.dart';
 import '../models/profile_models.dart';
 import '../widgets/permissions_sheet.dart';
 import '../widgets/profile_badge_rail.dart';
-import '../widgets/native_ui.dart';
 import 'admin_overview_screen.dart';
 import 'analytics_screen.dart';
 import 'discover_screen.dart';
 import 'settings_screen.dart';
 
+/// «حسابي» — the account screen, rebuilt on the web tokens: identity card,
+/// badge rail, the same four metric tiles as the dashboard, then the account
+/// actions as outlined pills.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key, required this.repository});
 
@@ -32,7 +36,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _load() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final profile = await widget.repository.loadOwnProfile();
       if (mounted) setState(() => _profile = profile);
@@ -58,22 +67,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
             title: const Text('تعديل البروفايل'),
-            content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: name, maxLength: 160, decoration: const InputDecoration(labelText: 'الاسم')), const SizedBox(height: 10), TextField(controller: bio, maxLines: 3, maxLength: 2000, decoration: const InputDecoration(labelText: 'النبذة')), const SizedBox(height: 10), TextField(controller: location, maxLength: 160, decoration: const InputDecoration(labelText: 'الموقع'))])),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: name, maxLength: 160, decoration: const InputDecoration(labelText: 'الاسم')),
+                  const SizedBox(height: 10),
+                  TextField(controller: bio, maxLines: 3, maxLength: 2000, decoration: const InputDecoration(labelText: 'النبذة')),
+                  const SizedBox(height: 10),
+                  TextField(controller: location, maxLength: 160, decoration: const InputDecoration(labelText: 'الموقع')),
+                ],
+              ),
+            ),
             actions: [
               TextButton(onPressed: saving ? null : () => Navigator.of(dialogContext).pop(), child: const Text('إلغاء')),
               FilledButton(
-                onPressed: saving ? null : () async {
-                  if (name.text.trim().isEmpty) return;
-                  setDialogState(() => saving = true);
-                  try {
-                    await widget.repository.updateOwnProfile(name: name.text, bio: bio.text, location: location.text);
-                    if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-                    await _load();
-                  } catch (error) {
-                    if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(error is MobileSessionException ? error.message : 'تعذر حفظ البروفايل.')));
-                    if (dialogContext.mounted) setDialogState(() => saving = false);
-                  }
-                },
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (name.text.trim().isEmpty) return;
+                        setDialogState(() => saving = true);
+                        try {
+                          await widget.repository.updateOwnProfile(name: name.text, bio: bio.text, location: location.text);
+                          if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                          await _load();
+                        } catch (error) {
+                          if (dialogContext.mounted) {
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                              SnackBar(content: Text(error is MobileSessionException ? error.message : 'تعذر حفظ البروفايل.')),
+                            );
+                          }
+                          if (dialogContext.mounted) setDialogState(() => saving = false);
+                        }
+                      },
                 child: Text(saving ? 'بيتحفظ...' : 'حفظ'),
               ),
             ],
@@ -87,174 +113,278 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  void _open(Widget screen) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-        onRefresh: _load,
-        color: const Color(0xFFD8B4FE),
-        backgroundColor: const Color(0xFF151B31),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
-          children: [
-            Row(
-              children: [
-                const Expanded(child: Text('حسابي', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),),
-                IconButton(onPressed: _load, tooltip: 'تحديث', icon: const Icon(Icons.refresh_rounded)),
-              ],
-            ),
-            const SizedBox(height: 16),
-            if (_loading)
-              const NativeSkeleton(cards: 4)
-            else if (_error != null)
-              _ErrorCard(onRetry: _load)
-            else if (_profile != null)
-              _ProfileContent(profile: _profile!, repository: widget.repository, onSignOut: _signOut, onEdit: () => _editProfile(_profile!))
-          ],
-        ),
+    return ProfileView(
+      profile: _profile,
+      loading: _loading,
+      errorMessage: _error == null
+          ? null
+          : (_error is MobileSessionException ? (_error as MobileSessionException).message : 'تعذر تحميل الحساب. تحقق من الاتصال وحاول مرة أخرى.'),
+      onRefresh: _load,
+      onEdit: _profile == null ? null : () => _editProfile(_profile!),
+      onSignOut: _signOut,
+      onDiscover: () => _open(DiscoverScreen(repository: widget.repository)),
+      onAnalytics: () => _open(AnalyticsScreen(repository: widget.repository)),
+      onSettings: () => _open(SettingsScreen(repository: widget.repository)),
+      onAdmin: () => _open(AdminOverviewScreen(repository: widget.repository)),
+      onPermissions: () => showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: context.qs.surface,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(QsRadius.cardLarge))),
+        builder: (_) => const PermissionsSheet(),
+      ),
     );
   }
 }
 
-class _ProfileContent extends StatelessWidget {
-  const _ProfileContent({required this.profile, required this.repository, required this.onSignOut, required this.onEdit});
+/// Pure account view, renderable without a repository for capture tests.
+class ProfileView extends StatelessWidget {
+  const ProfileView({
+    super.key,
+    required this.profile,
+    required this.loading,
+    required this.errorMessage,
+    required this.onRefresh,
+    this.onEdit,
+    this.onSignOut,
+    this.onDiscover,
+    this.onAnalytics,
+    this.onSettings,
+    this.onAdmin,
+    this.onPermissions,
+  });
+
+  final ProfileModel? profile;
+  final bool loading;
+  final String? errorMessage;
+  final Future<void> Function() onRefresh;
+  final VoidCallback? onEdit;
+  final Future<void> Function()? onSignOut;
+  final VoidCallback? onDiscover;
+  final VoidCallback? onAnalytics;
+  final VoidCallback? onSettings;
+  final VoidCallback? onAdmin;
+  final VoidCallback? onPermissions;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return ColoredBox(
+      color: t.canvas,
+      child: RefreshIndicator(
+        onRefresh: onRefresh,
+        color: t.primary,
+        backgroundColor: t.surface,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl),
+          children: [
+            QsEntrance(
+              child: Row(
+                children: [
+                  Expanded(child: Text('حسابي', style: QsType.hero(t).copyWith(fontSize: 24))),
+                  QsPressable(
+                    borderRadius: QsRadius.chip,
+                    onTap: () => onRefresh(),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: t.surface,
+                        borderRadius: BorderRadius.circular(QsRadius.chip),
+                        border: Border.all(color: t.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.refresh_rounded, size: 15, color: t.primary),
+                          const SizedBox(width: 5),
+                          Text('تحديث', style: QsType.micro(t).copyWith(color: t.text, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: QsSpace.lg),
+            if (loading)
+              const QsPageSkeleton(label: 'بنجهّز حسابك…')
+            else if (errorMessage != null)
+              QsErrorState(title: 'تعذر تحميل الحساب', body: errorMessage!, onRetry: () => onRefresh())
+            else if (profile != null) ...[
+              QsEntrance(index: 1, child: _IdentityCard(profile: profile!, onEdit: onEdit)),
+              const SizedBox(height: QsSpace.md),
+              QsEntrance(index: 2, child: ProfileBadgeRail(profile: profile!)),
+              const SizedBox(height: QsSpace.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: QsEntrance(
+                      index: 3,
+                      child: QsStatCard(
+                        value: profile!.completions.isEmpty ? '—' : '${profile!.accuracy}%',
+                        label: 'الدقة',
+                        icon: Icons.speed_rounded,
+                        tone: t.secondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: QsSpace.sm),
+                  Expanded(
+                    child: QsEntrance(
+                      index: 4,
+                      child: QsStatCard(
+                        value: profile!.xp > 0 ? '${profile!.xp}' : '—',
+                        label: 'الخبرة XP',
+                        icon: Icons.auto_awesome_rounded,
+                        tone: t.gold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: QsSpace.sm),
+              Row(
+                children: [
+                  Expanded(
+                    child: QsEntrance(
+                      index: 5,
+                      child: QsStatCard(
+                        value: '${profile!.createdQuizzes.length}',
+                        label: 'اختبارات منشورة',
+                        icon: Icons.menu_book_rounded,
+                        tone: t.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: QsSpace.sm),
+                  Expanded(
+                    child: QsEntrance(
+                      index: 6,
+                      child: QsStatCard(
+                        value: '${profile!.quizzesTaken}',
+                        label: 'الحلول',
+                        icon: Icons.task_alt_rounded,
+                        tone: t.coral,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: QsSpace.xl),
+              QsEntrance(index: 7, child: QsSectionHeader(title: 'حسابك وإعداداته')),
+              const SizedBox(height: QsSpace.md),
+              if (profile!.isAdmin) ...[
+                QsEntrance(
+                  index: 8,
+                  child: QsPrimaryButton(label: 'لوحة السوبر أدمن', icon: Icons.admin_panel_settings_outlined, onPressed: onAdmin),
+                ),
+                const SizedBox(height: QsSpace.sm),
+              ],
+              QsEntrance(index: 9, child: QsGhostButton(label: 'اكتشف اختبارات عامة', icon: Icons.explore_outlined, onPressed: onDiscover)),
+              const SizedBox(height: QsSpace.sm),
+              QsEntrance(index: 10, child: QsGhostButton(label: 'تحليلاتي', icon: Icons.insights_outlined, onPressed: onAnalytics)),
+              const SizedBox(height: QsSpace.sm),
+              QsEntrance(index: 11, child: QsGhostButton(label: 'الإعدادات', icon: Icons.settings_outlined, onPressed: onSettings)),
+              const SizedBox(height: QsSpace.sm),
+              QsEntrance(index: 12, child: QsGhostButton(label: 'إدارة الصلاحيات', icon: Icons.shield_outlined, onPressed: onPermissions)),
+              const SizedBox(height: QsSpace.sm),
+              QsEntrance(index: 13, child: QsGhostButton(label: 'تسجيل الخروج', icon: Icons.logout_rounded, onPressed: onSignOut == null ? null : () => onSignOut!())),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _IdentityCard extends StatelessWidget {
+  const _IdentityCard({required this.profile, this.onEdit});
 
   final ProfileModel profile;
-  final QuizSpaceRepository repository;
-  final Future<void> Function() onSignOut;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        NativeCard(
-          padding: const EdgeInsets.all(18),
-          gradient: const LinearGradient(colors: [Color(0xFF242B58), Color(0xFF111A31)], begin: Alignment.topRight, end: Alignment.bottomLeft),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              NativeAvatar(photoUrl: profile.photoUrl, radius: 34),
-              const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(profile.name.isEmpty ? 'عضو QuizSpace' : profile.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-                if (profile.customId.isNotEmpty) Text('@${profile.customId}', style: TextStyle(color: Colors.white.withValues(alpha: .58))),
-                if (profile.location.isNotEmpty) ...[const SizedBox(height: 5), Row(children: [Icon(Icons.location_on_outlined, size: 15, color: Colors.white.withValues(alpha: .55)), const SizedBox(width: 4), Expanded(child: Text(profile.location, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .62), fontSize: 12)))])],
-              ])),
-              IconButton(onPressed: onEdit, tooltip: 'تعديل البروفايل', icon: const Icon(Icons.edit_rounded)),
-            ]),
-            if (profile.bio.isNotEmpty) ...[const SizedBox(height: 14), Text(profile.bio, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: .7), height: 1.4))],
-            const SizedBox(height: 14),
-            NativeStatusPill(label: profile.isFounder ? 'مؤسس QuizSpace' : profile.isPremium ? 'عضو Premium' : 'عضو في مساحة التعلّم', icon: profile.isFounder || profile.isPremium ? Icons.workspace_premium_rounded : Icons.school_outlined, color: profile.isFounder || profile.isPremium ? NativeColors.gold : NativeColors.cyan),
-          ]),
-        ),
-        const SizedBox(height: 16),
-        ProfileBadgeRail(profile: profile),
-        const SizedBox(height: 16),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 1.65,
-          children: [
-            _Stat(label: 'الدقة', value: profile.completions.isEmpty ? '—' : '${profile.accuracy}%', icon: Icons.speed_rounded),
-            _Stat(label: 'الخبرة', value: profile.xp > 0 ? '${profile.xp} XP' : '—', icon: Icons.auto_awesome_rounded),
-            _Stat(label: 'اختبارات منشورة', value: '${profile.createdQuizzes.length}', icon: Icons.library_books_rounded),
-            _Stat(label: 'الحلول', value: '${profile.quizzesTaken}', icon: Icons.task_alt_rounded),
-          ],
-        ),
-        if (profile.isAdmin) ...[
-          const SizedBox(height: 22),
-          FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AdminOverviewScreen(repository: repository))), icon: const Icon(Icons.admin_panel_settings_outlined), label: const Text('لوحة السوبر أدمن'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)))),
-        ],
-        const SizedBox(height: 22),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiscoverScreen(repository: repository))),
-          icon: const Icon(Icons.explore_outlined),
-          label: const Text('اكتشف اختبارات عامة'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AnalyticsScreen(repository: repository))),
-          icon: const Icon(Icons.insights_outlined),
-          label: const Text('تحليلاتي'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsScreen(repository: repository))),
-          icon: const Icon(Icons.settings_outlined),
-          label: const Text('الإعدادات'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () => showModalBottomSheet<void>(
-            context: context,
-            isScrollControlled: true,
-            useSafeArea: true,
-            backgroundColor: const Color(0xFF151B31),
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-            builder: (_) => const PermissionsSheet(),
-          ),
-          icon: const Icon(Icons.shield_outlined),
-          label: const Text('إدارة الصلاحيات'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: onSignOut,
-          icon: const Icon(Icons.logout_rounded),
-          label: const Text('تسجيل الخروج'),
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
-        ),
-      ],
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, required this.icon});
-
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white.withValues(alpha: 0.08))),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: const Color(0xFFD8B4FE)),
-            const SizedBox(width: 9),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)), Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 11))])),
-          ],
-        ),
-      );
-}
-
-class _ErrorCard extends StatelessWidget {
-  const _ErrorCard({required this.onRetry});
-
-  final Future<void> Function() onRetry;
-
-  @override
-  Widget build(BuildContext context) => Card(
-        color: const Color(0xFF311827),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
+    final t = context.qs;
+    return QsCard(
+      gradient: LinearGradient(
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+        colors: [t.primary, t.primary.withValues(alpha: .9), t.coral.withValues(alpha: .9)],
+      ),
+      borderColor: Colors.transparent,
+      padding: const EdgeInsets.all(QsSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 42, color: Color(0xFFFCA5A5)),
-              const SizedBox(height: 10),
-              const Text('تعذر تحميل الحساب', style: TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              FilledButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة')),
+              QsAvatar(photoUrl: profile.photoUrl, radius: 28),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.name.isEmpty ? 'عضو Quiz Space' : profile.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: QsType.cardTitle(t).copyWith(color: t.ivory, fontSize: 18),
+                    ),
+                    if (profile.customId.isNotEmpty)
+                      Text('@${profile.customId}', style: QsType.micro(t).copyWith(color: t.ivory.withValues(alpha: .8))),
+                    if (profile.location.isNotEmpty)
+                      Row(
+                        children: [
+                          Icon(Icons.location_on_outlined, size: 13, color: t.ivory.withValues(alpha: .8)),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: Text(
+                              profile.location,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: QsType.micro(t).copyWith(color: t.ivory.withValues(alpha: .8)),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+              if (onEdit != null)
+                QsPressable(
+                  borderRadius: 999,
+                  onTap: onEdit,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: .18), shape: BoxShape.circle),
+                    child: Icon(Icons.edit_rounded, size: 17, color: t.ivory),
+                  ),
+                ),
             ],
           ),
-        ),
-      );
+          if (profile.bio.isNotEmpty) ...[
+            const SizedBox(height: QsSpace.md),
+            Text(profile.bio, maxLines: 3, overflow: TextOverflow.ellipsis, style: QsType.small(t).copyWith(color: t.ivory.withValues(alpha: .88))),
+          ],
+          const SizedBox(height: QsSpace.md),
+          QsPill(
+            label: profile.isFounder ? 'مؤسس Quiz Space' : profile.isPremium ? 'عضو ماسي' : 'عضو في مساحة التعلّم',
+            icon: profile.isFounder || profile.isPremium ? Icons.workspace_premium_rounded : Icons.school_outlined,
+            tone: QsPillTone.gold,
+            filled: true,
+          ),
+        ],
+      ),
+    );
+  }
 }

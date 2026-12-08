@@ -1,19 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
-import '../widgets/native_fx.dart';
+import '../design/qs_motion.dart';
+import '../design/qs_tokens.dart';
+import '../design/qs_widgets.dart';
 
-class QuizCreatorScreen extends StatefulWidget {
-  const QuizCreatorScreen({super.key, required this.repository});
-
-  final QuizSpaceRepository repository;
-
-  @override
-  State<QuizCreatorScreen> createState() => _QuizCreatorScreenState();
-}
-
-class _QuestionEditorState {
-  _QuestionEditorState()
+/// One question being edited in the creator.
+class QuizQuestionDraft {
+  QuizQuestionDraft()
       : question = TextEditingController(),
         options = List.generate(4, (_) => TextEditingController());
 
@@ -35,12 +29,23 @@ class _QuestionEditorState {
   }
 }
 
+/// «إنشاء اختبار» on the web tokens: the same form, the same fields, the
+/// question cards and the coral publish button.
+class QuizCreatorScreen extends StatefulWidget {
+  const QuizCreatorScreen({super.key, required this.repository});
+
+  final QuizSpaceRepository repository;
+
+  @override
+  State<QuizCreatorScreen> createState() => _QuizCreatorScreenState();
+}
+
 class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _categoryController = TextEditingController(text: 'عام');
-  final List<_QuestionEditorState> _questions = [_QuestionEditorState()];
+  final List<QuizQuestionDraft> _questions = [QuizQuestionDraft()];
   bool _saving = false;
   String? _error;
 
@@ -64,7 +69,10 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
         return;
       }
     }
-    setState(() { _saving = true; _error = null; });
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final quiz = await widget.repository.createQuiz(
         title: _titleController.text,
@@ -83,7 +91,9 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
       );
       _resetForm();
     } catch (error) {
-      if (mounted) setState(() => _error = error is MobileSessionException ? error.message : 'تعذر حفظ الاختبار. حاول مرة أخرى.');
+      if (mounted) {
+        setState(() => _error = error is MobileSessionException ? error.message : 'تعذر حفظ الاختبار. حاول مرة أخرى.');
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -99,14 +109,14 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
     setState(() {
       _questions
         ..clear()
-        ..add(_QuestionEditorState());
+        ..add(QuizQuestionDraft());
       _error = null;
     });
   }
 
   void _addQuestion() {
     if (_questions.length >= 200) return;
-    setState(() => _questions.add(_QuestionEditorState()));
+    setState(() => _questions.add(QuizQuestionDraft()));
   }
 
   void _removeQuestion(int index) {
@@ -119,28 +129,134 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
+      child: QuizCreatorForm(
+        formKey: _formKey,
+        titleController: _titleController,
+        descriptionController: _descriptionController,
+        categoryController: _categoryController,
+        questions: _questions,
+        saving: _saving,
+        error: _error,
+        onAddQuestion: _addQuestion,
+        onRemoveQuestion: _removeQuestion,
+        onSave: _save,
+      ),
+    );
+  }
+}
+
+/// Pure form so the layout can be captured without a repository.
+class QuizCreatorForm extends StatelessWidget {
+  const QuizCreatorForm({
+    super.key,
+    required this.formKey,
+    required this.titleController,
+    required this.descriptionController,
+    required this.categoryController,
+    required this.questions,
+    required this.saving,
+    required this.error,
+    required this.onAddQuestion,
+    required this.onRemoveQuestion,
+    required this.onSave,
+  });
+
+  final GlobalKey<FormState> formKey;
+  final TextEditingController titleController;
+  final TextEditingController descriptionController;
+  final TextEditingController categoryController;
+  final List<QuizQuestionDraft> questions;
+  final bool saving;
+  final String? error;
+  final VoidCallback onAddQuestion;
+  final ValueChanged<int> onRemoveQuestion;
+  final Future<void> Function() onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return ColoredBox(
+      color: t.canvas,
       child: Form(
-        key: _formKey,
+        key: formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
+          padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl),
           children: [
-            const Text('إنشاء اختبار', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 7),
-            Text('اكتب اختبارك مباشرة داخل التطبيق. الحفظ يتم على الخادم بعد التحقق من حسابك.', style: TextStyle(color: Colors.white.withValues(alpha: 0.62), height: 1.45)),
-            const SizedBox(height: 18),
-            TextFormField(controller: _titleController, textInputAction: TextInputAction.next, maxLength: 160, decoration: const InputDecoration(labelText: 'اسم الاختبار', prefixIcon: Icon(Icons.title_rounded)), validator: (value) => (value ?? '').trim().length < 2 ? 'اكتب اسمًا واضحًا للاختبار.' : null),
-            const SizedBox(height: 12),
-            TextFormField(controller: _descriptionController, maxLines: 3, maxLength: 4000, decoration: const InputDecoration(labelText: 'الوصف (اختياري)', prefixIcon: Icon(Icons.notes_rounded)),),
-            const SizedBox(height: 12),
-            TextFormField(controller: _categoryController, maxLength: 80, decoration: const InputDecoration(labelText: 'التصنيف', prefixIcon: Icon(Icons.category_outlined))),
-            const SizedBox(height: 22),
-            Row(children: [const Expanded(child: Text('الأسئلة', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))), Text('${_questions.length}/200', style: TextStyle(color: Colors.white.withValues(alpha: 0.6)))]),
-            const SizedBox(height: 10),
-            ...List.generate(_questions.length, (index) => NativeEntrance(index: (index + 1).clamp(0, 8), child: Padding(padding: const EdgeInsets.only(bottom: 12), child: _QuestionCard(index: index, state: _questions[index], canRemove: _questions.length > 1, onRemove: () => _removeQuestion(index))))),
-            OutlinedButton.icon(onPressed: _addQuestion, icon: const Icon(Icons.add_rounded), label: const Text('إضافة سؤال'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)))),
-            if (_error != null) ...[const SizedBox(height: 14), Text(_error!, style: const TextStyle(color: Color(0xFFFCA5A5), height: 1.4))],
-            const SizedBox(height: 18),
-            NativeGradientButton(onPressed: _saving ? null : _save, enabled: !_saving, icon: _saving ? null : Icons.publish_rounded, label: _saving ? 'بيتم الحفظ...' : 'حفظ ونشر الاختبار'),
+            QsEntrance(child: Text('إنشاء اختبار', style: QsType.hero(t).copyWith(fontSize: 24))),
+            const SizedBox(height: 6),
+            QsEntrance(index: 1, child: Text('اكتب اختبارك مباشرة داخل التطبيق. الحفظ يتم على الخادم بعد التحقق من حسابك.', style: QsType.small(t))),
+            const SizedBox(height: QsSpace.lg),
+            QsEntrance(
+              index: 2,
+              child: QsCard(
+                child: Column(
+                  children: [
+                    TextFormField(
+                      controller: titleController,
+                      textInputAction: TextInputAction.next,
+                      maxLength: 160,
+                      decoration: const InputDecoration(labelText: 'اسم الاختبار', prefixIcon: Icon(Icons.title_rounded)),
+                      validator: (value) => (value ?? '').trim().length < 2 ? 'اكتب اسمًا واضحًا للاختبار.' : null,
+                    ),
+                    const SizedBox(height: 4),
+                    TextFormField(
+                      controller: descriptionController,
+                      maxLines: 3,
+                      maxLength: 4000,
+                      decoration: const InputDecoration(labelText: 'الوصف (اختياري)', prefixIcon: Icon(Icons.notes_rounded)),
+                    ),
+                    const SizedBox(height: 4),
+                    TextFormField(
+                      controller: categoryController,
+                      maxLength: 80,
+                      decoration: const InputDecoration(labelText: 'التصنيف', prefixIcon: Icon(Icons.category_outlined)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: QsSpace.xl),
+            QsEntrance(
+              index: 3,
+              child: Row(
+                children: [
+                  Expanded(child: Text('الأسئلة', style: QsType.section(t))),
+                  QsPill(label: '${questions.length}/200', tone: QsPillTone.neutral),
+                ],
+              ),
+            ),
+            const SizedBox(height: QsSpace.md),
+            for (var index = 0; index < questions.length; index++)
+              QsEntrance(
+                index: 4 + index.clamp(0, 4),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: QsSpace.md),
+                  child: _QuestionCard(
+                    index: index,
+                    state: questions[index],
+                    canRemove: questions.length > 1,
+                    onRemove: () => onRemoveQuestion(index),
+                  ),
+                ),
+              ),
+            QsEntrance(
+              index: 9,
+              child: QsGhostButton(label: 'إضافة سؤال', icon: Icons.add_rounded, onPressed: onAddQuestion),
+            ),
+            if (error != null) ...[
+              const SizedBox(height: QsSpace.md),
+              Text(error!, style: QsType.small(t).copyWith(color: t.danger)),
+            ],
+            const SizedBox(height: QsSpace.lg),
+            QsEntrance(
+              index: 10,
+              child: QsPrimaryButton(
+                label: saving ? 'بيتم الحفظ...' : 'حفظ ونشر الاختبار',
+                icon: saving ? null : Icons.publish_rounded,
+                busy: saving,
+                onPressed: saving ? null : () => onSave(),
+              ),
+            ),
           ],
         ),
       ),
@@ -152,7 +268,7 @@ class _QuestionCard extends StatefulWidget {
   const _QuestionCard({required this.index, required this.state, required this.canRemove, required this.onRemove});
 
   final int index;
-  final _QuestionEditorState state;
+  final QuizQuestionDraft state;
   final bool canRemove;
   final VoidCallback onRemove;
 
@@ -161,35 +277,79 @@ class _QuestionCard extends StatefulWidget {
 }
 
 class _QuestionCardState extends State<_QuestionCard> {
+  static const _letters = ['أ', 'ب', 'ج', 'د'];
+
   @override
   Widget build(BuildContext context) {
+    final t = context.qs;
     final state = widget.state;
-    return Card(
-      color: const Color(0xFF151B31),
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: Colors.white.withValues(alpha: 0.08))),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(children: [Expanded(child: Text('السؤال ${widget.index + 1}', style: const TextStyle(fontWeight: FontWeight.w900))), if (widget.canRemove) IconButton(onPressed: widget.onRemove, tooltip: 'حذف السؤال', icon: const Icon(Icons.delete_outline_rounded))]),
-            const SizedBox(height: 8),
-            TextField(controller: state.question, maxLines: 3, decoration: const InputDecoration(labelText: 'نص السؤال', prefixIcon: Icon(Icons.help_outline_rounded))),
-            const SizedBox(height: 12),
-            ...List.generate(state.options.length, (index) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(
-                    children: [
-                      // ignore: deprecated_member_use
-                      Radio<int>(value: index, groupValue: state.correctIndex, onChanged: (value) => setState(() => state.correctIndex = value ?? 0)),
-                      Expanded(child: TextField(controller: state.options[index], decoration: InputDecoration(labelText: 'الاختيار ${index + 1}', prefixIcon: const Icon(Icons.radio_button_unchecked_rounded)))),
-                    ],
+    return QsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              QsPill(label: '${widget.index + 1}', tone: QsPillTone.teal, filled: true),
+              const SizedBox(width: 8),
+              Expanded(child: Text('السؤال ${widget.index + 1}', style: QsType.cardTitle(t).copyWith(fontSize: 15))),
+              if (widget.canRemove)
+                QsPressable(
+                  borderRadius: QsRadius.tile,
+                  onTap: widget.onRemove,
+                  child: Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(color: t.surfaceStrong, borderRadius: BorderRadius.circular(QsRadius.tile), border: Border.all(color: t.border)),
+                    child: Icon(Icons.delete_outline_rounded, size: 17, color: t.danger),
                   ),
-                )),
-            Text('اختار الدائرة بجانب الإجابة الصحيحة.', style: TextStyle(color: Colors.white.withValues(alpha: 0.52), fontSize: 12)),
-          ],
-        ),
+                ),
+            ],
+          ),
+          const SizedBox(height: QsSpace.md),
+          TextField(
+            controller: state.question,
+            maxLines: 3,
+            decoration: const InputDecoration(labelText: 'نص السؤال', prefixIcon: Icon(Icons.help_outline_rounded)),
+          ),
+          const SizedBox(height: QsSpace.md),
+          for (var index = 0; index < state.options.length; index++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: QsSpace.sm),
+              child: Row(
+                children: [
+                  QsPressable(
+                    borderRadius: 999,
+                    onTap: () => setState(() => state.correctIndex = index),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: state.correctIndex == index ? t.primary : t.surfaceStrong,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: state.correctIndex == index ? t.primary : t.border),
+                      ),
+                      child: Text(
+                        index < _letters.length ? _letters[index] : '${index + 1}',
+                        style: QsType.micro(t).copyWith(
+                          color: state.correctIndex == index ? t.ivory : t.muted,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: QsSpace.sm),
+                  Expanded(
+                    child: TextField(
+                      controller: state.options[index],
+                      decoration: InputDecoration(labelText: 'الاختيار ${index + 1}'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Text('اضغط الحرف بجانب الإجابة الصحيحة.', style: QsType.micro(t)),
+        ],
       ),
     );
   }

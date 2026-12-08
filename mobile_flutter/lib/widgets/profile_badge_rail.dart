@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design/qs_tokens.dart';
 import '../models/profile_models.dart';
 
 class ProfileBadgeRail extends StatelessWidget {
@@ -17,12 +18,13 @@ class ProfileBadgeRail extends StatelessWidget {
       _BadgeData(Icons.auto_awesome_rounded, profile.isPremium, 'عضو بريميوم'),
     ];
 
+    final t = context.qs;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: const Color(0xFF0B1020).withValues(alpha: 0.68),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        color: t.surface,
+        borderRadius: BorderRadius.circular(QsRadius.panel),
+        border: Border.all(color: t.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -58,23 +60,23 @@ class _BadgeIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = data.active ? const Color(0xFFE9D5FF) : Colors.white38;
+    final t = context.qs;
+    final color = data.active ? t.primary : t.muted;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       width: 36,
       height: 36,
       decoration: BoxDecoration(
-        color: data.active ? const Color(0xFF7C3AED).withValues(alpha: 0.28) : Colors.white.withValues(alpha: 0.06),
+        color: data.active ? t.primary.withValues(alpha: .12) : t.surfaceStrong,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: data.active ? const Color(0xFFC084FC).withValues(alpha: 0.42) : Colors.white.withValues(alpha: 0.12)),
-        boxShadow: data.active ? [BoxShadow(color: const Color(0xFFA855F7).withValues(alpha: 0.2), blurRadius: 12)] : null,
+        border: Border.all(color: data.active ? t.primary.withValues(alpha: .45) : t.border),
       ),
       child: Stack(
         alignment: Alignment.center,
         children: [
           Icon(data.icon, size: 18, color: color),
           if (data.active)
-            Positioned(right: 3, top: 3, child: Container(width: 5, height: 5, decoration: const BoxDecoration(color: Color(0xFFD8B4FE), shape: BoxShape.circle))),
+            Positioned(right: 3, top: 3, child: Container(width: 5, height: 5, decoration: BoxDecoration(color: t.primary, shape: BoxShape.circle))),
         ],
       ),
     );

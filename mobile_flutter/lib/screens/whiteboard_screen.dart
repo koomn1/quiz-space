@@ -8,6 +8,8 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../design/qs_tokens.dart';
+import '../design/qs_widgets.dart';
 import '../whiteboard/whiteboard_models.dart';
 import '../whiteboard/whiteboard_stickers.dart';
 import '../whiteboard/whiteboard_painter.dart';
@@ -297,35 +299,27 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
   @override
   Widget build(BuildContext context) {
     final lesson = _lesson;
-    return Directionality(
+    final t = context.qs;
+    return ColoredBox(
+      color: t.canvas,
+      child: Directionality(
       textDirection: TextDirection.rtl,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(QsSpace.page),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _topicCtrl,
-                    decoration: const InputDecoration(
-                      hintText: 'اكتب موضوع الدرس (مثال: جمع الكسور)',
-                      border: OutlineInputBorder(),
-                      isDense: true,
-                    ),
-                    onSubmitted: (_) => _generate(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                NativeGradientButton(
-                  expand: false,
-                  onPressed: _generating ? null : _generate,
-                  enabled: !_generating,
-                  icon: _generating ? null : Icons.auto_awesome,
-                  label: _generating ? 'يولّد…' : 'ولّد',
-                ),
-              ],
+            TextField(
+              controller: _topicCtrl,
+              decoration: const InputDecoration(hintText: 'اكتب موضوع الدرس (مثال: جمع الكسور)'),
+              onSubmitted: (_) => _generate(),
+            ),
+            const SizedBox(height: QsSpace.sm),
+            QsPrimaryButton(
+              label: _generating ? 'بيولّد…' : 'ولّد الدرس',
+              icon: _generating ? null : Icons.auto_awesome_rounded,
+              busy: _generating,
+              onPressed: _generating ? null : () => _generate(),
             ),
             if (_saved.isNotEmpty)
               Padding(
@@ -483,6 +477,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
