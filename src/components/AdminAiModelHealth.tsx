@@ -9,7 +9,10 @@ import {
   formatAgo,
   formatLatency,
   formatPercent,
+  formatUntil,
   modelState,
+  probeStateClasses,
+  probeStateLabel,
   modelStateClasses,
   modelStateLabel,
   normalizeSnapshot,
@@ -18,6 +21,7 @@ import {
   tierLabel,
   type AiModelHealth,
   type AiModelHealthSnapshot,
+  type AiProviderProbe,
 } from '../lib/aiModelMonitoring';
 
 type Props = { lang: 'ar' | 'en' };
@@ -30,20 +34,25 @@ export default function AdminAiModelHealth({ lang }: Props) {
   const isAr = lang === 'ar';
   const [snapshot, setSnapshot] = React.useState<AiModelHealthSnapshot | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [probing, setProbing] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [now, setNow] = React.useState(() => Date.now());
+
+  const request = React.useCallback(async (probeNow: boolean) => {
+    const response = await fetchWithAuth(getApiUrl('/api/ai/admin/model-health'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(probeNow ? { probeNow: true } : {}),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }, []);
 
   const load = React.useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
-      const response = await fetchWithAuth(getApiUrl('/api/ai/admin/model-health'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const payload = await response.json();
+      const payload = await request(false);
       setSnapshot(normalizeSnapshot(payload));
       setNow(Date.now());
     } catch (loadError) {
@@ -52,7 +61,22 @@ export default function AdminAiModelHealth({ lang }: Props) {
     } finally {
       setBusy(false);
     }
-  }, [isAr]);
+  }, [isAr, request]);
+
+  const probeNow = React.useCallback(async () => {
+    setProbing(true);
+    setError(null);
+    try {
+      const payload = await request(true);
+      setSnapshot(normalizeSnapshot(payload));
+      setNow(Date.now());
+    } catch (probeError) {
+      console.error('Failed to probe providers:', probeError);
+      setError(isAr ? 'تعذر فحص المزوّدين الآن.' : 'Could not probe the providers now.');
+    } finally {
+      setProbing(false);
+    }
+  }, [isAr, request]);
 
   React.useEffect(() => { void load(); }, [load]);
   React.useEffect(() => {
@@ -61,6 +85,8 @@ export default function AdminAiModelHealth({ lang }: Props) {
   }, []);
 
   const models = snapshot?.models || [];
+  const probes = snapshot?.probes || [];
+  const probeByProvider = new Map(probes.map(probe => [probe.provider, probe]));
   const failures = snapshot?.failures || [];
   const attempts = snapshot?.attempts || [];
   const totals = snapshot?.totals || { attempts: 0, successes: 0, failures: 0 };
@@ -124,10 +150,83 @@ export default function AdminAiModelHealth({ lang }: Props) {
         </div>
       )}
 
+      <div className="overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <h4 className="text-sm font-black text-slate-900 dark:text-white">{isAr ? 'فحص المزوّدين' : 'Provider probe'}</h4>
+            <p className="mt-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
+              {isAr
+                ? 'طلب صغير جداً لكل مزود على مؤقت. المزود الذي لا يرد يُوقف مؤقتاً فيتخطاه كل طلب، ويُعاد فحصه حتى يعود.'
+                : 'One tiny request per provider on a timer. A provider that does not answer is parked so every request skips it, and is re-probed until it returns.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void probeNow()}
+            disabled={probing}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-black text-[#007472] dark:text-[#2AC3BB] hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${probing ? 'animate-spin' : ''}`} />
+            <span>{isAr ? 'افحص الآن' : 'Probe now'}</span>
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-start" dir={isAr ? 'rtl' : 'ltr'}>
+            <thead className="bg-slate-100/80 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 font-black uppercase text-xs border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className="px-4 py-3 text-start">{isAr ? 'المزود' : 'Provider'}</th>
+                <th className="px-4 py-3 text-start">{isAr ? 'الحالة' : 'State'}</th>
+                <th className="px-4 py-3 text-start">{isAr ? 'آخر فحص' : 'Last check'}</th>
+                <th className="px-4 py-3 text-start">{isAr ? 'الزمن' : 'Latency'}</th>
+                <th className="px-4 py-3 text-start">{isAr ? 'الفحص القادم' : 'Next probe'}</th>
+                <th className="px-4 py-3 text-start">{isAr ? 'آخر خطأ' : 'Last error'}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
+              {probes.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-6 text-slate-500 font-bold">
+                    {isAr ? 'لا توجد حالة فحص بعد.' : 'No probe state yet.'}
+                  </td>
+                </tr>
+              ) : probes.map(probe => (
+                <tr key={probe.provider} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
+                  <td className="px-4 py-2.5 font-bold text-slate-900 dark:text-white">{probe.provider}</td>
+                  <td className="px-4 py-2.5">
+                    <span className={`px-2 py-0.5 rounded text-xs font-black ${probeStateClasses(probe.status)}`}>
+                      {probeStateLabel(probe.status, isAr)}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-slate-500" title={probe.lastCheckedAt || ''}>{formatAgo(probe.lastCheckedAt, now, isAr)}</td>
+                  <td className="px-4 py-2.5 font-mono text-slate-600 dark:text-slate-400 tabular-nums">{formatLatency(probe.latencyMs)}</td>
+                  <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300" title={probe.nextProbeAt || ''}>{formatUntil(probe.nextProbeAt, now, isAr)}</td>
+                  <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                    {probe.error ? (
+                      <span title={probe.error.message}>
+                        {probe.error.code ? `HTTP ${probe.error.code} · ` : ''}
+                        {failureLabel(probe.error.category, isAr)}
+                        {probe.consecutiveFailures > 1 ? ` · ×${probe.consecutiveFailures}` : ''}
+                      </span>
+                    ) : '—'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       {models.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           {models.map(model => (
-            <ModelTile key={model.key} model={model} coolingDown={snapshot?.coolingDown || {}} now={now} isAr={isAr} />
+            <ModelTile
+              key={model.key}
+              model={model}
+              probe={probeByProvider.get(model.provider)}
+              coolingDown={snapshot?.coolingDown || {}}
+              now={now}
+              isAr={isAr}
+            />
           ))}
         </div>
       )}
@@ -229,8 +328,9 @@ export default function AdminAiModelHealth({ lang }: Props) {
   );
 }
 
-function ModelTile({ model, coolingDown, now, isAr }: { model: AiModelHealth; coolingDown: Record<string, number>; now: number; isAr: boolean }) {
-  const state = modelState(model, coolingDown, now);
+function ModelTile({ model, probe, coolingDown, now, isAr }: { model: AiModelHealth; probe?: AiProviderProbe; coolingDown: Record<string, number>; now: number; isAr: boolean }) {
+  const shared = probe?.status === 'parked' ? 'cooling' as const : probe?.status === 'unconfigured' ? 'no-key' as const : null;
+  const state = shared || modelState(model, coolingDown, now);
   const coolingFor = secondsUntil(coolingDown?.[model.provider], now);
   return (
     <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 space-y-2">
@@ -266,7 +366,9 @@ function ModelTile({ model, coolingDown, now, isAr }: { model: AiModelHealth; co
       {state === 'cooling' && (
         <p className="flex items-center gap-1 text-xs font-bold text-sky-700 dark:text-sky-300">
           <AlertTriangle className="w-3.5 h-3.5" />
-          {isAr ? `متوقف ${coolingFor} ثانية بعد رفض المزود` : `Paused ${coolingFor}s after the provider refused`}
+          {probe?.status === 'parked'
+            ? (isAr ? `موقوف مؤقتاً · الفحص القادم ${formatUntil(probe.nextProbeAt, now, isAr)}` : `Parked · next probe ${formatUntil(probe.nextProbeAt, now, isAr)}`)
+            : (isAr ? `متوقف ${coolingFor} ثانية بعد رفض المزود` : `Paused ${coolingFor}s after the provider refused`)}
         </p>
       )}
       {model.lastError && state !== 'cooling' && (

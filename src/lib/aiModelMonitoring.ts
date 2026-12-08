@@ -43,6 +43,18 @@ export type AiAttempt = {
   message: string | null;
 };
 
+export type AiProviderProbe = {
+  provider: string;
+  status: 'up' | 'parked' | 'unconfigured' | 'unknown';
+  lastCheckedAt: string | null;
+  latencyMs: number | null;
+  error: { code: number | null; category: string; message: string; at: string } | null;
+  nextProbeAt: string | null;
+  consecutiveFailures: number;
+  successes: number;
+  failures: number;
+};
+
 export type AiModelHealthSnapshot = {
   generatedAt: string;
   windowHours: number;
@@ -50,6 +62,7 @@ export type AiModelHealthSnapshot = {
   models: AiModelHealth[];
   failures: AiFailureCause[];
   attempts: AiAttempt[];
+  probes: AiProviderProbe[];
   totals: { attempts: number; successes: number; failures: number };
 };
 
@@ -83,6 +96,38 @@ export function modelState(
   if (model.successes === 0 && model.failures > 0) return 'failing';
   if (model.attempts >= 3 && (model.successRate ?? 1) < 0.6) return 'degraded';
   return 'ok';
+}
+
+export type ProbeStateLabel = 'up' | 'parked' | 'unconfigured' | 'unknown';
+
+const PROBE_LABELS: Record<ProbeStateLabel, { ar: string; en: string }> = {
+  up: { ar: 'يعمل', en: 'Up' },
+  parked: { ar: 'موقوف مؤقتاً', en: 'Parked' },
+  unconfigured: { ar: 'بدون مفتاح', en: 'No key' },
+  unknown: { ar: 'لم يُفحص بعد', en: 'Not probed yet' },
+};
+
+export function probeStateLabel(status: string | null | undefined, isAr: boolean): string {
+  const entry = PROBE_LABELS[(status || 'unknown') as ProbeStateLabel] || PROBE_LABELS.unknown;
+  return entry[isAr ? 'ar' : 'en'];
+}
+
+export function probeStateClasses(status: string | null | undefined): string {
+  if (status === 'up') return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+  if (status === 'parked') return 'bg-rose-500/15 text-rose-700 dark:text-rose-300';
+  return 'bg-slate-500/15 text-slate-600 dark:text-slate-300';
+}
+
+/** "بعد 4 د" for the next probe, so the card answers "when will it try again" without arithmetic. */
+export function formatUntil(iso: string | null | undefined, now: number = Date.now(), isAr = true): string {
+  if (!iso) return '—';
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return '—';
+  const minutes = Math.round((at - now) / 60_000);
+  if (minutes <= 0) return isAr ? 'الآن' : 'now';
+  if (minutes < 60) return isAr ? `بعد ${minutes} د` : `in ${minutes}m`;
+  const hours = Math.round(minutes / 60);
+  return isAr ? `بعد ${hours} س` : `in ${hours}h`;
 }
 
 const STATE_LABELS: Record<AiModelState, { ar: string; en: string }> = {
@@ -221,6 +266,29 @@ export function normalizeSnapshot(raw: any): AiModelHealthSnapshot {
         message: typeof row.message === 'string' ? row.message : null,
       }))
     : [];
+  const probes: AiProviderProbe[] = raw?.probes && typeof raw.probes === 'object'
+    ? Object.values(raw.probes as Record<string, any>)
+      .filter(probe => probe && typeof probe === 'object')
+      .map(probe => ({
+        provider: String(probe.provider || 'unknown'),
+        status: (probe.status === 'up' || probe.status === 'parked' || probe.status === 'unconfigured' ? probe.status : 'unknown') as AiProviderProbe['status'],
+        lastCheckedAt: typeof probe.lastCheckedAt === 'string' ? probe.lastCheckedAt : null,
+        latencyMs: typeof probe.latencyMs === 'number' ? probe.latencyMs : null,
+        error: probe.error && typeof probe.error === 'object'
+          ? {
+            code: typeof probe.error.code === 'number' ? probe.error.code : null,
+            category: String(probe.error.category || 'provider_error'),
+            message: String(probe.error.message || ''),
+            at: String(probe.error.at || ''),
+          }
+          : null,
+        nextProbeAt: typeof probe.nextProbeAt === 'string' ? probe.nextProbeAt : null,
+        consecutiveFailures: Number(probe.consecutiveFailures) || 0,
+        successes: Number(probe.successes) || 0,
+        failures: Number(probe.failures) || 0,
+      }))
+      .sort((a, b) => a.provider.localeCompare(b.provider))
+    : [];
   const totals = {
     attempts: Number(raw?.totals?.attempts) || 0,
     successes: Number(raw?.totals?.successes) || 0,
@@ -233,6 +301,7 @@ export function normalizeSnapshot(raw: any): AiModelHealthSnapshot {
     models,
     failures,
     attempts,
+    probes,
     totals,
   };
 }

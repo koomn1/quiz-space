@@ -11,6 +11,16 @@ compatibility_date = "2026-07-24"
 [triggers]
 crons = ["*/15 * * * *"]
 
+# Shared provider health: one object holds which AI providers are up or parked, so a worker restart cannot
+# forget a spent quota. The object probes on its own alarm and the chain reads it before every attempt.
+[[durable_objects.bindings]]
+name = "PROVIDER_HEALTH"
+class_name = "ProviderHealth"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ProviderHealth"]
+
 # Workers AI: image generation and the OCR fallback. Runs on our own Cloudflare account, so it needs no
 # account id or API token of its own; the binding is the credential.
 [ai]

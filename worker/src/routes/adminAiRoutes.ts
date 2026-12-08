@@ -2,6 +2,7 @@ import type { Env } from '../platform';
 import { providerHealth } from '../providerChain';
 import { buildModelCatalog } from '../services/aiModelCatalog';
 import { AI_ATTEMPT_OPERATION, summariseAiModelHealth, type AiAttemptRow } from '../services/aiModelTelemetry';
+import { forceProbeNow, readProviderHealth } from '../services/providerHealthClient';
 import { isAuthenticated, json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 export const AI_MODEL_HEALTH_PATH = '/api/ai/admin/model-health';
@@ -64,6 +65,9 @@ export async function handleAdminAiRoutes(context: RouteContext): Promise<RouteR
   if (!isAuthenticated(userId)) return json({ error: 'Authentication required' }, 401, headers);
   if (!(await isAdminUser(env, userId))) return json({ error: 'Not authorized' }, 403, headers);
 
+  const body = await request.json().catch(() => null) as { probeNow?: boolean } | null;
+  if (body?.probeNow === true) await forceProbeNow(env);
+
   const since = new Date(Date.now() - AI_MODEL_HEALTH_WINDOW_HOURS * 3_600_000).toISOString();
   const rows = await fetchRecentAttempts(env, since);
   const catalog = buildModelCatalog(env);
@@ -81,6 +85,7 @@ export async function handleAdminAiRoutes(context: RouteContext): Promise<RouteR
     generatedAt: new Date().toISOString(),
     windowHours: AI_MODEL_HEALTH_WINDOW_HOURS,
     coolingDown: providerHealth(),
+    probes: await readProviderHealth(env, { fresh: true }),
     models: summary.models,
     failures: summary.failures,
     attempts,

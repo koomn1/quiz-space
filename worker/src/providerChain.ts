@@ -1,5 +1,6 @@
 import type { Env } from './platform';
 import { recordAiAttempt } from './services/aiModelTelemetry';
+import { readProviderHealth, reportProviderOutcome } from './services/providerHealthClient';
 
 export type ProviderMessage = { role: string; content: unknown };
 export type ProviderOptions = {
@@ -350,9 +351,12 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
   );
   // Skip providers that have no key, so a missing one is not reported as a failure.
   const configured = attempts.filter(([, provider]) => hasCredentials(env, provider));
+  // Shared health, not isolate memory: a provider the probe has parked is skipped without being called at all.
+  const sharedHealth = await readProviderHealth(env);
+  const isParked = (provider: string) => sharedHealth?.[provider]?.status === 'parked';
   // Skip a provider that just answered 429 or rejected its key; if that would leave nothing, ignore the cooldown
   // rather than fail the turn on a guess about the future.
-  const warm = configured.filter(([, provider]) => !isCoolingDown(provider));
+  const warm = configured.filter(([, provider]) => !isCoolingDown(provider) && !isParked(provider));
   const usable = warm.length ? warm : configured;
   if (!usable.length) throw new Error('No AI provider is configured');
   let lastError: unknown;
@@ -369,6 +373,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
         options.validateResponse?.(text, provider, model);
         noteProviderSuccess(provider);
         recordAiAttempt(env, { provider, model, status: 'success', latencyMs: Date.now() - attemptStart });
+        reportProviderOutcome(env, provider, { ok: true, latencyMs: Date.now() - attemptStart });
         return { text, provider, model };
       } catch (error) {
         lastError = error;
@@ -381,6 +386,13 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
         failures.push(message);
         noteProviderFailure(provider, error);
         recordAiAttempt(env, { provider, model, status: 'error', latencyMs: Date.now() - attemptStart, error });
+        reportProviderOutcome(env, provider, {
+          ok: false,
+          latencyMs: Date.now() - attemptStart,
+          error: error instanceof ProviderError
+            ? { status: error.status ?? null, message: error.body || error.message, retryAfterMs: error.retryAfterMs }
+            : { status: null, message: error instanceof Error ? error.message : String(error) },
+        });
         break;
       }
     }
@@ -457,10 +469,18 @@ export async function streamProviderText(
     if (!total) throw new Error(`${provider} ${model} stream returned an empty response`);
     noteProviderSuccess(provider);
     recordAiAttempt(env, { provider, model, status: 'success', latencyMs: Date.now() - attemptStart });
+    reportProviderOutcome(env, provider, { ok: true, latencyMs: Date.now() - attemptStart });
     return { provider, model };
   } catch (error) {
     noteProviderFailure(provider, error);
     recordAiAttempt(env, { provider, model, status: 'error', latencyMs: Date.now() - attemptStart, error });
+    reportProviderOutcome(env, provider, {
+      ok: false,
+      latencyMs: Date.now() - attemptStart,
+      error: error instanceof ProviderError
+        ? { status: error.status ?? null, message: error.body || error.message, retryAfterMs: error.retryAfterMs }
+        : { status: null, message: error instanceof Error ? error.message : String(error) },
+    });
     throw error;
   } finally {
     timeout.dispose();

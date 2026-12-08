@@ -43,6 +43,11 @@ export interface Env {
   };
   /** Cloudflare Workers AI binding: image generation, and the OCR fallback when the main reader fails. */
   AI?: { run(model: string, input: unknown): Promise<any> };
+  /** Shared provider health (Durable Object). Without the binding the chain falls back to its isolate cooldown. */
+  PROVIDER_HEALTH?: {
+    idFromName(name: string): unknown;
+    get(id: unknown): { fetch(input: string | Request, init?: RequestInit): Promise<Response> };
+  };
 }
 
 export interface WorkerExecutionContext {

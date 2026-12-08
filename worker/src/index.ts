@@ -37,6 +37,7 @@ import { handleExtractionRoutes } from './extractionRoutes';
 import { handleQueueBatch } from './queueHandler';
 import { handleAdminAiRoutes } from './routes/adminAiRoutes';
 import { flushAiModelTelemetry } from './services/aiModelTelemetry';
+import { flushProviderHealth } from './services/providerHealthClient';
 import { checkAiHealthAndAlert, expireLapsedSubscriptions } from './aiHealthAlert';
 import {
   getUserId,
@@ -68,6 +69,7 @@ import { scheduleExtractionJob } from './queue';
 import { json, routePath } from './routes';
 
 export type { Env, ExtractionQueueMessage, WorkerExecutionContext } from './platform';
+export { ProviderHealth } from './providerHealth';
 export const ANSWER_REVIEW_MODEL_TIMEOUT_MS = 30_000;
 export { rateLimitMap, RATE_LIMIT_POLICIES };
 
@@ -386,6 +388,8 @@ export default {
     } finally {
       // Recording which model answered must not cost the student a millisecond, so it is drained after the response.
       ctx.waitUntil(flushAiModelTelemetry());
+      ctx.waitUntil(flushProviderHealth());
+      ctx.waitUntil(flushProviderHealth());
     }
   },
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<void> {

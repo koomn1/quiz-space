@@ -5,10 +5,13 @@ import {
   formatAgo,
   formatLatency,
   formatPercent,
+  formatUntil,
   isAttemptLog,
   modelState,
   normalizeSnapshot,
   parseHttpStatus,
+  probeStateClasses,
+  probeStateLabel,
   secondsUntil,
   tierLabel,
 } from './aiModelMonitoring';
@@ -111,5 +114,36 @@ describe('normalizeSnapshot', () => {
     expect(snapshot.failures).toEqual([]);
     expect(snapshot.attempts).toEqual([]);
     expect(snapshot.totals).toEqual({ attempts: 0, successes: 0, failures: 0 });
+  });
+});
+
+describe('provider probe state', () => {
+  it('keeps the probe rows the worker sends', () => {
+    const snapshot = normalizeSnapshot({
+      probes: [
+        { provider: 'groq', status: 'up', lastCheckedAt: '2026-12-08T12:00:00Z', latencyMs: 210, consecutiveFailures: 0, nextProbeAt: '2026-12-08T12:30:00Z', error: null },
+        { provider: 'xkiro', status: 'parked', lastCheckedAt: '2026-12-08T11:58:00Z', latencyMs: 272, consecutiveFailures: 3, nextProbeAt: '2026-12-08T12:03:00Z', error: { code: 429, category: 'rate_limit', message: 'quota' } },
+      ],
+    });
+    expect(snapshot.probes).toHaveLength(2);
+    expect(snapshot.probes[1]).toMatchObject({ provider: 'xkiro', status: 'parked', consecutiveFailures: 3 });
+    expect(normalizeSnapshot({}).probes).toEqual([]);
+  });
+
+  it('labels up, parked and unknown in both languages', () => {
+    expect(probeStateLabel('up', true)).not.toBe(probeStateLabel('parked', true));
+    expect(probeStateLabel('parked', false)).toMatch(/park/i);
+    expect(probeStateLabel(undefined, false)).toBe(probeStateLabel('nonsense', false));
+  });
+
+  it('colours parked differently from up', () => {
+    expect(probeStateClasses('parked')).not.toBe(probeStateClasses('up'));
+  });
+
+  it('counts down to the next probe', () => {
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    expect(formatUntil('2026-12-08T12:05:00Z', now, false)).toBe('in 5m');
+    expect(formatUntil('2026-12-08T12:00:00Z', now, false)).toBe('now');
+    expect(formatUntil(null, now, false)).toBe('—');
   });
 });
