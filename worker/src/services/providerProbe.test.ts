@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from '../platform';
-import { GROQ_TEXT_MODEL, WORKERS_AI_TEXT_MODEL, XKIRO_VISION_MODEL } from '../providerChain';
+import { GROQ_TEXT_MODEL, WORKERS_AI_TEXT_MODEL, XKIRO_VISION_MODEL, ZAI_VISION_MODEL } from '../providerChain';
 import { probeProvider, providerHasCredentials } from './providerProbe';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -8,6 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 const env = {
   XKIRO_API_KEY: 'xk',
   GROQ_API_KEY: 'gk',
+  ZAI_API_KEY: 'zk',
   AI: { run: vi.fn(async () => ({ response: '' })) },
 } as unknown as Env;
 
@@ -33,6 +34,18 @@ describe('probeProvider', () => {
     }));
     await probeProvider(env, 'xkiro');
     expect(calls[0].body).toMatchObject({ model: XKIRO_VISION_MODEL, max_tokens: 1, reasoning_effort: 'none', include_reasoning: false });
+  });
+
+  it('asks Z.AI with the vision model the image chain reaches first', async () => {
+    const calls: Array<{ url: string; body: any }> = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
+      calls.push({ url: String(input), body: JSON.parse(String(init.body || '{}')) });
+      return new Response('{}', { status: 200 });
+    }));
+    const result = await probeProvider(env, 'zai');
+    expect(result.ok).toBe(true);
+    expect(calls[0].url).toContain('api.z.ai');
+    expect(calls[0].body).toMatchObject({ model: ZAI_VISION_MODEL, max_tokens: 1 });
   });
 
   it('brings back the status, the provider text and retry-after when the provider refuses', async () => {

@@ -4,7 +4,7 @@ import {
   INCEPTION_MODEL,
   WORKERS_AI_TEXT_MODEL,
   XKIRO_VISION_MODEL,
-  ZAI_TEXT_MODEL,
+  ZAI_VISION_MODEL,
 } from '../providerChain';
 
 /**
@@ -100,7 +100,7 @@ export async function probeProvider(env: Env, provider: string): Promise<ProbeRe
     case 'zai':
       if (!env.ZAI_API_KEY) return { ok: false, latencyMs: 0, status: null, message: 'no key' };
       return probeChatProvider('https://api.z.ai/api/paas/v4/chat/completions', env.ZAI_API_KEY, {
-        model: ZAI_TEXT_MODEL, messages, max_tokens: 1,
+        model: ZAI_VISION_MODEL, messages, max_tokens: 1,
       });
     case 'workers-ai-text': {
       if (!env.AI) return { ok: false, latencyMs: 0, status: null, message: 'no binding' };
