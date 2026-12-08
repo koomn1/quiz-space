@@ -17,7 +17,8 @@ describe('whiteboard lesson request', () => {
     const p = buildLessonPrompt({ topic: 'الكسور', lang: 'ar', steps: 5 });
     expect(p).toContain('1280');
     expect(p).toContain('schema_version');
-    expect(p).toContain('5 بالضبط');
+    // The lesson decides its own length now: a range, not an exact count.
+    expect(p).toContain('من 3 إلى 6 خطوة');
     // The Egypt generation: an example must stay inside the lesson's own subject, and a step says its
     // point once instead of restating it in a lead line and again in the bullets under it.
     expect(p).toContain('لا تكون خطوة المثال مسألة حسابية');

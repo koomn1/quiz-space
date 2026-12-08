@@ -667,6 +667,8 @@ export async function handleAiRoutes(
           let fallbackFrom: string | null = null;
           const titles: string[] = [];
           const wanted = streamRequest.steps;
+          // The lesson decides its own length: a short idea gets two boards, a longer one six.
+          const minSteps = Math.max(2, wanted - 2);
           for (const provider of ['inception', 'xkiro'] as const) {
             try {
               let attemptPrompt = prompt;
@@ -695,7 +697,7 @@ export async function handleAiRoutes(
               const finished = attemptScanner.finish();
               if (finished && typeof finished.title === 'string' && finished.title.trim()) send('header', finished);
               if (fallbackFrom) served = { ...served, provider: `${fallbackFrom}>${served.provider}` };
-              if (stepCount > 0 && stepCount < wanted && provider === 'inception') { fallbackFrom = provider; throw new Error('stream ended before all steps'); }
+              if (stepCount > 0 && stepCount < minSteps && provider === 'inception') { fallbackFrom = provider; throw new Error('stream ended before enough steps'); }
               break;
             } catch (error) {
               lastError = error;

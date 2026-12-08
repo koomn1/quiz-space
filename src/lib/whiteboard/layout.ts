@@ -838,10 +838,11 @@ export function inferStepLayout(step: LessonStep): StepLayout {
 /** The band a generated step has to fill, and the type scale that fills it. */
 const BAND = { top: 170, bottom: 640 } as const;
 const BODY_MIN = 28;
-const BODY_MAX_SIZE = 52;
+const BODY_MAX_SIZE = 34;
 const HEADING_MAX = 72;
-const LINE_FACTOR = 1.35;
+const LINE_FACTOR = 1.45;
 const RIGHT_MARGIN = SAFE.right - 76;
+const LEFT_MARGIN = SAFE.left + 76;
 
 /**
  * For a generated lesson the writer's numbers are ignored. The line count decides the size: four lines
@@ -857,7 +858,8 @@ export function fitBodyToBand(nodes: WhiteboardNode[], rtl: boolean, fixes: stri
   const body = texts.filter(n => n !== heading && (n.align ?? 'start') === 'start');
   if (body.length === 0) return nodes;
   const n = body.length;
-  const fs = Math.min(BODY_MAX_SIZE, Math.max(BODY_MIN, Math.round(250 / n)));
+  // Smaller handwriting holds more text: the size is capped so a board reads as a page, not a poster.
+  const fs = Math.min(BODY_MAX_SIZE, Math.max(BODY_MIN, Math.floor((BAND.bottom - BAND.top) / (n * LINE_FACTOR))));
   const headingSize = Math.min(HEADING_MAX, Math.round(fs * 2));
   const sharesBaseline = body.some((b, i) => body.some((c, j) => j > i && Math.abs(b.y - c.y) < 8));
   const stack = !sharesBaseline && body.every(b => Math.abs(b.x - body[0].x) < 8);
@@ -874,7 +876,8 @@ export function fitBodyToBand(nodes: WhiteboardNode[], rtl: boolean, fixes: stri
     const i = index.get(node.id);
     if (i === undefined) return node;
     const y = stack ? Math.round(top + fs + i * LINE_FACTOR * fs) : node.y;
-    const x = stack && rtl ? RIGHT_MARGIN : node.x;
+    // RTL text sits on the right edge of the column, every line on the same edge, so a paragraph reads as one block.
+    const x = stack ? (rtl ? RIGHT_MARGIN : LEFT_MARGIN) : node.x;
     if (node.fontSize === fs && node.y === y && node.x === x) return node;
     changed += 1;
     return { ...node, fontSize: fs, y, x };

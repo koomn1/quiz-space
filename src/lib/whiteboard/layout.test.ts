@@ -444,8 +444,9 @@ describe('Arabic line breaking, formulas and correction strokes', () => {
     const nodes = four.lesson!.steps[0].nodes;
     const body = nodes.filter(n => n.align === 'start');
     const heading = nodes.find(n => n.align === 'center')!;
-    expect(Math.max(...body.map(n => n.fontSize!))).toBe(52);
-    expect(heading.fontSize).toBe(72);
+    // Smaller handwriting holds more text: four lines stay at the body cap, not at poster size.
+    expect(Math.max(...body.map(n => n.fontSize!))).toBe(34);
+    expect(heading.fontSize).toBe(68);
     expect(Math.min(...body.map(n => n.x))).toBe(1180);
   });
 });
