@@ -103,9 +103,9 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
   return (
     <div className="w-full min-h-[700px] select-none text-[#FCF6EE]">
       {/* Top Arcade Player HUD Bar */}
-      <div className="sticky top-0 z-30 mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#2AC3BB]/30 bg-[#031717]/90 px-4 py-3 backdrop-blur-xl shadow-lg">
+      <div className="sticky top-0 z-30 mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2AC3BB]/30 bg-[#031717]/90 px-3 py-3 backdrop-blur-xl shadow-lg sm:gap-3 sm:px-4">
         {/* Back / Title */}
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {currentRoom !== 'lobby' ? (
             <button
               onClick={() => navigateToRoom('lobby')}
@@ -123,24 +123,24 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
         </div>
 
         {/* Live Player Tokens & Currency */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-3">
           {/* Level Pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#007472]/60 bg-[#007472]/30 px-3 py-1 text-xs font-black text-[#FCF6EE]">
+          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#007472]/60 bg-[#007472]/30 px-2.5 py-1 text-xs font-black text-[#FCF6EE] sm:px-3">
             <QuizSpaceXpToken className="h-3.5 w-3.5" />
             <span>Lv.{userLevel}</span>
           </div>
 
           {/* Points Pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#2AC3BB]/40 bg-[#2AC3BB]/15 px-3 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB]">
+          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#2AC3BB]/40 bg-[#2AC3BB]/15 px-2.5 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB] sm:px-3">
             <QuizSpacePointsToken className="h-3.5 w-3.5" />
-            <span className="font-mono">{userPoints.toLocaleString()}</span>
+            <span className="font-mono tabular-nums">{userPoints.toLocaleString()}</span>
             <span className="text-xs text-[#007472]/80 dark:text-[#2AC3BB]/80">نقطة</span>
           </div>
 
           {/* Coins Pill */}
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1 text-xs font-black text-amber-700 dark:text-amber-300">
+          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-700 dark:text-amber-300 sm:px-3">
             <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
-            <span className="font-mono">{userCoins.toLocaleString()}</span>
+            <span className="font-mono tabular-nums">{userCoins.toLocaleString()}</span>
             <span className="text-xs text-amber-700/80 dark:text-amber-300/80">عملة</span>
           </div>
 
@@ -148,7 +148,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
           {onOpenStore && (
             <button
               onClick={onOpenStore}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#EE8361] to-[#f49d82] px-3 py-1.5 text-xs font-black text-[#031717] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#EE8361] to-[#f49d82] px-2.5 py-1.5 text-xs font-black text-[#031717] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer sm:px-3"
             >
               <ShoppingBag className="h-3.5 w-3.5" />
               <span>المتجر</span>
