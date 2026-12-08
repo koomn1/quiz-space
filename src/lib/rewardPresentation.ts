@@ -45,6 +45,7 @@ export function getRewardEventLabel(eventType: string, isAr: boolean | string): 
     store_purchase: { ar: 'شراء من المتجر', en: 'Store purchase' },
     mini_game_cosmic_match: { ar: 'لعبة تطابق الذاكرة', en: 'Cosmic Memory Match' },
     mini_game_word_matrix: { ar: 'لعبة مصفوفة الكلمات', en: 'Word Matrix Puzzle' },
+    mini_game_secret_word: { ar: 'لعبة كلمة السر', en: 'Secret Word' },
     mini_game_spin_wheel: { ar: 'عجلة الحظ اليومية', en: 'Daily Lucky Spin Wheel' },
     avatar_frame_purchase: { ar: 'شراء إطار الأفاتار', en: 'Avatar Frame Purchase' },
   };

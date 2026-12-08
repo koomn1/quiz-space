@@ -5,7 +5,7 @@ import {
   Gift,
   RotateCw,
   Brain,
-  Grid,
+  KeyRound,
   Trophy,
   ArrowLeft,
   ShoppingBag,
@@ -18,14 +18,14 @@ import { QuizSpacePointsToken, QuizSpaceCoinsToken, QuizSpaceXpToken } from '../
 import { Cosmo3DGuide } from '../cosmo/Cosmo3DGuide';
 import { MysteryChestRoom } from './MysteryChestRoom';
 import { DailySpinWheel } from '../games/DailySpinWheel';
-import { WordMatrixPuzzle } from '../games/WordMatrixPuzzle';
+import { SecretWordGame } from '../games/SecretWordGame';
 import { CosmicMatchGame } from '../games/CosmicMatchGame';
 import { VipLeaderboardPodium } from './VipLeaderboardPodium';
 import { LevelProgressRail } from './LevelProgressRail';
 import { getRewardsSummary, getUserProfileStats } from '../../lib/db';
 import { RewardsSummary } from '../../types';
 
-export type ArcadeRoom = 'lobby' | 'chest' | 'spin' | 'matrix' | 'memory' | 'leaderboard';
+export type ArcadeRoom = 'lobby' | 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard';
 
 interface ArcadeHubProps {
   userId: string;
@@ -245,32 +245,32 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
 
               {/* Station 3: Arabic Word Matrix Puzzle */}
               <div
-                onClick={() => navigateToRoom('matrix')}
+                onClick={() => navigateToRoom('secret')}
                 className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-xl transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-2xl hover:shadow-[#2AC3BB]/20 cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#2AC3BB] group-hover:scale-110 transition-transform">
-                    <Grid className="h-7 w-7 text-[#2AC3BB]" />
+                    <KeyRound className="h-7 w-7 text-[#2AC3BB]" />
                   </div>
                   <span className="rounded-full bg-[#2AC3BB]/20 px-3 py-1 text-xs font-black text-[#2AC3BB]">
-                    لعبة ذكاء 🧩
+                    لعبة كلمات
                   </span>
                 </div>
 
                 <div className="mt-5 space-y-1.5">
-                  <h3 className="text-xl font-black text-[#FCF6EE]">مصفوفة الكلمات الذكية</h3>
+                  <h3 className="text-xl font-black text-[#FCF6EE]">كلمة السر</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
-                    اربط الحروف في المصفوفة، اعثر على الكلمات الأكاديمية واجمع حتى 100 XP.
+                    حروف متلخبطه، وخانات فاضية، وجملة واحدة تدلك على الكلمة. اجمع حتى 180 XP.
                   </p>
                 </div>
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
                   <span className="text-xs font-bold text-[#2AC3BB] group-hover:translate-x-1 transition-transform">
-                    العب المصفوفة 🧩
+                    العب كلمة السر
                   </span>
                   <div className="flex items-center gap-1 text-xs text-[#2AC3BB] font-mono">
                     <QuizSpaceXpToken className="h-3.5 w-3.5" />
-                    <span>+100 XP</span>
+                    <span>+180 XP</span>
                   </div>
                 </div>
               </div>
@@ -368,8 +368,8 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
           </div>
         )}
 
-        {/* ROOM 4: DEDICATED WORD MATRIX ROOM */}
-        {currentRoom === 'matrix' && (
+        {/* ROOM 4: DEDICATED SECRET WORD ROOM */}
+        {currentRoom === 'secret' && (
           <div className="relative mx-auto w-full max-w-4xl py-6 flex flex-col items-center">
             <button
               onClick={() => navigateToRoom('lobby')}
@@ -378,7 +378,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               <ArrowLeft className="h-4 w-4" />
               <span>العودة لردهة الألعاب ↩️</span>
             </button>
-            <WordMatrixPuzzle
+            <SecretWordGame
               userId={userId}
               onClose={() => navigateToRoom('lobby')}
               onComplete={(rew) => {

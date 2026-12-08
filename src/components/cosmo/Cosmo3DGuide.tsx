@@ -137,8 +137,8 @@ function CosmoProceduralMesh({
 }
 
 interface Cosmo3DGuideProps {
-  onNavigateToTarget: (targetRoom: 'chest' | 'spin' | 'matrix' | 'memory' | 'leaderboard') => void;
-  targetRoom?: 'chest' | 'spin' | 'matrix' | 'memory' | 'leaderboard';
+  onNavigateToTarget: (targetRoom: 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard') => void;
+  targetRoom?: 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard';
   suggestedActionTitleAr?: string;
   suggestedActionTitleEn?: string;
   isDailyClaimed?: boolean;
@@ -158,7 +158,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Auto-adapt prompt based on state
-  const target = isDailyClaimed ? 'matrix' : targetRoom;
+  const target = isDailyClaimed ? 'secret' : targetRoom;
   const actionText = isDailyClaimed ? 'العب مصفوفة الكلمات الذكية 🧩' : suggestedActionTitleAr;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
