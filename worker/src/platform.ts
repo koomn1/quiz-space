@@ -9,6 +9,9 @@ export interface Env {
   INCEPTION_API_KEY?: string;
   /** Optional multimodal page/image reviewer. */
   XKIRO_API_KEY?: string;
+  /** Free fallback chain (see providerChain.ts). Both are optional: without them the chain is exactly what it was. */
+  GROQ_API_KEY?: string;
+  ZAI_API_KEY?: string;
   /** Munsit Arabic TTS key (owner-funded credits); lessons fall back to the browser voice without it. */
   MUNSIT_API_KEY?: string;
   SPEECHIFY_API_KEY?: string;
