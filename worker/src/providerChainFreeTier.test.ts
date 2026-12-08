@@ -127,6 +127,22 @@ describe('free provider fallbacks behind the paid chain', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('asks Groq before Workers AI for an image, so a student photo is not read by the weakest model first', async () => {
+    const calls = stubProviderFetch((url) => {
+      if (url.includes('api.xkiro.com')) return jsonResponse({ error: 'rate limited' }, 429);
+      if (url.includes('api.groq.com')) return textResponse('النص المنسوخ');
+      throw new Error(`Unexpected provider request: ${url}`);
+    });
+    const run = vi.fn(async () => ({ response: 'نص من وركرز' }));
+    const env = { ...baseEnv, XKIRO_API_KEY: 'xkiro-key', GROQ_API_KEY: 'groq-key', AI: { run } } as unknown as Env;
+
+    const result = await generateWithProviderChain(env, IMAGE_MESSAGES);
+
+    expect(result.provider).toBe('groq');
+    expect(calls.map((call) => new URL(call.url).hostname)).toEqual(['api.xkiro.com', 'api.groq.com']);
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('cools a provider down for longer when it rejects its key, and still answers from the next one', async () => {
     stubProviderFetch((url) => {
       if (url.includes('api.groq.com')) return jsonResponse({ error: 'invalid api key' }, 401);
