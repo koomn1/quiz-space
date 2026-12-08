@@ -1,9 +1,25 @@
 import { getCosmoAccountContext } from './auth';
 import { buildCosmoMessages, generateText } from './aiService';
+import { COSMO_FILE_MAX_BYTES, cosmoFilesConfigured, storeCosmoFile } from './cosmoFiles';
 import { json, type RouteContext, type RouteResult, routePath } from './routes';
 
 export async function handleCosmoRoutes(context: RouteContext): Promise<RouteResult> {
   const path = routePath(context.request);
+  if (path === '/api/ai/cosmo-file') {
+    if (context.request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, context.headers);
+    if (context.userId === 'guest' || context.userId === 'placeholder-user') return json({ error: 'Authentication required' }, 401, context.headers);
+    if (!cosmoFilesConfigured(context.env)) return json({ error: 'File storage is not configured.' }, 503, context.headers);
+    const format = new URL(context.request.url).searchParams.get('format') || '';
+    if (!['pdf', 'txt', 'md', 'csv'].includes(format)) return json({ error: 'Unsupported format' }, 400, context.headers);
+    const bytes = await context.request.arrayBuffer();
+    if (!bytes.byteLength || bytes.byteLength > COSMO_FILE_MAX_BYTES) return json({ error: 'File is empty or too large.' }, 413, context.headers);
+    try {
+      return json(await storeCosmoFile(context.env, context.userId, format, bytes), 200, context.headers);
+    } catch (error) {
+      console.error('cosmo file store failed', error);
+      return json({ error: 'Could not store the file.' }, 502, context.headers);
+    }
+  }
   if (path !== '/api/ai/cosmo') return null;
   if (context.request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, context.headers);
 

@@ -1,0 +1,92 @@
+import type { Env } from './platform';
+
+/** Private bucket for files Cosmo builds. Only the worker (service key) writes, signs and deletes. */
+export const COSMO_FILES_BUCKET = 'cosmo-generated-files';
+export const COSMO_FILE_TTL_SECONDS = 3600;
+export const COSMO_FILE_MAX_BYTES = 8 * 1024 * 1024;
+const MIME: Record<string, string> = { pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', csv: 'text/csv; charset=utf-8' };
+
+let bucketReady = false;
+
+function base(env: Env) { return `${env.SUPABASE_URL.replace(/\/$/, '')}/storage/v1`; }
+function auth(env: Env, extra: Record<string, string> = {}) {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  return { Authorization: `Bearer ${key}`, apikey: key, ...extra };
+}
+export function cosmoFilesConfigured(env: Env) {
+  return Boolean(env.SUPABASE_SERVICE_ROLE_KEY) && !env.SUPABASE_URL.includes('placeholder');
+}
+
+async function ensureBucket(env: Env) {
+  if (bucketReady) return;
+  const res = await fetch(`${base(env)}/bucket`, {
+    method: 'POST',
+    headers: auth(env, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ id: COSMO_FILES_BUCKET, name: COSMO_FILES_BUCKET, public: false, file_size_limit: COSMO_FILE_MAX_BYTES }),
+  });
+  if (res.ok || res.status === 409) { bucketReady = true; return; }
+  const text = await res.text();
+  // Older storage versions answer 400 with "already exists".
+  if (/already exists|Duplicate/i.test(text)) { bucketReady = true; return; }
+  throw new Error(`bucket create failed (${res.status})`);
+}
+
+export async function storeCosmoFile(env: Env, userId: string, format: string, bytes: ArrayBuffer): Promise<{ url: string; path: string; expiresAt: string }> {
+  if (!MIME[format]) throw new Error('unsupported format');
+  await ensureBucket(env);
+  const path = `${userId}/${crypto.randomUUID()}.${format}`;
+  const up = await fetch(`${base(env)}/object/${COSMO_FILES_BUCKET}/${path}`, {
+    method: 'POST',
+    headers: auth(env, { 'Content-Type': MIME[format], 'x-upsert': 'false' }),
+    body: bytes,
+  });
+  if (!up.ok) throw new Error(`file upload failed (${up.status})`);
+  const sign = await fetch(`${base(env)}/object/sign/${COSMO_FILES_BUCKET}/${path}`, {
+    method: 'POST',
+    headers: auth(env, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ expiresIn: COSMO_FILE_TTL_SECONDS }),
+  });
+  if (!sign.ok) throw new Error(`file sign failed (${sign.status})`);
+  const data = await sign.json() as { signedURL?: string };
+  if (!data.signedURL) throw new Error('no signed url');
+  const rel = data.signedURL.startsWith('/') ? data.signedURL : `/${data.signedURL}`;
+  return { url: `${base(env)}${rel}`, path, expiresAt: new Date(Date.now() + COSMO_FILE_TTL_SECONDS * 1000).toISOString() };
+}
+
+type Entry = { name: string; id: string | null; created_at?: string | null };
+async function list(env: Env, prefix: string): Promise<Entry[]> {
+  const res = await fetch(`${base(env)}/object/list/${COSMO_FILES_BUCKET}`, {
+    method: 'POST',
+    headers: auth(env, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ prefix, limit: 1000, offset: 0 }),
+  });
+  if (!res.ok) throw new Error(`list failed (${res.status})`);
+  return await res.json() as Entry[];
+}
+
+/** Deletes every generated file older than the one-hour link lifetime. Runs from the cron trigger (every 15 minutes). */
+export async function deleteExpiredCosmoFiles(env: Env): Promise<number> {
+  if (!cosmoFilesConfigured(env)) return 0;
+  const cutoff = Date.now() - COSMO_FILE_TTL_SECONDS * 1000;
+  let top: Entry[];
+  try { top = await list(env, ''); } catch { return 0; } // bucket not created yet: nothing to clean
+  const stale: string[] = [];
+  for (const folder of top.slice(0, 500)) {
+    if (folder.id) {
+      if (folder.created_at && Date.parse(folder.created_at) < cutoff) stale.push(folder.name);
+      continue;
+    }
+    for (const file of await list(env, folder.name)) {
+      if (file.id && file.created_at && Date.parse(file.created_at) < cutoff) stale.push(`${folder.name}/${file.name}`);
+    }
+  }
+  for (let i = 0; i < stale.length; i += 100) {
+    const res = await fetch(`${base(env)}/object/${COSMO_FILES_BUCKET}`, {
+      method: 'DELETE',
+      headers: auth(env, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefixes: stale.slice(i, i + 100) }),
+    });
+    if (!res.ok) throw new Error(`delete failed (${res.status})`);
+  }
+  return stale.length;
+}

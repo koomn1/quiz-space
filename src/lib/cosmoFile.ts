@@ -4,7 +4,9 @@
  * placed into an A4 PDF, so the letters join and the lines run the right way.
  */
 export type CosmoFileFormat = 'txt' | 'md' | 'pdf' | 'csv';
-export interface CosmoFileSpec { format: CosmoFileFormat; title: string; content: string }
+/** A one-hour signed link to the stored copy. The worker deletes the stored file when the hour is up. */
+export interface CosmoFileLink { url: string; path: string; expiresAt: string }
+export interface CosmoFileSpec { format: CosmoFileFormat; title: string; content: string; link?: CosmoFileLink }
 
 export type DocBlock =
   | { kind: 'h1' | 'h2' | 'p'; text: string }
@@ -190,10 +192,36 @@ export async function buildPdfBlob(spec: CosmoFileSpec): Promise<Blob> {
   return pdf.output('blob');
 }
 
-export async function downloadCosmoFile(spec: CosmoFileSpec): Promise<void> {
-  if (spec.format === 'pdf') { saveBlob(await buildPdfBlob(spec), safeFileName(spec.title, 'pdf')); return; }
+export async function buildCosmoBlob(spec: CosmoFileSpec): Promise<Blob> {
+  if (spec.format === 'pdf') return buildPdfBlob(spec);
   const mime = spec.format === 'csv' ? 'text/csv' : spec.format === 'md' ? 'text/markdown' : 'text/plain';
   const body = spec.format === 'md' ? spec.content : spec.content.replace(/\r?\n/g, '\r\n');
   // The BOM makes Windows Notepad and Excel read the Arabic as UTF-8.
-  saveBlob(new Blob(['\uFEFF', body], { type: `${mime};charset=utf-8` }), safeFileName(spec.title, spec.format));
+  return new Blob(['\uFEFF', body], { type: `${mime};charset=utf-8` });
+}
+
+export async function downloadCosmoFile(spec: CosmoFileSpec): Promise<void> {
+  saveBlob(await buildCosmoBlob(spec), safeFileName(spec.title, spec.format));
+}
+
+export const isLinkLive = (link?: CosmoFileLink | null) => Boolean(link && Date.parse(link.expiresAt) > Date.now() + 5_000);
+
+/** Builds the file and stores it for an hour through the worker. Throws when storage is unavailable. */
+export async function uploadCosmoFile(spec: CosmoFileSpec): Promise<CosmoFileLink> {
+  const [{ fetchWithAuth }, { getApiUrl }] = await Promise.all([import('./authFetch'), import('./origin')]);
+  const blob = await buildCosmoBlob(spec);
+  const res = await fetchWithAuth(getApiUrl(`/api/ai/cosmo-file?format=${spec.format}`), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+  if (!res.ok) throw new Error(`upload failed (${res.status})`);
+  const data = await res.json() as Partial<CosmoFileLink>;
+  if (!data.url || !data.path || !data.expiresAt) throw new Error('bad upload response');
+  return { url: data.url, path: data.path, expiresAt: data.expiresAt };
+}
+
+/** Downloads the stored copy. Returns false when the link is dead (expired or already deleted). */
+export async function downloadFromLink(spec: CosmoFileSpec): Promise<boolean> {
+  if (!isLinkLive(spec.link)) return false;
+  const res = await fetch((spec.link as CosmoFileLink).url);
+  if (!res.ok) return false;
+  saveBlob(await res.blob(), safeFileName(spec.title, spec.format));
+  return true;
 }

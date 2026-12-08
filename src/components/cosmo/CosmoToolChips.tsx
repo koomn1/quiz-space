@@ -1,7 +1,7 @@
 import React from 'react';
 import { Download, FileText, Check, Loader2, AlertCircle, ArrowUpLeft } from 'lucide-react';
 import type { CosmoPalette } from './CosmoPalette';
-import { downloadCosmoFile, safeFileName } from '../../lib/cosmoFile';
+import { downloadCosmoFile, downloadFromLink, isLinkLive, safeFileName, uploadCosmoFile, type CosmoFileLink } from '../../lib/cosmoFile';
 
 export interface CosmoToolChip { name: string; status: 'running' | 'done' | 'error'; label?: string }
 export type CosmoUiAction =
@@ -9,7 +9,7 @@ export type CosmoUiAction =
   | { type: 'quiz'; id: string }
   | { type: 'whiteboard'; topic: string }
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
-  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv'; title: string; content: string };
+  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv'; title: string; content: string; link?: CosmoFileLink };
 
 const RUNNING_LABELS_AR: Record<string, string> = {
   search_my_quizzes: 'أبحث في اختباراتك...',
@@ -80,22 +80,53 @@ export function CosmoToolChips({
 function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { type: 'file' }>; theme: CosmoPalette; isAr: boolean }) {
   const [busy, setBusy] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
+  const [link, setLink] = React.useState<CosmoFileLink | undefined>(file.link);
+  const [, tick] = React.useState(0);
+  React.useEffect(() => { setLink(file.link); }, [file.link]);
+  // Re-check when the hour runs out so a dead download button never stays on screen.
+  React.useEffect(() => {
+    if (!link) return;
+    const ms = Date.parse(link.expiresAt) - Date.now();
+    if (ms <= 0) return;
+    const id = window.setTimeout(() => tick(n => n + 1), Math.min(ms + 1000, 2_000_000_000));
+    return () => window.clearTimeout(id);
+  }, [link]);
   const name = safeFileName(file.title, file.format);
+  const expired = Boolean(link) && !isLinkLive(link);
+  const spec = { ...file, link };
   const onDownload = async () => {
     setBusy(true);
     setFailed(false);
-    try { await downloadCosmoFile(file); } catch (e) { console.error('Cosmo file download failed', e); setFailed(true); } finally { setBusy(false); }
+    try {
+      if (link && isLinkLive(link)) {
+        if (!(await downloadFromLink(spec))) setLink({ ...link, expiresAt: new Date(0).toISOString() });
+      } else if (expired) {
+        // Regenerate: build again from the saved text, store it for another hour, then download.
+        let next: CosmoFileLink | undefined;
+        try { next = await uploadCosmoFile(file); } catch (e) { console.warn('Cosmo file re-store failed', e); }
+        if (next) { setLink(next); await downloadFromLink({ ...file, link: next }) || await downloadCosmoFile(file); } else { await downloadCosmoFile(file); }
+      } else {
+        await downloadCosmoFile(file);
+      }
+    } catch (e) { console.error('Cosmo file download failed', e); setFailed(true); } finally { setBusy(false); }
   };
+  const status = failed
+    ? (isAr ? 'تعذر إنشاء الملف، حاول مرة أخرى' : 'Could not create the file, try again')
+    : expired
+      ? (isAr ? 'انتهت صلاحية الملف (ساعة واحدة) وتم حذفه' : 'This file expired after one hour and was deleted')
+      : link
+        ? `${file.format.toUpperCase()} · ${isAr ? 'متاح لمدة ساعة' : 'available for one hour'}`
+        : file.format.toUpperCase();
   return (
-    <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border p-3" style={{ borderColor: '#2AC3BB40', background: '#2AC3BB12', color: theme.FG }} data-testid="cosmo-file-card">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: '#0f766e', color: '#fff' }}><FileText className="h-5 w-5" aria-hidden="true" /></span>
+    <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border p-3" style={{ borderColor: expired ? '#f9731640' : '#2AC3BB40', background: expired ? '#f9731612' : '#2AC3BB12', color: theme.FG }} data-testid="cosmo-file-card" data-expired={expired ? 'true' : undefined}>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: expired ? '#78716c' : '#0f766e', color: '#fff' }}><FileText className="h-5 w-5" aria-hidden="true" /></span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold" dir="auto">{name}</span>
-        <span className="block text-xs opacity-70">{failed ? (isAr ? 'تعذر إنشاء الملف، حاول مرة أخرى' : 'Could not create the file, try again') : file.format.toUpperCase()}</span>
+        <span className="block text-xs opacity-70">{status}</span>
       </span>
       <button type="button" onClick={onDownload} disabled={busy} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-60" style={{ background: '#f97316' }}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
-        {isAr ? 'تنزيل' : 'Download'}
+        {expired ? (isAr ? 'إنشاء الملف من جديد' : 'Create it again') : (isAr ? 'تنزيل' : 'Download')}
       </button>
     </div>
   );

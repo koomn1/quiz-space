@@ -25,6 +25,7 @@ import {
   type AiRequestOptions,
   type AnswerReviewResult,
 } from './services/answerReviewService';
+import { deleteExpiredCosmoFiles } from './cosmoFiles';
 import {
   handleAiRoutes,
   gradeEssayWithFallback as delegateGradeEssay,
@@ -379,6 +380,7 @@ export default {
     ctx.waitUntil(checkAiHealthAndAlert(env).catch(error => console.error('AI health check failed', error)));
     ctx.waitUntil(sendNotificationEmails(env).catch(error => console.error('Notification emails failed', error)));
     ctx.waitUntil(sendOfferEmails(env).catch(error => console.error('Offer emails failed', error)));
+    ctx.waitUntil(deleteExpiredCosmoFiles(env).catch(error => console.error('Cosmo file cleanup failed', error)));
     ctx.waitUntil(expireLapsedSubscriptions(env).catch(error => console.error('Subscription expiry sweep failed', error)));
   },
   async queue(

@@ -15,6 +15,7 @@ export function rateLimitClass(path: string): keyof typeof RATE_LIMIT_POLICIES {
 }
 
 export function requestBodyLimit(path: string): number {
+  if (path === '/api/ai/cosmo-file') return 9 * 1024 * 1024;
   return path === '/api/ai/generate-file' || path === '/api/ai/generate-file/stream'
     ? MAX_JSON_BODY_BYTES
     : 2 * 1024 * 1024;

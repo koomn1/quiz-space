@@ -61,6 +61,7 @@ import { useCosmoPalette } from '../components/cosmo/CosmoPalette';
 import { COSMO_AVATAR } from '../components/cosmo/CosmoAvatar';
 import { MessageRow, Message } from '../components/cosmo/CosmoMessageRow';
 import { CreatedQuizMeta } from '../components/cosmo/CosmoQuizShowcase';
+import { uploadCosmoFile } from '../lib/cosmoFile';
 import { CosmoToolChips, type CosmoToolChip, type CosmoUiAction } from '../components/cosmo/CosmoToolChips';
 import {
   StreamingRow,
@@ -160,7 +161,11 @@ function readCosmoFile(v: unknown): CosmoFileAction | undefined {
   const f = v as Partial<CosmoFileAction> | null | undefined;
   if (!f || f.type !== 'file' || !['pdf', 'txt', 'md', 'csv'].includes(String(f.format))) return undefined;
   if (typeof f.title !== 'string' || typeof f.content !== 'string' || !f.title || !f.content || f.content.length > 40_000) return undefined;
-  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content };
+  const l = (f as { link?: Partial<NonNullable<CosmoFileAction['link']>> }).link;
+  const link = l && typeof l.url === 'string' && typeof l.path === 'string' && typeof l.expiresAt === 'string' && Number.isFinite(Date.parse(l.expiresAt)) && /^https:\/\//.test(l.url)
+    ? { url: l.url, path: l.path, expiresAt: l.expiresAt }
+    : undefined;
+  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content, ...(link ? { link } : {}) };
 }
 
 const localChatKey = (userId?: string | null) => `spacequiz-cosmo-${userId || 'guest'}`;
@@ -753,7 +758,18 @@ export default function AIChat({
       updateAgentStep('solve', 'done');
       updateAgentStep('verify', 'active');
       setMessages(prev => [...prev, { id: aiMsgId, role: 'assistant', text: fullText, timestamp: userMsg.timestamp, mode: effectiveMode, tools: liveToolsRef.current.length ? [...liveToolsRef.current] : undefined, actions: liveActionsRef.current.length ? [...liveActionsRef.current] : undefined, animateFrom: revealedCharsRef.current }]);
-      const fileAction = readCosmoFile(liveActionsRef.current.find(a => a.type === 'file'));
+      let fileAction = readCosmoFile(liveActionsRef.current.find(a => a.type === 'file'));
+      if (fileAction && !isIncognito) {
+        // Store the finished file for one hour so the link in the saved message still works after a reload.
+        try {
+          const link = await uploadCosmoFile(fileAction);
+          fileAction = { ...fileAction, link };
+          const withLink = fileAction;
+          setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, actions: (m.actions || []).map(a => a.type === 'file' ? withLink : a) } : m));
+        } catch (uploadError) {
+          console.warn('Cosmo file storage unavailable, download stays local:', uploadError);
+        }
+      }
       const quizAction = liveActionsRef.current.find((a): a is Extract<CosmoUiAction, { type: 'generate_quiz' }> => a.type === 'generate_quiz');
       const quizAttachment = activeFileAttachmentRef.current;
       setLiveTools([]);
