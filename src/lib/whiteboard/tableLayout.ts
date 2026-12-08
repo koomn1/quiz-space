@@ -56,6 +56,12 @@ export function tableGeometry(rows: string[][], fontSize: number, maxWidth: numb
     const scale = maxWidth / total;
     widths = widths.map(w => Math.floor(w * scale));
     widths[widths.length - 1] += maxWidth - widths.reduce((a, b) => a + b, 0);
+  } else if (maxWidth - total > 40) {
+    // A table sized only to its own words covered a fifth of the board and left the rest blank. When
+    // the caller gives it more room than the words need, the columns share that room.
+    const surplus = maxWidth - total;
+    const each = Math.floor(surplus / widths.length);
+    widths = widths.map((w, i) => w + each + (i === widths.length - 1 ? surplus - each * widths.length : 0));
   }
   const rowHeight = Math.round(boardLineStep(size) + TABLE_CELL_PAD);
   const rowHeights = usable.map(() => rowHeight);

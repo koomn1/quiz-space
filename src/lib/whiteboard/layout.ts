@@ -786,6 +786,8 @@ export function layoutTableStep(nodes: WhiteboardNode[], rtl: boolean, fixes: st
   }
   const tableTop = Math.round(cursor + INK_BELOW_EM * bodySize + 30);
   const available = BAND.bottom - tableTop;
+  // The table takes the whole content width, not the width of its own words: a table that covered a
+  // fifth of the board read as an empty board.
   let geom = tableGeometry(table.rows, tableFontSize(BODY_TARGET), width, rtl);
   while (geom.height > available && geom.fontSize > 20) geom = tableGeometry(table.rows, geom.fontSize - 1, width, rtl);
   out.push({ ...table, x: left, y: tableTop, w: geom.width, h: Math.min(available, geom.height), fontSize: geom.fontSize });

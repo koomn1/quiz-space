@@ -33,4 +33,11 @@ describe('a step that carries a table', () => {
     const headingBottom = (heading.y ?? 0) + (heading.fontSize ?? 30);
     expect(table.y ?? 0).toBeGreaterThan(headingBottom);
   });
+
+  it('uses the width of the board instead of the width of its own words', () => {
+    const laid = layoutLesson(lesson('table'), { generated: true }).lesson.steps[0].nodes;
+    const table = laid.find(n => n.type === 'table')!;
+    expect(table.w ?? 0).toBeGreaterThan(900);
+    expect(table.x ?? 0).toBeLessThan(120);
+  });
 });
