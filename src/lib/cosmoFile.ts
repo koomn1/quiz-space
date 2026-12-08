@@ -84,6 +84,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
 export async function renderPdfPages(spec: CosmoFileSpec): Promise<HTMLCanvasElement[]> {
   await loadFonts();
   const blocks = parseDocument(spec.content);
+  // The title block already says it: drop a first heading that repeats the title.
+  const norm = (t: string) => t.replace(/[\s:：\-–]+/g, '').toLowerCase();
+  if (blocks[0]?.kind === 'h1' && (norm(blocks[0].text).includes(norm(spec.title)) || norm(spec.title).includes(norm(blocks[0].text)))) blocks.shift();
   const docRtl = hasArabic(spec.title) || hasArabic(spec.content);
   const measure = document.createElement('canvas').getContext('2d')!;
   const width = PAGE_W - MARGIN * 2;
