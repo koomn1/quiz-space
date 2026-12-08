@@ -633,8 +633,11 @@ export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes:
   const share = opts.drawShare;
   const drawRtl = share ? { left: 40, right: Math.round(40 + CANVAS_WIDTH * share) } : ZONE_DRAW;
   const textRtl = share ? { left: drawRtl.right + 20, right: ZONE_TEXT.right } : ZONE_TEXT;
+  // With no drawing in the step the words own the whole board: a text-only step measures to the board
+  // margins, so a long line wraps instead of running off the edge.
+  const textSpan = draws.length === 0 ? { left: 80, right: ZONE_TEXT.right } : textRtl;
   const drawZone = rtl ? drawRtl : { left: 1280 - drawRtl.right, right: 1280 - drawRtl.left };
-  const textZone = rtl ? textRtl : { left: 1280 - textRtl.right, right: 1280 - textRtl.left };
+  const textZone = rtl ? textSpan : { left: 1280 - textSpan.right, right: 1280 - textSpan.left };
   const drawWidth = drawZone.right - drawZone.left;
   const bandHeight = ZONE_BAND.bottom - ZONE_BAND.top;
   const centre = (drawZone.left + drawZone.right) / 2;

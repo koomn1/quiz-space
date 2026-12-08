@@ -44,3 +44,17 @@ describe('one object per lesson, whatever its variant', () => {
     expect(new Set(drawn).size).toBe(drawn.length);
   });
 });
+
+describe('a text-only step measures to the board', () => {
+  it('wraps a long body line instead of running off the board edge', () => {
+    const long = 'الشمس تسخن ماء البحر والبحيرات فيصعد البخار إلى السماء ويتكثف على شكل قطرات صغيرة تتجمع معًا لتكوّن السحاب الذي يعود مطرًا إلى الأرض من جديد ثم تتكرر الدورة بلا توقف';
+    const out = layoutLesson(lesson([
+      { nodes: [head('مراجعة الدورة'), body('b1', long)] },
+    ]), { generated: true, stamp: false });
+    const texts = out.lesson.steps[0].nodes.filter(n => n.type === 'text') as any[];
+    const bodyNodes = texts.filter(t => t.align !== 'center');
+    expect(bodyNodes.length).toBeGreaterThan(1);
+    for (const n of bodyNodes) expect(n.x).toBeLessThanOrEqual(ZONE_TEXT.right);
+    expect(texts.some(t => (t.text ?? '') === long)).toBe(false);
+  });
+});
