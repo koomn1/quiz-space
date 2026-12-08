@@ -512,9 +512,10 @@ export function parseLiteralQuestions(text: string): any[] {
     // next numbered question.
     if (current.answerSeen) continue;
 
-    const labelledOption = line.match(/^([A-H]|[أبجدهوزح])\s*(?:[().:،\-–—])\s*(.+)$/iu);
+    // "A. x", "A) x", "(A) x" and "( A ) x" are all common ways to label a choice.
+    const labelledOption = line.match(/^(?:\(\s*([A-H]|[أبجدهوزح])\s*\)|([A-H]|[أبجدهوزح])\s*[().:،\-–—])\s*(.+)$/iu);
     const bulletOption = line.match(/^[-*•▪◦–—]\s+(.+)$/u);
-    const optionText = labelledOption?.[2] || bulletOption?.[1];
+    const optionText = labelledOption?.[3] || bulletOption?.[1];
     if (optionText) {
       current.type = 'mcq';
       current.options.push(optionText.trim());
