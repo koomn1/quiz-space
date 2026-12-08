@@ -62,6 +62,13 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
   const all = [...saved, ...SAMPLE_LESSONS.filter(s => !saved.some(l => l.id === s.id))];
   const lesson = draft ?? all.find(l => l.id === selectedId) ?? SAMPLE_LESSONS[0];
 
+  // The writer is told to draw by default, so a lesson of three steps or more with no drawing at all is
+  // not the lesson we asked for: it goes back once with that reminder. Text-only steps are fine; a
+  // whole lesson of them is not.
+  const hasAnyInk = (l: { steps: { nodes: { type: string }[] }[] }) =>
+    l.steps.some(st => st.nodes.some(n => ['path', 'line', 'curve', 'ellipse', 'rectangle', 'sticker', 'icon'].includes(n.type)));
+  const NO_INK_REBUILD = 'الدرس جاء بلا أي رسم. القاعدة الافتراضية أن ترسم كل خطوة موضوعها شيء مادي (نهر، هرم، معبد، شمس، جبل، نبات، أداة، جسم، جهاز) بأحد التركيبات أعلاه، ولا تترك الخطوة بلا رسم إلا في خلاصة أو تعريف مجرد أو مقارنة عن اعتقاد. أعد الدرس بالخطوات نفسها مع رسم واضح في كل خطوة ملموسة.';
+
   /** Returns true when a lesson (possibly with fewer steps than asked, but at least 3) was produced from the stream. */
   const streamGenerate = async (): Promise<boolean> => {
     const stableId = `ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -118,8 +125,13 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       // Layout measures the real board font, so make sure it is in before the lesson is checked.
       await ensureBoardFonts();
       // Stream first: the board starts playing as soon as step 1 is valid. Any stream failure falls back to the one-shot call below.
-      if (await streamGenerate()) return;
+      const streamed = await streamGenerate();
       let lastProblems: string[] = [];
+      if (streamed) {
+        const d = (window as unknown as { __draft?: { steps: { nodes: { type: string }[] }[] } }).__draft;
+        if (d && d.steps.length >= 3 && hasAnyInk(d)) return;
+        lastProblems = [NO_INK_REBUILD];
+      }
       // The model sometimes produces overlapping layouts or unknown node/icon names; the checker rejects those and we retry with the exact problems fed back.
       for (let attempt = 0; attempt < 3; attempt++) {
         if (Date.now() > deadline) {
@@ -138,12 +150,20 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
             lastProblems = ['اكتب narration بالتشكيل الكامل: ضع الحركات (فتحة، ضمة، كسرة، سكون، شدة، تنوين) على حروف كل جملة تقريبًا، مثل: «الشَّمْسُ نَجْمٌ يَدُورُ حَوْلَهُ كُلُّ شَيْءٍ». النصوص على السبورة تبقى بدون تشكيل.'];
             continue;
           }
+          if (checked.lesson.steps.length >= 3 && !hasAnyInk(checked.lesson) && attempt < 2) {
+            lastProblems = [NO_INK_REBUILD];
+            continue;
+          }
           setDraft(checked.lesson);
           setFile(null); // the file was consumed into this draft; a next generate starts clean
           return;
         }
         lastProblems = checked.errors;
       }
+      // A rebuild that never produced drawings still leaves the streamed lesson on screen: a
+      // lesson with fewer pictures is better than a student staring at a failure notice.
+      const streamedDraft = (window as unknown as { __draft?: WhiteboardLesson }).__draft;
+      if (streamed && streamedDraft) { setDraft(streamedDraft); return; }
       setDraft(null);
       setFailed(true);
       setError(isAr ? 'تعذر تجهيز الدرس على السبورة. جرّب موضوعًا آخر أو أعد المحاولة.' : 'Could not lay the lesson out on the board. Try again or change the topic.');
