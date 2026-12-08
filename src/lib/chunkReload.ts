@@ -1,30 +1,15 @@
-// A new deploy removes the old hashed JS chunks. A tab opened before the deploy then fails to
-// import the next lazy route. Reload once to pick up the new index.html, with a time-based guard so
-// a chunk that is genuinely broken can never cause a reload loop.
-const RELOAD_KEY = 'quizspace-chunk-reload-at';
-const RELOAD_GUARD_MS = 30_000;
+// Chunk loading helpers: recognise a module that could not be fetched, and the last-resort reload
+// that drops the service worker and its caches. The decision about what to do with a failure lives
+// in routeLoadRecovery.ts.
+
+import { reloadToDeployedBuild, fetchDeployedBuildId, APP_BUILD_ID } from './buildVersion';
 
 const CHUNK_ERROR_PATTERN =
-  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Loading chunk [\w-]+ failed|Loading CSS chunk|Unable to preload CSS|ChunkLoadError/i;
+  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Loading chunk [\w-]+ failed|Loading CSS chunk|Unable to preload CSS|ChunkLoadError|dynamically imported module/i;
 
 export function isChunkLoadError(error: unknown): boolean {
   const message = typeof error === 'string' ? error : (error as { message?: string } | null)?.message || String(error ?? '');
   return CHUNK_ERROR_PATTERN.test(message) || (error as { name?: string } | null)?.name === 'ChunkLoadError';
-}
-
-/** Reloads the page with a cache-busting param. Returns false when a reload already happened recently. */
-export function reloadOnceForNewVersion(): boolean {
-  try {
-    const last = Number(window.sessionStorage.getItem(RELOAD_KEY) || 0);
-    if (Date.now() - last < RELOAD_GUARD_MS) return false;
-    window.sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
-  } catch {
-    return false;
-  }
-  const url = new URL(window.location.href);
-  url.searchParams.set('asset-retry', Date.now().toString());
-  window.location.replace(url.toString());
-  return true;
 }
 
 /** Last resort for the error screen button: drop the service worker and app caches, then reload. */
@@ -40,11 +25,26 @@ export async function hardReload(): Promise<void> {
   window.location.replace(url.toString());
 }
 
+/**
+ * A preload failure that never reaches a route (a CSS chunk, a prefetched module) only means the page
+ * is behind a deploy. Move to the deployed build when there is one; otherwise leave it alone, because
+ * a failed preload is not a reason to throw the page away.
+ */
+function followDeployedBuild(): void {
+  if (APP_BUILD_ID === 'dev') return;
+  void (async () => {
+    const deployed = await fetchDeployedBuildId();
+    if (deployed && deployed !== APP_BUILD_ID) reloadToDeployedBuild(deployed);
+  })();
+}
+
 export function installChunkReloadHandler(): void {
   window.addEventListener('vite:preloadError', event => {
-    if (reloadOnceForNewVersion()) event.preventDefault();
+    if (!isChunkLoadError((event as unknown as { payload?: unknown }).payload)) return;
+    event.preventDefault();
+    followDeployedBuild();
   });
   window.addEventListener('unhandledrejection', event => {
-    if (isChunkLoadError(event.reason)) reloadOnceForNewVersion();
+    if (isChunkLoadError(event.reason)) followDeployedBuild();
   });
 }

@@ -28,6 +28,10 @@
 /quiz-space/index.html
   Cache-Control: no-cache, no-store, must-revalidate
 
+# The build id a running tab compares itself against: cached, the check would be blind.
+/version.json
+  Cache-Control: no-store, must-revalidate
+
 # Global security and performance headers
 /*
   X-Frame-Options: DENY

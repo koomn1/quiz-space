@@ -3,6 +3,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
 import { installChunkReloadHandler } from './lib/chunkReload';
+import { startBuildWatcher } from './lib/buildVersion';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext.tsx';
 import { ThemeProvider } from './context/ThemeContext';
@@ -77,6 +78,8 @@ if (pushEventId) void recordPushNotificationOpen(pushEventId);
 
 installMediaProtection();
 installChunkReloadHandler();
+// A tab left open across a deploy moves to the new build by itself instead of breaking on a dead chunk.
+startBuildWatcher();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
