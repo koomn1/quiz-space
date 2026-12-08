@@ -427,6 +427,18 @@ export const CONCRETE = ['cloud', 'drop', 'sun', 'tree', 'leaf', 'heart', 'cell'
  * glyph the lesson has already used. A repeated drawing is a resolver failure, so the fallback picks
  * another concrete glyph rather than returning the same one again.
  */
+/** The object a glyph draws, ignoring its variant: a cloud with rain is still a cloud, and one
+ *  lesson may not show the same object twice however it is dressed. */
+export function glyphObject(name: string): string {
+  const base = name.toLowerCase().split('-')[0];
+  if (base.endsWith('ny')) return base.slice(0, -2);
+  if (base.endsWith('ies')) return base.slice(0, -3) + 'y';
+  if (base.endsWith('es')) return base.slice(0, -2);
+  if (base.endsWith('s')) return base.slice(0, -1);
+  if (base.endsWith('y')) return base.slice(0, -1);
+  return base;
+}
+
 export function resolveStepGlyph(sources: string[], used: Set<string>, seed: string, family: string[] = []): string {
   void seed;
   // The step's words are only allowed to name something inside the lesson's own subject: a water
@@ -434,12 +446,12 @@ export function resolveStepGlyph(sources: string[], used: Set<string>, seed: str
   const allowed = new Set([...family, ...RELATION]);
   const candidates = glyphCandidates(sources).filter(g => !family.length || allowed.has(g));
   const sequence = sources.some(t => /←|ثم.+ثم|يستمر|لا يتوقف|بلا توقف|دوره|دورة/.test(t));
-  if (sequence && !used.has('cycle') && GLYPHS.cycle) return 'cycle';
-  const free = candidates.find(g => !used.has(g));
+  if (sequence && !used.has(glyphObject('cycle')) && GLYPHS.cycle) return 'cycle';
+  const free = candidates.find(g => !used.has(glyphObject(g)));
   if (free) return free;
   // Before an unrelated object, a glyph from the lesson's own subject: a water lesson must never
   // answer with a flask or a cross just because a step's words named nothing drawable.
-  const inSubject = family.find(g => GLYPHS[g] && !used.has(g));
+  const inSubject = family.find(g => GLYPHS[g] && !used.has(glyphObject(g)));
   if (inSubject) return inSubject;
   // Nothing in the step's words, nothing in the lesson's subject, no relationship: draw nothing.
   // A clean text board teaches; an object from another domain teaches the wrong thing.

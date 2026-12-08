@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inferStepLayout } from './layout';
 import { validateAiLesson } from './lessonDrafts';
-import { inferStepLayout } from './layout';
 import { columnEdges, tableCells, tableGeometryOf, tableRules } from './tableLayout';
 import type { LessonStep } from './lessonSchema';
 

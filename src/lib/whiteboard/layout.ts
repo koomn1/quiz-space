@@ -1,5 +1,5 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH, LIMITS, type LessonStep, type StepLayout, type WhiteboardLesson, type WhiteboardNode } from './lessonSchema';
-import { glyphCandidates, resolveStepGlyph, subjectFamily } from './diagrams';
+import { glyphCandidates, glyphObject, resolveStepGlyph, subjectFamily } from './diagrams';
 import {
   boardLineStep, INK_ABOVE_EM, INK_BELOW_EM, isUnbreakableRun, measureTextInk, measureTextWidth, splitSourceLines,
   textInkHeight, wrappedLines,
@@ -647,7 +647,7 @@ export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes:
     if (isDraw(n)) {
       const index = draws.findIndex(d => d.id === n.id);
       if (draws.length === 1) {
-        const w = Math.round(drawWidth * 0.77);
+        const w = Math.round(drawWidth * 0.72);
         const h = Math.min(w, Math.round(bandHeight * 0.85));
         out.push({ ...n, w, h, x: Math.round(centre - w / 2), y: Math.round(ZONE_BAND.top + (bandHeight - h) / 2) });
       } else {
@@ -660,6 +660,23 @@ export function applyTwoZoneLayout(nodes: WhiteboardNode[], rtl: boolean, fixes:
       continue;
     }
     if (heading && n.id === heading.id && n.x !== headingX) { changed += 1; out.push({ ...n, x: headingX }); continue; }
+    if (n.type === 'text' && (n.text ?? '').trim()) {
+      // The text column has a measure: a long line wraps inside it instead of running under the drawing.
+      const size = n.fontSize ?? BODY_TARGET;
+      const measure = textZone.right - textZone.left;
+      const x = rtl ? Math.min(n.x, textZone.right) : Math.max(n.x, textZone.left);
+      const lines = wrappedLines(n.text ?? '', size, measure);
+      if (lines.length > 1) {
+        const lineStep = Math.ceil(textInkHeight(size)) + 12;
+        const startY = Math.round(n.y - ((lines.length - 1) * lineStep) / 2);
+        lines.forEach((t, i) => out.push({ ...n, id: i === 0 ? n.id : `${n.id}-z${i}`, text: t, x, y: Math.round(startY + i * lineStep), align: 'start', fontSize: size }));
+        changed += 1;
+        continue;
+      }
+      if (x !== n.x) { changed += 1; out.push({ ...n, x }); continue; }
+      out.push(n);
+      continue;
+    }
     out.push(n);
   }
   if (changed) fixes.push(`${where}: two-zone layout (${draws.length} drawing(s) in the left column${dropped.length ? `, ${dropped.length} extra dropped` : ''}).`);
@@ -980,7 +997,7 @@ export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): Whi
       const glyph = resolveStepGlyph(sources, used, `${s.id}:${n.id}`, family);
       // A step whose words name nothing in the lesson's subject keeps no drawing at all.
       if (!glyph) return [];
-      used.add(glyph);
+      used.add(glyphObject(glyph));
       chosen.push(glyph);
       return [{ ...n, name: glyph, keyword: glyph }];
     });
