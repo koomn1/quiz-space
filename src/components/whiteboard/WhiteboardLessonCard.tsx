@@ -24,6 +24,9 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<WhiteboardLesson | null>(null);
+  // A generation that produced no lesson must never leave another lesson's board on screen:
+  // the card says so and offers a retry instead of quietly showing a sample.
+  const [failed, setFailed] = useState(false);
   const [file, setFile] = useState<{ name: string; attachment: LessonAttachment } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -96,6 +99,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
   const generate = async () => {
     if (!canGenerate) return;
     setBusy(true); setError(null);
+    setFailed(false);
     // A generation that keeps retrying is a generation that failed: give the whole run a deadline so the
     // customer never watches a spinner that quietly stopped.
     const deadline = Date.now() + 150_000;
@@ -109,6 +113,7 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       for (let attempt = 0; attempt < 3; attempt++) {
         if (Date.now() > deadline) {
           setDraft(null);
+          setFailed(true);
           setError(isAr ? 'توليد الدرس استغرق وقتًا أطول من المعتاد وتوقفنا. أعد المحاولة بعد قليل.' : 'Generating the lesson took too long, so we stopped. Please try again in a moment.');
           return;
         }
@@ -129,8 +134,10 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
         lastProblems = checked.errors;
       }
       setDraft(null);
+      setFailed(true);
       setError(isAr ? 'تعذر تجهيز الدرس على السبورة. جرّب موضوعًا آخر أو أعد المحاولة.' : 'Could not lay the lesson out on the board. Try again or change the topic.');
     } catch (e: any) {
+      setFailed(true);
       setError(e?.message || (isAr ? 'تعذر توليد الدرس.' : 'Could not generate the lesson.'));
     } finally { setBusy(false); }
   };
@@ -207,8 +214,8 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
 
           {!draft && all.length > 1 && (
             <div className="flex items-center gap-2">
-              <select value={selectedId} onChange={e => setSelectedId(e.target.value)} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs font-black px-3 py-2" aria-label={isAr ? 'دروسي المحفوظة' : 'My saved lessons'}>
-                {all.map(l => <option key={l.id} value={l.id}>{l.title}{l.metadata.source === 'ai' ? ' (AI)' : ''}</option>)}
+              <select value={selectedId} onChange={e => { setSelectedId(e.target.value); setFailed(false); }} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs font-black px-3 py-2" aria-label={isAr ? 'دروسي المحفوظة' : 'My saved lessons'}>
+                {all.map(l => <option key={l.id} value={l.id}>{l.title}{l.metadata.source === 'ai' ? ' (AI)' : ` (${isAr ? 'مثال' : 'example'})`}</option>)}
               </select>
               {lesson.metadata.source === 'ai' && (
                 <button type="button" onClick={() => removeLesson(lesson.id)} aria-label={isAr ? 'احذف هذا الدرس' : 'Delete this lesson'} data-testid="lesson-delete"
@@ -228,8 +235,30 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
               </div>
             </div>
           )}
-          <h3 className="font-display font-black text-sm text-slate-900 dark:text-white">{lesson.title}</h3>
-          <WhiteboardPlayer key={lesson.id + lesson.metadata.status} lesson={lesson} onAsk={canGenerate ? onAsk : undefined} />
+          {failed && !draft ? (
+            <div className="rounded-2xl border border-rose-300/60 bg-rose-50 dark:bg-rose-500/10 p-4 space-y-2 text-xs" data-testid="whiteboard-generate-failed" role="status">
+              <p className="font-black text-rose-600 dark:text-rose-300">
+                {isAr ? 'لم يُنشأ الدرس، ولا شيء آخر عُرض مكانه.' : 'The lesson was not created, and nothing else was shown in its place.'}
+              </p>
+              <p className="text-rose-600/80 dark:text-rose-200/80">
+                {isAr ? 'لم يتغيّر شيء على السبورة. أعد المحاولة، أو غيّر الموضوع، أو اختر درسًا من قائمتك.' : 'Nothing on the board has changed. Try again, change the topic, or pick a lesson from your list.'}
+              </p>
+              <button type="button" onClick={generate} disabled={busy || (topic.trim().length < 3 && !file)}
+                className="inline-flex items-center gap-1.5 bg-primary text-white font-black px-3 py-2 rounded-xl disabled:opacity-50">
+                {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Star className="w-4 h-4" />}{isAr ? 'أعد المحاولة' : 'Try again'}
+              </button>
+            </div>
+          ) : (
+            <>
+              {!draft && SAMPLE_LESSONS.some(s => s.id === lesson.id) && (
+                <p className="text-[11px] font-black text-slate-500 dark:text-slate-400" data-testid="whiteboard-sample-label">
+                  {isAr ? 'درس مثال جاهز، ليس الدرس الذي طلبته.' : 'A ready-made example lesson, not the lesson you asked for.'}
+                </p>
+              )}
+              <h3 className="font-display font-black text-sm text-slate-900 dark:text-white">{lesson.title}</h3>
+              <WhiteboardPlayer key={lesson.id + lesson.metadata.status} lesson={lesson} onAsk={canGenerate ? onAsk : undefined} />
+            </>
+          )}
         </div>
       )}
     </section>
