@@ -16,6 +16,28 @@ export interface DocumentExtractionResult {
   rawResponses: string[];
   chunks: number;
   provider: string;
+  /** How many questions were read from the source before repeated ones were collapsed into one. */
+  sourceQuestionCount?: number;
+  /** Text of each repeated question that was collapsed, so the summary can name what was dropped. */
+  duplicateQuestions?: string[];
+}
+
+/**
+ * Lists the repeated questions that a single copy of each one leaves out. A question bank can
+ * legitimately contain the same question twice; keeping one copy is right, but a summary that
+ * reports only the kept count reads as a complete extraction and hides the drop.
+ */
+export function duplicateQuestionTexts(questions: any[]): string[] {
+  const seen = new Set<string>();
+  const duplicates: string[] = [];
+  for (const question of questions) {
+    const text = String(question?.text ?? '').trim();
+    if (!text) continue;
+    const key = text.replace(/\s+/g, ' ').toLowerCase();
+    if (seen.has(key)) duplicates.push(text);
+    else seen.add(key);
+  }
+  return duplicates;
 }
 
 export interface DocumentExtractionProgress {
@@ -706,9 +728,12 @@ export async function extractQuestionsFromText(
     throw new Error('لم تكتمل قراءة جميع أجزاء المستند؛ لم يتم إرجاع نتيجة جزئية قد تُسقط أسئلة. أعد المحاولة أو قسّم الملف.');
   }
 
-  // Chunks are non-overlapping, so retaining duplicates here preserves repeated
-  // question occurrences that are genuinely present in the source.
-  const questions = parsedResults.flatMap(result => normalizeQuestions(result, allowedTypes));
+  // Chunks are non-overlapping, so a question that appears twice in the source arrives twice.
+  // Read every occurrence first, then collapse repeats in one pass so the count of what was read
+  // and what was collapsed can both be reported. Collapsing per chunk used to hide the repeat.
+  const parsedBeforeDedupe = parsedResults.flatMap(result => normalizeQuestions(result, allowedTypes, { preserveDuplicates: true }));
+  const duplicateQuestions = duplicateQuestionTexts(parsedBeforeDedupe);
+  const questions = normalizeQuestions(parsedBeforeDedupe, allowedTypes);
   if (!questions.length) {
     const literalQuestions = normalizeQuestions(parseLiteralQuestions(normalizedText), allowedTypes, { preserveDuplicates: true });
     if (isReliableLiteralExtraction(normalizedText, literalQuestions)) {
@@ -731,6 +756,8 @@ export async function extractQuestionsFromText(
     rawResponses,
     chunks: chunks.length,
     provider: [...modelsUsed].join(', '),
+    sourceQuestionCount: parsedBeforeDedupe.length,
+    duplicateQuestions,
   };
 }
 

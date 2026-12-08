@@ -245,6 +245,27 @@ export async function restartExpiredVisionChunks(env: ExtractionJobEnv, authHead
   if (!response.ok) throw new Error(`Expired chunk recovery failed: ${response.status}`);
 }
 
+/**
+ * Says plainly how many questions the source held and how many were collapsed, so a bank that
+ * contained a repeated question reports "94 found, 93 kept, 1 duplicate" instead of quietly
+ * reporting 93 as if that were everything the file had.
+ */
+export function extractionCountSuffix(result: {
+  questions: any[];
+  sourceQuestionCount?: number;
+  duplicateQuestions?: string[];
+}): string {
+  const kept = result.questions.length;
+  const read = Number.isFinite(Number(result.sourceQuestionCount)) ? Number(result.sourceQuestionCount) : kept;
+  const duplicates = Array.isArray(result.duplicateQuestions) ? result.duplicateQuestions.filter(Boolean) : [];
+  if (duplicates.length) {
+    const sample = duplicates.slice(0, 2).map(text => `«${String(text).slice(0, 70)}»`).join('، ');
+    return ` الملف تضمّن ${read} سؤالاً؛ حُفظ ${kept} وأُسقط ${duplicates.length} سؤالاً مكرراً حرفياً: ${sample}.`;
+  }
+  if (read > kept) return ` الملف تضمّن ${read} سؤالاً؛ ${read - kept} لم يُضمَّن في النتيجة.`;
+  return '';
+}
+
 export async function logExtractionPerformance(
   env: ExtractionJobEnv,
   authHeader: string,
@@ -511,8 +532,8 @@ export async function processExtractionJob(
       processed_chunks: result.chunks,
       total_chunks: result.chunks,
       progress_message: job.extraction_mode === 'generate'
-        ? `اكتمل تحليل المصدر وبناء ${result.questions.length} سؤالاً مرتبة بالإجابة والشرح.`
-        : `اكتمل استخراج ${result.questions.length} سؤالاً جاهزاً للمراجعة.`,
+        ? `اكتمل تحليل المصدر وبناء ${result.questions.length} سؤالاً مرتبة بالإجابة والشرح.${extractionCountSuffix(result)}`
+        : `اكتمل استخراج ${result.questions.length} سؤالاً جاهزاً للمراجعة.${extractionCountSuffix(result)}`,
       questions_json: result.questions,
       quiz_title: result.title,
       quiz_description: result.description,
@@ -630,7 +651,12 @@ export async function getExtractionJob(env: ExtractionJobEnv, authHeader: string
 }
 
 export async function listActiveExtractionJobs(env: ExtractionJobEnv, authHeader: string): Promise<ExtractionJobRow[]> {
-  const response = await fetch(apiUrl(env, '/rest/v1/extraction_jobs?status=in.(pending,processing,paused,error)&order=created_at.desc&limit=10&select=*'), {
+  // Recently finished jobs are returned too. Without them the banner cannot tell that a failed
+  // attempt was superseded by a later attempt on the same file that succeeded, so it kept showing
+  // "تعذر إكمال الملف" with zero counts for a file that had already imported fine.
+  const completedSince = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+  const filter = `or=(status.in.(pending,processing,paused,error),and(status.eq.complete,updated_at.gte.${completedSince}))`;
+  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?${filter}&order=created_at.desc&limit=20&select=*`), {
     headers: databaseHeaders(env, authHeader),
   });
   if (!response.ok) throw new Error(`Active job read failed: ${response.status}`);

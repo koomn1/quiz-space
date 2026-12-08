@@ -173,7 +173,7 @@ export async function generateQuestionsFromText(
   job: ExtractionJobRow,
   env: ExtractionJobEnv,
   onProgress: (processed: number, total: number, questionCount: number) => Promise<void>,
-): Promise<{ title: string; description: string; questions: any[]; provider: string; chunks: number }> {
+): Promise<{ title: string; description: string; questions: any[]; provider: string; chunks: number; sourceQuestionCount?: number; duplicateQuestions?: string[] }> {
   const questionBank = detectQuestionBank(text);
   // A numbered question bank has a source-defined target. Do not replace its
   // 300+ questions with the old text-density heuristic (which produced only a
@@ -230,6 +230,7 @@ export async function generateQuestionsFromText(
   const allowedTypes = parseAllowedQuestionTypes(job.custom_instruction);
   const allQuestions: any[] = [];
   const seen = new Set<string>();
+  const duplicateQuestions: string[] = [];
   const providers = new Set<string>();
   let title = deriveQuizTitle(job.source_file_name, text);
   let description = `أسئلة مولدة من محتوى ${sourceFileBaseName(job.source_file_name) || 'الملف'}.`;
@@ -286,6 +287,8 @@ export async function generateQuestionsFromText(
           if (key && !seen.has(key)) {
             seen.add(key);
             allQuestions.push(sourceGroundedQuestion);
+          } else if (key) {
+            duplicateQuestions.push(String(sourceGroundedQuestion.text || '').trim());
           }
         }
       }
@@ -295,7 +298,15 @@ export async function generateQuestionsFromText(
 
   if (!allQuestions.length) throw lastError instanceof Error ? lastError : new Error('The document did not contain any valid questions.');
   const finalQuestions = allQuestions.slice(0, requestedCount);
-  return { title, description, questions: finalQuestions, provider: [...providers].join(', ') || 'ai-provider', chunks: totalChunks };
+  return {
+    title,
+    description,
+    questions: finalQuestions,
+    provider: [...providers].join(', ') || 'ai-provider',
+    chunks: totalChunks,
+    sourceQuestionCount: allQuestions.length + duplicateQuestions.length,
+    duplicateQuestions,
+  };
 }
 
 export async function extractJobQuiz(
@@ -303,7 +314,7 @@ export async function extractJobQuiz(
   job: ExtractionJobRow,
   env: ExtractionJobEnv,
   onProgress: (processed: number, total: number, questionCount: number) => Promise<void>,
-): Promise<{ title: string; description: string; questions: any[]; provider: string; chunks: number }> {
+): Promise<{ title: string; description: string; questions: any[]; provider: string; chunks: number; sourceQuestionCount?: number; duplicateQuestions?: string[] }> {
   const mimeType = job.file_mime_type;
   const isLiteral = job.extraction_mode === 'literal';
   let text = '';
