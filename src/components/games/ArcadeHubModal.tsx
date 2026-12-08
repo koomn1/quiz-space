@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
   Award,
-  KeyRound,
+  BookOpen,
   ChevronLeft,
   Clock,
   Compass,
@@ -20,7 +20,7 @@ import { getDailyGameAllowance } from '../../lib/miniGamesEngine';
 import { MiniGameId } from '../../types';
 import { CosmicMatchGame } from './CosmicMatchGame';
 import { DailySpinWheel } from './DailySpinWheel';
-import { SecretWordGame } from './SecretWordGame';
+import { WordMatrixPuzzle } from './WordMatrixPuzzle';
 
 export interface ArcadeHubModalProps {
   isOpen: boolean;
@@ -43,14 +43,14 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
 
   // Allowances state for all 3 games
   const [allowances, setAllowances] = useState(() => ({
-    secret_word: getDailyGameAllowance(userId, 'secret_word'),
+    word_matrix: getDailyGameAllowance(userId, 'word_matrix'),
     cosmic_match: getDailyGameAllowance(userId, 'cosmic_match'),
     spin_wheel: getDailyGameAllowance(userId, 'spin_wheel'),
   }));
 
   const refreshAllowances = useCallback(() => {
     setAllowances({
-      secret_word: getDailyGameAllowance(userId, 'secret_word'),
+      word_matrix: getDailyGameAllowance(userId, 'word_matrix'),
       cosmic_match: getDailyGameAllowance(userId, 'cosmic_match'),
       spin_wheel: getDailyGameAllowance(userId, 'spin_wheel'),
     });
@@ -145,9 +145,9 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
 
         {/* Modal Body: Either Hub Selection Cards OR Active Game */}
         <div className="p-4 sm:p-6 md:p-8 flex-1">
-          {activeGame === 'secret_word' && (
+          {activeGame === 'word_matrix' && (
             <div className="py-2">
-              <SecretWordGame
+              <WordMatrixPuzzle
                 userId={userId}
                 onClose={() => {
                   setActiveGame(null);
@@ -222,7 +222,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-5">
                 {/* 1. Word Matrix Puzzle */}
                 <div
-                  onClick={() => setActiveGame('secret_word')}
+                  onClick={() => setActiveGame('word_matrix')}
                   className="rounded-3xl bg-[#0C3232] border-2 border-[#2AC3BB]/30 hover:border-[#2AC3BB] p-5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(42,195,187,0.2)] group relative overflow-hidden"
                 >
                   <div className="absolute -top-12 -right-12 w-32 h-32 bg-[#2AC3BB]/10 rounded-full blur-2xl group-hover:bg-[#2AC3BB]/20 transition-all pointer-events-none" />
@@ -231,26 +231,26 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                     {/* Top row: Icon + Allowance Badge */}
                     <div className="flex items-center justify-between mb-4">
                       <div className="w-12 h-12 rounded-2xl bg-[#007472] border border-[#2AC3BB]/40 flex items-center justify-center text-[#2AC3BB] shadow-inner group-hover:scale-105 transition-transform">
-                        <KeyRound className="w-6 h-6" />
+                        <BookOpen className="w-6 h-6" />
                       </div>
                       <span
                         className={`text-xs px-2.5 py-1 rounded-full font-medium ${
-                          allowances.secret_word.remainingPlays > 0
+                          allowances.word_matrix.remainingPlays > 0
                             ? 'bg-[#2AC3BB]/20 text-[#2AC3BB] border border-[#2AC3BB]/40'
                             : 'bg-white/10 text-white/50 border border-white/10'
                         }`}
                       >
-                        {allowances.secret_word.remainingPlays > 0
-                          ? `متبقي ${allowances.secret_word.remainingPlays} محاولات`
+                        {allowances.word_matrix.remainingPlays > 0
+                          ? `متبقي ${allowances.word_matrix.remainingPlays} محاولات`
                           : 'نفدت المحاولات'}
                       </span>
                     </div>
 
                     <h3 className="text-lg font-black text-[#FCF6EE] mb-1.5 group-hover:text-[#2AC3BB] transition-colors">
-                      1. كلمة السر
+                      1. لغز مصفوفة الكلمات
                     </h3>
                     <p className="text-xs text-white/70 line-clamp-3 mb-4 leading-relaxed">
-                      حروف متلخبطه في صندوق، وخانات فاضية بتوريك طول الكلمة، وجملة واحدة تدلك عليها. ركّب الكلمة قبل ما الوقت يخلص.
+                      اربط حروف الكلمات العلمية واللغوية في المصفوفة الدائرية لتجميع نقاط الخبرة والعملات.
                     </p>
                   </div>
 
@@ -259,7 +259,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                     <div className="p-2.5 rounded-2xl bg-[#072424]/60 border border-[#2AC3BB]/20 mb-4 flex items-center justify-between text-xs">
                       <span className="text-white/60">المكافأة:</span>
                       <span className="font-bold text-[#FBDFC7] font-mono">
-                        حتى +90 عملة و +180 XP
+                        حتى +25 عملة و +40 XP
                       </span>
                     </div>
 

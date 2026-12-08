@@ -3,12 +3,12 @@ import {
   ArcadeHubModal,
   CosmicMatchGame,
   DailySpinWheel,
-  SecretWordGame,
+  WordMatrixPuzzle,
 } from './index';
 
 describe('Games Module Exports Contract', () => {
-  it('exports SecretWordGame component', () => {
-    expect(typeof SecretWordGame).toBe('function');
+  it('exports WordMatrixPuzzle component', () => {
+    expect(typeof WordMatrixPuzzle).toBe('function');
   });
 
   it('exports CosmicMatchGame component', () => {

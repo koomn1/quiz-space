@@ -16,7 +16,6 @@ const ARCADE_FEATURE_KEYS = new Set([
   'arcade_hub',
   'cosmic_match',
   'word_matrix',
-  'secret_word',
   'spin_wheel',
 ]);
 

@@ -220,7 +220,7 @@ export interface CosmoTourState {
   seenFeatures?: string[];
 }
 
-export type MiniGameId = 'cosmic_match' | 'secret_word' | 'spin_wheel';
+export type MiniGameId = 'cosmic_match' | 'word_matrix' | 'spin_wheel';
 
 export interface MiniGameSession {
   id: string;
@@ -238,6 +238,14 @@ export interface MiniGameResult {
   completed: boolean;
   accuracy?: number;
   timeSpentSeconds?: number;
+}
+
+export interface WordMatrixPuzzleData {
+  id: string;
+  topic: string;
+  topicAr: string;
+  letters: string[];
+  targetWords: string[];
 }
 
 export interface AvatarFrameItem {
