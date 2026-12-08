@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asTextStep, dropClosedBorders, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
+import { asTextStep, dropClosedBorders, openStrokes, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
 
 const mapPath = { type: 'path', d: 'M 60 148 L 432 148 M 245 615 C 255 520 230 430 248 350 M 245 235 C 210 215 175 195 150 182' };
 const seaName = { type: 'text', text: 'البحر المتوسط' };
@@ -60,11 +60,21 @@ describe('a drawing that carries nothing is removed', () => {
     expect(out.step.nodes).toEqual([{ type: 'text', text: 'خلاصة' }]);
   });
 
-  it('drops a closed border from a map step and keeps the sea and the river', () => {
-    const border = { type: 'path', d: 'M 70 220 C 160 212 330 212 420 220 C 412 350 370 520 340 620 Z' };
-    const out = dropClosedBorders({ title: 'موقع مصر القديمة', nodes: [border, mapPath, seaName] });
+  it('keeps the sea and the river when a closed border shares their path', () => {
+    const onePath = { type: 'path', d: 'M 60 190 L 432 190 M 245 618 C 255 530 230 450 248 380 M 70 220 C 160 212 330 212 420 220 C 412 350 370 520 340 620 Z' };
+    const out = dropClosedBorders({ title: 'موقع مصر القديمة', nodes: [onePath, seaName] });
     expect(out.removed).toHaveLength(1);
     expect(out.removed[0]).toContain('invented border');
-    expect(out.step.nodes).toEqual([mapPath, seaName]);
+    expect(out.step.nodes).toHaveLength(2);
+    expect(out.step.nodes[0].d).not.toMatch(/z/i);
+    expect(out.step.nodes[0].d).toContain('M 60 190 L 432 190');
+    expect(out.step.nodes[0].d).toContain('M 245 618');
+    expect(openStrokes('M 1 1 L 2 2 Z')).toBe('');
+  });
+
+  it('drops a path that is nothing but a closed border', () => {
+    const border = { type: 'path', d: 'M 70 220 C 160 212 330 212 420 220 C 412 350 370 520 340 620 Z' };
+    const out = dropClosedBorders({ title: 'موقع مصر القديمة', nodes: [border, mapPath] });
+    expect(out.step.nodes).toEqual([mapPath]);
   });
   });

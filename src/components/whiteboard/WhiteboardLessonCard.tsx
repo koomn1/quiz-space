@@ -117,6 +117,13 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       }
     }
 
+    // No invented border: a closed outline is not Egypt's real coast, and a wrong outline is a wrong fact.
+    // Only the closed strokes go; the sea, the river and the delta often share the same path.
+    const unbordered = dropClosedBorders(current);
+    if (unbordered.removed.length) {
+      noteTableRepair(`${label}: closed border removed from the map step (${unbordered.removed[0]}).`);
+      current = unbordered.step as typeof current;
+    }
     if (isLocationStep(current)) {
       const missing = missingMapElements(current);
       if (missing.length) {
@@ -129,12 +136,6 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
           noteTableRepair(`${label}: location step kept missing ${missing.join('; ')} after one repair; drawn as a text step.`);
           current = asTextStep(current) as typeof current;
         }
-      }
-      // No invented border: a closed outline is not Egypt's real coast, and a wrong outline is a wrong fact.
-      const unbordered = dropClosedBorders(current);
-      if (unbordered.removed.length) {
-        noteTableRepair(`${label}: closed border removed from the map step (${unbordered.removed[0]}).`);
-        current = unbordered.step as typeof current;
       }
     }
 

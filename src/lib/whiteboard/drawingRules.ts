@@ -166,13 +166,29 @@ export function isClosedOutline(node: NodeLike): boolean {
   return node.type === 'path' && /z/i.test(node.d ?? '');
 }
 
-/** Drops a closed border from a map step, keeping the river, the delta and the sea. */
+/** Keeps the open strokes of a path and drops any closed subpath, so a border cannot take the sea and the river with it. */
+export function openStrokes(d: string): string {
+  return (d.match(/[Mm][^Mm]*/g) ?? [])
+    .filter(seg => !/z/i.test(seg))
+    .map(seg => seg.trim())
+    .join(' ')
+    .trim();
+}
+
+/** Drops a closed border from a map step, keeping the river, the delta and the sea that share its path. */
 export function dropClosedBorders(step: StepLike): StripResult {
   const nodes = step.nodes ?? [];
-  const borders = nodes.filter(n => isClosedOutline(n));
-  if (!borders.length) return { step, removed: [] };
-  return {
-    step: { ...step, nodes: nodes.filter(n => !isClosedOutline(n)) },
-    removed: borders.map(() => 'a closed outline of the country, which is an invented border'),
-  };
+  const removed: string[] = [];
+  const kept: NodeLike[] = [];
+  for (const node of nodes) {
+    if (!isClosedOutline(node)) {
+      kept.push(node);
+      continue;
+    }
+    removed.push('a closed outline of the country, which is an invented border');
+    const open = openStrokes(node.d ?? '');
+    if (open) kept.push({ ...node, d: open });
+  }
+  if (!removed.length) return { step, removed: [] };
+  return { step: { ...step, nodes: kept }, removed };
 }
