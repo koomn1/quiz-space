@@ -291,6 +291,48 @@ class QuizSpaceRepository {
     return rows.map(TakerModel.fromMap).toList(growable: false);
   }
 
+  /// The web's global leaderboard read. get_public_profiles is granted to anon
+  /// and authenticated in the migrations, so the app's anon key is enough.
+  Future<List<LeaderboardUser>> loadGlobalLeaderboard({int limit = 35}) async {
+    if (supabaseUrl.trim().isEmpty || supabaseAnonKey.trim().isEmpty) {
+      throw const MobileSessionException('إعداد التطبيق غير مكتمل.');
+    }
+    final endpoint = Uri.parse('${supabaseUrl.replaceFirst(RegExp(r'/+$'), '')}/rest/v1/rpc/get_public_profiles');
+    final httpClient = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    try {
+      final request = await httpClient.postUrl(endpoint).timeout(const Duration(seconds: 12));
+      request.headers
+        ..set(HttpHeaders.contentTypeHeader, 'application/json')
+        ..set(HttpHeaders.acceptHeader, 'application/json')
+        ..set('apikey', supabaseAnonKey)
+        ..set(HttpHeaders.authorizationHeader, 'Bearer $supabaseAnonKey');
+      request.add(utf8.encode('{}'));
+      final httpResponse = await request.close().timeout(const Duration(seconds: 18));
+      final rawBody = await httpResponse.transform(utf8.decoder).join().timeout(const Duration(seconds: 8));
+      if (httpResponse.statusCode < 200 || httpResponse.statusCode >= 300) {
+        throw const MobileSessionException('مش قادرين نجيب لوحة المتصدرين دلوقتي. جرّب تاني.');
+      }
+      final decoded = rawBody.trim().isEmpty ? const <dynamic>[] : jsonDecode(rawBody);
+      final rows = decoded is List ? decoded.whereType<Map>() : const <Map>[];
+      final users = rows
+          .map((row) => LeaderboardUser.fromMap(Map<String, dynamic>.from(row)))
+          .where((user) => user.userId.isNotEmpty || user.name.isNotEmpty)
+          .toList();
+      users.sort((a, b) => b.xp.compareTo(a.xp));
+      return users.take(limit).toList(growable: false);
+    } on MobileSessionException {
+      rethrow;
+    } on SocketException {
+      throw const MobileSessionException('تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.');
+    } on TimeoutException {
+      throw const MobileSessionException('الخادم اتأخر في الرد. حاول مرة أخرى.');
+    } on FormatException {
+      throw const MobileSessionException('وصل رد غير مكتمل من الخادم. حاول مرة أخرى.');
+    } finally {
+      httpClient.close(force: true);
+    }
+  }
+
   Future<Map<String, dynamic>> _invokeMobileSession({String action = 'bootstrap', String? quizId, Map<String, dynamic>? extra}) async {
     final user = currentUser;
     if (user == null) {

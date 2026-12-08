@@ -19,6 +19,7 @@ import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
 import 'package:quizspace_mobile/screens/categories_screen.dart';
 import 'package:quizspace_mobile/screens/achievements_screen.dart';
+import 'package:quizspace_mobile/screens/leaderboard_screen.dart';
 import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
 /// Renders the converted screens at a 390x844 phone viewport and writes PNGs
@@ -380,6 +381,7 @@ void main() {
               QsNavDestination(id: 'create', label: 'إنشاء اختبار', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded),
               QsNavDestination(id: 'my-quizzes', label: 'اختباراتي', icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book_rounded),
               QsNavDestination(id: 'analytics', label: 'لوحة التحليلات', icon: Icons.insights_outlined, selectedIcon: Icons.insights_rounded),
+              QsNavDestination(id: 'leaderboard', label: 'لوحة المتصدرين', icon: Icons.emoji_events_outlined, selectedIcon: Icons.emoji_events_rounded),
               QsNavDestination(id: 'achievements', label: 'سجل الإنجازات', icon: Icons.workspace_premium_outlined, selectedIcon: Icons.workspace_premium_rounded),
               QsNavDestination(id: 'aichat', label: 'المساعد كوزمو', icon: Icons.auto_fix_high_outlined, selectedIcon: Icons.auto_fix_high_rounded),
               QsNavDestination(id: 'whiteboard', label: 'السبورة الذكية', icon: Icons.draw_outlined, selectedIcon: Icons.draw_rounded),
@@ -485,6 +487,33 @@ void main() {
           loading: false,
           errorMessage: null,
           onRetry: () {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture leaderboard', (tester) async {
+    const users = [
+      LeaderboardUser(userId: 'u1', name: 'يوسف بدوي', xp: 1067477, accuracy: 83, quizzesSolved: 55, isPremium: true),
+      LeaderboardUser(userId: 'u2', name: 'سلمى عبد الرحمن', xp: 412900, accuracy: 91, quizzesSolved: 38),
+      LeaderboardUser(userId: 'u3', name: 'كريم منصور', xp: 305400, accuracy: 76, quizzesSolved: 41),
+      LeaderboardUser(userId: 'u4', name: 'نور الشريف', xp: 198220, accuracy: 88, quizzesSolved: 29),
+      LeaderboardUser(userId: 'u5', name: 'أحمد فتحي', xp: 142800, accuracy: 64, quizzesSolved: 22),
+      LeaderboardUser(userId: 'u6', name: 'مريم حسن', xp: 90300, accuracy: 95, quizzesSolved: 12),
+    ];
+    await capture(
+      tester,
+      'native-14-leaderboard',
+      shell(
+        title: 'لوحة المتصدرين',
+        selected: 7,
+        body: LeaderboardView(
+          users: users,
+          loading: false,
+          errorMessage: null,
+          onRetry: () {},
+          criteria: LeaderboardCriteria.xp,
+          onCriteria: (_) {},
         ),
       ),
     );

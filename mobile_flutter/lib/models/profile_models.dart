@@ -166,3 +166,39 @@ int _asInt(dynamic value) {
   if (value is num) return value.round();
   return int.tryParse(value?.toString() ?? '') ?? 0;
 }
+
+/// One row of the web's global leaderboard (get_public_profiles).
+class LeaderboardUser {
+  const LeaderboardUser({
+    required this.userId,
+    required this.name,
+    this.customId = '',
+    this.photoUrl = '',
+    this.xp = 0,
+    this.accuracy = 0,
+    this.quizzesSolved = 0,
+    this.isPremium = false,
+  });
+
+  final String userId;
+  final String name;
+  final String customId;
+  final String photoUrl;
+  final int xp;
+  final int accuracy;
+  final int quizzesSolved;
+  final bool isPremium;
+
+  static int _int(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+
+  factory LeaderboardUser.fromMap(Map<String, dynamic> map) => LeaderboardUser(
+        userId: '${map['user_id'] ?? map['userId'] ?? map['id'] ?? ''}',
+        name: '${map['name'] ?? map['display_name'] ?? ''}'.trim(),
+        customId: '${map['custom_id'] ?? map['customId'] ?? ''}',
+        photoUrl: '${map['photo_url'] ?? map['photoUrl'] ?? ''}',
+        xp: _int(map['xp']),
+        accuracy: _int(map['accuracy']),
+        quizzesSolved: _int(map['quizzes_solved'] ?? map['quizzesSolved']),
+        isPremium: map['is_premium'] == true || map['isPremium'] == true,
+      );
+}

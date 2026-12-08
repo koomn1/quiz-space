@@ -13,6 +13,7 @@ import 'categories_screen.dart';
 import 'cosmo_screen.dart';
 import 'discover_screen.dart';
 import 'home_screen.dart';
+import 'leaderboard_screen.dart';
 import 'profile_screen.dart';
 import 'quiz_creator_screen.dart';
 import 'quiz_library_screen.dart';
@@ -132,6 +133,14 @@ class _NativeAppShellState extends State<NativeAppShell> {
       selectedIcon: Icons.insights_rounded,
       converted: false,
       page: AnalyticsScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'leaderboard',
+      label: 'لوحة المتصدرين',
+      title: 'لوحة المتصدرين',
+      icon: Icons.emoji_events_outlined,
+      selectedIcon: Icons.emoji_events_rounded,
+      page: LeaderboardScreen(repository: widget.repository),
     ),
     _ShellTab(
       id: 'achievements',
