@@ -1154,7 +1154,9 @@ export async function submitQuizAttempt(
             .eq('id', quizId)
             .maybeSingle();
 
-          if (quizRow && quizRow.creator_id && quizRow.creator_id !== authenticatedTakerId) {
+          // One notification per solver per quiz: a retake is the same person coming back, not a new solver.
+          const isRetake = Number((completionRow as any).attempt_number) > 1;
+          if (quizRow && quizRow.creator_id && quizRow.creator_id !== authenticatedTakerId && !isRetake) {
             const takerName = data.takerName || 'أحد الطلاب';
             const scorePercent = typeof completionRow.percentage === 'number'
               ? Math.round(completionRow.percentage)
