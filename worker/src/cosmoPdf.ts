@@ -15,6 +15,7 @@ import {
   PDFRadioGroup,
   PDFRawStream,
   PDFTextField,
+  StandardFonts,
 } from 'pdf-lib';
 
 export class PdfOpError extends Error {}
@@ -230,6 +231,17 @@ export async function fillPdfForm(
   }
   const flattened = opts.flatten === true;
   if (flattened) {
+    // pdf-lib draws the widget's own appearance stream when it flattens, and a form filled for the first time still
+    // carries the empty stream it was created with. Without redrawing them first the page comes back as blank boxes
+    // that say "filled" and hold nothing, which is the failure this whole file exists to refuse.
+    try {
+      const font = await doc.embedFont(StandardFonts.Helvetica);
+      doc.getForm().updateFieldAppearances(font);
+    } catch (error) {
+      const message = String((error as { message?: string })?.message ?? '');
+      if (/cannot encode|WinAnsi/i.test(message)) throw arabicRefusal(filled);
+      throw new PdfOpError('ما قدرتش أجهّز النموذج للعرض بعد التعبئة. ما اتعملش أي ملف.');
+    }
     // Flattening is a convenience; a document that will not flatten still keeps the values, so it is not a failure.
     try { doc.getForm().flatten(); } catch { /* keep the fields editable */ }
   }
@@ -240,13 +252,81 @@ export async function fillPdfForm(
     // pdf-lib redraws every field with the form's own font. A form whose font is Latin-only cannot hold Arabic, and
     // the honest answer is a refusal that names the fields, not a file whose Arabic came out blank or scrambled.
     const message = String((error as { message?: string })?.message ?? '');
-    if (/cannot encode|WinAnsi/i.test(message)) {
-      const arabic = filled.filter((field) => /[\u0600-\u06ff]/.test(field.value)).map((field) => `«${field.name}»`);
-      throw new PdfOpError(`خط النموذج نفسه مش بيقبل حروف عربية${arabic.length ? ` في الحقل ${arabic.join('، ')}` : ''}. ما اتعملش أي ملف. جرّب تكتب القيمة بحروف إنجليزية أو أرقام.`);
-    }
+    if (/cannot encode|WinAnsi/i.test(message)) throw arabicRefusal(filled);
     throw new PdfOpError('ما قدرتش أحفظ الملف بعد تعبئة الحقول. ما اتعملش أي ملف.');
   }
+  if (flattened) {
+    // Read the file we are about to hand over. A flattened form keeps no field to read back, so the check is what the
+    // page itself draws: a value that never reached the page refuses the whole file and names its field.
+    const missing = await fieldsNotDrawn(saved, filled);
+    if (missing.length) {
+      throw new PdfOpError(`القيم دي مش ظاهرة على الصفحة بعد التعبئة: ${missing.map((name) => `«${name}»`).join('، ')}. ما اتعملش أي ملف.`);
+    }
+  }
   return { bytes: saved, filled, flattened };
+}
+
+function arabicRefusal(filled: FilledField[]): PdfOpError {
+  const arabic = filled.filter((field) => /[\u0600-\u06ff]/.test(field.value)).map((field) => `«${field.name}»`);
+  return new PdfOpError(`خط النموذج نفسه مش بيقبل حروف عربية${arabic.length ? ` في الحقل ${arabic.join('، ')}` : ''}. ما اتعملش أي ملف. جرّب تكتب القيمة بحروف إنجليزية أو أرقام.`);
+}
+
+/** FlateDecode is what every content stream we write uses; anything else is returned untouched. */
+async function inflateIfNeeded(stream: PDFRawStream): Promise<Uint8Array> {
+  const filter = stream.dict.get(PDFName.of('Filter'));
+  const name = filter ? String(filter) : '';
+  if (!/FlateDecode/i.test(name)) return stream.contents;
+  try {
+    const pipe = new Blob([stream.contents as unknown as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate'));
+    return new Uint8Array(await new Response(pipe).arrayBuffer());
+  } catch {
+    return stream.contents;
+  }
+}
+
+/** Every byte the saved document draws, decompressed and read as text, so a check can look for the value. */
+async function drawnPageText(doc: PDFDocument): Promise<string> {
+  // flatten() draws each widget as a form XObject, so the value lands in a stream the page only points at. Every
+  // stream in the document is read instead of walking page resources: a form file is small, and a value that is
+  // drawn anywhere in it is drawn.
+  let out = '';
+  for (const [, object] of doc.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue;
+    const bytes = await inflateIfNeeded(object);
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+      out += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+  }
+  return out;
+}
+
+/**
+ * The hex string pdf-lib draws for a standard-font field value, or null when the value is outside the plain ASCII the
+ * check can recognise. Only the first line is compared: a multi-line field draws each line as its own string.
+ */
+function drawnNeedle(value: string): string | null {
+  const first = value.split(/\r?\n/)[0].slice(0, 40);
+  if (!first) return null;
+  const codes: number[] = [];
+  for (const char of first) {
+    const code = char.codePointAt(0) ?? 0;
+    if (code < 0x20 || code > 0x7e) return null;
+    codes.push(code);
+  }
+  return codes.map((code) => code.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+/** Which filled fields never reached the page: the read-back that a flattened form cannot answer any other way. */
+export async function fieldsNotDrawn(bytes: Uint8Array, filled: FilledField[]): Promise<string[]> {
+  const text = await drawnPageText(await loadPdf(bytes));
+  const missing: string[] = [];
+  for (const field of filled) {
+    const needle = drawnNeedle(field.value);
+    // A checkbox draws no text of its own, and a value outside ASCII cannot be recognised by this check.
+    if (!needle) continue;
+    if (!text.includes(needle)) missing.push(field.name);
+  }
+  return missing;
 }
 
 /** Reads the saved document back: every field must hold the value we set, or the fill is not reported as done. */

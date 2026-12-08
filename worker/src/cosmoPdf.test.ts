@@ -4,6 +4,7 @@ import {
   describePages,
   extractPdfPages,
   fillPdfForm,
+  fieldsNotDrawn,
   isPdfFile,
   mergePdfDocs,
   normalizeDigits,
@@ -148,6 +149,23 @@ describe('pdfInfo and fillPdfForm', () => {
     const flat = await fillPdfForm(await formPdf(), { 'student.name': 'Youssef' }, { flatten: true });
     expect(flat.flattened).toBe(true);
     expect((await pdfInfo(flat.bytes)).fields).toHaveLength(0);
+  });
+});
+
+describe('a flattened form must show its values', () => {
+  it('draws every filled value on the page it hands over', async () => {
+    const flat = await fillPdfForm(await formPdf(), { 'student.name': 'Youssef Badawy', grade: 'B' }, { flatten: true });
+    expect(flat.flattened).toBe(true);
+    expect(await fieldsNotDrawn(flat.bytes, flat.filled)).toEqual([]);
+  });
+
+  it('names a field whose value never reached the page', async () => {
+    // The shape of the shipped bug: a form flattened with nothing typed into it, so the page draws blank boxes while
+    // the reply says the form was filled.
+    const doc = await PDFDocument.load(await formPdf());
+    doc.getForm().flatten();
+    const bytes = await doc.save();
+    expect(await fieldsNotDrawn(bytes, [{ name: 'student.name', value: 'Youssef Badawy' }])).toEqual(['student.name']);
   });
 });
 
