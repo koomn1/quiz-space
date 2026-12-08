@@ -720,6 +720,9 @@ export default function AIChat({
       }
     }
 
+    // True when the attachment was a picture or a scan and not one page of it could be transcribed: that is the
+    // failure the person must hear, because it is about their page and not about the chat being busy.
+    let imageUnreadable = false;
     try {
       const aiMsgId = (Date.now() + 1).toString();
       let promptForCosmo = trimmed;
@@ -752,8 +755,10 @@ export default function AIChat({
       // the real words. The transcription replaces the second reading of the same pages further down the chain.
       let ocrText = '';
       if (attachmentForAI) {
+        let scanned = false;
         try {
           if (await looksScanned(attachmentForAI)) {
+            scanned = true;
             liveToolsRef.current = [...liveToolsRef.current, { name: 'ocr', status: 'running' }];
             setLiveTools([...liveToolsRef.current]);
             const ocr = await ocrAttachment(attachmentForAI);
@@ -771,6 +776,7 @@ export default function AIChat({
           liveToolsRef.current = liveToolsRef.current.filter(c => !(c.name === 'ocr' && c.status === 'running'));
           setLiveTools([...liveToolsRef.current]);
         }
+        imageUnreadable = scanned && !ocrText;
       }
       updateAgentStep('solve', 'active');
 
@@ -906,7 +912,7 @@ export default function AIChat({
       }
       console.error(err);
       // A provider name, a model name or a status code is a log line, never something a student reads.
-      setLastError(cosmoErrorMessage(err, isAr));
+      setLastError(cosmoErrorMessage(err, isAr, { imageUnreadable }));
       setStreamingText('');
     } finally {
       setIsAnalyzing(false);
