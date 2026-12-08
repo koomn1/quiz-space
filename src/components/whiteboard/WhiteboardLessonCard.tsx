@@ -82,8 +82,19 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       const { model } = await streamWhiteboardLesson(topic.trim(), lang, 5, file?.attachment, {
         onHeader: h => { header = h; },
         onStep: st => {
+          // The writer sometimes puts the lesson title after the steps, so the streamed header arrives empty.
+          // Without a title every step fails validation, so the first step's title stands in for it.
+          if (typeof header.title !== 'string' || !header.title.trim()) {
+            const t = (st as { title?: unknown })?.title;
+            if (typeof t === 'string' && t.trim()) header = { ...header, title: t.trim() };
+          }
           // Only keep a step that passes on its own, so one bad step never blocks the others.
           const alone = validateAiLesson({ ...header, schema_version: header.schema_version ?? 1, lang: header.lang ?? lang, steps: [st] }, undefined, { generated: true });
+          // Why a step was thrown away, kept where a person can read it after a short lesson:
+          // a generation that returns two steps has to say which steps died and what was wrong with them.
+          const diag = ((window as unknown as { __lessonDiag?: { steps: unknown[] } }).__lessonDiag ??= { steps: [] });
+          diag.steps.push(alone.ok ? { ok: true } : { ok: false, errors: (alone.errors ?? []).slice(0, 4) });
+          if (!alone.ok) console.warn('[lesson] step dropped', alone.errors);
           if (alone.ok) { rawSteps.push(st); show(); }
         },
       });

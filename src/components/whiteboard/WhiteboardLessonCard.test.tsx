@@ -26,7 +26,7 @@ vi.mock('../../services/aiWorkerClient', () => ({
     const next = queue.shift();
     if (!next || next === 'fail') throw new Error('writer failed');
     const lesson = lessonOf(next.title, next.steps);
-    handlers.onHeader({ schema_version: 1, title: lesson.title, lang: 'ar', metadata: lesson.metadata });
+    handlers.onHeader(lesson.title.includes('بلا ترويسة') ? {} : { schema_version: 1, title: lesson.title, lang: 'ar', metadata: lesson.metadata });
     for (const st of lesson.steps) handlers.onStep(st);
     return { model: 'test' };
   },
@@ -52,7 +52,7 @@ vi.mock('../../lib/whiteboard/lessonDrafts', async () => {
     removeSavedLesson: () => [],
     setLessonLibraryAccount: () => {},
     // The writer's output is already trusted here; this test is about which lesson reaches the board.
-    validateAiLesson: (raw: any) => ({ ok: true, lesson: raw, errors: [] }),
+    validateAiLesson: (raw: any) => ({ ok: true, lesson: { ...raw, metadata: raw.metadata ?? { source: 'ai', status: 'draft' } }, errors: [] }),
   };
 });
 
@@ -99,6 +99,15 @@ describe('WhiteboardLessonCard board', () => {
     // The old code silently dropped the board back to the first sample lesson.
     expect(screen.queryByText(new RegExp(SAMPLE_LESSONS[0].title))).toBeNull();
     expect(screen.queryByTestId('board')).toBeNull();
+  });
+
+  it('keeps a lesson whose streamed header arrived empty', async () => {
+    queue.push({ title: 'درس بلا ترويسة', steps: 3 });
+    render(<WhiteboardLessonCard lang="ar" isPremium defaultOpen />);
+    await generate('موضوع ثالث');
+    // With no header the first step's title stands in for the lesson title; what matters is that the
+    // lesson is kept instead of every step failing on a missing title.
+    await waitFor(() => expect(screen.getByTestId('board').textContent).toBe('خطوة 1|3'));
   });
 
   it('says a sample lesson is an example, not the lesson that was asked for', async () => {

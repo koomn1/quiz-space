@@ -245,15 +245,30 @@ export function validateLesson(input: unknown): ValidationResult {
         nid = `${nid}-${n}`;
       }
       nodeIds.add(nid);
-      if (!finite(rawNode.x) || !finite(rawNode.y)) { errors.push(`${nw}: x and y must be finite numbers.`); return; }
+      // A path carries its own SVG geometry in d and no x/y. The writer follows the prompt's path example,
+      // so requiring a position here rejected every step that had a drawing.
+      const pathOnly = type === 'path' && isSafePathData(rawNode.d);
+      if (!pathOnly && (!finite(rawNode.x) || !finite(rawNode.y))) { errors.push(`${nw}: x and y must be finite numbers.`); return; }
+      // A path's position is its own geometry: take the top-left of its points, so the board checks read
+      // the same box the drawing occupies instead of the origin.
+      let pathX = rawNode.x;
+      let pathY = rawNode.y;
+      if (pathOnly) {
+        const nums = ((rawNode.d as string).match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+        const xs: number[] = [];
+        const ys: number[] = [];
+        for (let i = 0; i + 1 < nums.length; i += 2) { xs.push(nums[i]); ys.push(nums[i + 1]); }
+        pathX = xs.length ? Math.min(...xs) : 0;
+        pathY = ys.length ? Math.min(...ys) : 0;
+      }
       const node: WhiteboardNode = {
         id: nid,
         type,
-        x: clamp(rawNode.x, 0, CANVAS_WIDTH),
-        y: clamp(rawNode.y, 0, CANVAS_HEIGHT),
+        x: clamp(pathX, 0, CANVAS_WIDTH),
+        y: clamp(pathY, 0, CANVAS_HEIGHT),
         color: NODE_COLORS.includes(rawNode.color as NodeColor) ? (rawNode.color as NodeColor) : 'ink',
       };
-      if (node.x !== rawNode.x || node.y !== rawNode.y) warnings.push(`${nw}: position moved inside the board.`);
+      if (!pathOnly && (node.x !== rawNode.x || node.y !== rawNode.y)) warnings.push(`${nw}: position moved inside the board.`);
 
       if (SHAPES_WITH_BOX.includes(type)) {
         if (!finite(rawNode.w) || !finite(rawNode.h) || rawNode.w <= 0 || rawNode.h <= 0) { errors.push(`${nw}: w and h must be positive numbers.`); return; }
