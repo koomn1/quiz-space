@@ -41,3 +41,13 @@ describe('cosmo tool calls', () => {
     expect((await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: 'x', content: 'y' } }, { ...ctx, isGuest: true })).ok).toBe(false);
   });
 });
+
+import { detectFileIntent } from './cosmoTools';
+describe('detectFileIntent', () => {
+  it('fires for a request to produce a file, not for reading an attached one', () => {
+    expect(detectFileIntent('لخصلي مادة الأحياء عن الخلية ومكوناتها في ملف PDF')).toBe(true);
+    expect(detectFileIntent('اعملي ملف txt فيه قائمة مذاكرة')).toBe(true);
+    expect(detectFileIntent('لخص من الملف المرفق pdf')).toBe(false);
+    expect(detectFileIntent('اشرح لي الخلية')).toBe(false);
+  });
+});
