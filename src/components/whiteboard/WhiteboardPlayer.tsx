@@ -1063,7 +1063,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
         <p className="flex items-center gap-2 text-[11px] text-slate-400"><Info className="w-3.5 h-3.5" />{isAr ? 'متصفحك لا يدعم النطق، سيُعرض الدرس بالنص المصاحب.' : 'Your browser has no speech support; the lesson plays with captions.'}</p>
       )}
       {voiceInfo.supported && !voiceInfo.hasVoiceForLang && (stepLang !== 'ar' || providerVoiceFailed) && (
-        <p className="flex items-center gap-2 text-[11px] text-amber-600 dark:text-amber-400"><Info className="w-3.5 h-3.5" />{isAr ? 'تعذّر تشغيل الصوت على هذا الجهاز؛ سيُعرض الدرس مكتوبًا على السبورة دون صوت.' : 'No voice for this language on this device; the lesson plays silently on the board.'}</p>
+        <p className="flex items-center gap-2 text-[11px] text-amber-600 dark:text-amber-400"><Info className="w-3.5 h-3.5" />{isAr ? 'خدمة الصوت غير متاحة الآن؛ سيُعرض الدرس مكتوبًا على السبورة دون صوت.' : 'The voice service is unavailable right now; the lesson plays silently on the board.'}</p>
       )}
       <p className="text-center text-[10px] text-slate-400" data-testid="whiteboard-graphics-credit">
         {isAr ? 'كل ما على السبورة مكتوب ومرسوم بخط اليد.' : 'Everything on the board is written and drawn by hand.'}

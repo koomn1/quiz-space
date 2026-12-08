@@ -248,16 +248,26 @@ const ARROW_PAD = 30;
  * sentence it illustrates needs no pointer, and a long straight line at body height reads as a
  * divider rather than a pointer, so any arrow that joins a drawing to text is dropped.
  */
-export function dropLeaderArrows(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string): WhiteboardNode[] {
+export function dropLeaderArrows(nodes: WhiteboardNode[], rtl: boolean, fixes: string[], where: string, strict = false): WhiteboardNode[] {
   const drawings = nodes.filter(n => n.type === 'sticker' || n.type === 'icon').map(n => nodeBox(n, rtl)).filter((b): b is Box => !!b);
   const texts = nodes.filter(n => n.type === 'text' && n.text).map(n => nodeBox(n, rtl)).filter((b): b is Box => !!b);
   if (!drawings.length || !texts.length) return nodes;
   const touches = (p: { x: number; y: number }, boxes: Box[]) => boxes.some(b => insideBox(p, b, ARROW_PAD));
+  // A generated step may only keep a connector that joins two labelled shapes. Anything else is a
+  // stray line: it adds nothing, and a drawing never points at a line of text.
+  const labelled = nodes
+    .filter(n => n.type !== 'text' && n.type !== 'arrow' && (n.text ?? '').trim())
+    .map(n => nodeBox(n, rtl)).filter((b): b is Box => !!b);
   let dropped = 0;
   const out = nodes.filter(n => {
     if (n.type !== 'arrow') return true;
     const a = { x: n.x, y: n.y };
     const b = { x: n.x2 ?? n.x, y: n.y2 ?? n.y };
+    if (strict) {
+      if (touches(a, labelled) && touches(b, labelled)) return true;
+      dropped += 1;
+      return false;
+    }
     const startDraw = touches(a, drawings);
     const endDraw = touches(b, drawings);
     // Categorical: a drawing never points at the page. Only a connector with both ends inside a
@@ -903,7 +913,7 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const cleared = opts.generated ? near : nudgeIllustrationsOffText(near, rtl, fixes, where);
   const sizedDrawings = opts.generated ? cleared : enforceDrawingSize(cleared, fixes, where);
   const mirrored = rtlGutter(sizedDrawings, rtl, fixes, where);
-  const nodes: WhiteboardNode[] = snapArrows(dropLeaderArrows(mirrored, rtl, fixes, where), rtl);  // 1) Keep every text inside the board.
+  const nodes: WhiteboardNode[] = snapArrows(dropLeaderArrows(mirrored, rtl, fixes, where, opts.generated), rtl);  // 1) Keep every text inside the board.
   nodes.forEach((n, i) => {
     if (n.type !== 'text') return;
     const before = JSON.stringify([n.x, n.y, n.fontSize]);
@@ -991,6 +1001,25 @@ export function assignStepGlyphs(lesson: WhiteboardLesson, fixes: string[]): Whi
       return s;
     }
     if (!s.nodes.some(isDraw)) return s;
+    // The drawing follows the step's intent before its words. An example draws the thing it names or
+    // nothing; a misconception draws the contrast, which this renderer cannot build from one object,
+    // so it draws nothing; a summary draws the whole cycle, not one object out of it.
+    const intent = s.intent ?? 'explain';
+    if (intent === 'example' || intent === 'misconception') {
+      fixes.push(`step ${i + 1}: ${intent} step, no drawing (the picture belongs to the example or the contrast, not to one nearby object).`);
+      return { ...s, nodes: s.nodes.filter(n => !isDraw(n)) };
+    }
+    if (intent === 'summary') {
+      const words = [s.title ?? '', ...s.nodes.map(n => n.text ?? '')];
+      const glyph = !used.has(glyphObject('cycle')) && glyphCandidates(words).includes('cycle') ? 'cycle' : '';
+      if (!glyph) {
+        fixes.push(`step ${i + 1}: summary step with no relationship to draw, no drawing.`);
+        return { ...s, nodes: s.nodes.filter(n => !isDraw(n)) };
+      }
+      used.add(glyphObject(glyph));
+      fixes.push(`step ${i + 1}: summary drawing (${glyph}).`);
+      return { ...s, nodes: s.nodes.map(n => (isDraw(n) ? { ...n, name: glyph, keyword: glyph } : n)) };
+    }
     const texts = s.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim()).sort((a, b) => a.y - b.y);
     const heading = texts.find(n => n.align === 'center') ?? texts[0];
     const sources = [heading?.text ?? '', ...texts.filter(n => n !== heading).map(n => n.text ?? '')];

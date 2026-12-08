@@ -58,3 +58,46 @@ describe('a text-only step measures to the board', () => {
     expect(texts.some(t => (t.text ?? '') === long)).toBe(false);
   });
 });
+
+describe('the drawing follows the step intent', () => {
+  const twoSteps = (intent: string) => lesson([
+    { nodes: [head('التبخر'), body('b1', 'الشمس تسخن الماء فيتحول إلى بخار'), sticker('d1', 'sun')] },
+    { intent, nodes: [head('مثال: كوب ماء على النافذة'), body('b2', 'بعد ساعات ينقص الماء ويتبخر جزء منه'), sticker('d2', 'cloud-with-rain')] },
+  ]);
+
+  it('draws nothing on an example step rather than a nearby object', () => {
+    const out = assignStepGlyphs(twoSteps('example'), []);
+    expect(out.steps[1].nodes.some(n => n.type === 'sticker')).toBe(false);
+  });
+
+  it('draws nothing on a misconception step rather than one object from the contrast', () => {
+    const out = assignStepGlyphs(twoSteps('misconception'), []);
+    expect(out.steps[1].nodes.some(n => n.type === 'sticker')).toBe(false);
+  });
+
+  it('keeps drawing an explain step from its own words', () => {
+    const out = assignStepGlyphs(twoSteps('explain'), []);
+    expect(out.steps[0].nodes.some(n => n.type === 'sticker')).toBe(true);
+  });
+});
+
+describe('a generated step keeps no stray connector', () => {
+  it('drops an arrow that runs from a drawing towards the text', () => {
+    const out = layoutLesson(lesson([
+      { nodes: [head('التبخر'), body('b1', 'الشمس تسخن الماء'), sticker('d1', 'sun'), { id: 'ar', type: 'arrow' as const, x: 500, y: 400, x2: 700, y2: 400, color: 'ink' as const }] },
+    ]), { generated: true, stamp: false });
+    expect(out.lesson.steps[0].nodes.some(n => n.type === 'arrow')).toBe(false);
+  });
+
+  it('keeps a connector that joins two labelled shapes', () => {
+    const out = layoutLesson(lesson([
+      { nodes: [
+        head('المملكة الحيوانية'),
+        { id: 'r1', type: 'rectangle' as const, x: 200, y: 300, w: 200, h: 120, text: 'فقاريات', color: 'ink' as const },
+        { id: 'r2', type: 'rectangle' as const, x: 700, y: 300, w: 200, h: 120, text: 'لافقاريات', color: 'ink' as const },
+        { id: 'ar', type: 'arrow' as const, x: 410, y: 360, x2: 690, y2: 360, color: 'ink' as const },
+      ] },
+    ]), { generated: true, stamp: false });
+    expect(out.lesson.steps[0].nodes.some(n => n.type === 'arrow')).toBe(true);
+  });
+});

@@ -17,6 +17,10 @@ export type NodeType = (typeof NODE_TYPES)[number];
  */
 export const STEP_LAYOUTS = ['text', 'text+drawing', 'table', 'columns', 'diagram'] as const;
 export type StepLayout = (typeof STEP_LAYOUTS)[number];
+/** What a step is for. The drawing follows this first and the step's words second, because a picture
+ *  that illustrates the wrong kind of step teaches the wrong thing. */
+export const STEP_INTENTS = ['explain', 'example', 'misconception', 'summary'] as const;
+export type StepIntent = (typeof STEP_INTENTS)[number];
 
 export const NODE_COLORS = ['ink', 'primary', 'accent', 'success', 'danger', 'muted'] as const;
 export type NodeColor = (typeof NODE_COLORS)[number];
@@ -91,6 +95,8 @@ export interface LessonStep {
   tryIt?: string;
   /** The arrangement the writer chose for this step; omitted means the renderer decides from the content. */
   layout?: StepLayout;
+  /** What this step is for; the drawing follows it. Omitted means explain. */
+  intent?: StepIntent;
 }
 
 export interface WhiteboardLesson {
@@ -351,9 +357,13 @@ export function validateLesson(input: unknown): ValidationResult {
     if (rawStep.layout !== undefined && !STEP_LAYOUTS.includes(rawStep.layout as StepLayout)) {
       warnings.push(`${where}: unknown layout "${String(rawStep.layout).slice(0, 20)}" ignored.`);
     }
+    if (rawStep.intent !== undefined && !STEP_INTENTS.includes(rawStep.intent as StepIntent)) {
+      warnings.push(`${where}: unknown intent "${String(rawStep.intent).slice(0, 20)}" ignored.`);
+    }
     steps.push({
       id, title: cleanBoardText(rawStep.title, LIMITS.maxTitleLength) || undefined, narration, nodes,
       ...(STEP_LAYOUTS.includes(rawStep.layout as StepLayout) ? { layout: rawStep.layout as StepLayout } : {}),
+      ...(STEP_INTENTS.includes(rawStep.intent as StepIntent) ? { intent: rawStep.intent as StepIntent } : {}),
       ...(rawStep.lang === 'ar' || rawStep.lang === 'en' ? { lang: rawStep.lang } : {}),
       ...(rawStep.continues === true ? { continues: true } : {}),
       ...(rawStep.branch === true ? { branch: true } : {}),
