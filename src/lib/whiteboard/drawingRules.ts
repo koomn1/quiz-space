@@ -96,9 +96,29 @@ export function drawingSignature(nodes: NodeLike[] | undefined): string[] {
     });
 }
 
-/** The strokes a drawing is made of, rounded to the board grid, so the same shape matches. */
-const pointKeys = (d: string | undefined): string[] =>
-  (d ? points(d) : []).map(([x, y]) => `${Math.round(x / 12) * 12},${Math.round(y / 12) * 12}`);
+/**
+ * A drawing read as the strokes it is made of: how many, how long each one is relative to the whole,
+ * and which way it runs. A river with a delta fan has the same strokes at any scale and anywhere on
+ * the board, which is why comparing coordinates never caught the summary step redrawing step one.
+ */
+const strokeShape = (d: string | undefined): { count: number; items: { len: number; angle: number }[] } => {
+  const parts = (d ?? '').match(/[Mm][^Mm]*/g) ?? [];
+  const items: { len: number; angle: number }[] = [];
+  for (const part of parts) {
+    const pts = points(part);
+    if (pts.length < 2) continue;
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    if (len < 20) continue;
+    const [x0, y0] = pts[0];
+    const [x1, y1] = pts[pts.length - 1];
+    let angle = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI;
+    if (angle < 0) angle += 180;
+    items.push({ len, angle });
+  }
+  const total = items.reduce((a, b) => a + b.len, 0) || 1;
+  return { count: items.length, items: items.map(i => ({ len: i.len / total, angle: i.angle })) };
+};
 
 /**
  * A drawing that is most of an earlier step's drawing is the same drawing: the summary that redrew
@@ -106,14 +126,34 @@ const pointKeys = (d: string | undefined): string[] =>
  */
 export function repeatsEarlierDrawing(node: NodeLike, earlierSteps: StepLike[] = []): boolean {
   if (node.type !== 'path' || !node.d) return false;
-  const mine = pointKeys(node.d);
-  if (mine.length < 6) return false;
+  // The same coordinates are the same drawing, whatever it is made of.
+  const onGrid = (d: string): string[] => points(d).map(([x, y]) => `${Math.round(x / 12) * 12},${Math.round(y / 12) * 12}`);
+  const mineGrid = onGrid(node.d);
   for (const step of earlierSteps) {
     for (const other of step.nodes ?? []) {
       if (other.type !== 'path' || !other.d) continue;
-      const theirs = new Set(pointKeys(other.d));
-      const shared = mine.filter(k => theirs.has(k)).length;
-      if (shared / mine.length >= 0.8) return true;
+      const theirs = new Set(onGrid(other.d));
+      if (mineGrid.length >= 6 && mineGrid.filter(k => theirs.has(k)).length / mineGrid.length >= 0.8) return true;
+    }
+  }
+  const mine = strokeShape(node.d);
+  if (mine.count < 3) return false;
+  for (const step of earlierSteps) {
+    for (const other of step.nodes ?? []) {
+      if (other.type !== 'path' || !other.d) continue;
+      const theirs = strokeShape(other.d);
+      if (theirs.count < 3 || Math.abs(theirs.count - mine.count) > 1) continue;
+      const a = [...mine.items].sort((p, q) => p.angle - q.angle);
+      const b = [...theirs.items].sort((p, q) => p.angle - q.angle);
+      const n = Math.min(a.length, b.length);
+      let same = 0;
+      for (let i = 0; i < n; i++) {
+        const dAngle = Math.abs(a[i].angle - b[i].angle);
+        const angleOk = dAngle <= 25 || dAngle >= 155;
+        const lenOk = Math.abs(a[i].len - b[i].len) <= 0.15;
+        if (angleOk && lenOk) same++;
+      }
+      if (same / Math.max(a.length, b.length) >= 0.75) return true;
     }
   }
   return false;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asTextStep, dropClosedBorders, openStrokes, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
+import { asTextStep, dropClosedBorders, openStrokes, repeatsEarlierDrawing, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
 
 const mapPath = { type: 'path', d: 'M 60 148 L 432 148 M 245 615 C 255 520 230 430 248 350 M 245 235 C 210 215 175 195 150 182' };
 const seaName = { type: 'text', text: 'البحر المتوسط' };
@@ -76,5 +76,17 @@ describe('a drawing that carries nothing is removed', () => {
     const border = { type: 'path', d: 'M 70 220 C 160 212 330 212 420 220 C 412 350 370 520 340 620 Z' };
     const out = dropClosedBorders({ title: 'موقع مصر القديمة', nodes: [border, mapPath] });
     expect(out.step.nodes).toEqual([mapPath]);
+  });
+  
+  it('catches the same river and delta drawn again at another scale and place', () => {
+    const first = { type: 'path', d: 'M 245 618 C 255 530 230 450 248 380 C 258 330 236 300 245 275 M 245 275 C 210 255 175 235 150 222 M 245 275 L 245 220 M 245 275 C 285 255 315 235 340 222' };
+    const again = { type: 'path', d: 'M 245 480 C 253 400 236 330 245 280 M 245 280 C 214 262 186 246 160 232 M 245 280 L 245 230 M 245 280 C 276 262 304 246 330 232' };
+    expect(repeatsEarlierDrawing(again, [{ nodes: [first] }])).toBe(true);
+  });
+
+  it('leaves a different drawing alone', () => {
+    const river = { type: 'path', d: 'M 245 618 C 255 530 230 450 248 380 C 258 330 236 300 245 275 M 245 275 C 210 255 175 235 150 222 M 245 275 L 245 220 M 245 275 C 285 255 315 235 340 222' };
+    const temple = { type: 'path', d: 'M 130 300 L 130 560 M 190 300 L 190 560 M 250 300 L 250 560 M 310 300 L 310 560 M 100 300 L 340 300 M 85 275 L 355 275' };
+    expect(repeatsEarlierDrawing(temple, [{ nodes: [river] }])).toBe(false);
   });
   });
