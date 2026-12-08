@@ -9,7 +9,7 @@ export type CosmoUiAction =
   | { type: 'quiz'; id: string }
   | { type: 'whiteboard'; topic: string }
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
-  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv' | 'docx' | 'xlsx'; title: string; content?: string; link?: CosmoFileLink };
+  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv' | 'docx' | 'xlsx'; title: string; content?: string; link?: CosmoFileLink; building?: boolean };
 
 const RUNNING_LABELS_AR: Record<string, string> = {
   search_my_quizzes: 'أبحث في اختباراتك...',
@@ -92,6 +92,9 @@ function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { t
     return () => window.clearTimeout(id);
   }, [link]);
   const name = safeFileName(file.title, file.format);
+  // The card exists before the bytes do: the browser draws the PDF and uploads it after the reply lands. While that
+  // runs the card says so, and the flag is cleared on success, on the honest-warning path and on the expired path.
+  const building = Boolean(file.building) && !link;
   const expired = Boolean(link) && !isLinkLive(link);
   const spec = { ...file, link };
   // Word/Excel edits are built on the server and have no saved text, so an expired one cannot be rebuilt here.
@@ -115,7 +118,9 @@ function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { t
   };
   const status = failed
     ? (isAr ? 'تعذر إنشاء الملف، حاول مرة أخرى' : 'Could not create the file, try again')
-    : expired
+    : building
+      ? (isAr ? 'بجهّز الملف دلوقتي...' : 'Building the file now...')
+      : expired
       ? (isAr
         ? (rebuildable
           ? 'انتهى الرابط بعد ساعة، والملف بيتمسح بعدها بحد أقصى ربع ساعة'
@@ -125,13 +130,13 @@ function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { t
         ? `${file.format.toUpperCase()} · ${isAr ? 'الرابط صالح لمدة ساعة' : 'link valid for one hour'}`
         : file.format.toUpperCase();
   return (
-    <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border p-3" style={{ borderColor: expired ? '#f9731640' : '#2AC3BB40', background: expired ? '#f9731612' : '#2AC3BB12', color: theme.FG }} data-testid="cosmo-file-card" data-expired={expired ? 'true' : undefined}>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: expired ? '#78716c' : '#0f766e', color: '#fff' }}><FileText className="h-5 w-5" aria-hidden="true" /></span>
+    <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border p-3" style={{ borderColor: expired ? '#f9731640' : '#2AC3BB40', background: expired ? '#f9731612' : '#2AC3BB12', color: theme.FG }} data-testid="cosmo-file-card" data-expired={expired ? 'true' : undefined} data-building={building ? 'true' : undefined} aria-busy={building || undefined}>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: expired ? '#78716c' : '#0f766e', color: '#fff' }}>{building ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <FileText className="h-5 w-5" aria-hidden="true" />}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold" dir="auto">{name}</span>
         <span className="block text-xs opacity-70">{status}</span>
       </span>
-      {(!expired || rebuildable) && <button type="button" onClick={onDownload} disabled={busy} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-60" style={{ background: '#f97316' }}>
+      {!building && (!expired || rebuildable) && <button type="button" onClick={onDownload} disabled={busy} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-60" style={{ background: '#f97316' }}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
         {expired ? (isAr ? 'إنشاء الملف من جديد' : 'Create it again') : (isAr ? 'تنزيل' : 'Download')}
       </button>}

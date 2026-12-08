@@ -191,7 +191,7 @@ function readCosmoFile(v: unknown): CosmoFileAction | undefined {
   // Word/Excel edits are stored on the server only: they need a link. Text files need their text.
   if (f.format === 'docx' || f.format === 'xlsx') return link ? { type: 'file', format: f.format, title: f.title.slice(0, 120), link } : undefined;
   if (!hasText) return undefined;
-  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content as string, ...(link ? { link } : {}) };
+  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content as string, ...(link ? { link } : {}), ...((f as { building?: unknown }).building === true ? { building: true } : {}) };
 }
 
 const localChatKey = (userId?: string | null) => `spacequiz-cosmo-${userId || 'guest'}`;
@@ -783,9 +783,13 @@ export default function AIChat({
       if (!fullText) throw new Error('empty');
       updateAgentStep('solve', 'done');
       updateAgentStep('verify', 'active');
-      setMessages(prev => [...prev, { id: aiMsgId, role: 'assistant', text: fullText, timestamp: userMsg.timestamp, mode: effectiveMode, tools: liveToolsRef.current.length ? [...liveToolsRef.current] : undefined, actions: liveActionsRef.current.length ? [...liveActionsRef.current] : undefined, animateFrom: revealedCharsRef.current }]);
       let fileAction = readCosmoFile(liveActionsRef.current.find(a => a.type === 'file'));
-      if (fileAction && !isIncognito && typeof fileAction.content === 'string' && fileAction.format !== 'docx' && fileAction.format !== 'xlsx') {
+      // The bytes do not exist yet: the browser draws the PDF (or the text file) and uploads it right after this
+      // message is on screen. Show that work on the card itself, so a slow file never looks like a frozen chat.
+      const storing = Boolean(fileAction && !isIncognito && typeof fileAction.content === 'string' && fileAction.format !== 'docx' && fileAction.format !== 'xlsx');
+      const shownActions = liveActionsRef.current.map(a => (storing && a.type === 'file' ? { ...a, building: true } : a));
+      setMessages(prev => [...prev, { id: aiMsgId, role: 'assistant', text: fullText, timestamp: userMsg.timestamp, mode: effectiveMode, tools: liveToolsRef.current.length ? [...liveToolsRef.current] : undefined, actions: shownActions.length ? shownActions : undefined, animateFrom: revealedCharsRef.current }]);
+      if (storing && fileAction) {
         // Store the finished file for one hour so the link in the saved message still works after a reload.
         try {
           const built = await uploadCosmoFileWithRepair(fileAction as Parameters<typeof uploadCosmoFileWithRepair>[0], async (problem) => {
@@ -816,7 +820,9 @@ export default function AIChat({
               : '\n\n⚠️ The file came out with an empty page, so I am not handing it over. Ask again, or trim the content a little.';
             setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, text: m.text + warn, actions: (m.actions || []).filter(a => a.type !== 'file') } : m));
           } else {
+            // Storage is unavailable but the file can still be built in the browser on download: stop saying "building".
             console.warn('Cosmo file storage unavailable, download stays local:', uploadError);
+            setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, actions: (m.actions || []).map(a => a.type === 'file' ? { ...a, building: false } : a) } : m));
           }
         }
       }
