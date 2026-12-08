@@ -9,6 +9,11 @@ compatibility_date = "2026-07-24"
 [triggers]
 crons = ["*/15 * * * *"]
 
+# Workers AI: image generation and the OCR fallback. Runs on our own Cloudflare account, so it needs no
+# account id or API token of its own; the binding is the credential.
+[ai]
+binding = "AI"
+
 [[queues.producers]]
 queue = "quizspace-extraction-jobs"
 binding = "EXTRACTION_JOBS"

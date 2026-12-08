@@ -38,6 +38,8 @@ export interface Env {
   EXTRACTION_JOBS: {
     send(message: ExtractionQueueMessage): Promise<void>;
   };
+  /** Cloudflare Workers AI binding: image generation, and the OCR fallback when the main reader fails. */
+  AI?: { run(model: string, input: unknown): Promise<any> };
 }
 
 export interface WorkerExecutionContext {

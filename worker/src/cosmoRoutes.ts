@@ -1,7 +1,9 @@
 import { getCosmoAccountContext } from './auth';
 import { buildCosmoMessages, generateText } from './aiService';
 import { COSMO_FILE_MAX_BYTES, cosmoFileStatus, cosmoFilesConfigured, storeCosmoFile } from './cosmoFiles';
-import { COSMO_LIMIT_FILES_TEXT, checkCosmoQuota, logCosmoFileGenerated } from './cosmoQuota';
+import { COSMO_LIMIT_FILES_TEXT, COSMO_LIMIT_REQUESTS_TEXT, checkCosmoQuota, logCosmoFileGenerated } from './cosmoQuota';
+import { COSMO_OCR_MAX_PAGES, ocrPages, validateOcrRequest } from './cosmoOcr';
+import { logAiPerformance } from './services/aiLogger';
 import { json, type RouteContext, type RouteResult, routePath } from './routes';
 
 export async function handleCosmoRoutes(context: RouteContext): Promise<RouteResult> {
@@ -37,6 +39,34 @@ export async function handleCosmoRoutes(context: RouteContext): Promise<RouteRes
     } catch (error) {
       console.error('cosmo file store failed', error);
       return json({ error: 'Could not store the file.' }, 502, context.headers);
+    }
+  }
+  if (path === '/api/ai/cosmo-ocr') {
+    if (context.request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, context.headers);
+    if (context.userId === 'guest' || context.userId === 'placeholder-user') return json({ error: 'Authentication required' }, 401, context.headers);
+    const body = await context.request.json().catch(() => null);
+    const check = validateOcrRequest(body);
+    if (!check.ok) return json({ error: check.error || 'Invalid OCR request' }, check.status || 400, context.headers);
+    const quota = await checkCosmoQuota(context.env, context.userId, 'request');
+    // The only failure mode for kind 'request' is the daily request cap.
+    if (!quota.ok) return json({ error: COSMO_LIMIT_REQUESTS_TEXT, code: 'cosmo_daily_requests' }, 429, context.headers);
+    const started = Date.now();
+    try {
+      const result = await ocrPages(context.env, check.pages || []);
+      // Counted as a Cosmo request: OCR is the most expensive thing one message can do, and the daily cap is what
+      // stops one account from spending the day on it.
+      await logAiPerformance(context.env, context.authHeader, {
+        user_id: context.userId,
+        operation: 'cosmo_chat',
+        provider: 'ocr',
+        status: result.failed.length ? 'error' : 'success',
+        latency_ms: Date.now() - started,
+        total_pages: check.pages.length,
+      });
+      return json({ ...result, maxPages: COSMO_OCR_MAX_PAGES }, 200, context.headers);
+    } catch (error) {
+      console.error('cosmo ocr failed', error);
+      return json({ error: 'Could not read the pages right now.' }, 502, context.headers);
     }
   }
   if (path !== '/api/ai/cosmo') return null;

@@ -213,6 +213,19 @@ export async function buildCosmoUserContent(body: any, env: Env): Promise<any> {
   const data = attachment && typeof attachment.data === 'string' ? attachment.data : '';
   const mimeType = attachment && typeof attachment.mimeType === 'string' ? attachment.mimeType : '';
   const name = attachment && typeof attachment.name === 'string' ? attachment.name : 'attachment';
+  // The browser already transcribed a photographed or scanned attachment (OCR). Use that text instead of reading the
+  // same pages a second time: one reading of the page, and it is the one the user watched happen.
+  const ocrText = typeof body.ocrText === 'string' ? body.ocrText.trim() : '';
+  if (data && ocrText) {
+    return `${prompt}\n\n${formatSourceForModel({
+      fileName: name,
+      mimeType,
+      text: ocrText.slice(0, 200_000),
+      characterCount: ocrText.length,
+      extractionMethod: 'ocr',
+      warnings: [],
+    })}`;
+  }
   if (body.image && typeof body.image.data === 'string' && typeof body.image.mimeType === 'string') {
     try {
       const source = await extractAttachmentText(body.image.data, body.image.mimeType, 'image-attachment');

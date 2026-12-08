@@ -21,6 +21,8 @@ const RUNNING_LABELS_AR: Record<string, string> = {
   explain_on_whiteboard: 'أجهّز السبورة...',
   generate_quiz: 'أبدأ توليد الاختبار...',
   create_file: 'أجهّز الملف...',
+  read_file: 'بقرأ المرفق...',
+  ocr: 'بقرأ الصفحات المصوّرة...',
 };
 
 export function actionLabel(action: CosmoUiAction, isAr: boolean): string {

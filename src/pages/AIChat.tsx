@@ -62,6 +62,7 @@ import { COSMO_AVATAR } from '../components/cosmo/CosmoAvatar';
 import { MessageRow, Message } from '../components/cosmo/CosmoMessageRow';
 import { CreatedQuizMeta } from '../components/cosmo/CosmoQuizShowcase';
 import { uploadCosmoFileWithRepair, PdfReviewError } from '../lib/cosmoFile';
+import { looksScanned, ocrAttachment } from '../lib/cosmoOcr';
 import { CosmoToolChips, type CosmoToolChip, type CosmoUiAction } from '../components/cosmo/CosmoToolChips';
 import {
   StreamingRow,
@@ -746,6 +747,30 @@ export default function AIChat({
       const systemInstruction = COSMO_PERSONALITY + modePrompt;
       const attachmentForAI = activeAttachment || activeFileAttachment || activeFileAttachmentRef.current;
       updateAgentStep('file', attachmentForAI ? 'done' : 'done', attachmentForAI ? `تم ربط وقراءة ${attachmentForAI.name}.` : 'لا يوجد ملف مرفق.', attachmentForAI ? `Active file ${attachmentForAI.name} ready.` : 'No attachment provided.');
+      // A photographed page or a scan has no text of its own: transcribe it first, on screen, so the answer is built on
+      // the real words. The transcription replaces the second reading of the same pages further down the chain.
+      let ocrText = '';
+      if (attachmentForAI) {
+        try {
+          if (await looksScanned(attachmentForAI)) {
+            liveToolsRef.current = [...liveToolsRef.current, { name: 'ocr', status: 'running' }];
+            setLiveTools([...liveToolsRef.current]);
+            const ocr = await ocrAttachment(attachmentForAI);
+            ocrText = ocr.text;
+            const readLabel = ocr.pages === 1
+              ? (isAr ? 'قرأت الصفحة من الصورة' : 'Read the page from the picture')
+              : (isAr ? `قرأت ${ocr.pages} صفحات من المرفق` : `Read ${ocr.pages} pages from the attachment`);
+            const label = ocr.text ? readLabel : (isAr ? 'الصفحة مفيهاش نص مقروء' : 'No readable text in the pages');
+            liveToolsRef.current = [...liveToolsRef.current.filter(c => !(c.name === 'ocr' && c.status === 'running')), { name: 'ocr', status: ocr.text ? 'done' : 'error', label }];
+            setLiveTools([...liveToolsRef.current]);
+          }
+        } catch (error) {
+          // The attachment still goes to the model the old way; the user is not told a page was read when it was not.
+          console.warn('Cosmo OCR failed; the attachment goes to the model as before:', error);
+          liveToolsRef.current = liveToolsRef.current.filter(c => !(c.name === 'ocr' && c.status === 'running'));
+          setLiveTools([...liveToolsRef.current]);
+        }
+      }
       updateAgentStep('solve', 'active');
 
       const { text: fullText } = await askAIStream(
@@ -756,6 +781,7 @@ export default function AIChat({
           currentPage,
           siteStatus,
           attachment: attachmentForAI ? { data: attachmentForAI.data, mimeType: attachmentForAI.mimeType, name: attachmentForAI.name, kind: attachmentForAI.kind } : undefined,
+          ocrText: ocrText || undefined,
           effort: effectiveEffort,
           signal: abortController.signal,
         },

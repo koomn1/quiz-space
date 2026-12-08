@@ -1,0 +1,122 @@
+import { describe, expect, it, afterEach, vi } from 'vitest';
+import { cleanOcrText, COSMO_OCR_MAX_PAGES, ocrPages, validateOcrRequest } from './cosmoOcr';
+import type { Env } from './platform';
+
+const env = { XKIRO_API_KEY: 'test-key', SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', ALLOWED_ORIGIN: '*' } as unknown as Env;
+const page = (data = 'aGVsbG8=') => ({ data, mimeType: 'image/jpeg' });
+
+function reply(text: string) {
+  return { ok: true, json: async () => ({ choices: [{ message: { content: text } }] }) } as unknown as Response;
+}
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('cleanOcrText', () => {
+  it('keeps the page itself', () => {
+    expect(cleanOcrText('  الخلية هي وحدة بناء الكائن الحي  ')).toBe('الخلية هي وحدة بناء الكائن الحي');
+  });
+
+  it('drops a fence and a label the model wrapped the page in', () => {
+    expect(cleanOcrText('```\nالنص: الخلية\n```')).toBe('الخلية');
+    expect(cleanOcrText('Transcript: Mitochondria\nProduce ATP')).toBe('Mitochondria\nProduce ATP');
+  });
+
+  it('treats the empty markers as an empty page, not as text', () => {
+    expect(cleanOcrText('EMPTY')).toBe('');
+    expect(cleanOcrText('[EMPTY]')).toBe('');
+    expect(cleanOcrText('لا يوجد نص')).toBe('');
+  });
+});
+
+describe('validateOcrRequest', () => {
+  it('refuses a request with no pages', () => {
+    expect(validateOcrRequest({ pages: [] }).ok).toBe(false);
+    expect(validateOcrRequest(null).ok).toBe(false);
+  });
+
+  it('refuses more pages than the cap, naming the cap', () => {
+    const result = validateOcrRequest({ pages: Array.from({ length: COSMO_OCR_MAX_PAGES + 1 }, () => page()) });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain(String(COSMO_OCR_MAX_PAGES));
+  });
+
+  it('refuses a type it cannot read and an oversized page', () => {
+    const bad = validateOcrRequest({ pages: [{ data: 'aGk=', mimeType: 'application/pdf' }] });
+    expect(bad.ok).toBe(false);
+    expect(bad.status).toBe(415);
+    const huge = validateOcrRequest({ pages: [{ data: 'a'.repeat(6_000_000), mimeType: 'image/png' }] });
+    expect(huge.ok).toBe(false);
+    expect(huge.status).toBe(413);
+  });
+
+  it('accepts five ordinary pages', () => {
+    const ok = validateOcrRequest({ pages: Array.from({ length: COSMO_OCR_MAX_PAGES }, () => page()) });
+    expect(ok.ok).toBe(true);
+  });
+});
+
+describe('ocrPages', () => {
+  it('transcribes every page in order and reports the character count', async () => {
+    const texts = ['الصفحة الأولى', 'Page two', 'الثالثة'];
+    let call = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => reply(texts[call++])));
+    const result = await ocrPages(env, [page(), page(), page()]);
+    expect(result.pages.map((p) => p.text)).toEqual(texts);
+    expect(result.failed).toEqual([]);
+    expect(result.chars).toBe(texts.join('\n\n').length);
+  });
+
+  it('names the page that failed instead of dropping it silently', async () => {
+    let call = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      call += 1;
+      if (call === 2) return { ok: false, status: 500, json: async () => ({}) } as unknown as Response;
+      return reply(`صفحة ${call}`);
+    }));
+    const result = await ocrPages(env, [page(), page(), page()]);
+    expect(result.failed).toEqual([2]);
+    expect(result.pages[0].text).toBe('صفحة 1');
+    expect(result.pages[1].text).toBe('');
+    expect(result.pages[2].text).toBe('صفحة 3');
+  });
+
+  it('never asks for more than the page cap, even when the client sends more', async () => {
+    const fetchMock = vi.fn(async () => reply('نص'));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await ocrPages(env, Array.from({ length: COSMO_OCR_MAX_PAGES + 3 }, () => page()));
+    expect(fetchMock).toHaveBeenCalledTimes(COSMO_OCR_MAX_PAGES);
+    expect(result.pages).toHaveLength(COSMO_OCR_MAX_PAGES);
+  });
+
+  it('marks an empty page as empty rather than inventing text for it', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply('EMPTY')));
+    const result = await ocrPages(env, [page()]);
+    expect(result.pages[0].text).toBe('');
+    expect(result.failed).toEqual([]);
+  });
+});
+
+describe('buildCosmoUserContent with OCR text', () => {
+  it('uses the transcription instead of reading the pages a second time', async () => {
+    const { buildCosmoUserContent } = await import('./routes/aiRoutes');
+    const body = {
+      prompt: 'لخصلي الصفحة',
+      attachment: { data: 'aGVsbG8=', mimeType: 'image/jpeg', name: 'scan.jpg', kind: 'image' },
+      ocrText: 'الخلية هي وحدة بناء الكائن الحي',
+    };
+    const content = String(await buildCosmoUserContent(body, env));
+    expect(content).toContain('الخلية هي وحدة بناء الكائن الحي');
+    expect(content).toContain('Extraction method: ocr');
+    expect(content).not.toContain('تحليل بصري');
+  });
+
+  it('falls back to the normal attachment path when there is no transcription', async () => {
+    const { buildCosmoUserContent } = await import('./routes/aiRoutes');
+    vi.stubGlobal('fetch', vi.fn(async () => reply('تحليل بصري للمرفق')));
+    const content = String(await buildCosmoUserContent({
+      prompt: 'شوف الصورة',
+      attachment: { data: 'aGVsbG8=', mimeType: 'image/jpeg', name: 'scan.jpg', kind: 'image' },
+    }, env));
+    expect(content).toContain('شوف الصورة');
+  });
+});
