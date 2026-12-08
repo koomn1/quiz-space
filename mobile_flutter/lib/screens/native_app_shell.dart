@@ -6,18 +6,29 @@ import '../data/quizspace_repository.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 import '../services/deep_link_service.dart';
+import '../widgets/nav_drawer.dart';
+import 'analytics_screen.dart';
 import 'cosmo_screen.dart';
+import 'discover_screen.dart';
 import 'home_screen.dart';
 import 'profile_screen.dart';
 import 'quiz_creator_screen.dart';
 import 'quiz_library_screen.dart';
 import 'quiz_solve_screen.dart';
+import 'settings_screen.dart';
 import 'whiteboard_screen.dart';
 
-/// App shell: header, tab content and the floating bottom navigation, all
-/// styled from the web tokens. Tabs that have not been converted yet keep
-/// their existing dark screens, so they are painted on their own dark surface
-/// inside the light shell instead of showing white text on a white page.
+/// App shell: header, tab content and the web's slide-in navigation drawer.
+///
+/// The web has no bottom tab bar. Its navigation is the header's menu button
+/// opening a sidebar, so the app does the same: the drawer lists the web's
+/// sidebar items in the web's order and with the web's labels (see
+/// `src/components/Sidebar.tsx`), and the avatar in the header opens the
+/// account screen the way it does on the web.
+///
+/// Tabs that have not been converted yet keep their existing dark screens, so
+/// they are painted on their own dark surface inside the light shell instead
+/// of showing white text on a white page.
 class NativeAppShell extends StatefulWidget {
   const NativeAppShell({super.key, required this.repository});
 
@@ -27,20 +38,125 @@ class NativeAppShell extends StatefulWidget {
   State<NativeAppShell> createState() => _NativeAppShellState();
 }
 
+class _ShellTab {
+  const _ShellTab({
+    required this.id,
+    required this.label,
+    required this.title,
+    required this.icon,
+    required this.selectedIcon,
+    required this.page,
+    this.converted = true,
+    this.inDrawer = true,
+  });
+
+  final String id;
+
+  /// Label the web uses for this destination.
+  final String label;
+
+  /// Title the header shows while the tab is open.
+  final String title;
+  final IconData icon;
+  final IconData selectedIcon;
+  final Widget page;
+
+  /// False while the screen still uses the old dark palette.
+  final bool converted;
+
+  /// False for screens the web reaches some other way (the account screen is
+  /// the header avatar on the web, not a sidebar item).
+  final bool inDrawer;
+}
+
 class _NativeAppShellState extends State<NativeAppShell> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   int _selectedIndex = 0;
   StreamSubscription<String>? _deepLinkSubscription;
   String? _lastHandledQuizId;
 
-  static const _titles = ['الرئيسية', 'اختباراتي', 'إنشاء اختبار', 'Cosmo', 'السبورة', 'حسابي'];
-
-  static const _navItems = [
-    QsNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'الرئيسية'),
-    QsNavItem(icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book_rounded, label: 'اختباراتي'),
-    QsNavItem(icon: Icons.add_box_outlined, selectedIcon: Icons.add_box_rounded, label: 'إنشاء'),
-    QsNavItem(icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded, label: 'Cosmo'),
-    QsNavItem(icon: Icons.draw_outlined, selectedIcon: Icons.draw_rounded, label: 'السبورة'),
-    QsNavItem(icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded, label: 'حسابي'),
+  late final List<_ShellTab> _tabs = [
+    _ShellTab(
+      id: 'landing',
+      label: 'الرئيسية',
+      title: 'الرئيسية',
+      icon: Icons.home_outlined,
+      selectedIcon: Icons.home_rounded,
+      page: HomeScreen(
+        repository: widget.repository,
+        showBottomNavigation: false,
+        onOpenQuiz: _openQuiz,
+        onCreateQuiz: () => _select('create'),
+      ),
+    ),
+    _ShellTab(
+      id: 'explore',
+      label: 'استكشاف',
+      title: 'استكشاف',
+      icon: Icons.public_outlined,
+      selectedIcon: Icons.public_rounded,
+      converted: false,
+      page: DiscoverScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'create',
+      label: 'إنشاء اختبار',
+      title: 'إنشاء اختبار',
+      icon: Icons.auto_awesome_outlined,
+      selectedIcon: Icons.auto_awesome_rounded,
+      page: QuizCreatorScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'my-quizzes',
+      label: 'اختباراتي',
+      title: 'اختباراتي',
+      icon: Icons.menu_book_outlined,
+      selectedIcon: Icons.menu_book_rounded,
+      page: QuizLibraryScreen(repository: widget.repository, onOpenQuiz: _openQuiz),
+    ),
+    _ShellTab(
+      id: 'analytics',
+      label: 'لوحة التحليلات',
+      title: 'لوحة التحليلات',
+      icon: Icons.insights_outlined,
+      selectedIcon: Icons.insights_rounded,
+      converted: false,
+      page: AnalyticsScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'aichat',
+      label: 'المساعد كوزمو',
+      title: 'Cosmo',
+      icon: Icons.auto_fix_high_outlined,
+      selectedIcon: Icons.auto_fix_high_rounded,
+      page: const CosmoScreen(),
+    ),
+    _ShellTab(
+      id: 'whiteboard',
+      label: 'السبورة الذكية',
+      title: 'السبورة',
+      icon: Icons.draw_outlined,
+      selectedIcon: Icons.draw_rounded,
+      page: const WhiteboardScreen(),
+    ),
+    _ShellTab(
+      id: 'settings',
+      label: 'الإعدادات',
+      title: 'الإعدادات',
+      icon: Icons.settings_outlined,
+      selectedIcon: Icons.settings_rounded,
+      converted: false,
+      page: SettingsScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'profile',
+      label: 'الملف',
+      title: 'حسابي',
+      icon: Icons.person_outline_rounded,
+      selectedIcon: Icons.person_rounded,
+      inDrawer: false,
+      page: ProfileScreen(repository: widget.repository),
+    ),
   ];
 
   @override
@@ -72,52 +188,63 @@ class _NativeAppShellState extends State<NativeAppShell> {
     );
   }
 
-  List<Widget> get _pages => [
-        HomeScreen(
-          repository: widget.repository,
-          showBottomNavigation: false,
-          onOpenQuiz: _openQuiz,
-          onCreateQuiz: () => _select(2),
-        ),
-        QuizLibraryScreen(repository: widget.repository, onOpenQuiz: _openQuiz),
-        QuizCreatorScreen(repository: widget.repository),
-        const CosmoScreen(),
-        const WhiteboardScreen(),
-        ProfileScreen(repository: widget.repository),
-      ];
-
-  void _select(int index) {
-    if (!mounted) return;
+  void _select(String id) {
+    final index = _tabs.indexWhere((tab) => tab.id == id);
+    if (index < 0 || !mounted) return;
     setState(() => _selectedIndex = index);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final drawerTabs = [for (final tab in _tabs) if (tab.inDrawer) tab];
+    final selected = _tabs[_selectedIndex];
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        key: _scaffoldKey,
         backgroundColor: t.canvas,
+        drawer: Drawer(
+          width: 276,
+          backgroundColor: t.surfaceStrong,
+          shape: const RoundedRectangleBorder(),
+          child: QsNavDrawer(
+            destinations: [
+              for (final tab in drawerTabs)
+                QsNavDestination(
+                  id: tab.id,
+                  label: tab.label,
+                  icon: tab.icon,
+                  selectedIcon: tab.selectedIcon,
+                ),
+            ],
+            selectedIndex: drawerTabs.indexOf(selected),
+            onSelect: (index) {
+              Navigator.of(context).pop();
+              _select(drawerTabs[index].id);
+            },
+          ),
+        ),
         body: SafeArea(
           bottom: false,
           child: Column(
             children: [
-              QsHeaderBar(title: _titles[_selectedIndex], notifications: 0, onProfile: () => _select(5)),
+              QsHeaderBar(
+                title: selected.title,
+                notifications: 0,
+                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                onProfile: () => _select('profile'),
+              ),
               Expanded(
                 child: IndexedStack(
                   index: _selectedIndex,
                   children: [
-                    for (var i = 0; i < _pages.length; i++)
-                      i < 2 ? _pages[i] : _LegacyDarkTab(child: _pages[i]),
+                    for (final tab in _tabs) tab.converted ? tab.page : _LegacyDarkTab(child: tab.page),
                   ],
                 ),
               ),
             ],
           ),
-        ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: QsBottomNav(items: _navItems, selectedIndex: _selectedIndex, onSelect: _select),
         ),
       ),
     );

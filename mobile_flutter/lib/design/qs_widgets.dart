@@ -869,6 +869,7 @@ class QsHeaderBar extends StatelessWidget {
     this.notifications = 0,
     this.onNotifications,
     this.onProfile,
+    this.onMenu,
     this.trailing,
   });
 
@@ -877,6 +878,10 @@ class QsHeaderBar extends StatelessWidget {
   final int notifications;
   final VoidCallback? onNotifications;
   final VoidCallback? onProfile;
+
+  /// Opens the navigation drawer, the way the web's header menu button opens
+  /// its sidebar. The web has no bottom tab bar, so this is the way in.
+  final VoidCallback? onMenu;
   final Widget? trailing;
 
   @override
@@ -890,6 +895,17 @@ class QsHeaderBar extends StatelessWidget {
       ),
       child: Row(
         children: [
+          if (onMenu != null) ...[
+            QsPressable(
+              borderRadius: 12,
+              onTap: onMenu,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(Icons.menu_rounded, color: t.text, size: 22),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
           Container(
             width: 36,
             height: 36,

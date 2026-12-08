@@ -15,6 +15,7 @@ import 'package:quizspace_mobile/screens/quiz_solve_screen.dart';
 import 'package:quizspace_mobile/screens/quiz_creator_screen.dart';
 import 'package:quizspace_mobile/screens/cosmo_screen.dart';
 import 'package:quizspace_mobile/screens/profile_screen.dart';
+import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 
 /// Renders the converted screens at a 390x844 phone viewport and writes PNGs
 /// to `/tmp/qs_shots`, so each native screen can be put beside its web twin.
@@ -117,14 +118,6 @@ void main() {
     ],
   );
 
-  const navItems = [
-    QsNavItem(icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'الرئيسية'),
-    QsNavItem(icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book_rounded, label: 'اختباراتي'),
-    QsNavItem(icon: Icons.add_box_outlined, selectedIcon: Icons.add_box_rounded, label: 'إنشاء'),
-    QsNavItem(icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded, label: 'Cosmo'),
-    QsNavItem(icon: Icons.draw_outlined, selectedIcon: Icons.draw_rounded, label: 'السبورة'),
-    QsNavItem(icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded, label: 'حسابي'),
-  ];
 
   Widget shell({required String title, required Widget body, required int selected, bool withNav = true}) {
     return Builder(
@@ -136,14 +129,11 @@ void main() {
             bottom: false,
             child: Column(
               children: [
-                QsHeaderBar(title: title, notifications: 0),
+                QsHeaderBar(title: title, notifications: 0, onMenu: () {}),
                 Expanded(child: body),
               ],
             ),
           ),
-          bottomNavigationBar: withNav
-              ? SafeArea(top: false, child: QsBottomNav(items: navItems, selectedIndex: selected, onSelect: (_) {}))
-              : null,
         );
       },
     );
@@ -364,4 +354,32 @@ void main() {
       disableAnimations: true,
     );
   });
+
+  testWidgets('capture drawer', (tester) async {
+    await capture(
+      tester,
+      'native-11-drawer',
+      Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: QsNavDrawer(
+            selectedIndex: 0,
+            onSelect: (_) {},
+            destinations: const [
+              QsNavDestination(id: 'landing', label: 'الرئيسية', icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
+              QsNavDestination(id: 'explore', label: 'استكشاف', icon: Icons.public_outlined, selectedIcon: Icons.public_rounded),
+              QsNavDestination(id: 'create', label: 'إنشاء اختبار', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome_rounded),
+              QsNavDestination(id: 'my-quizzes', label: 'اختباراتي', icon: Icons.menu_book_outlined, selectedIcon: Icons.menu_book_rounded),
+              QsNavDestination(id: 'analytics', label: 'لوحة التحليلات', icon: Icons.insights_outlined, selectedIcon: Icons.insights_rounded),
+              QsNavDestination(id: 'aichat', label: 'المساعد كوزمو', icon: Icons.auto_fix_high_outlined, selectedIcon: Icons.auto_fix_high_rounded),
+              QsNavDestination(id: 'whiteboard', label: 'السبورة الذكية', icon: Icons.draw_outlined, selectedIcon: Icons.draw_rounded),
+              QsNavDestination(id: 'settings', label: 'الإعدادات', icon: Icons.settings_outlined, selectedIcon: Icons.settings_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  });
 }
+
