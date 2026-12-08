@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { editDocx, editXlsx, readDocx, readXlsx } from './cosmoOffice';
+import { editDocx, editPptx, editXlsx, readDocx, readPptx, readXlsx } from './cosmoOffice';
 
 const load = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${n}`, import.meta.url)));
 
@@ -29,5 +29,29 @@ describe('editXlsx', () => {
   });
   it('names the sheets that exist when the sheet is wrong', async () => {
     await expect(editXlsx(load('sample.xlsx'), { sheet: 'Nope', cells: [{ ref: 'A1', value: 1 }] })).rejects.toThrow(/المبيعات.*Notes/);
+  });
+});
+
+describe('editPptx', () => {
+  it('replaces slide text and leaves every other part of the deck as it was', async () => {
+    const before = load('sample.pptx');
+    const read = await readPptx(before);
+    expect(read.slides.length).toBe(3);
+    const out = await editPptx(before, { replacements: [
+      { find: 'الخلية تحصل على الطاقة من الجلوكوز', replace: 'الخلية تحصل على الطاقة من الغذاء والأكسجين' },
+      { find: 'Chlorophyll absorbs light', replace: 'Chlorophyll absorbs red and blue light' },
+    ] });
+    const after = await readPptx(out.bytes);
+    expect(after.slides.length).toBe(read.slides.length);
+    const text = JSON.stringify(after.slides);
+    expect(text).toContain('الغذاء والأكسجين');
+    expect(text).toContain('red and blue light');
+    // The slide that was not asked about keeps its text exactly.
+    expect(after.slides[2].lines).toEqual(read.slides[2].lines);
+  });
+
+  it('refuses text that is not in the deck instead of returning an unchanged copy', async () => {
+    await expect(editPptx(load('sample.pptx'), { replacements: [{ find: 'not in this deck', replace: 'x' }] }))
+      .rejects.toThrow(/ما لقيتش النص/);
   });
 });

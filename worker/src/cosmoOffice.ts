@@ -12,24 +12,27 @@ const ARABIC = /[\u0600-\u06FF]/;
 const xmlDecode = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, '&');
 const xmlEncode = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-export type FileKind = 'docx' | 'xlsx';
+export type FileKind = 'docx' | 'xlsx' | 'pptx';
 export function officeKind(name: string, mimeType: string): FileKind | null {
   if (/\.docx$/i.test(name) || mimeType.includes('wordprocessingml')) return 'docx';
   if (/\.xlsx$/i.test(name) || mimeType.includes('spreadsheetml')) return 'xlsx';
+  if (/\.pptx$/i.test(name) || mimeType.includes('presentationml')) return 'pptx';
   return null;
 }
 export const OFFICE_MIME: Record<FileKind, string> = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
 async function open(bytes: Uint8Array, kind: FileKind): Promise<JSZip> {
   try {
     const zip = await JSZip.loadAsync(bytes);
-    if (!zip.file(kind === 'docx' ? 'word/document.xml' : 'xl/workbook.xml')) throw new Error('missing part');
+    const main = kind === 'docx' ? 'word/document.xml' : kind === 'xlsx' ? 'xl/workbook.xml' : 'ppt/presentation.xml';
+    if (!zip.file(main)) throw new Error('missing part');
     return zip;
   } catch {
-    throw new OfficeEditError('ما قدرتش أفتح الملف. غالبًا هو بصيغة قديمة (doc أو xls) أو تالف. احفظه بصيغة docx أو xlsx وارفعه تاني.');
+    throw new OfficeEditError('ما قدرتش أفتح الملف. غالبًا هو بصيغة قديمة (doc أو xls أو ppt) أو تالف. احفظه بصيغة docx أو xlsx أو pptx وارفعه تاني.');
   }
 }
 
@@ -242,4 +245,98 @@ export async function editXlsx(bytes: Uint8Array, edit: XlsxEdit): Promise<{ byt
   const out = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
   const summary = [cells.length ? `${cells.length} خلية` : '', appendRows.length ? `${appendRows.length} صف مضاف` : ''].filter(Boolean).join(' و');
   return { bytes: out, summary, sheets: index.map(s => s.name).join('، ') };
+}
+
+/* ---------------------------- PowerPoint ---------------------------- */
+const SLIDE_PART = /^ppt\/slides\/slide[0-9]+\.xml$/;
+const A_PARA = /<a:p(?:\s[^>]*)?>[\s\S]*?<\/a:p>/g;
+const A_TEXT = /(<a:t(?:\s[^>]*)?>)([\s\S]*?)(<\/a:t>)/g;
+const aParaText = (p: string) => [...p.matchAll(A_TEXT)].map(m => xmlDecode(m[2])).join('');
+
+function slideParts(zip: JSZip): string[] {
+  const order = (path: string) => Number((path.match(/([0-9]+)\.xml$/) || [])[1] || 0);
+  return Object.keys(zip.files).filter(path => SLIDE_PART.test(path)).sort((a, b) => order(a) - order(b));
+}
+
+export async function readPptx(bytes: Uint8Array): Promise<{ slides: Array<{ index: number; lines: string[] }> }> {
+  const zip = await open(bytes, 'pptx');
+  const parts = slideParts(zip);
+  const slides: Array<{ index: number; lines: string[] }> = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const xml = await zip.file(parts[i])!.async('string');
+    slides.push({ index: i + 1, lines: (xml.match(A_PARA) || []).map(aParaText).filter(t => t.trim()) });
+  }
+  return { slides };
+}
+
+export interface PptxEdit { replacements?: Array<{ find: string; replace: string }> }
+
+/**
+ * Text replacements inside the slides, as OOXML surgery: only the runs that carry the text change, so layout,
+ * theme, images, notes and animations stay exactly as they were. A find that matches nothing throws instead of
+ * returning an unchanged deck that looks like success, and the produced bytes are read back before they are returned.
+ */
+export async function editPptx(bytes: Uint8Array, edit: PptxEdit): Promise<{ bytes: Uint8Array; summary: string; slides: number; preview: string }> {
+  const zip = await open(bytes, 'pptx');
+  const replacements = (edit.replacements || []).filter(r => r && typeof r.find === 'string' && r.find.length > 0 && typeof r.replace === 'string');
+  if (!replacements.length) throw new OfficeEditError('ما فيش تعديل مطلوب: حدد النص اللي يتبدّل والنص الجديد.');
+  const parts = slideParts(zip);
+  if (!parts.length) throw new OfficeEditError('ما لقيتش شرائح في الملف ده، فمش قادر أعدّل نص.');
+
+  const counts = replacements.map(() => 0);
+  const touched = new Set<string>();
+  for (const path of parts) {
+    const xml = await zip.file(path)!.async('string');
+    const next = xml.replace(A_PARA, (para) => {
+      let out = para;
+      replacements.forEach((r, i) => {
+        // 1) The text sits inside one run: replace it there and keep that run's formatting.
+        let hit = 0;
+        out = out.replace(A_TEXT, (all, open_, text, close) => {
+          const plain = xmlDecode(text);
+          if (!plain.includes(r.find)) return all;
+          hit += plain.split(r.find).length - 1;
+          return `${open_}${xmlEncode(plain.split(r.find).join(r.replace))}${close}`;
+        });
+        // 2) The text spans several runs: put the new paragraph text in the first run and empty the others.
+        if (!hit) {
+          const full = aParaText(out);
+          if (full.includes(r.find)) {
+            hit = full.split(r.find).length - 1;
+            const replaced = xmlEncode(full.split(r.find).join(r.replace));
+            let first = true;
+            out = out.replace(A_TEXT, (_all, open_, _text, close) => {
+              if (first) { first = false; return `${open_}${replaced}${close}`; }
+              return `${open_}${close}`;
+            });
+          }
+        }
+        counts[i] += hit;
+      });
+      if (out !== para) touched.add(path);
+      return out;
+    });
+    if (next !== xml) zip.file(path, next);
+  }
+  const missing = replacements.filter((_, i) => counts[i] === 0).map(r => `«${r.find.slice(0, 60)}»`);
+  if (missing.length) {
+    throw new OfficeEditError(`ما لقيتش النص ده في الشرائح: ${missing.join('، ')}. ما اتعملش أي تعديل. راجع النص بالحرف (read_file) وحاول تاني.`);
+  }
+
+  const out = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  // Read the produced deck back: the new text has to be in it, and the slide count has to be unchanged.
+  const check = await readPptx(out);
+  if (check.slides.length !== parts.length) throw new OfficeEditError('عدد الشرائح اتغيّر بعد التعديل، فما اتعملش أي ملف.');
+  const allText = check.slides.map(slide => slide.lines.join(' ')).join(' ');
+  const absent = replacements.filter(r => !allText.includes(r.replace));
+  if (absent.length) {
+    throw new OfficeEditError(`التعديل مش ظاهر في الملف الناتج: ${absent.map(r => `«${r.replace.slice(0, 60)}»`).join('، ')}. ما اتعملش أي ملف.`);
+  }
+  const total = counts.reduce((a, b) => a + b, 0);
+  return {
+    bytes: out,
+    summary: `${total} استبدال في ${touched.size} شريحة`,
+    slides: check.slides.length,
+    preview: check.slides.slice(0, 4).map(slide => `شريحة ${slide.index}: ${slide.lines.slice(0, 2).join(' / ')}`).join(' | ').slice(0, 400),
+  };
 }
