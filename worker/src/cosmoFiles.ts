@@ -64,7 +64,11 @@ async function list(env: Env, prefix: string): Promise<Entry[]> {
   return await res.json() as Entry[];
 }
 
-/** Deletes every generated file older than the one-hour link lifetime. Runs from the cron trigger (every 15 minutes). */
+/**
+ * Deletes every generated file older than the one-hour link lifetime. Runs from the cron trigger every 15 minutes, so
+ * the guarantee is: the signed link dies at exactly 60 minutes, and the stored bytes are gone within 15 minutes after.
+ * Never describe this to a user as "deleted after an hour".
+ */
 export async function deleteExpiredCosmoFiles(env: Env): Promise<number> {
   if (!cosmoFilesConfigured(env)) return 0;
   const cutoff = Date.now() - COSMO_FILE_TTL_SECONDS * 1000;

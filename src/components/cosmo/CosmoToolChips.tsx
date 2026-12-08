@@ -116,9 +116,13 @@ function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { t
   const status = failed
     ? (isAr ? 'تعذر إنشاء الملف، حاول مرة أخرى' : 'Could not create the file, try again')
     : expired
-      ? (isAr ? (rebuildable ? 'انتهت صلاحية الملف (ساعة واحدة) وتم حذفه' : 'انتهت صلاحية الملف (ساعة واحدة) وتم حذفه. اطلب التعديل من كوزمو مرة تانية.') : 'This file expired after one hour and was deleted')
+      ? (isAr
+        ? (rebuildable
+          ? 'انتهى الرابط بعد ساعة، والملف بيتمسح بعدها بحد أقصى ربع ساعة'
+          : 'انتهى الرابط بعد ساعة، والملف بيتمسح بعدها بحد أقصى ربع ساعة. اطلب التعديل من كوزمو مرة تانية.')
+        : 'The link expired after one hour; the file is deleted within 15 minutes after that')
       : link
-        ? `${file.format.toUpperCase()} · ${isAr ? 'متاح لمدة ساعة' : 'available for one hour'}`
+        ? `${file.format.toUpperCase()} · ${isAr ? 'الرابط صالح لمدة ساعة' : 'link valid for one hour'}`
         : file.format.toUpperCase();
   return (
     <div className="flex w-full max-w-md items-center gap-3 rounded-2xl border p-3" style={{ borderColor: expired ? '#f9731640' : '#2AC3BB40', background: expired ? '#f9731612' : '#2AC3BB12', color: theme.FG }} data-testid="cosmo-file-card" data-expired={expired ? 'true' : undefined}>
