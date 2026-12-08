@@ -46,7 +46,7 @@ describe('cosmo tool calls', () => {
   });
 });
 
-import { detectFileIntent } from './cosmoTools';
+import { detectConvertIntent, detectFileIntent } from './cosmoTools';
 describe('detectFileIntent', () => {
   it('fires for a request to produce a file, not for reading an attached one', () => {
     expect(detectFileIntent('لخصلي مادة الأحياء عن الخلية ومكوناتها في ملف PDF')).toBe(true);
@@ -81,5 +81,20 @@ describe('file truth', () => {
     expect(enforceFileTruth('الملف جاهز', true, true)).toBe('الملف جاهز');
     expect(detectFileIntent('لخص الملف ده في ملف PDF', true)).toBe(true);
     expect(detectFileIntent('لخص الملف ده في ملف PDF', false)).toBe(false);
+  });
+});
+
+describe('detectConvertIntent', () => {
+  const docx = { name: 'a.docx', mimeType: '' };
+  it('sends a plain "turn this into a PDF" to the conversion tool', () => {
+    expect(detectConvertIntent('حوّل الملف ده لPDF', docx)).toBe(true);
+    expect(detectConvertIntent('convert this file to pdf', docx)).toBe(true);
+    expect(detectConvertIntent('صدّر الشيت بصيغة PDF', { name: 'a.xlsx', mimeType: '' })).toBe(true);
+  });
+  it('leaves a summary, an edit, and a non-office file alone', () => {
+    expect(detectConvertIntent('لخص الملف ده في ملف PDF', docx)).toBe(false);
+    expect(detectConvertIntent('غيّر 5000 إلى 7500 وحوّله PDF', docx)).toBe(false);
+    expect(detectConvertIntent('حوّل الملف ده لPDF', { name: 'a.pdf', mimeType: 'application/pdf' })).toBe(false);
+    expect(detectConvertIntent('حوّل الملف ده لPDF', null)).toBe(false);
   });
 });

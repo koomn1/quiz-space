@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { editDocx, editPptx, editXlsx, readDocx, readPptx, readXlsx } from './cosmoOffice';
+import JSZip from 'jszip';
+import { editDocx, editPptx, editXlsx, officeToPdfDoc, readDocx, readPptx, readXlsx } from './cosmoOffice';
 import { storableFormat } from './cosmoFiles';
 
 const load = (n: string) => new Uint8Array(readFileSync(new URL(`./fixtures/${n}`, import.meta.url)));
@@ -64,5 +65,30 @@ describe('office kinds are storable', () => {
     for (const format of ['docx', 'xlsx', 'pptx', 'pdf']) {
       expect(storableFormat(format)).toBe(true);
     }
+  });
+});
+
+describe('officeToPdfDoc', () => {
+  it('keeps every Word paragraph as the text of the PDF copy', async () => {
+    const bytes = load('sample.docx');
+    const doc = await officeToPdfDoc(bytes, 'docx');
+    const { paragraphs } = await readDocx(bytes);
+    expect(doc.paragraphs).toBe(paragraphs.length);
+    expect(doc.content).toContain('Project Alpha');
+    expect(doc.chars).toBe(doc.content.length);
+    expect(doc.truncated).toBe(0);
+  });
+  it('lays out every sheet and row of a workbook, not a preview of it', async () => {
+    const doc = await officeToPdfDoc(load('sample.xlsx'), 'xlsx');
+    expect(doc.content).toContain('## المبيعات');
+    expect(doc.content).toContain('A1=');
+    expect(doc.sheets).toBeGreaterThan(0);
+    expect(doc.rows).toBeGreaterThan(0);
+  });
+  it('refuses a file with no text instead of handing back a blank PDF', async () => {
+    const zip = new JSZip();
+    zip.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p/></w:body></w:document>');
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    await expect(officeToPdfDoc(new Uint8Array(bytes), 'docx')).rejects.toThrow(/مفيهوش نص/);
   });
 });

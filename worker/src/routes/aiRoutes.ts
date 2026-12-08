@@ -26,7 +26,7 @@ import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
 import { COSMO_LIMIT_UPLOAD_TEXT, checkCosmoQuota, uploadTooLarge } from '../cosmoQuota';
 import { latestCosmoFile } from '../cosmoFiles';
-import { COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectPdfIntent, runCosmoEditLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
+import { COSMO_CONVERT_INSTRUCTION, COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectConvertIntent, detectPdfIntent, runCosmoEditLoop, runCosmoConvertLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1159,6 +1159,16 @@ ${extraInstruction}`;
         } catch (error) {
           console.warn('cosmo latest file lookup failed', error);
         }
+      }
+      // Word/Excel to PDF: the file's own text as a text-preserving copy. A prompt that also asks for a change stays
+      // with the edit tools, because a copy of the unedited file would be the wrong file.
+      if (!isAnswerReviewRequest && att && userId !== 'guest' && userId !== 'placeholder-user'
+        && detectConvertIntent(typeof body.prompt === 'string' ? body.prompt : '', att)) {
+        meta.setAiOperation('cosmo_chat');
+        const work = [...messages];
+        work[0] = { ...work[0], content: `${work[0].content}\n${COSMO_CONVERT_INSTRUCTION}` };
+        const converted = await runCosmoConvertLoop(env, work, { env, request, userId: String(userId), isGuest: false, attachment: att, attachments: attachmentInputs }, { reasoning_effort, preferInception: true });
+        return json({ text: converted.text, cosmo_action: converted.action, cosmo_tool: converted.tool }, 200, headers);
       }
       if (!isAnswerReviewRequest && att && userId !== 'guest' && userId !== 'placeholder-user' && detectEditIntent(typeof body.prompt === 'string' ? body.prompt : '', att)) {
         meta.setAiOperation('cosmo_chat');

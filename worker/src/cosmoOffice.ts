@@ -142,14 +142,16 @@ async function sharedStrings(zip: JSZip): Promise<string[]> {
   return (xml.match(/<si\b[\s\S]*?<\/si>/g) || []).map(si => [...si.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m => xmlDecode(m[1])).join(''));
 }
 
-export async function readXlsx(bytes: Uint8Array, maxRows = 25): Promise<{ sheets: Array<{ name: string; rows: number; lines: string[] }> }> {
+export async function readXlsx(bytes: Uint8Array, maxRows = 25, maxCellChars = 80): Promise<{ sheets: Array<{ name: string; rows: number; lines: string[]; truncated: number }> }> {
   const zip = await open(bytes, 'xlsx');
   const shared = await sharedStrings(zip);
-  const sheets: Array<{ name: string; rows: number; lines: string[] }> = [];
+  const sheets: Array<{ name: string; rows: number; lines: string[]; truncated: number }> = [];
   for (const s of await sheetIndex(zip)) {
     const xml = await zip.file(s.path)!.async('string');
     const rows = xml.match(/<row\b[\s\S]*?(?:<\/row>|\/>)/g) || [];
     const lines: string[] = [];
+    // A value longer than the display limit is counted, so a copy made from this read can say it was cut.
+    let truncated = 0;
     for (const row of rows.slice(0, maxRows)) {
       const cells: string[] = [];
       for (const c of row.matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
@@ -164,13 +166,56 @@ export async function readXlsx(bytes: Uint8Array, maxRows = 25): Promise<{ sheet
         else if (t === 's' && v != null) val = shared[Number(v)] ?? '';
         else if (inl) val = [...inl[0].matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(m => xmlDecode(m[1])).join('');
         else if (v != null) val = xmlDecode(v);
-        if (val !== '') cells.push(`${ref}=${val.slice(0, 80)}`);
+        if (val !== '') {
+          if (val.length > maxCellChars) truncated += 1;
+          cells.push(`${ref}=${val.slice(0, maxCellChars)}`);
+        }
       }
       if (cells.length) lines.push(cells.join(' | '));
     }
-    sheets.push({ name: s.name, rows: rows.length, lines });
+    sheets.push({ name: s.name, rows: rows.length, lines, truncated });
   }
   return { sheets };
+}
+
+/* --------------------------- Word/Excel to PDF --------------------------- */
+
+/** The text of a Word or Excel file, laid out as the document Cosmo's PDF builder draws. */
+export interface OfficePdfDoc { content: string; paragraphs: number; sheets: number; rows: number; chars: number; truncated: number }
+
+/** Beyond this the PDF stops being a copy of the file and becomes a wall of pages the reader cannot use. */
+export const OFFICE_PDF_MAX_CHARS = 200_000;
+
+/**
+ * The text of the attached Word or Excel file, as the markdown Cosmo's PDF builder already knows how to draw.
+ *
+ * This is a text-preserving copy, and the receipt says so in those words: the words and the values come through,
+ * but the page engine that made the original (columns, images, colours, cell widths) is not reproduced here. A file
+ * with no text at all is refused by name instead of becoming a blank PDF that looks like a successful conversion.
+ */
+export async function officeToPdfDoc(bytes: Uint8Array, kind: 'docx' | 'xlsx'): Promise<OfficePdfDoc> {
+  const empty = new OfficeEditError('الملف مفيهوش نص أقدر أحوّله. التحويل بيعمل نسخة PDF من النص، فملف صور أو رسومات بس مش هيتحوّل. لو الملف فيه نص، جرّب ترفعه تاني أو حوّله لـdocx أو xlsx الأول.');
+  if (kind === 'docx') {
+    const { paragraphs } = await readDocx(bytes);
+    const content = paragraphs.map(p => p.trim()).filter(Boolean).join('\n\n');
+    if (!content) throw empty;
+    if (content.length > OFFICE_PDF_MAX_CHARS) throw new OfficeEditError(`نص الملف أطول من الحد (${content.length} حرف، والحد ${OFFICE_PDF_MAX_CHARS}). قسّم الملف أو حوّل جزءًا منه.`);
+    return { content, paragraphs: paragraphs.length, sheets: 0, rows: 0, chars: content.length, truncated: 0 };
+  }
+  const { sheets } = await readXlsx(bytes, 100_000, 5_000);
+  const blocks: string[] = [];
+  let rows = 0;
+  let truncated = 0;
+  for (const sheet of sheets) {
+    truncated += sheet.truncated;
+    if (!sheet.lines.length) continue;
+    blocks.push(`## ${sheet.name}`, ...sheet.lines.map(line => `- ${line}`));
+    rows += sheet.lines.length;
+  }
+  const content = blocks.join('\n').trim();
+  if (!content) throw empty;
+  if (content.length > OFFICE_PDF_MAX_CHARS) throw new OfficeEditError(`قيم الشيت أطول من الحد (${content.length} حرف، والحد ${OFFICE_PDF_MAX_CHARS}). قسّم الملف أو حوّل شيت واحد.`);
+  return { content, paragraphs: 0, sheets: sheets.filter(s => s.lines.length).length, rows, chars: content.length, truncated };
 }
 
 export interface XlsxEdit { sheet: string; cells?: Array<{ ref: string; value: string | number }>; appendRows?: Array<Array<string | number>> }
