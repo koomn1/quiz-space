@@ -96,6 +96,9 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
   const generate = async () => {
     if (!canGenerate) return;
     setBusy(true); setError(null);
+    // A generation that keeps retrying is a generation that failed: give the whole run a deadline so the
+    // customer never watches a spinner that quietly stopped.
+    const deadline = Date.now() + 150_000;
     try {
       // Layout measures the real board font, so make sure it is in before the lesson is checked.
       await ensureBoardFonts();
@@ -104,6 +107,11 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
       let lastProblems: string[] = [];
       // The model sometimes produces overlapping layouts or unknown node/icon names; the checker rejects those and we retry with the exact problems fed back.
       for (let attempt = 0; attempt < 3; attempt++) {
+        if (Date.now() > deadline) {
+          setDraft(null);
+          setError(isAr ? 'توليد الدرس استغرق وقتًا أطول من المعتاد وتوقفنا. أعد المحاولة بعد قليل.' : 'Generating the lesson took too long, so we stopped. Please try again in a moment.');
+          return;
+        }
         const res = await generateWhiteboardLesson(topic.trim(), lang, 5, lastProblems.length ? lastProblems : undefined, file?.attachment);
         const checked = validateAiLesson(res.lesson, res.model, { generated: true });
         if (checked.ok && checked.lesson) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inferStepLayout } from './layout';
 import { validateAiLesson } from './lessonDrafts';
 import { inferStepLayout } from './layout';
 import { columnEdges, tableCells, tableGeometryOf, tableRules } from './tableLayout';
@@ -100,14 +101,18 @@ describe('per-step layout', () => {
     expect(r.lesson!.steps[0].nodes.some(n => n.type === 'table')).toBe(true);
   });
 
-  it('rejects two loose parallel lines and asks for the columns layout instead', () => {
+  it('renders two parallel lines as columns instead of rejecting the step', () => {
     const steps = [
       { id: 's1', narration: 'شرح', nodes: [head('ما التبخر؟'), t('a', 1180, 300, 'الماء يتحول إلى بخار'), t('b', 1180, 360, 'الحرارة تسرع التبخر')] },
       { id: 's2', narration: 'شرح', nodes: [head('التبخر والتكاثف'), t('c', 1180, 300, 'التبخر: سائل إلى غاز'), t('d', 1180, 360, 'التكاثف: غاز إلى سائل')] },
       { id: 's3', narration: 'شرح', nodes: [head('لماذا يهم؟'), t('e', 1180, 300, 'يعيد الماء إلى الأرض'), t('f', 1180, 360, 'ينقي الماء طبيعيا')] },
     ];
     const r = validateAiLesson(lesson(steps), undefined, { generated: true });
-    expect(r.ok).toBe(false);
-    expect(r.errors.some(e => e.includes('columns'))).toBe(true);
+    expect(r.ok).toBe(true);
+    expect(inferStepLayout(r.lesson!.steps[1])).toBe('columns');
+    const kept = r.lesson!.steps[1].nodes.filter(n => n.type === 'text').map(n => (n as any).text);
+    expect(kept.some(x => String(x).includes('التبخر'))).toBe(true);
+    expect(kept.some(x => String(x).includes('التكاثف'))).toBe(true);
   });
+
 });

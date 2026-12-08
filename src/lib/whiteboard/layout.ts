@@ -771,6 +771,13 @@ export function inferStepLayout(step: LessonStep): StepLayout {
   if (step.layout) return step.layout;
   if (step.nodes.some(n => n.type === 'table')) return 'table';
   if (step.nodes.some(n => n.type === 'sticker' || n.type === 'icon')) return 'text+drawing';
+  // Two parallel things side by side are two columns. The writer should choose it; when it does not,
+  // the renderer does, because the layout is a rendering decision and never a reason to lose content.
+  const texts = step.nodes.filter(n => n.type === 'text' && (n.text ?? '').trim() !== '');
+  const heading = texts.filter(n => n.align === 'center').sort((a, b) => a.y - b.y)[0];
+  const body = texts.filter(t => t !== heading);
+  const paired = body.length === 2 && body.every(t => /^[^:\u060C]{2,24}:\s*\S/.test((t.text ?? '').trim()));
+  if (paired) return 'columns';
   return 'text';
 }
 
@@ -861,8 +868,9 @@ function layoutStep(step: LessonStep, si: number, rtl: boolean, fixes: string[],
   const withoutArrows = layout === 'table' || layout === 'columns'
     ? readable.filter(n => { if (n.type !== 'arrow') return true; fixes.push(`${where}: arrow removed (${layout} step has no two labelled ends).`); return false; })
     : readable;
+  // A thin columns step is a note for the writer, never a reason to drop the step: content outranks layout.
   if (opts.generated && layout === 'columns' && withoutArrows.filter(n => n.type === 'text' && (n.text ?? '').trim() && n.align !== 'center').length < 4) {
-    problems.push(`${where}: a columns step needs four to eight lines, one short block per column.`);
+    fixes.push(`${where}: two columns with fewer than four lines; the step is kept and the writer should expand it next time.`);
   }
   const arranged = !opts.generated ? withoutArrows
     : layout === 'columns' ? layoutTwoColumns(withoutArrows, rtl, fixes, where)
