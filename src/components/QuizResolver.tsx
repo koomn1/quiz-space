@@ -11,7 +11,7 @@ import { Quiz, Question, QuizCompletion } from '../types';
 import { CheckCircle2, XCircle, ArrowLeft, ArrowRight, Star, RefreshCw, FileText, Share2, BadgeCheck, Printer, Heart, Download, Clock, Loader2, ThumbsUp, ThumbsDown, Gem, Lock, LayoutGrid, X, Maximize2, Minimize2, BookOpen } from 'lucide-react';
 import StoryCardModal from './StoryCardModal';
 import FlashcardsModal from './FlashcardsModal';
-import { getQuizById, submitQuizAttempt, submitGuestQuizAttempt, getQuizAnswerReview, getGuestQuizAnswerReview, updateCompletionReview, updateGuestQuizAttemptReview, rateQuestion, getUserRatedQuestions, getBestScoreByQuizId, getUserDailyQuizSlot, planNameToDailyQuizTier, savePdfExport, upsertQuizErrorBankItem, createCommunityPost } from '../lib/db';
+import { getQuizById, submitQuizAttempt, submitGuestQuizAttempt, getQuizAnswerReview, getGuestQuizAnswerReview, getCompletionsByQuizId, updateCompletionReview, updateGuestQuizAttemptReview, rateQuestion, getUserRatedQuestions, getBestScoreByQuizId, getUserDailyQuizSlot, planNameToDailyQuizTier, savePdfExport, upsertQuizErrorBankItem, createCommunityPost } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
 import { explainQuestionWithAI } from '../services/openrouterService';
 import { gradeEssayWithAI } from '../services/aiWorkerClient';
@@ -143,6 +143,9 @@ export default function QuizResolver({
   // Keep that authoritative value separate from the local draft score so the
   // completed screen never shows the initial 0 while the save is in flight.
   const [authoritativeScore, setAuthoritativeScore] = React.useState<number | null>(null);
+  // A restored completed session with no answers cannot be submitted; the screen says so
+  // instead of waiting for a server grade that will never arrive.
+  const [attemptHasNoAnswers, setAttemptHasNoAnswers] = React.useState(false);
   const [isDailyResultVerified, setIsDailyResultVerified] = React.useState(false);
   const [isQuizCompleted, setIsQuizCompleted] = React.useState(false);
   const [hasShaken, setHasShaken] = React.useState(false);
@@ -175,6 +178,9 @@ export default function QuizResolver({
   const [isSharingCommunity, setIsSharingCommunity] = React.useState(false);
   const attemptKeyRef = React.useRef<string>('');
   const autoSaveStartedRef = React.useRef<string | null>(null);
+  // True when the completed screen came back from a stored session instead of from answers
+  // taken in this page. Only then can the session be complete with no answers in it.
+  const restoredCompletedRef = React.useRef(false);
   // The result save starts as soon as the final answer is submitted. Keep the
   // in-flight promise so a fast tap on "Submit & Finish" waits for that same
   // write instead of racing a second request against it.
@@ -187,6 +193,8 @@ export default function QuizResolver({
     attemptKeyRef.current = createAttemptKey();
     autoSaveStartedRef.current = null;
     autoSavePromiseRef.current = null;
+    restoredCompletedRef.current = false;
+    setAttemptHasNoAnswers(false);
   }, [quizId, createAttemptKey]);
   const isDailyQuiz = quizId.startsWith('daily-');
 
@@ -541,6 +549,31 @@ export default function QuizResolver({
       const autoSave = async (): Promise<string | null> => {
         try {
           await persistIncorrectAnswers();
+          // A stored session can come back marked complete with no answers left in it (they were
+          // never written, or the stored session outlived them). Submitting that sends an all-null
+          // answer set the server refuses, which used to leave the result screen on "جارٍ اعتماد
+          // الدرجة من الخادم" forever. Show the result the server already holds instead, and say
+          // plainly when there is none.
+          const recordedAnswers = quiz.questions.map((_, index) => (Number.isInteger(userAnswers[index]) ? userAnswers[index] : null));
+          if (restoredCompletedRef.current && !recordedAnswers.some(answer => answer !== null)) {
+            if (!isGuest && userId) {
+              try {
+                const ownCompletions = (await getCompletionsByQuizId(quizId)).filter(completion => completion.takerId === userId);
+                const storedBest = ownCompletions.slice().sort((a, b) => b.score - a.score)[0];
+                if (storedBest) {
+                  setSavedCompletionId(storedBest.id);
+                  setScore(storedBest.score);
+                  setAuthoritativeScore(storedBest.score);
+                  if (!isDailyQuiz) await revealPrivateAnswerReview(storedBest.id, storedBest.score);
+                  return storedBest.id;
+                }
+              } catch (error) {
+                console.warn('Could not load the stored result for this attempt:', error);
+              }
+            }
+            setAttemptHasNoAnswers(true);
+            return null;
+          }
           // Daily challenges are not available to guests through the normal entry flow.
           // If a stale/direct URL reaches this component, release the route lock instead
           // of leaving the guest trapped in an unsaved results overlay.
@@ -685,6 +718,7 @@ export default function QuizResolver({
                 if (Array.isArray(parsed.essayAnswers)) resolvedEssayAnswers = parsed.essayAnswers;
                 if (typeof parsed.score === 'number') setScore(parsed.score);
                 if (typeof parsed.isQuizCompleted === 'boolean') setIsQuizCompleted(parsed.isQuizCompleted);
+                if (parsed.isQuizCompleted === true) restoredCompletedRef.current = true;
                 if (typeof parsed.isAnswersFrozen === 'boolean') setIsAnswersFrozen(parsed.isAnswersFrozen);
                 if (parsed.selectedIdx !== undefined) setSelectedIdx(parsed.selectedIdx);
                 if (typeof parsed.essayAnswerText === 'string') setEssayAnswerText(parsed.essayAnswerText);
@@ -1142,6 +1176,8 @@ export default function QuizResolver({
     attemptKeyRef.current = createAttemptKey();
     autoSaveStartedRef.current = null;
     autoSavePromiseRef.current = null;
+    restoredCompletedRef.current = false;
+    setAttemptHasNoAnswers(false);
     setRating(5);
     setIsTimeOut(false);
     setEssayAnswers(new Array(quiz ? quiz.questions.length : 0).fill(''));
@@ -1956,7 +1992,7 @@ export default function QuizResolver({
             <div className="space-y-2">
               <BadgeCheck className="w-12 h-12 text-primary mx-auto animate-bounce" />
               <h3 className="font-display font-extrabold text-2xl text-slate-800 dark:text-slate-100">
-                <ShinyText text={isAr ? "تهانينا! لقد أكملت الاختبار بنجاح" : "Congratulations! Quiz Completed"} speed={3} />
+                <ShinyText text={attemptHasNoAnswers ? (isAr ? "محاولة محفوظة من غير إجابات" : "Saved attempt without answers") : (isAr ? "تهانينا! لقد أكملت الاختبار بنجاح" : "Congratulations! Quiz Completed")} speed={3} />
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">"{quiz.title}"</p>
             </div>
@@ -1999,6 +2035,8 @@ export default function QuizResolver({
                         <>
                           <CountUp to={displayedScore} duration={1} separator="," /> {isAr ? `من أصل ${quiz.questions.length} صحيح` : `of ${quiz.questions.length} correct`}
                         </>
+                      ) : attemptHasNoAnswers ? (
+                        <>{isAr ? 'لا توجد إجابات محفوظة لهذه المحاولة' : 'No answers were recorded for this attempt'}</>
                       ) : (isAr ? 'جارٍ اعتماد الدرجة من الخادم' : 'Final score is being verified by the server')}
                     </span>
                   </div>
@@ -2006,7 +2044,9 @@ export default function QuizResolver({
 
                 {/* User score assessment feedback banner */}
                 <div className="max-w-md mx-auto text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {!isDisplayedScoreReady ? (
+                  {attemptHasNoAnswers && !isDisplayedScoreReady ? (
+                    <span className="p-2 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 font-bold block">{isAr ? 'المحاولة دي محفوظة من غير إجابات، فمفيش درجة تتسجل عليها. اضغط «إعادة الامتحان» تحت عشان تبدأ محاولة جديدة وتتسجل نتيجتها.' : 'This attempt was saved without any answers, so there is no score to record. Use Retake below to start a fresh attempt.'}</span>
+                  ) : !isDisplayedScoreReady ? (
                     <span className="p-2 py-1.5 rounded-xl bg-primary-light dark:bg-primary/20 text-primary font-bold block">{isAr ? 'تم حفظ المحاولة، جارٍ اعتماد الدرجة النهائية...' : 'Attempt saved, verifying the final score...'}</span>
                   ) : displayedScore === quiz.questions.length ? (
                     <span className="p-2 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 font-bold block">علامة كاملة وممتازة! أنت خبير ومتقن لهذا الموضوع بالكامل. </span>
