@@ -12,6 +12,9 @@ import 'package:quizspace_mobile/models/quiz_models.dart';
 import 'package:quizspace_mobile/screens/home_screen.dart';
 import 'package:quizspace_mobile/screens/quiz_library_screen.dart';
 import 'package:quizspace_mobile/screens/quiz_solve_screen.dart';
+import 'package:quizspace_mobile/screens/quiz_creator_screen.dart';
+import 'package:quizspace_mobile/screens/cosmo_screen.dart';
+import 'package:quizspace_mobile/screens/profile_screen.dart';
 
 /// Renders the converted screens at a 390x844 phone viewport and writes PNGs
 /// to `/tmp/qs_shots`, so each native screen can be put beside its web twin.
@@ -146,7 +149,13 @@ void main() {
     );
   }
 
-  Future<void> capture(WidgetTester tester, String name, Widget child, {Brightness brightness = Brightness.light}) async {
+  Future<void> capture(
+    WidgetTester tester,
+    String name,
+    Widget child, {
+    Brightness brightness = Brightness.light,
+    bool disableAnimations = false,
+  }) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -159,10 +168,28 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: brightness == Brightness.light ? QsTheme.light() : QsTheme.dark(),
-          home: Directionality(textDirection: TextDirection.rtl, child: child),
+          home: Builder(
+            builder: (context) {
+              final body = Directionality(textDirection: TextDirection.rtl, child: child);
+              if (!disableAnimations) return body;
+              // Freeze the shimmer so a "still" capture is comparable.
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(disableAnimations: true),
+                child: body,
+              );
+            },
+          ),
         ),
       ),
     );
+    // Asset images decode asynchronously in the test renderer; without this
+    // the header logo paints as an empty rounded tile.
+    await tester.runAsync(() async {
+      final context = tester.element(find.byType(MaterialApp));
+      await precacheImage(const AssetImage('assets/quizspace-logo.webp'), context);
+    });
+    await tester.pump();
+
     // Entrance animations settle inside this window; the skeleton shimmer
     // repeats forever, so a fixed pump is used instead of pumpAndSettle.
     await tester.pump(const Duration(milliseconds: 900));
@@ -253,6 +280,88 @@ void main() {
       'native-05-dashboard-dark',
       shell(title: 'الرئيسية', body: dashboard(), selected: 0),
       brightness: Brightness.dark,
+    );
+  });
+
+  testWidgets('capture creator', (tester) async {
+    final formKey = GlobalKey<FormState>();
+    final drafts = [QuizQuestionDraft(), QuizQuestionDraft()];
+    drafts[0].question.text = 'من هو العالم الذي صاغ اختبار التورينج الشهير للذكاء الاصطناعي؟';
+    drafts[0].options[0].text = 'آلان تورينج (Alan Turing)';
+    drafts[0].options[1].text = 'جون ماكارتي';
+    drafts[1].question.text = 'ما معنى مصطلح LLM في مجالات الذكاء الاصطناعي الحالية؟';
+    drafts[1].options[0].text = 'Large Language Model (نموذج لغوي ضخم)';
+    drafts[1].options[1].text = 'Light Logic Machine';
+    await capture(
+      tester,
+      'native-06-creator',
+      shell(
+        title: 'إنشاء اختبار',
+        selected: 2,
+        body: QuizCreatorForm(
+          formKey: formKey,
+          titleController: TextEditingController(text: 'اختبار تاريخ الذكاء الاصطناعي'),
+          descriptionController: TextEditingController(text: 'اختبار قصير على أهم محطات الذكاء الاصطناعي.'),
+          categoryController: TextEditingController(text: 'ذكاء اصطناعي'),
+          questions: drafts,
+          saving: false,
+          error: null,
+          onAddQuestion: () {},
+          onRemoveQuestion: (_) {},
+          onSave: () async {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture cosmo', (tester) async {
+    await capture(
+      tester,
+      'native-07-cosmo',
+      shell(
+        title: 'Cosmo',
+        selected: 3,
+        body: CosmoView(
+          messages: const [
+            CosmoMessage(fromUser: false, text: 'أهلًا بيك! أنا Cosmo. اسألني في سؤال دراسي أو اطلب شرحًا خطوة بخطوة.'),
+            CosmoMessage(fromUser: true, text: 'اشرحلي الفرق بين الذكاء الاصطناعي وتعلّم الآلة'),
+            CosmoMessage(fromUser: false, text: 'الذكاء الاصطناعي هو المجال الأوسع: أي نظام بيحاكي قدرة ذهنية. تعلّم الآلة جزء منه، بيعتمد على تدريب النموذج على بيانات بدل قواعد مكتوبة.'),
+          ],
+          sending: false,
+          inputController: TextEditingController(),
+          onSend: () async {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture profile', (tester) async {
+    await capture(
+      tester,
+      'native-08-profile',
+      shell(
+        title: 'حسابي',
+        selected: 5,
+        body: ProfileView(
+          profile: profile,
+          loading: false,
+          errorMessage: null,
+          onRefresh: () async {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture loading still', (tester) async {
+    await capture(
+      tester,
+      'native-09-loading-still',
+      shell(
+        title: 'اختباراتي',
+        selected: 1,
+        body: QuizLibraryView(profile: null, loading: true, errorMessage: null, onRefresh: () async {}),
+      ),
+      disableAnimations: true,
     );
   });
 }
