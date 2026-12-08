@@ -8,7 +8,7 @@ import type { CosmoChartSpec } from './cosmoChart';
 export type CosmoFileFormat = 'txt' | 'md' | 'pdf' | 'csv';
 /** A one-hour signed link to the stored copy. The worker deletes the stored file when the hour is up. */
 export interface CosmoFileLink { url: string; path: string; expiresAt: string }
-export interface CosmoFileSpec { format: CosmoFileFormat; title: string; content: string; link?: CosmoFileLink; chart?: CosmoChartSpec }
+export interface CosmoFileSpec { format: CosmoFileFormat; title: string; content: string; link?: CosmoFileLink; chart?: CosmoChartSpec; textPdf?: boolean }
 
 export type DocBlock =
   | { kind: 'h1' | 'h2' | 'p'; text: string }
@@ -263,6 +263,12 @@ export async function buildPdfBlob(spec: CosmoFileSpec): Promise<Blob> {
 }
 
 export async function buildCosmoBlob(spec: CosmoFileSpec): Promise<Blob> {
+  // A converted Word or Excel file is drawn as real text, not as a picture of a page: the words have to stay
+  // selectable and searchable, which is what a person means by a copy of their text.
+  if (spec.format === 'pdf' && spec.textPdf) {
+    const { buildOfficeTextPdf } = await import('./cosmoOfficePdf');
+    return buildOfficeTextPdf({ title: spec.title, content: spec.content });
+  }
   // A chart is drawn as vectors with the Arabic font, not as a screenshot of a page: same format, different drawing.
   if (spec.chart) {
     const { buildChartPdf } = await import('./cosmoChart');

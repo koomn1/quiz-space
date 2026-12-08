@@ -10,7 +10,7 @@ export type CosmoUiAction =
   | { type: 'quiz'; id: string }
   | { type: 'whiteboard'; topic: string }
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
-  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv' | 'docx' | 'xlsx'; title: string; content?: string; link?: CosmoFileLink; building?: boolean; chart?: CosmoChartSpec };
+  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv' | 'docx' | 'xlsx'; title: string; content?: string; link?: CosmoFileLink; building?: boolean; chart?: CosmoChartSpec; textPdf?: boolean };
 
 const RUNNING_LABELS_AR: Record<string, string> = {
   search_my_quizzes: 'أبحث في اختباراتك...',

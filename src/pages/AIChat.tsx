@@ -201,7 +201,7 @@ function readCosmoFile(v: unknown): CosmoFileAction | undefined {
     if (chart) return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: '', chart };
     return undefined;
   }
-  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content as string, ...(link ? { link } : {}), ...(chart ? { chart } : {}), ...((f as { building?: unknown }).building === true ? { building: true } : {}) };
+  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content as string, ...(link ? { link } : {}), ...(chart ? { chart } : {}), ...((f as { textPdf?: unknown }).textPdf === true ? { textPdf: true } : {}), ...((f as { building?: unknown }).building === true ? { building: true } : {}) };
 }
 
 const localChatKey = (userId?: string | null) => `spacequiz-cosmo-${userId || 'guest'}`;

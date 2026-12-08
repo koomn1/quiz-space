@@ -43,7 +43,7 @@ export type CosmoAction =
   | { type: 'quiz'; id: string }
   | { type: 'whiteboard'; topic: string }
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
-  | (CosmoFileActionBase & { format: 'txt' | 'md' | 'pdf' | 'csv'; content: string })
+  | (CosmoFileActionBase & { format: 'txt' | 'md' | 'pdf' | 'csv'; content: string; textPdf?: boolean })
   | (CosmoFileActionBase & { format: 'pdf' | 'docx' | 'xlsx' | 'pptx'; link: { url: string; path: string; expiresAt: string } })
   | (CosmoFileActionBase & { format: 'pdf'; chart: CosmoChartSpec });
 
@@ -476,7 +476,7 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
           ok: true,
           label: 'حوّلت الملف لـPDF',
           result: `تم تجهيز نص الملف للتحويل: ${what}${cut}. الملف بيتبني في المتصفح بعد الرد، ومتقولش إنه جاهز للتحميل قبل ما يظهر. لو المستخدم طلب تعديل على النص مش تحويل، استخدم edit_docx أو edit_xlsx بدل الأداة دي.`,
-          action: { type: 'file', format: 'pdf', title: `${baseName(att.name)} (PDF)`, content: doc.content, receipt },
+          action: { type: 'file', format: 'pdf', title: `${baseName(att.name)} (PDF)`, content: doc.content, textPdf: true, receipt },
         };
       } catch (error) {
         if (error instanceof OfficeEditError) return fail('تعذر تحويل الملف', error.message);
