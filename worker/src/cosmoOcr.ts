@@ -7,7 +7,7 @@
  * is read instead). What this module owns is the transcription call and the honest reporting of a page that failed.
  */
 import type { Env } from './platform';
-import { generateWithProviderChain } from './providerChain';
+import { generateWithProviderChain, ProviderChainError, WORKERS_AI_VISION_MODEL } from './providerChain';
 
 /** Pages transcribed per document. Beyond this the caller must tell the user, never truncate silently. */
 export const COSMO_OCR_MAX_PAGES = 5;
@@ -17,6 +17,9 @@ export const COSMO_OCR_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const
 
 export interface OcrPageInput { data: string; mimeType: string }
 export interface OcrPageText { page: number; text: string }
+/** Which model read a page. A row that says only "ocr" tells an admin nothing about what actually happened. */
+export interface OcrReadResult { text: string; provider: string; model: string }
+export interface OcrPageFailure { page: number; provider: string; model: string; message: string }
 
 const INSTRUCTION = `انسخ كل النص المكتوب في هذه الصفحة حرفيًا كما هو، سطرًا بسطر وبنفس ترتيبه، بالعربية والإنجليزية.
 لا تلخّص، ولا تشرح، ولا تصف الصورة، ولا تضف كلمة من عندك. اكتب المعادلات والأرقام كما تظهر.
@@ -47,7 +50,7 @@ async function ocrWithWorkersAi(env: Env, data: string, mimeType: string): Promi
 }
 
 /** Transcribes one page image. The provider chain is the proven reader for Arabic; Workers AI is the fallback. */
-export async function ocrPage(env: Env, data: string, mimeType: string): Promise<string> {
+export async function ocrPage(env: Env, data: string, mimeType: string): Promise<OcrReadResult> {
   try {
     const result = await generateWithProviderChain(
       env,
@@ -55,13 +58,13 @@ export async function ocrPage(env: Env, data: string, mimeType: string): Promise
       { timeoutMs: 90_000, max_tokens: 4_000, temperature: 0, noReasoning: true },
     );
     const text = cleanOcrText(result.text);
-    if (text) return text;
-    if (env.AI) return cleanOcrText(await ocrWithWorkersAi(env, data, mimeType));
-    return '';
+    if (text) return { text, provider: result.provider, model: result.model };
+    if (env.AI) return { text: cleanOcrText(await ocrWithWorkersAi(env, data, mimeType)), provider: 'workers-ai', model: WORKERS_AI_VISION_MODEL };
+    return { text: '', provider: result.provider, model: result.model };
   } catch (error) {
     console.warn('cosmo ocr primary reader failed, trying Workers AI', error);
     if (!env.AI) throw error;
-    return cleanOcrText(await ocrWithWorkersAi(env, data, mimeType));
+    return { text: cleanOcrText(await ocrWithWorkersAi(env, data, mimeType)), provider: 'workers-ai', model: WORKERS_AI_VISION_MODEL };
   }
 }
 
@@ -70,19 +73,45 @@ export async function ocrPage(env: Env, data: string, mimeType: string): Promise
  * page could not be read, because a summary missing page 3 without saying so is a wrong answer wearing a right one's
  * clothes.
  */
-export async function ocrPages(env: Env, pages: OcrPageInput[]): Promise<{ pages: OcrPageText[]; chars: number; failed: number[] }> {
+export async function ocrPages(env: Env, pages: OcrPageInput[]): Promise<{
+  pages: OcrPageText[];
+  chars: number;
+  failed: number[];
+  provider: string;
+  model: string;
+  failures: OcrPageFailure[];
+}> {
   const capped = pages.slice(0, COSMO_OCR_MAX_PAGES);
+  const readers: OcrReadResult[] = [];
+  const failures: OcrPageFailure[] = [];
   const results = await Promise.all(capped.map(async (page, index): Promise<OcrPageText & { failed?: boolean }> => {
     try {
-      return { page: index + 1, text: await ocrPage(env, page.data, page.mimeType) };
+      const read = await ocrPage(env, page.data, page.mimeType);
+      readers.push(read);
+      return { page: index + 1, text: read.text };
     } catch (error) {
       console.warn(`cosmo ocr page ${index + 1} failed`, error);
+      const asked = error instanceof ProviderChainError ? error.failures : [];
+      failures.push({
+        page: index + 1,
+        provider: asked.map((failure) => failure.provider).join(', '),
+        model: asked.map((failure) => failure.model).join(', '),
+        message: error instanceof Error ? error.message : String(error),
+      });
       return { page: index + 1, text: '', failed: true };
     }
   }));
   const failed = results.filter((r) => r.failed).map((r) => r.page);
   const text = results.map((r) => r.text).join('\n\n');
-  return { pages: results.map(({ page, text: t }) => ({ page, text: t })), chars: text.length, failed };
+  const names = (pick: (read: { provider: string; model: string }) => string) => [...new Set([...readers.map(pick), ...failures.map(pick)])].filter(Boolean).join(', ');
+  return {
+    pages: results.map(({ page, text: t }) => ({ page, text: t })),
+    chars: text.length,
+    failed,
+    provider: names((read) => read.provider),
+    model: names((read) => read.model),
+    failures,
+  };
 }
 
 /** One shape with optional fields: this repo's root tsconfig is non-strict, and a boolean-discriminated union there

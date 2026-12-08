@@ -57,7 +57,8 @@ describe('Cosmo generation recovery contract', () => {
   it('records safe generation failures so Super Admin monitoring can diagnose them', () => {
     expect(workerSource).toContain("aiOperation = 'generation'");
     expect(workerSource).toContain("status: 'error'");
-    expect(workerSource).toContain("error_message: aiOperation === 'answer_review' ? safeAiErrorCategory(error) : safeAiErrorMessage(error)");
+    expect(workerSource).toContain('const described = describeAiFailure(error)');
+    expect(workerSource).toContain("error_message: aiOperation === 'answer_review' ? safeAiErrorCategory(error) : described");
     expect(workerSource).toContain('error_category: safeAiErrorCategory(error)');
     expect(workerSource).toContain('Quiz generation providers are temporarily unavailable. Please retry shortly.');
   });

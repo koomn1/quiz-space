@@ -44,6 +44,18 @@ export function safeAiErrorMessage(error: unknown): string {
     .slice(0, 480);
 }
 
+/**
+ * Some refusals are not noise: they mean a model is switched off until somebody does one thing. Those get said in
+ * words a person can act on, because a raw 5016 tells an admin nothing.
+ */
+export function describeAiFailure(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error || '');
+  if (/5016|submit the prompt ['\u2018]?agree|Community License/i.test(raw)) {
+    return `Licence is missing: Cloudflare Workers AI refused this model until the licence for it is accepted on the account (error 5016). ${safeAiErrorMessage(raw).slice(0, 200)}`;
+  }
+  return safeAiErrorMessage(error);
+}
+
 export async function logAiPerformance(env: Env, authHeader: string, data: {
   user_id: string;
   operation: string;

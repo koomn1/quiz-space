@@ -1,5 +1,6 @@
 import { describe, expect, it, afterEach, vi } from 'vitest';
 import { cleanOcrText, COSMO_OCR_MAX_PAGES, ocrPages, validateOcrRequest } from './cosmoOcr';
+import { XKIRO_VISION_MODEL } from './providerChain';
 import type { Env } from './platform';
 
 const env = { XKIRO_API_KEY: 'test-key', SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', ALLOWED_ORIGIN: '*' } as unknown as Env;
@@ -64,6 +65,23 @@ describe('ocrPages', () => {
     expect(result.pages.map((p) => p.text)).toEqual(texts);
     expect(result.failed).toEqual([]);
     expect(result.chars).toBe(texts.join('\n\n').length);
+  });
+
+  it('names the model that read the pages instead of a bare "ocr"', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply('نص الصفحة')));
+    const result = await ocrPages(env, [page()]);
+    expect(result.provider).toBe('xkiro');
+    expect(result.model).toBe(XKIRO_VISION_MODEL);
+    expect(result.failures).toEqual([]);
+  });
+
+  it('keeps the reason a page could not be read', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, text: async () => 'boom', json: async () => ({}) }) as unknown as Response));
+    const result = await ocrPages(env, [page()]);
+    expect(result.failed).toEqual([1]);
+    expect(result.failures[0].provider).toBe('xkiro');
+    expect(result.failures[0].model).toBe(XKIRO_VISION_MODEL);
+    expect(result.failures[0].message).toContain('500');
   });
 
   it('names the page that failed instead of dropping it silently', async () => {

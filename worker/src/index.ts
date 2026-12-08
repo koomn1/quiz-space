@@ -17,6 +17,7 @@ import {
   logAiPerformance,
   safeAiErrorCategory,
   safeAiErrorMessage,
+  describeAiFailure,
 } from './services/aiLogger';
 import { isSocialCrawler, renderQuizSharePage as delegateRenderQuizSharePage } from './services/sharePageService';
 import {
@@ -55,7 +56,7 @@ import {
   listLibraryLessons,
   saveLibraryLesson,
 } from './whiteboardLibrary';
-import { generateWithProviderChain } from './providerChain';
+import { generateWithProviderChain, ProviderChainError } from './providerChain';
 import {
   createOrGetExtractionJob,
   getExtractionJob,
@@ -81,6 +82,14 @@ function isAllowedOrigin(request: Request, env: Env): boolean {
 
 function requestBodyLimit(path: string): number {
   return getRequestBodyLimit(path);
+}
+
+/** The operation a failure is recorded under when the route never declared one. */
+function operationForPath(path: string): string {
+  if (path.startsWith('/api/ai/cosmo-ocr')) return 'cosmo_ocr';
+  if (path.startsWith('/api/ai/cosmo')) return 'cosmo_chat';
+  if (path.startsWith('/api/ai/extraction')) return 'extraction_job';
+  return 'request';
 }
 
 export function providerContentToText(value: unknown): string {
@@ -362,15 +371,30 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
   } catch (error) {
     console.error(error);
     if (userId !== 'guest' && userId !== 'placeholder-user') {
+      // A row nobody can interpret is a bad row: name every provider the chain asked, or name the route if the
+      // failure never reached a provider at all. "unknown" is never written.
+      const chain = error instanceof ProviderChainError ? error : null;
+      const provider = chain
+        ? chain.failures.map(failure => failure.provider).join(', ')
+        : error instanceof AiProviderError && error.provider
+          ? error.provider
+          : aiProvider;
+      const model = chain
+        ? chain.failures.map(failure => failure.model).join(', ')
+        : error instanceof AiProviderError
+          ? error.model
+          : aiModel;
+      const named = provider && provider !== 'unknown' ? provider : `unattributed (${path})`;
+      const described = describeAiFailure(error);
       await logAiPerformance(env, authHeader, {
         user_id: userId,
-        operation: aiOperation,
-        provider: error instanceof AiProviderError && error.provider ? error.provider : aiProvider,
-        model: error instanceof AiProviderError ? error.model : aiModel,
+        operation: aiOperation === 'request' ? operationForPath(path) : aiOperation,
+        provider: named,
+        model: model || undefined,
         status: 'error',
         latency_ms: Date.now() - startTime,
         error_category: safeAiErrorCategory(error),
-        error_message: aiOperation === 'answer_review' ? safeAiErrorCategory(error) : safeAiErrorMessage(error),
+        error_message: aiOperation === 'answer_review' ? safeAiErrorCategory(error) : described,
       });
     }
     const message =

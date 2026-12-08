@@ -320,6 +320,14 @@ function hasCredentials(env: Env, provider: string) {
   }
 }
 
+/** Every provider the chain asked, and what each of them said. A request-level failure row uses this to name them. */
+export class ProviderChainError extends Error {
+  constructor(readonly failures: Array<{ provider: string; model: string; message: string }>) {
+    super(failures.map(failure => failure.message).join(' | then | '));
+    this.name = 'ProviderChainError';
+  }
+}
+
 export function lowerReasoning(options: ProviderOptions): ProviderOptions {
   if (options.noReasoning) return options;
   const current = options.reasoning_effort || THINKING_REASONING_EFFORT;
@@ -361,6 +369,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
   if (!usable.length) throw new Error('No AI provider is configured');
   let lastError: unknown;
   const failures: string[] = [];
+  const failureDetails: Array<{ provider: string; model: string; message: string }> = [];
   for (const [call, provider, model] of usable) {
     let attemptOptions = options;
     const attemptStart = Date.now();
@@ -384,6 +393,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
           continue;
         }
         failures.push(message);
+        failureDetails.push({ provider, model, message });
         noteProviderFailure(provider, error);
         recordAiAttempt(env, { provider, model, status: 'error', latencyMs: Date.now() - attemptStart, error });
         reportProviderOutcome(env, provider, {
@@ -398,7 +408,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
     }
   }
   // With a fallback chain, say what every provider did so a failure is diagnosable.
-  if (usable.length > 1 && failures.length > 1) throw new Error(failures.join(' | then | '));
+  if (failureDetails.length) throw new ProviderChainError(failureDetails);
   throw lastError instanceof Error ? lastError : new Error('Configured AI provider failed');
 }
 

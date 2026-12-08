@@ -3,7 +3,7 @@ import { buildCosmoMessages, generateText } from './aiService';
 import { COSMO_FILE_MAX_BYTES, cosmoFileStatus, cosmoFilesConfigured, storeCosmoFile } from './cosmoFiles';
 import { COSMO_LIMIT_FILES_TEXT, COSMO_LIMIT_REQUESTS_TEXT, checkCosmoQuota, logCosmoFileGenerated } from './cosmoQuota';
 import { COSMO_OCR_MAX_PAGES, ocrPages, validateOcrRequest } from './cosmoOcr';
-import { logAiPerformance } from './services/aiLogger';
+import { describeAiFailure, logAiPerformance, safeAiErrorCategory } from './services/aiLogger';
 import { json, type RouteContext, type RouteResult, routePath } from './routes';
 
 export async function handleCosmoRoutes(context: RouteContext): Promise<RouteResult> {
@@ -52,16 +52,23 @@ export async function handleCosmoRoutes(context: RouteContext): Promise<RouteRes
     if (!quota.ok) return json({ error: COSMO_LIMIT_REQUESTS_TEXT, code: 'cosmo_daily_requests' }, 429, context.headers);
     const started = Date.now();
     try {
-      const result = await ocrPages(context.env, check.pages || []);
+      const pages = check.pages || [];
+      const result = await ocrPages(context.env, pages);
       // Counted as a Cosmo request: OCR is the most expensive thing one message can do, and the daily cap is what
-      // stops one account from spending the day on it.
+      // stops one account from spending the day on it. The row names the model that read the pages, never "ocr".
+      const pageFailure = result.failures[0];
       await logAiPerformance(context.env, context.authHeader, {
         user_id: context.userId,
         operation: 'cosmo_chat',
-        provider: 'ocr',
+        provider: result.provider || 'workers-ai',
+        model: result.model || undefined,
         status: result.failed.length ? 'error' : 'success',
         latency_ms: Date.now() - started,
-        total_pages: check.pages.length,
+        total_pages: pages.length,
+        error_category: pageFailure ? safeAiErrorCategory(new Error(pageFailure.message)) : undefined,
+        error_message: pageFailure
+          ? `Page ${pageFailure.page} of ${pages.length} could not be read: ${describeAiFailure(new Error(pageFailure.message))}`
+          : undefined,
       });
       return json({ ...result, maxPages: COSMO_OCR_MAX_PAGES }, 200, context.headers);
     } catch (error) {
