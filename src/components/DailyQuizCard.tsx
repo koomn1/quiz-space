@@ -12,6 +12,7 @@ import {
   DailyQuizTier,
 } from '../lib/db';
 import { dailySlotBootstrapAction, shouldRecoverStalledDailyQuizRefresh } from '../lib/dailyQuizRecovery';
+import { isGuestIdentity } from '../lib/guestIdentity';
 import { MainLogo } from './MainLogo';
 
 gsap.registerPlugin(useGSAP);
@@ -59,7 +60,11 @@ function formatCountdown(totalSeconds: number, isAr: boolean): string {
 
 export default function DailyQuizCard({ lang, userId, planName, isPremium, onStartQuiz, onLoginClick }: DailyQuizCardProps) {
   const isAr = lang === 'ar';
-  const isGuest = !userId || userId.startsWith('user-');
+  // The app's own guest rules (lib/guestIdentity) also cover the legacy
+  // `local-user-*` ids; the older `user-` prefix test missed them, so those
+  // visitors were sent at the signed-in RPC and shown "service unavailable"
+  // instead of the sign-in button.
+  const isGuest = !userId || isGuestIdentity(userId) || userId.startsWith('user-');
   const clientTier = planNameToDailyQuizTier(planName, isPremium);
   const [serverTier, setServerTier] = useState<DailyQuizTier | null>(null);
   const tier = serverTier ?? clientTier;

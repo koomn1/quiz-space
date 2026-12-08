@@ -130,3 +130,18 @@ describe('daily quiz tier authorization', () => {
     expect(migration).toContain("'Invalid daily quiz payload'");
   });
 });
+
+describe('daily challenge card: no dead-end service error', () => {
+  const card = readFileSync(resolve(process.cwd(), 'src/components/DailyQuizCard.tsx'), 'utf8');
+
+  it('claims a first-visit slot before it reports the daily quiz as unavailable', () => {
+    expect(card).toContain('readUserDailyQuizSlot(userId, tier)');
+    expect(card).toContain('dailySlotBootstrapAction({ hasSlot: false, emptyResult: slotRead.empty');
+    expect(card).toContain('claimUserDailyQuizRefresh(userId, tier)');
+  });
+
+  it('uses the app guest rules so a legacy local-user id gets the sign-in button', () => {
+    expect(card).toContain("import { isGuestIdentity } from '../lib/guestIdentity'");
+    expect(card).toContain('isGuestIdentity(userId)');
+  });
+});
