@@ -16,6 +16,8 @@ import 'package:quizspace_mobile/screens/quiz_creator_screen.dart';
 import 'package:quizspace_mobile/screens/cosmo_screen.dart';
 import 'package:quizspace_mobile/screens/profile_screen.dart';
 import 'package:quizspace_mobile/widgets/nav_drawer.dart';
+import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
+import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
 /// Renders the converted screens at a 390x844 phone viewport and writes PNGs
 /// to `/tmp/qs_shots`, so each native screen can be put beside its web twin.
@@ -378,6 +380,52 @@ void main() {
             ],
           ),
         ),
+      ),
+    );
+  });
+
+  testWidgets('capture whiteboard player', (tester) async {
+    // A stubbed lesson opens the player without the network or the audio
+    // plugin, so the playback controls, the ask bar and the chips can be
+    // captured the way they look in the app.
+    WhiteboardNode node(String id, String text, double y) =>
+        WhiteboardNode(id: id, type: 'text', x: 160, y: y, color: 'primary', text: text, fontSize: 52);
+
+    final lesson = WhiteboardLesson(
+      id: 'lesson-fractions',
+      title: 'جمع الكسور',
+      lang: 'ar',
+      canvasW: 1280,
+      canvasH: 720,
+      steps: [
+        LessonStep(
+          id: 's1',
+          title: 'الفكرة الأساسية',
+          narration: 'لنجمع كسرين نقيس أولاً مقامهما المشترك.',
+          nodes: [node('n1', 'جمع الكسور', 140)],
+        ),
+        LessonStep(
+          id: 's2',
+          title: 'مقام مشترك',
+          narration: 'نوحّد المقامين ثم نجمع البسطين.',
+          nodes: [node('n2', 'نوحّد المقام', 140), node('n3', 'ثم نجمع البسطين', 260)],
+        ),
+        LessonStep(
+          id: 's3',
+          title: 'النتيجة',
+          narration: 'نختصر الكسر إن أمكن.',
+          nodes: [node('n4', 'النتيجة النهائية', 140)],
+        ),
+      ],
+    );
+
+    await capture(
+      tester,
+      'native-10-whiteboard',
+      shell(
+        title: 'السبورة',
+        selected: 6,
+        body: WhiteboardScreen(initialLesson: lesson, enableAudio: false),
       ),
     );
   });

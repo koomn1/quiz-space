@@ -18,7 +18,15 @@ import '../whiteboard/whiteboard_service.dart';
 import '../whiteboard/whiteboard_library.dart';
 
 class WhiteboardScreen extends StatefulWidget {
-  const WhiteboardScreen({super.key});
+  const WhiteboardScreen({super.key, this.initialLesson, this.enableAudio = true});
+
+  /// Opens straight into the player with this lesson instead of generating
+  /// one. Used by the capture harness and tests, where there is no network.
+  final WhiteboardLesson? initialLesson;
+
+  /// False keeps the teacher-voice player out of the widget tree, which the
+  /// widget-test renderer cannot host (no platform channels there).
+  final bool enableAudio;
 
   @override
   State<WhiteboardScreen> createState() => _WhiteboardScreenState();
@@ -37,7 +45,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
   DateTime _tickStarted = DateTime.now();
 
   // Teacher voice (Munsit via the worker); silent reading when unavailable.
-  final AudioPlayer _player = AudioPlayer();
+  late final AudioPlayer? _player = widget.enableAudio ? AudioPlayer() : null;
   final Map<int, double> _audioMs = {};
   int _ttsCharsUsed = 0;
   static const _ttsCharBudget = 2000;
@@ -59,6 +67,10 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialLesson != null) {
+      _lesson = widget.initialLesson;
+      return;
+    }
     _loadHistory();
   }
 
@@ -74,7 +86,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
   void _openLesson(WhiteboardLesson lesson) {
     _ticker?.cancel();
     _ttsToken++;
-    _player.stop();
+    _player?.stop();
     setState(() {
       _lesson = lesson;
       _stepIndex = 0;
@@ -118,7 +130,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
-    _player.dispose();
+    _player?.dispose();
     _topicCtrl.dispose();
     _askCtrl.dispose();
     _boardZoom.dispose();
@@ -154,7 +166,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
 
   /// Fetch and play the teacher clip for the step; extends the step so speech is never cut.
   Future<void> _speakStep(int index) async {
-    if (_lesson == null) return;
+    if (_lesson == null || _player == null) return;
     final token = ++_ttsToken;
     final bytes = await _stepClip(index);
     // Warm the next step's clip while this one plays.
@@ -218,7 +230,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
     _ticker?.cancel();
     if (!play) {
       _ttsToken++;
-      _player.pause();
+      _player?.pause();
     }
     if (play) {
       _speakStep(_stepIndex);
@@ -264,7 +276,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
       if (!mounted) return;
       _ticker?.cancel();
       _ttsToken++;
-      _player.stop();
+      _player?.stop();
       setState(() {
         lesson.steps.insert(_stepIndex + 1, branch);
         _askCtrl.clear();
@@ -288,7 +300,7 @@ class _WhiteboardScreenState extends State<WhiteboardScreen> {
     if (_lesson == null) return;
     _ticker?.cancel();
     _ttsToken++;
-    _player.stop();
+    _player?.stop();
     setState(() {
       _stepIndex = index.clamp(0, _lesson!.steps.length - 1);
       _tInStep = _duration; // paused steps render fully drawn, like the web player
