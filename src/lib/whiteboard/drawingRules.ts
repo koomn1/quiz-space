@@ -305,34 +305,127 @@ const length = (pts: [number, number][]): number => {
   return total;
 };
 
+interface Stroke {
+  pts: [number, number][];
+  len: number;
+  a: [number, number];
+  b: [number, number];
+  id: string;
+}
+
+/** Every stroke in a drawing, whichever primitive carries it. */
+function strokesOf(nodes: NodeLike[] | undefined): Stroke[] {
+  const out: Stroke[] = [];
+  (nodes ?? []).forEach((node, ni) => {
+    if (node.type === 'path' && node.d) {
+      subpaths(node.d).forEach((pts, si) => out.push({ pts, len: length(pts), a: pts[0], b: pts[pts.length - 1], id: `${ni}:${si}` }));
+    } else if (node.type === 'line') {
+      const pts: [number, number][] = [[node.x ?? 0, node.y ?? 0], [node.x2 ?? 0, node.y2 ?? 0]];
+      out.push({ pts, len: length(pts), a: pts[0], b: pts[1], id: `${ni}:0` });
+    } else if (node.type === 'curve') {
+      const pts: [number, number][] = [[node.x ?? 0, node.y ?? 0], [node.cx ?? 0, node.cy ?? 0], [node.x2 ?? 0, node.y2 ?? 0]];
+      out.push({ pts, len: length(pts), a: pts[0], b: pts[2], id: `${ni}:0` });
+    }
+  });
+  return out;
+}
+
+const within = (p: [number, number], q: [number, number], d: number) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= d;
+
+export interface ArrowLike {
+  /** The point the head points at. */
+  tip: [number, number];
+  /** The other end of the shaft. */
+  tail: [number, number];
+  strokes: string[];
+}
+
 /**
- * An arrow is a line with a head: two short strokes that meet at a point at the end of a longer one.
- * Geometry, not a keyword, because the writer has to actually draw the connection.
+ * Every arrow in a drawing: two short strokes meeting at the end of a longer one. Geometry, not a
+ * keyword, because the writer has to actually draw the connection.
  */
-export function hasArrowhead(nodes: NodeLike[] | undefined): boolean {
+export function arrowsIn(nodes: NodeLike[] | undefined): ArrowLike[] {
   // The writer draws an arrow with paths, with lines, or with curves: all three carry a head.
-  const strokes = (nodes ?? []).flatMap(node => {
-    if (node.type === 'path' && node.d) return subpaths(node.d);
-    if (node.type === 'line') return [[[node.x ?? 0, node.y ?? 0], [node.x2 ?? 0, node.y2 ?? 0]] as [number, number][]];
-    if (node.type === 'curve') return [[[node.x ?? 0, node.y ?? 0], [node.cx ?? 0, node.cy ?? 0], [node.x2 ?? 0, node.y2 ?? 0]] as [number, number][]];
-    return [];
-  }).map(pts => ({ len: length(pts), a: pts[0], b: pts[pts.length - 1] }));
-  if (strokes.length < 2) return false;
-  const near = (p: [number, number], q: [number, number], d: number) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= d;
+  const strokes = strokesOf(nodes);
   const short = strokes.filter(s => s.len >= 8 && s.len <= 80);
   const long = strokes.filter(s => s.len >= 55);
+  const found: ArrowLike[] = [];
+  const seen = new Set<string>();
   for (let i = 0; i < short.length; i++) {
     for (let j = i + 1; j < short.length; j++) {
       const one = short[i];
       const two = short[j];
       const tips: [number, number][] = [];
-      for (const p of [one.a, one.b]) for (const q of [two.a, two.b]) if (near(p, q, 14)) tips.push(p);
-      if (!tips.length) continue;
-      // The head sits on the end of a longer stroke: that is what makes it an arrow and not a corner.
-      if (long.some(l => tips.some(t => near(l.a, t, 26) || near(l.b, t, 26)))) return true;
+      for (const p of [one.a, one.b]) for (const q of [two.a, two.b]) if (within(p, q, 14)) tips.push(p);
+      for (const tip of tips) {
+        // The head sits on the end of a longer stroke: that is what makes it an arrow and not a corner.
+        const shaft = long.find(l => within(l.a, tip, 26) || within(l.b, tip, 26));
+        if (!shaft) continue;
+        const key = `${one.id}|${two.id}|${shaft.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        found.push({ tip, tail: within(shaft.a, tip, 26) ? shaft.b : shaft.a, strokes: [one.id, two.id, shaft.id] });
+      }
     }
   }
-  return false;
+  return found;
+}
+
+export function hasArrowhead(nodes: NodeLike[] | undefined): boolean {
+  return arrowsIn(nodes).length > 0;
+}
+
+/** A label as a box, generously widened, so an arrow aimed at the words still counts as reaching them. */
+function labelBox(node: NodeLike): { x0: number; y0: number; x1: number; y1: number } | null {
+  if (node.type !== 'text' || !(node.text ?? '').trim() || node.x === undefined) return null;
+  const w = node.w && node.w > 0 ? node.w : Math.max(40, (node.text ?? '').length * 8);
+  const h = node.h && node.h > 0 ? node.h : 28;
+  const y = node.y ?? 0;
+  return { x0: node.x - w, y0: y - h, x1: node.x + w, y1: y + h };
+}
+
+const reachesBox = (p: [number, number], b: { x0: number; y0: number; x1: number; y1: number }, d: number) => {
+  const dx = Math.max(b.x0 - p[0], 0, p[0] - b.x1);
+  const dy = Math.max(b.y0 - p[1], 0, p[1] - b.y1);
+  return Math.hypot(dx, dy) <= d;
+};
+
+/**
+ * An arrow that joins nothing is not a process board: two arrowheads floating beside the words carry
+ * nothing the step says. Both ends of at least one arrow have to reach other ink, or a label, on the
+ * same board.
+ */
+export function arrowsConnectParts(step: StepLike, tolerance = 34): boolean {
+  const nodes = step.nodes ?? [];
+  const arrows = arrowsIn(nodes);
+  if (!arrows.length) return false;
+  const used = new Set(arrows.flatMap(a => a.strokes));
+  // A shape the arrow can point at: other ink, or the corners of a closed shape.
+  const anchors = strokesOf(nodes).filter(s => !used.has(s.id)).map(s => s.pts);
+  for (const node of nodes) {
+    if (node.type !== 'ellipse' && node.type !== 'rectangle') continue;
+    const x = node.x ?? node.cx ?? 0;
+    const y = node.y ?? node.cy ?? 0;
+    const w = node.w ?? 0;
+    const h = node.h ?? 0;
+    anchors.push([[x, y], [x + w, y], [x, y + h], [x + w, y + h], [x + w / 2, y + h / 2]]);
+  }
+  const boxes = nodes.map(labelBox).filter((b): b is { x0: number; y0: number; x1: number; y1: number } => !!b);
+  const reaches = (p: [number, number]) =>
+    anchors.some(pts => pts.some(q => within(p, q, tolerance))) || boxes.some(b => reachesBox(p, b, tolerance));
+  return arrows.some(a => reaches(a.tip) && reaches(a.tail));
+}
+
+/** A drawing that is nothing but arrows joining nothing comes off the board: the step keeps its words. */
+export function stripOrphanArrows(step: StepLike): StripResult {
+  const nodes = step.nodes ?? [];
+  if (!nodes.some(n => DRAWING_TYPES.has(n.type ?? ''))) return { step, removed: [] };
+  const arrows = arrowsIn(nodes);
+  if (!arrows.length || arrowsConnectParts(step)) return { step, removed: [] };
+  const used = new Set(arrows.flatMap(a => a.strokes));
+  // A shape with a stray arrow keeps its shape; only an arrow-only drawing is removed whole.
+  if (strokesOf(nodes).some(s => !used.has(s.id))) return { step, removed: [] };
+  return { step: asTextStep(step), removed: ['arrows that join nothing on the board'] };
 }
 
 const SEQUENCE = /ثم|بعدها|بعد ذلك|بعد أن|يؤدي|تؤدي|يسبب|تسبب|بسبب|فيصير|فتصير|يتحول|فتتحول|يعود|تعود|مرحلة|مراحل|دورة|يليه|ينتج|تنتج|يتكثف|يتبخر|يتصعد|يتسرب|يسقط|يذوب|يتجمد|يرتفع|ينزل|\bthen\b|\bleads to\b|\bcauses\b|\bcycle\b|\bstage\b|\bprocess\b/i;
@@ -352,5 +445,7 @@ export function labelCount(step: StepLike): number {
 export function needsArrow(step: StepLike): boolean {
   if (!isProcessStep(step)) return false;
   if (labelCount(step) < 2) return false;
-  return !hasArrowhead(step.nodes);
+  // A head on a stroke is not enough: the arrow has to join two things on the board.
+  if (!hasArrowhead(step.nodes)) return true;
+  return !arrowsConnectParts(step);
 }

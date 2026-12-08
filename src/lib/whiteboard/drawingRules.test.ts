@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asTextStep, drawingsOutsideBox, dropClosedBorders, hasArrowhead, isSummaryStep, needsArrow, openStrokes, repeatsEarlierDrawing, summaryAsText, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
+import { asTextStep, drawingsOutsideBox, dropClosedBorders, hasArrowhead, isSummaryStep, needsArrow, openStrokes, repeatsEarlierDrawing, stripOrphanArrows, summaryAsText, isLocationStep, missingMapElements, stripUnjustifiedDrawings } from './drawingRules';
 
 const mapPath = { type: 'path', d: 'M 60 148 L 432 148 M 245 615 C 255 520 230 430 248 350 M 245 235 C 210 215 175 195 150 182' };
 const seaName = { type: 'text', text: 'البحر المتوسط' };
@@ -114,7 +114,12 @@ describe('a drawing that carries nothing is removed', () => {
     expect(hasArrowhead([plain])).toBe(false);
     const process = { title: 'يتحول الماء إلى بخار', narration: 'الشمس تسخن الماء ثم يتحول إلى بخار', nodes: [...labels, plain] };
     expect(needsArrow(process)).toBe(true);
-    expect(needsArrow({ ...process, nodes: [...labels, chain] })).toBe(false);
+    // An arrow has to join two things: on its own it is decoration, so the board still goes back.
+    expect(needsArrow({ ...process, nodes: [...labels, chain] })).toBe(true);
+    const cloud = { type: 'rectangle', x: 226, y: 190, w: 48, h: 28 };
+    const sea = { type: 'rectangle', x: 226, y: 296, w: 48, h: 20 };
+    expect(needsArrow({ ...process, nodes: [...labels, cloud, sea, chain] })).toBe(false);
+    expect(stripOrphanArrows({ ...process, nodes: [...labels, chain] }).removed).toHaveLength(1);
   });
 
   it('flags a drawing that leaves its rectangle', () => {

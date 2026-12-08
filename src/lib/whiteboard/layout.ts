@@ -922,7 +922,7 @@ export function scalePath(d: string, sx: number, sy: number, dx: number, dy: num
  * comes back small in a corner is scaled to the drawing box and centred in it, strokes and all. A
  * drawing already at the right size is left exactly as drawn.
  */
-export function fitDrawingsToBox(nodes: WhiteboardNode[], fixes: string[], where: string): WhiteboardNode[] {
+export function fitDrawingsToBox(nodes: WhiteboardNode[], fixes: string[], where: string, force = false): WhiteboardNode[] {
   const ink = nodes.filter(n => INK_TYPES.has(n.type));
   if (!ink.length) return nodes;
   const boxes = ink.map(n => inkBounds(n));
@@ -935,7 +935,8 @@ export function fitDrawingsToBox(nodes: WhiteboardNode[], fixes: string[], where
   if (w < 4 || h < 4) return nodes;
   const target = { left: 52, right: 456, top: 182, bottom: 628 };
   let scale = Math.min((target.right - target.left) / w, (target.bottom - target.top) / h);
-  if (scale > 0.92 && scale < 1.15) return nodes;
+  // Forced, for a drawing that came back outside its box: it is scaled into the box rather than dropped.
+  if (!force && scale > 0.92 && scale < 1.15) return nodes;
   scale = Math.min(scale, 3.5);
   const cx = (b.x0 + b.x1) / 2;
   const cy = (b.y0 + b.y1) / 2;

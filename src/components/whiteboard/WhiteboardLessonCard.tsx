@@ -9,7 +9,8 @@ import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFr
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
 import { needsTableRepair, noteTableRepair, repairedStepHasTable } from '../../lib/whiteboard/comparisonTable';
-import { asTextStep, drawingsOutsideBox, dropClosedBorders, hasArrowhead, isLocationStep, missingMapElements, needsArrow, stripUnjustifiedDrawings, summaryAsText } from '../../lib/whiteboard/drawingRules';
+import { asTextStep, arrowsConnectParts, drawingsOutsideBox, dropClosedBorders, hasArrowhead, isLocationStep, missingMapElements, needsArrow, stripOrphanArrows, stripUnjustifiedDrawings, summaryAsText } from '../../lib/whiteboard/drawingRules';
+import { fitDrawingsToBox } from '../../lib/whiteboard/layout';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
 export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = false }: { lang: 'ar' | 'en'; isPremium?: boolean; planName?: string; defaultOpen?: boolean }) {
@@ -125,7 +126,12 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
         noteTableRepair(`${label}: drawing redrawn inside its rectangle.`);
         current = fixed as typeof current;
       } else {
-        noteTableRepair(`${label}: drawing still leaves its rectangle after one repair; the renderer keeps what fits.`);
+        // It goes back once and can still come home outside the box. Dropping it there leaves the board
+        // with nothing, so it is scaled into the box instead: the lesson keeps the thing it teaches.
+        const scaleFixes: string[] = [];
+        const clamped = fitDrawingsToBox((current.nodes ?? []) as never[], scaleFixes, label, true);
+        noteTableRepair(`${label}: drawing still leaves its rectangle after one repair; ${scaleFixes.length ? scaleFixes[0].replace(`${label}: `, '') : 'the renderer keeps what fits.'}`);
+        current = { ...current, nodes: clamped as never };
       }
     }
 
@@ -155,11 +161,18 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     if (needsArrow(current)) {
       const fixed = await sendStepBack(current, 'arrow', 'labels with no arrow between them', lessonTitle, lessonLang);
       const fixedNodes = (fixed as { nodes?: { type?: string; d?: string }[] } | null)?.nodes;
-      if (fixed && hasArrowhead(fixedNodes)) {
+      if (fixed && hasArrowhead(fixedNodes) && arrowsConnectParts(fixed as never)) {
         noteTableRepair(`${label}: arrows drawn between the parts of the process.`);
         current = fixed as typeof current;
       } else {
-        noteTableRepair(`${label}: process board still has no arrow after one repair; drawn as it is.`);
+        // Arrows that join nothing are a shape carrying nothing the step says: the drawing goes.
+        const orphaned = stripOrphanArrows(current);
+        if (orphaned.removed.length) {
+          noteTableRepair(`${label}: the arrows join nothing on the board after one repair; the drawing was removed (${orphaned.removed[0]}).`);
+          current = orphaned.step as typeof current;
+        } else {
+          noteTableRepair(`${label}: process board still has no arrow after one repair; drawn as it is.`);
+        }
       }
     }
 
