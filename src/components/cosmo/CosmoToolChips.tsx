@@ -2,6 +2,7 @@ import React from 'react';
 import { Download, FileText, Check, Loader2, AlertCircle, ArrowUpLeft } from 'lucide-react';
 import type { CosmoPalette } from './CosmoPalette';
 import { downloadCosmoFile, downloadFromLink, isLinkLive, safeFileName, uploadCosmoFile, type CosmoFileLink } from '../../lib/cosmoFile';
+import type { CosmoChartSpec } from '../../lib/cosmoChart';
 
 export interface CosmoToolChip { name: string; status: 'running' | 'done' | 'error'; label?: string }
 export type CosmoUiAction =
@@ -9,7 +10,7 @@ export type CosmoUiAction =
   | { type: 'quiz'; id: string }
   | { type: 'whiteboard'; topic: string }
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
-  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv' | 'docx' | 'xlsx'; title: string; content?: string; link?: CosmoFileLink; building?: boolean };
+  | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv' | 'docx' | 'xlsx'; title: string; content?: string; link?: CosmoFileLink; building?: boolean; chart?: CosmoChartSpec };
 
 const RUNNING_LABELS_AR: Record<string, string> = {
   search_my_quizzes: 'أبحث في اختباراتك...',
@@ -21,6 +22,7 @@ const RUNNING_LABELS_AR: Record<string, string> = {
   explain_on_whiteboard: 'أجهّز السبورة...',
   generate_quiz: 'أبدأ توليد الاختبار...',
   create_file: 'أجهّز الملف...',
+  create_chart: 'أرسم الرسم البياني...',
   read_file: 'بقرأ المرفق...',
   pdf_pages: 'بجهّز ملف PDF...',
   pdf_fill_form: 'بعبّي النموذج...',
@@ -102,7 +104,7 @@ function CosmoFileCard({ file, theme, isAr }: { file: Extract<CosmoUiAction, { t
   const expired = Boolean(link) && !isLinkLive(link);
   const spec = { ...file, link };
   // Word/Excel edits are built on the server and have no saved text, so an expired one cannot be rebuilt here.
-  const rebuildable = typeof file.content === 'string' && file.format !== 'docx' && file.format !== 'xlsx';
+  const rebuildable = (typeof file.content === 'string' || Boolean(file.chart)) && file.format !== 'docx' && file.format !== 'xlsx';
   const fileSpec = rebuildable ? ({ ...file, content: file.content as string, format: file.format as 'pdf' | 'txt' | 'md' | 'csv' }) : null;
   const onDownload = async () => {
     setBusy(true);

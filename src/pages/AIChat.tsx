@@ -190,11 +190,17 @@ function readCosmoFile(v: unknown): CosmoFileAction | undefined {
     ? { url: l.url, path: l.path, expiresAt: l.expiresAt }
     : undefined;
   const hasText = typeof f.content === 'string' && f.content.length > 0 && f.content.length <= 40_000;
+  const chart = (f as { chart?: CosmoFileAction['chart'] }).chart;
   // Word/Excel edits and PDF page work are stored on the server only: they need a link. Text files need their text.
   if (f.format === 'docx' || f.format === 'xlsx') return link ? { type: 'file', format: f.format, title: f.title.slice(0, 120), link } : undefined;
   // A PDF the server built (pages extracted, merged, a form filled) has a link and no text to redraw.
-  if (!hasText) return link ? { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), link } : undefined;
-  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content as string, ...(link ? { link } : {}), ...((f as { building?: unknown }).building === true ? { building: true } : {}) };
+  if (!hasText) {
+    if (link) return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), link };
+    // A chart carries its data, not its text: the browser draws it as vectors.
+    if (chart) return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: '', chart };
+    return undefined;
+  }
+  return { type: 'file', format: f.format as CosmoFileAction['format'], title: f.title.slice(0, 120), content: f.content as string, ...(link ? { link } : {}), ...(chart ? { chart } : {}), ...((f as { building?: unknown }).building === true ? { building: true } : {}) };
 }
 
 const localChatKey = (userId?: string | null) => `spacequiz-cosmo-${userId || 'guest'}`;
@@ -827,6 +833,8 @@ export default function AIChat({
         // Store the finished file for one hour so the link in the saved message still works after a reload.
         try {
           const built = await uploadCosmoFileWithRepair(fileAction as Parameters<typeof uploadCosmoFileWithRepair>[0], async (problem) => {
+            // A chart's data is already checked on the server; redrawing it from a model reply is not a repair.
+            if (fileAction.chart) return null;
             // One repair round trip, only when a page really came out empty. The model gets the fact, not the pixels.
             const reply = await askAI(
               `الملف الذي أنشأته لم يكتمل: ${problem}. أعد إنشاء الملف كاملًا بمحتواه الحقيقي، بنفس الموضوع والتنسيق، بحيث تكون كل صفحة فيها محتوى فعلي.`,
@@ -847,7 +855,8 @@ export default function AIChat({
           const withLink = fileAction;
           setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, actions: (m.actions || []).map(a => a.type === 'file' ? withLink : a) } : m));
         } catch (uploadError) {
-          if (uploadError instanceof PdfReviewError) {
+          const broken = uploadError instanceof PdfReviewError || (uploadError as Error)?.name === 'ChartReviewError';
+          if (broken) {
             // Never hand over a file we know is broken: drop the card and say so.
             const warn = isAr
               ? '\n\n⚠️ الملف اللي اتولد فيه صفحة طلعت فاضية من غير محتوى، فمش هسلّمهولك. جرّب تطلب الملف تاني أو قلّل المحتوى شوية.'

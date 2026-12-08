@@ -24,6 +24,7 @@ import {
   reviewPdf,
   verifyFilled,
 } from './cosmoPdf';
+import { ChartSpecError, parseChartSpec, type CosmoChartSpec } from './cosmoChart';
 import { COSMO_LIMIT_FILES_TEXT, checkCosmoQuota, logCosmoFileGenerated } from './cosmoQuota';
 
 export const COSMO_MAX_TOOL_ROUNDS = 10;
@@ -40,13 +41,14 @@ export type CosmoAction =
   | { type: 'whiteboard'; topic: string }
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
   | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv'; title: string; content: string }
-  | { type: 'file'; format: 'pdf' | 'docx' | 'xlsx'; title: string; link: { url: string; path: string; expiresAt: string } };
+  | { type: 'file'; format: 'pdf' | 'docx' | 'xlsx'; title: string; link: { url: string; path: string; expiresAt: string } }
+  | { type: 'file'; format: 'pdf'; title: string; chart: CosmoChartSpec };
 
 export interface CosmoToolCall { name: string; args: Record<string, unknown> }
 export interface CosmoToolOutcome { ok: boolean; result: string; action?: CosmoAction; label: string }
 
 const PAGE_AR: Record<string, string> = { explore: 'استكشف', 'my-quizzes': 'اختباراتي', create: 'إنشاء اختبار', leaderboard: 'المتصدرين', achievements: 'الإنجازات', bookmarks: 'المحفوظات', classrooms: 'الفصول', profile: 'الملف الشخصي', settings: 'الإعدادات', community: 'المجتمع', rewards: 'المكافآت', store: 'المتجر', notifications: 'الإشعارات', analytics: 'التحليلات', categories: 'التصنيفات' };
-const TOOL_NAMES = ['search_my_quizzes', 'search_public_quizzes', 'web_search', 'summarize_text', 'open_page', 'open_quiz', 'explain_on_whiteboard', 'generate_quiz', 'create_file', 'read_file', 'edit_docx', 'edit_xlsx', 'pdf_pages', 'pdf_fill_form'] as const;
+const TOOL_NAMES = ['search_my_quizzes', 'search_public_quizzes', 'web_search', 'summarize_text', 'open_page', 'open_quiz', 'explain_on_whiteboard', 'generate_quiz', 'create_file', 'create_chart', 'read_file', 'edit_docx', 'edit_xlsx', 'pdf_pages', 'pdf_fill_form'] as const;
 
 export const COSMO_TOOL_INSTRUCTION = `
 أدوات متاحة لك (استخدمها فقط عندما تلزم فعلًا، والمحادثة العادية تُجاب مباشرة بدون أدوات):
@@ -59,6 +61,7 @@ export const COSMO_TOOL_INSTRUCTION = `
 - explain_on_whiteboard {"topic": "..."}: يجهّز شرحًا على السبورة (لأعضاء Gold وDiamond).
 - generate_quiz {"topic": "عنوان الموضوع أو طلب المستخدم", "amount": 0, "difficulty": "سهل | متوسط | صعب", "mode": "generate | extract"}: يبدأ توليد اختبار حقيقي بنفس مسار زر التوليد (من الملف المرفق في المحادثة إن وُجد، وإلا من الموضوع). amount = 0 يعني أن العدد يُحدَّد تلقائيًا، أو رقم بين 3 و 500 إذا طلبه المستخدم. mode = extract فقط إذا طلب المستخدم استخراج الأسئلة الموجودة في الملف كما هي، وغير ذلك generate.
 - create_file {"format": "pdf | txt | md | csv", "title": "عنوان الملف", "content": "المحتوى الكامل"}: ينشئ ملفًا حقيقيًا يحمّله المستخدم من المحادثة. استخدمه عندما يطلب المستخدم ملفًا أو PDF أو txt أو تلخيصًا في ملف. اكتب في content المحتوى النهائي كاملًا وجاهزًا للتسليم بلغة المستخدم: عناوين بـ # و ##، ونقاط تبدأ بـ - ، وفقرات قصيرة، بدون أي مقدمة أو كلام موجّه للمستخدم داخل الملف. الافتراضي pdf للتلخيصات والشروحات، وtxt للنص الخام، وcsv للجداول. إن طلب تلخيص ملف أو نص مرفق فلخّص المحتوى الفعلي المقروء فقط ولا تخترع. عبارة مثل «في ملف PDF» أو «اعملي PDF» أو «طلعهولي txt» تعني إنشاء ملف جديد منك أنت، ولا تطلب منه إرفاق ملف إلا إذا قال صراحة «من الملف/المرفق». إن لم يحدد موضوعًا واضحًا اسأله عنه بسؤال واحد. بعد النداء أخبره بجملة واحدة أن الملف بيتجهّز دلوقتي وأن زر التنزيل هيظهر تحت الرسالة أول ما يخلص، ولا تكرر محتوى الملف في الرد.
+- create_chart {"kind": "bar | line | pie", "title": "عنوان الرسم", "labels": ["تسمية", "تسمية"], "series": [{"name": "اسم السلسلة", "values": [10, 20]}], "unit": "درجة"}: يرسم رسمًا بيانيًا حقيقيًا في ملف PDF. عدد القيم لازم يساوي عدد التسميات في كل سلسلة، والرسم الدائري بياخد سلسلة واحدة. استخدمه لأي طلب فيه أرقام تتقارن (درجاتك في المواد، نتايج على مدار شهور)، ومتستخدمش create_file لجدول أرقام محتاج رسمًا.
 - pdf_pages {"op": "extract | merge", "ranges": "2-5,8"}: على ملف PDF مرفق. extract يستخرج الصفحات المطلوبة في ملف PDF جديد، والترقيم يبدأ من 1 والنطاق شامل (2-5 = الصفحات 2 و3 و4 و5). merge يدمج الملف المرفق مع آخر ملف PDF أنشأته أنت للمستخدم، المرفق أولًا. الصفحة اللي بعد آخر صفحة بتترفض برقمها، فمتخمنش أرقام صفحات.
 - pdf_fill_form {"fields": {"اسم الحقل": "القيمة"}, "flatten": true}: يعبّي حقول نموذج داخل ملف PDF مرفق. لازم تنادي read_file أولًا لتعرف أسماء الحقول الحقيقية؛ أي اسم مش موجود بيترفض ومعاه قائمة الحقول، وأي قيمة مش من اختيارات الحقل بتترفض. خط النموذج ممكن يكون إنجليزي ويرفض الحروف العربية، وده بيرجع كخطأ واضح.
 - ملفات PDF: الأدوات دي بتشتغل على ملف PDF واحد مرفق في المحادثة، والتعديل دايماً بينتج ملفًا جديدًا ولا يلمس الأصل.
@@ -105,7 +108,7 @@ export const COSMO_FILE_NUDGE = 'المستخدم يطلب ملفًا جديدً
 
 /** Any tag-shaped block the model invents (tool calls, results, snake_case pseudo-tags) must never reach the user as text. */
 export function sanitizeCosmoText(text: string): string {
-  const known = '(?:tool_call|tool_result|function_calls?|invoke|create_file|generate_quiz|open_page|open_quiz|web_search|summarize_text|explain_on_whiteboard|search_my_quizzes|search_public_quizzes|read_file|edit_docx|edit_xlsx|pdf_pages|pdf_fill_form|antml[a-z_:]*)';
+  const known = '(?:tool_call|tool_result|function_calls?|invoke|create_file|create_chart|generate_quiz|open_page|open_quiz|web_search|summarize_text|explain_on_whiteboard|search_my_quizzes|search_public_quizzes|read_file|edit_docx|edit_xlsx|pdf_pages|pdf_fill_form|antml[a-z_:]*)';
   return text
     .replace(new RegExp(`<(${known})\\b[^>]*>[\\s\\S]*?</\\1>`, 'gi'), '')
     .replace(new RegExp(`</?${known}\\b[^>]*>`, 'gi'), '')
@@ -285,6 +288,18 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
       if (!title || !content) return fail('ملف غير صالح', 'العنوان أو المحتوى فارغ أو أطول من المسموح.');
       return { ok: true, label: `جهّزت الملف (${format.toUpperCase()})`, result: 'الملف جاهز وسيظهر للمستخدم زر تنزيل تحت ردك.', action: { type: 'file', format, title, content } };
     }
+    if (name === 'create_chart') {
+      const title = str(args.title, 120);
+      if (!title) return fail('رسم غير صالح', 'عنوان الرسم فاضي أو أطول من المسموح. لم يتم إنشاء أي ملف.');
+      // The data is checked here, not in the browser: a chart with no numbers must never become an empty PDF.
+      const chart = parseChartSpec(args);
+      return {
+        ok: true,
+        label: 'جهّزت الرسم البياني',
+        result: `الرسم جاهز: ${chart.kind} بعدد ${chart.labels.length} تسمية و${chart.series.length} سلسلة، وسيظهر للمستخدم زر تنزيل تحت ردك.`,
+        action: { type: 'file', format: 'pdf', title, chart },
+      };
+    }
     if (name === 'pdf_pages' || name === 'pdf_fill_form') {
       const att = ctx.attachment;
       if (!att || !isPdfFile(att.name, att.mimeType)) {
@@ -428,6 +443,7 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
   } catch (error) {
     // A refusal we wrote on purpose is the answer the model needs, not a generic failure.
     if (error instanceof PdfOpError) return fail('تعذر تنفيذ العملية', error.message);
+    if (error instanceof ChartSpecError) return fail('بيانات الرسم غير صالحة', error.message);
     console.warn(`cosmo tool ${name} failed`, error);
     return fail('تعذر التنفيذ', 'تعذر تنفيذ الأداة الآن.');
   }

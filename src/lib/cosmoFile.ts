@@ -1,12 +1,14 @@
 /**
  * Files Cosmo hands to the user. txt / md / csv are written as UTF-8 downloads. A PDF is drawn page by page on a
  * canvas (the browser shapes Arabic and handles right-to-left; jsPDF's own text path does not) and the pages are
- * placed into an A4 PDF, so the letters join and the lines run the right way.
+ * placed into an A4 PDF, so the letters join and the lines run the right way. A chart is the exception: it is drawn
+ * with jsPDF's own vector operations and the Cairo font, because a chart is shapes and numbers, not running text.
  */
+import type { CosmoChartSpec } from './cosmoChart';
 export type CosmoFileFormat = 'txt' | 'md' | 'pdf' | 'csv';
 /** A one-hour signed link to the stored copy. The worker deletes the stored file when the hour is up. */
 export interface CosmoFileLink { url: string; path: string; expiresAt: string }
-export interface CosmoFileSpec { format: CosmoFileFormat; title: string; content: string; link?: CosmoFileLink }
+export interface CosmoFileSpec { format: CosmoFileFormat; title: string; content: string; link?: CosmoFileLink; chart?: CosmoChartSpec }
 
 export type DocBlock =
   | { kind: 'h1' | 'h2' | 'p'; text: string }
@@ -261,6 +263,11 @@ export async function buildPdfBlob(spec: CosmoFileSpec): Promise<Blob> {
 }
 
 export async function buildCosmoBlob(spec: CosmoFileSpec): Promise<Blob> {
+  // A chart is drawn as vectors with the Arabic font, not as a screenshot of a page: same format, different drawing.
+  if (spec.chart) {
+    const { buildChartPdf } = await import('./cosmoChart');
+    return buildChartPdf(spec.chart, spec.title);
+  }
   if (spec.format === 'pdf') return buildPdfBlob(spec);
   const mime = spec.format === 'csv' ? 'text/csv' : spec.format === 'md' ? 'text/markdown' : 'text/plain';
   const body = spec.format === 'md' ? spec.content : spec.content.replace(/\r?\n/g, '\r\n');

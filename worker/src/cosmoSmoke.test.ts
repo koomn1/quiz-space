@@ -103,8 +103,7 @@ describe('cosmo smoke: one request per tool', () => {
     expect(out.result).toContain('غير مفعّل');
   });
 
-  it('create_file refuses a format it cannot build', async () => {
-    const out = await runCosmoTool({ name: 'create_file', args: { format: 'pptx', title: 'x', content: 'y' } }, ctx());
+  it('create_file refuses a format it cannot build', async () => {    const out = await runCosmoTool({ name: 'create_file', args: { format: 'pptx', title: 'x', content: 'y' } }, ctx());
     expect(out.ok).toBe(false);
     expect(out.action).toBeUndefined();
   });
@@ -160,6 +159,16 @@ describe('cosmo smoke: one request per tool', () => {
     const out = await runCosmoTool({ name: 'pdf_pages', args: { op: 'extract', ranges: '1' } }, { ...ctx(fixture('sample.docx', '')), state: { read: true } });
     expect(out.ok).toBe(false);
     expect(out.result).toContain('PDF');
+  });
+
+  it('create_chart returns a chart the browser draws, and refuses data that is not a chart', async () => {
+    const ok = await runCosmoTool({ name: 'create_chart', args: { kind: 'bar', title: 'درجاتي', labels: ['رياضيات', 'علوم'], series: [{ name: 'الدرجات', values: [18, 15] }] } }, ctx());
+    expect(ok.ok).toBe(true);
+    expect(ok.action).toMatchObject({ type: 'file', format: 'pdf', title: 'درجاتي' });
+    const bad = await runCosmoTool({ name: 'create_chart', args: { kind: 'bar', title: 'x', labels: ['أ', 'ب'], series: [{ name: 'x', values: [1] }] } }, ctx());
+    expect(bad.ok).toBe(false);
+    expect(bad.result).toContain('فيها 1 قيمة والتسميات 2');
+    expect(bad.action).toBeUndefined();
   });
 
   it('a guest cannot use the tools at all', async () => {
