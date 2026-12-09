@@ -20,6 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { getDailyGameAllowance } from '../../lib/miniGamesEngine';
+import { luckyWheelStatus } from '../../lib/db';
 import { MiniGameId } from '../../types';
 import { CosmicMatchGame } from './CosmicMatchGame';
 import { DailySpinWheel } from './DailySpinWheel';
@@ -51,6 +52,25 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
     spin_wheel: getDailyGameAllowance(userId, 'spin_wheel'),
   }));
 
+  // The daily wheel is once a day on the server, so its tile badge is read from
+  // the server too. null means we do not know yet: the tile then shows neither
+  // state rather than advertising a spin the server would refuse.
+  const [wheelClaimed, setWheelClaimed] = useState<boolean | null>(null);
+
+  const refreshWheelStatus = useCallback(() => {
+    let alive = true;
+    luckyWheelStatus()
+      .then((status) => {
+        if (alive) setWheelClaimed(status ? status.claimedToday : null);
+      })
+      .catch(() => {
+        if (alive) setWheelClaimed(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const refreshAllowances = useCallback(() => {
     setAllowances({
       secret_word: getDailyGameAllowance(userId, 'secret_word'),
@@ -64,8 +84,10 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
     if (isOpen) {
       setActiveGame(initialGameId);
       refreshAllowances();
+      return refreshWheelStatus();
     }
-  }, [isOpen, initialGameId, refreshAllowances]);
+    return undefined;
+  }, [isOpen, initialGameId, refreshAllowances, refreshWheelStatus]);
 
   // Close on Escape key
   useEffect(() => {
@@ -169,6 +191,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                 onClose={() => {
                   setActiveGame(null);
                   refreshAllowances();
+                  refreshWheelStatus();
                 }}
                 onComplete={handleGameReward}
               />
@@ -198,7 +221,10 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                 }}
                 // The server already paid and returned the real balances, so the
                 // wheel adds nothing here; it only refreshes what is shown.
-                onBalance={() => refreshAllowances()}
+                onBalance={() => {
+                  refreshAllowances();
+                  refreshWheelStatus();
+                }}
               />
             </div>
           )}
@@ -346,17 +372,17 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                       <div className="w-12 h-12 rounded-2xl bg-[#007472] border border-[#EE8361]/50 flex items-center justify-center text-[#EE8361] shadow-inner group-hover:scale-105 transition-transform">
                         <Gift className="w-6 h-6 text-[#FBDFC7]" />
                       </div>
-                      <span
-                        className={`text-xs px-2.5 py-1 rounded-full font-medium ${
-                          allowances.spin_wheel.remainingPlays > 0
-                            ? 'bg-[#EE8361]/20 text-[#EE8361] border border-[#EE8361]/40'
-                            : 'bg-white/10 text-white/50 border border-white/10'
-                        }`}
-                      >
-                        {allowances.spin_wheel.remainingPlays > 0
-                          ? 'متاحة الآن (1)'
-                          : 'تم التدوير اليوم'}
-                      </span>
+                      {wheelClaimed !== null && (
+                        <span
+                          className={`text-xs px-2.5 py-1 rounded-full font-medium ${
+                            !wheelClaimed
+                              ? 'bg-[#EE8361]/20 text-[#EE8361] border border-[#EE8361]/40'
+                              : 'bg-white/10 text-white/50 border border-white/10'
+                          }`}
+                        >
+                          {!wheelClaimed ? 'متاحة الآن (1)' : 'تم التدوير اليوم'}
+                        </span>
+                      )}
                     </div>
 
                     <h3 className="text-lg font-black text-[#FCF6EE] mb-1.5 group-hover:text-[#EE8361] transition-colors">
