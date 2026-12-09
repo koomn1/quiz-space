@@ -48,7 +48,7 @@ export default function LevelQuestMap({ userXp, lang = 'ar' }: LevelQuestMapProp
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#007472] to-[#2AC3BB] text-sm font-black shadow-sm">Lv.{userLevel}</div>
         <div className="min-w-0">
           <p className="truncate text-sm font-black">{isAr ? info.division.titleAr : info.division.titleEn}</p>
-          <p className="text-xs text-slate-300">{userXp.toLocaleString()} XP • {isAr ? 'اضغط على أي محطة لعرض البوستر والمكافآت' : 'Tap a station to see its poster and rewards'}</p>
+          <p className="text-xs text-slate-300">{userXp.toLocaleString('en-US')} XP • {isAr ? 'اضغط على أي محطة لعرض البوستر والمكافآت' : 'Tap a station to see its poster and rewards'}</p>
         </div>
       </div>
 

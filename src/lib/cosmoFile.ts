@@ -151,7 +151,7 @@ export async function renderPdfPages(spec: CosmoFileSpec): Promise<HTMLCanvasEle
       const metaY = MARGIN + 14 + Math.min(tl.length, 2) * (size + 14);
       ctx.fillStyle = '#64748b';
       ctx.font = `400 24px ${BODY_FONT}`;
-      const date = new Date().toLocaleDateString(docRtl ? 'ar-EG' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
+      const date = new Date().toLocaleDateString(docRtl ? 'ar-EG-u-nu-latn' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric' });
       ctx.fillText(docRtl ? `من إعداد كوزمو · Quiz Space · ${date}` : `Prepared by Cosmo · Quiz Space · ${date}`, edge(trtl), metaY);
       ctx.fillStyle = '#99f6e4';
       ctx.fillRect(MARGIN, metaY + 52, width, 3);

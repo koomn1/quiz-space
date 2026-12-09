@@ -216,7 +216,7 @@ export function EssayReviewModal({
                         <span className="truncate max-w-[120px]">{rev.quizTitle}</span>
                         <span>
                           {rev.createdAt
-                            ? new Date(rev.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
+                            ? new Date(rev.createdAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', {
                                 month: 'numeric',
                                 day: 'numeric',
                               })

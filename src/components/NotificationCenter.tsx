@@ -228,7 +228,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <strong className="truncate text-sm font-bold text-slate-900 dark:text-white">{item.title}</strong>
-                        <time className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{new Date(item.created_at).toLocaleString(isAr ? 'ar-EG' : 'en-US', { dateStyle: 'short', timeStyle: 'short' })}</time>
+                        <time className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{new Date(item.created_at).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { dateStyle: 'short', timeStyle: 'short' })}</time>
                       </span>
                       <span className="mt-1 line-clamp-2 text-xs leading-5 text-slate-600 dark:text-slate-300">{item.body || item.message || (isAr ? 'إشعار جديد من QuizSpace.' : 'A new QuizSpace notification.')}</span>
                     </span>

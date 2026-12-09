@@ -70,7 +70,7 @@ export function NotificationDetail({ notification, lang, onClose, onFollowLink, 
         <div className="pe-8">
           <h3 className="text-base font-black text-slate-900 dark:text-white">{notification.title}</h3>
           <time className="mt-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
-            {new Date(notification.created_at).toLocaleString(isAr ? 'ar-EG' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })}
+            {new Date(notification.created_at).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' })}
           </time>
         </div>
         <p className="mt-3 max-h-72 overflow-y-auto whitespace-pre-wrap text-sm leading-6 text-slate-700 dark:text-slate-200 [scrollbar-width:thin]">

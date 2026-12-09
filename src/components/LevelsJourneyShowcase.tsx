@@ -18,7 +18,7 @@ export default function LevelsJourneyShowcase({ lang, displayFont = '' }: { lang
           <span>{isAr ? 'خريطة المستويات' : 'Levels map'}</span>
         </div>
         <h2 className={`${displayFont} text-2xl font-black tracking-tight text-slate-900 dark:text-[#FCF6EE] sm:text-3xl`}>
-          {isAr ? '١٠٠ مستوى، ١٠ محطات، وكل محطة لها بوستر.' : '100 levels, 10 stations, one poster each.'}
+          {isAr ? '100 مستوى، 10 محطات، وكل محطة لها بوستر.' : '100 levels, 10 stations, one poster each.'}
         </h2>
         <p className="mt-2 text-xs font-medium leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
           {isAr ? 'كل ما تتقدم تفتح محطة جديدة بإطارات وألقاب ومكافآت. اختار محطة وشوفها.' : 'Each station unlocks new frames, titles and rewards. Pick one to preview it.'}

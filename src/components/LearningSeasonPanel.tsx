@@ -49,7 +49,7 @@ export default function LearningSeasonPanel({ lang }: LearningSeasonPanelProps) 
 
   const required = Math.max(1, ...season.choices.map((choice) => choice.requiredQuizzes));
   const progress = Math.min(100, Math.round((season.completedQuizzes / required) * 100));
-  const endDate = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-US', { dateStyle: 'long' }).format(new Date(season.season.endsAt));
+  const endDate = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { dateStyle: 'long' }).format(new Date(season.season.endsAt));
   return (
     <section className="overflow-hidden rounded-[2rem] border border-[#007472]/35 bg-gradient-to-br from-[#2AC3BB] via-[#2AC3BB] to-cyan-600 p-1 shadow-xl shadow-[#007472]/15">
       <div className="rounded-[1.9rem] bg-white/95 p-5 dark:bg-slate-950/95 sm:p-7">

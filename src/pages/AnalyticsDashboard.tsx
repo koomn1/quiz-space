@@ -49,7 +49,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
       quizTitle: c.quizTitle,
       percentage: percent,
       scoreText: `${c.score}/${c.totalQuestions}`,
-      date: new Date(c.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric' })
+      date: new Date(c.createdAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'short', day: 'numeric' })
     };
   });
 
@@ -213,7 +213,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                   bg: 'bg-emerald-500/5 border-emerald-500/10'
                 },
                 {
-                  label: isAr ? 'الدرجات الكاملة (١٠٠٪)' : 'Perfect Matches',
+                  label: isAr ? 'الدرجات الكاملة (100٪)' : 'Perfect Matches',
                   val: perfectCompletions,
                   icon: <Award className="w-5 h-5 text-amber-500" />,
                   bg: 'bg-amber-500/5 border-amber-500/10'
@@ -371,7 +371,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                               <span className={`px-2.5 py-1 rounded-full text-xs font-black ${badgeColor}`}>{accuracyStr}</span>
                             </td>
                             <td className="px-6 py-4.5 text-slate-400 font-bold font-mono">
-                              {new Date(completion.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}
+                              {new Date(completion.createdAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US')}
                             </td>
                             <td className="px-6 py-4.5">
                               <div className="flex flex-col items-center justify-center gap-1">

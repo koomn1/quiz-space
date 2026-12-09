@@ -86,7 +86,7 @@ export function MyQuizzes({
         pdfTitle: quiz.title,
         pdfDescription: quiz.description || '',
         studentName: '',
-        examDate: new Date().toLocaleDateString(isAr ? 'ar-EG' : 'en-US'),
+        examDate: new Date().toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US'),
         score: null,
         essayAnswerHeight: 120,
       };
@@ -257,7 +257,7 @@ export function MyQuizzes({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-black border border-emerald-500/20">
                         <Users className="w-3 h-3" />
-                        <span>{plays > 0 ? (isAr ? `${plays.toLocaleString()} حلاً` : `${plays} solved`) : (isAr ? 'جديد ' : 'New ')}</span>
+                        <span>{plays > 0 ? (isAr ? `${plays.toLocaleString('en-US')} حلاً` : `${plays} solved`) : (isAr ? 'جديد ' : 'New ')}</span>
                       </span>
                       <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 text-xs font-bold">
                         <span>{questionsCount} {isAr ? 'سؤالاً' : 'Q’s'}</span>
@@ -390,7 +390,7 @@ export function MyQuizzes({
                     <div key={attempt.id || `${attempt.takerId || 'solver'}-${index}`} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/40">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-black text-slate-900 dark:text-white">{attempt.takerName || (isAr ? 'طالب' : 'Student')}</p>
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{attempt.createdAt ? new Date(attempt.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US') : ''}</p>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{attempt.createdAt ? new Date(attempt.createdAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US') : ''}</p>
                       </div>
                       <span className="shrink-0 rounded-xl bg-cyan-100 px-2.5 py-1 text-xs font-black text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-200">{attempt.score} / {attempt.totalQuestions}</span>
                     </div>

@@ -141,7 +141,7 @@ export default function LevelRoadmapModal({
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                    {userXp.toLocaleString()} {isAr ? 'نقطة خبرة XP إجمالية' : 'Total XP'}
+                    {userXp.toLocaleString('en-US')} {isAr ? 'نقطة خبرة XP إجمالية' : 'Total XP'}
                   </p>
                 </div>
               </div>
@@ -167,8 +167,8 @@ export default function LevelRoadmapModal({
                 {!levelInfo.isMaxLevel && (
                   <p className="text-xs text-slate-500 dark:text-slate-400 text-start">
                     {isAr
-                      ? `متبقي ${(levelInfo.nextLevelXp - levelInfo.currentXp).toLocaleString()} XP للمستوى ${levelInfo.level + 1}`
-                      : `${(levelInfo.nextLevelXp - levelInfo.currentXp).toLocaleString()} XP needed for Lv.${levelInfo.level + 1}`}
+                      ? `متبقي ${(levelInfo.nextLevelXp - levelInfo.currentXp).toLocaleString('en-US')} XP للمستوى ${levelInfo.level + 1}`
+                      : `${(levelInfo.nextLevelXp - levelInfo.currentXp).toLocaleString('en-US')} XP needed for Lv.${levelInfo.level + 1}`}
                   </p>
                 )}
               </div>

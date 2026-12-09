@@ -467,7 +467,7 @@ export default function MessageInbox({ lang, userId, userName, userPhoto, defaul
 
                           <div className={`flex items-center gap-2 px-1.5 ${isOwn ? 'justify-end' : 'justify-start'}`}>
                             <p className="text-xs text-slate-400 dark:text-slate-500 font-bold">
-                              {new Date(msg.createdAt).toLocaleTimeString(isAr ? 'ar-EG' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
+                              {new Date(msg.createdAt).toLocaleTimeString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
                             </p>
                             {isOwn && (
                               <button

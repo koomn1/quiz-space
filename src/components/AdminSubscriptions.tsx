@@ -1078,7 +1078,7 @@ export default function AdminSubscriptions({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-500">
-                      {user.renewalDate ? new Date(user.renewalDate).toLocaleString(isAr ? 'ar-EG' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : user.isLifetime || user.isFounder ? (isAr ? 'بدون انتهاء' : 'No expiry') : '—'}
+                      {user.renewalDate ? new Date(user.renewalDate).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { dateStyle: 'medium', timeStyle: 'short' }) : user.isLifetime || user.isFounder ? (isAr ? 'بدون انتهاء' : 'No expiry') : '—'}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <button
@@ -1747,14 +1747,14 @@ export default function AdminSubscriptions({
                               {item.submittedAt ? (
                                 <div>
                                   <span className="block font-bold text-slate-700 dark:text-slate-300">
-                                    {new Date(item.submittedAt).toLocaleDateString(isAr ? "ar-EG" : "en-US", {
+                                    {new Date(item.submittedAt).toLocaleDateString(isAr ? "ar-EG-u-nu-latn" : "en-US", {
                                       month: "short",
                                       day: "numeric",
                                       year: "numeric",
                                     })}
                                   </span>
                                   <span className="block text-xs text-slate-400">
-                                    {new Date(item.submittedAt).toLocaleTimeString(isAr ? "ar-EG" : "en-US", {
+                                    {new Date(item.submittedAt).toLocaleTimeString(isAr ? "ar-EG-u-nu-latn" : "en-US", {
                                       hour: "2-digit",
                                       minute: "2-digit",
                                     })}
@@ -1954,7 +1954,7 @@ export default function AdminSubscriptions({
                     <div className="rounded-xl bg-slate-800/60 p-3">
                       <span className="block text-xs font-bold text-slate-400">{isAr ? "تاريخ الطلب" : "Submitted At"}</span>
                       <span className="block text-xs text-slate-300 mt-1">
-                        {inspectingPayment.submittedAt ? new Date(inspectingPayment.submittedAt).toLocaleString(isAr ? "ar-EG" : "en-US") : "—"}
+                        {inspectingPayment.submittedAt ? new Date(inspectingPayment.submittedAt).toLocaleString(isAr ? "ar-EG-u-nu-latn" : "en-US") : "—"}
                       </span>
                     </div>
                   </div>

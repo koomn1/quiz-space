@@ -714,7 +714,7 @@ export default function ProfileStatsView({
                       </div>
                       <div className="flex justify-between items-center text-xs text-slate-400 mt-1.5 font-medium">
                         <span>{isAr ? `منقضي: ${percent}%` : `Elapsed: ${percent}%`}</span>
-                        <span className={isUrgent ? 'text-red-400 font-bold' : ''}>{isAr ? `ينتهي في: ${new Date(renewal).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}` : `Expires: ${new Date(renewal).toLocaleDateString()}`}</span>
+                        <span className={isUrgent ? 'text-red-400 font-bold' : ''}>{isAr ? `ينتهي في: ${new Date(renewal).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US')}` : `Expires: ${new Date(renewal).toLocaleDateString(undefined, { numberingSystem: 'latn' })}`}</span>
                       </div>
                     </div>
                   </div>
@@ -837,7 +837,7 @@ export default function ProfileStatsView({
                   <Calendar className="w-3.5 h-3.5 text-[#2AC3BB]" />
                   <span>
                     {profileData?.joinedDate
-                      ? `${isAr ? 'انضم في ' : 'Joined '}${new Date(profileData.joinedDate).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { year: 'numeric', month: 'long' })}`
+                      ? `${isAr ? 'انضم في ' : 'Joined '}${new Date(profileData.joinedDate).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { year: 'numeric', month: 'long' })}`
                       : (isAr ? 'انضم يونيو 2026' : 'Joined Jun 2026')}
                   </span>
                 </span>
@@ -917,7 +917,7 @@ export default function ProfileStatsView({
           </div>
           <span className="text-xs text-slate-500 dark:text-slate-400 font-extrabold block">{isAr ? 'النقاط التراكمية' : 'Points Earned'}</span>
           <span className="text-xl sm:text-2xl font-black font-display text-slate-800 dark:text-white mt-1">
-            {totalPoints.toLocaleString()}
+            {totalPoints.toLocaleString('en-US')}
           </span>
           <span className="text-xs text-slate-500 dark:text-slate-400">{isAr ? 'نقاط المعرفة XP' : 'academic points'}</span>
         </div>
@@ -1007,7 +1007,7 @@ export default function ProfileStatsView({
                   <div className="flex items-center justify-between text-right">
                     <span className="text-slate-300 font-mono">
                       {profileData?.joinedDate
-                        ? new Date(profileData.joinedDate).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+                        ? new Date(profileData.joinedDate).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric' })
                         : (isAr ? 'يونيو 2026' : 'June 2026')}
                     </span>
                     <span className="text-slate-400">{isAr ? 'تاريخ الانضمام' : 'Date Joined'}</span>
@@ -1328,7 +1328,7 @@ export default function ProfileStatsView({
 
                       <div className="flex items-center justify-between text-xs text-slate-500 pt-1.5 border-t border-slate-105 dark:border-slate-800">
                         <span>{isAr ? 'من اختبار:' : 'From Quiz:'} <strong>{rating.quizTitle}</strong></span>
-                        <span className="font-mono">{new Date(rating.createdAt).toLocaleDateString('ar-EG', { day: 'numeric', month: 'numeric' })}</span>
+                        <span className="font-mono">{new Date(rating.createdAt).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'numeric' })}</span>
                       </div>
                     </div>
                   );
@@ -1366,7 +1366,7 @@ export default function ProfileStatsView({
                         <h5 className="font-semibold text-xs sm:text-sm text-slate-800 dark:text-slate-200 line-clamp-1">{comp.quizTitle}</h5>
                         <span className="flex items-center gap-1.5 text-xs text-slate-500">
                           <Calendar className="w-3 h-3" />
-                          <span>{new Date(comp.createdAt).toLocaleDateString('ar-EG')}</span>
+                          <span>{new Date(comp.createdAt).toLocaleDateString('ar-EG-u-nu-latn')}</span>
                         </span>
                       </div>
 
@@ -1462,7 +1462,7 @@ export default function ProfileStatsView({
                   ) : (
                     <p className="text-xs text-slate-500 font-semibold">
                       {isAr
-                        ? '٣-٢٠ حرفًا إنجليزيًا صغيرًا أو أرقام أو "_" فقط. اتركه فارغًا للاحتفاظ بالمعرف التلقائي.'
+                        ? '3-20 حرفًا إنجليزيًا صغيرًا أو أرقام أو "_" فقط. اتركه فارغًا للاحتفاظ بالمعرف التلقائي.'
                         : '3-20 characters: lowercase letters, numbers, or "_" only. Leave empty to keep the auto-generated ID.'}
                     </p>
                   )}

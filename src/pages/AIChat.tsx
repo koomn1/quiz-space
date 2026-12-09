@@ -515,7 +515,7 @@ export default function AIChat({
         role: m.role === 'cosmo' ? 'assistant' : 'user',
         text: m.text,
         attachmentName: m.attachmentName,
-        timestamp: new Date(m.createdAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+        timestamp: new Date(m.createdAt).toLocaleTimeString(undefined, { numberingSystem: 'latn', hour: '2-digit', minute: '2-digit' }),
         createdQuiz: m.createdQuiz,
         actions: readCosmoFile(m.cosmoFile) ? [readCosmoFile(m.cosmoFile) as CosmoFileAction] : undefined,
       })));
@@ -652,7 +652,7 @@ export default function AIChat({
       image: attachmentForRequest?.kind === 'image' ? attachmentForRequest.data : undefined,
       attachmentName: attachmentForRequest?.kind === 'file' ? attachmentForRequest.name : undefined,
       attachmentSize: selectedAttachment?.sizeBytes ? formatBytes(selectedAttachment.sizeBytes) : undefined,
-      timestamp: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString(undefined, { numberingSystem: 'latn', hour: '2-digit', minute: '2-digit' })
     };
 
     setMessages(prev => [...prev, userMsg]);
@@ -952,7 +952,7 @@ export default function AIChat({
         id: Date.now().toString(),
         role: 'assistant',
         text: streamingText + (isAr ? '\n\n*(تم إيقاف التوليد بواسطة المستخدم)*' : '\n\n*(Generation stopped by user)*'),
-        timestamp: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+        timestamp: new Date().toLocaleTimeString(undefined, { numberingSystem: 'latn', hour: '2-digit', minute: '2-digit' }),
         mode: selectedMode,
       }]);
     }
@@ -1091,7 +1091,7 @@ export default function AIChat({
         id: createdMsgId,
         role: 'assistant',
         text: createdText,
-        timestamp: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+        timestamp: new Date().toLocaleTimeString(undefined, { numberingSystem: 'latn', hour: '2-digit', minute: '2-digit' }),
         createdQuiz: quizShowcase,
       }]);
       // Keep the finished card in the conversation so it is still there after a reload.
@@ -1108,7 +1108,7 @@ export default function AIChat({
       const failId = `${Date.now()}-quizfail`;
       setLastError(failText);
       setIsQuizGenerationError(true);
-      setMessages(prev => [...prev, { id: failId, role: 'assistant', text: failText, timestamp: new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) }]);
+      setMessages(prev => [...prev, { id: failId, role: 'assistant', text: failText, timestamp: new Date().toLocaleTimeString(undefined, { numberingSystem: 'latn', hour: '2-digit', minute: '2-digit' }) }]);
       void persistQuizOutcome(quizConvId, failId, failText, { quizFailed: true });
     } finally {
       setActivityState('breathing');

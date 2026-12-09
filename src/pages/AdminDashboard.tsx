@@ -46,7 +46,7 @@ function DecryptedMessageItem({ msg, classId, isAr, currentUserEmail }: { msg: a
     <div className="p-3 bg-slate-50 dark:bg-slate-900/80 rounded-xl border border-slate-200/80 dark:border-slate-800 space-y-1">
       <div className="flex justify-between items-center text-xs text-slate-500 dark:text-slate-400">
         <span className="font-bold text-slate-800 dark:text-slate-200">{msg.senderName}</span>
-        <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
+        <span>{new Date(msg.createdAt).toLocaleTimeString(undefined, { numberingSystem: 'latn' })}</span>
       </div>
       <p className="text-xs text-slate-900 dark:text-white leading-relaxed whitespace-pre-wrap">{decrypted}</p>
     </div>
@@ -988,7 +988,7 @@ export default function AdminDashboard({
                               {c.code}
                             </span>
                             <span className="text-xs font-medium text-slate-500">
-                              {new Date(c.createdAt).toLocaleDateString()}
+                              {new Date(c.createdAt).toLocaleDateString(undefined, { numberingSystem: 'latn' })}
                             </span>
                           </div>
                           <h4 className="font-black text-slate-900 dark:text-white text-sm mt-3 line-clamp-1">{c.name}</h4>
@@ -1177,7 +1177,7 @@ export default function AdminDashboard({
                             </div>
                             <p className="mt-1.5 text-xs font-black text-slate-900 dark:text-white">{order.user_id} · {order.item_id}</p>
                             <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                              {Number(order.amount_points || 0).toLocaleString()} {isAr ? 'نقطة' : 'pts'} · {order.amount_egp} EGP · Ref: {order.payment_reference || '—'}
+                              {Number(order.amount_points || 0).toLocaleString('en-US')} {isAr ? 'نقطة' : 'pts'} · {order.amount_egp} EGP · Ref: {order.payment_reference || '—'}
                             </p>
                           </div>
                           {order.status === 'pending' && (
@@ -1313,7 +1313,7 @@ export default function AdminDashboard({
                                 </span>
                               </td>
                               <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400">{log.latency_ms}ms</td>
-                              <td className="px-4 py-3 text-slate-500">{new Date(log.created_at).toLocaleTimeString(isAr ? 'ar-EG' : 'en-US')}</td>
+                              <td className="px-4 py-3 text-slate-500">{new Date(log.created_at).toLocaleTimeString(isAr ? 'ar-EG-u-nu-latn' : 'en-US')}</td>
                             </tr>
                           ))
                         )}

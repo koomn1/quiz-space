@@ -92,7 +92,7 @@ export default function ExtractionTerminalLog({
     if (signature === lastEntryRef.current) return;
     lastEntryRef.current = signature;
 
-    const time = new Intl.DateTimeFormat(isArabic ? 'ar-EG' : 'en-US', {
+    const time = new Intl.DateTimeFormat(isArabic ? 'ar-EG-u-nu-latn' : 'en-US', {
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',

@@ -296,7 +296,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
     : currentPlanName;
 
   const formattedRenewalDate = membership?.renewalDate
-    ? new Date(membership.renewalDate).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { dateStyle: 'long' })
+    ? new Date(membership.renewalDate).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { dateStyle: 'long' })
     : null;
 
   // Activation history loader
@@ -1032,9 +1032,9 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
       )}
       {trialEligible && !isLoadingMembership && !loadingRequests && !isLoadingTrialOffers && activeTrialOffers.length > 0 && (() => {
         const allOffersMeta: Record<number, { titleAr: string; titleEn: string; descAr: string; descEn: string }> = {
-          7: { titleAr: 'باقة تجريبية ٧ أيام', titleEn: '7-Day Free Trial', descAr: 'وصول كامل لكل مزايا النخبة لمدة أسبوع بموافقة الإدارة', descEn: 'Full elite access for 1 week upon admin approval' },
-          14: { titleAr: 'باقة تجريبية ١٤ يوماً', titleEn: '14-Day Free Trial', descAr: 'أسبوعين من التوليد المتقدم والذكاء الاصطناعي', descEn: 'Two weeks of advanced AI generation' },
-          30: { titleAr: 'باقة تجريبية شهرية (٣٠ يوم)', titleEn: '30-Day Elite Trial', descAr: 'شهر كامل من العضوية الماسية والميزات الكاملة', descEn: 'Full month of diamond tier and elite features' },
+          7: { titleAr: 'باقة تجريبية 7 أيام', titleEn: '7-Day Free Trial', descAr: 'وصول كامل لكل مزايا النخبة لمدة أسبوع بموافقة الإدارة', descEn: 'Full elite access for 1 week upon admin approval' },
+          14: { titleAr: 'باقة تجريبية 14 يوماً', titleEn: '14-Day Free Trial', descAr: 'أسبوعين من التوليد المتقدم والذكاء الاصطناعي', descEn: 'Two weeks of advanced AI generation' },
+          30: { titleAr: 'باقة تجريبية شهرية (30 يوم)', titleEn: '30-Day Elite Trial', descAr: 'شهر كامل من العضوية الماسية والميزات الكاملة', descEn: 'Full month of diamond tier and elite features' },
         };
 
         return (
@@ -1582,7 +1582,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                         </h4>
                         <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400 font-bold font-mono">
                           <Clock className="w-3 h-3 text-slate-400" />
-                          <span>{req.createdAt ? new Date(req.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US') : ''}</span>
+                          <span>{req.createdAt ? new Date(req.createdAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US') : ''}</span>
                           {req.planPrice && (
                             <>
                               <span className="text-slate-300 dark:text-slate-700">•</span>

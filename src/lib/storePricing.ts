@@ -60,8 +60,8 @@ export function getStoreBundleBenefitLabel(item: StoreBundleBenefitInput, lang: 
   const rewardPoints = Number(item.reward_points) || 0;
   if (rewardPoints > 0) {
     return lang === 'ar'
-      ? `+${rewardPoints.toLocaleString()} نقطة`
-      : `+${rewardPoints.toLocaleString()} points`;
+      ? `+${rewardPoints.toLocaleString('en-US')} نقطة`
+      : `+${rewardPoints.toLocaleString('en-US')} points`;
   }
 
   if (item.id === 'pass_gold_30d') {

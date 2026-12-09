@@ -108,7 +108,7 @@ export default function Header({
     if (num >= 10000) {
       return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
     }
-    return num.toLocaleString();
+    return num.toLocaleString('en-US');
   };
 
   const themes = [

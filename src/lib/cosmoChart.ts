@@ -74,7 +74,7 @@ export async function buildChartPdf(spec: CosmoChartSpec, title: string): Promis
   pdf.setFont('Cairo', 'normal');
   pdf.setFontSize(9);
   pdf.setTextColor(...MUTED);
-  const stamp = new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+  const stamp = new Date().toLocaleDateString('ar-EG-u-nu-latn', { year: 'numeric', month: 'long', day: 'numeric' });
   pdf.text(`Quiz Space · ${stamp}`, pageW / 2, headerBottom + 20, { align: 'center' });
   if (spec.unit) pdf.text(`الوحدة: ${spec.unit}`, pageW / 2, headerBottom + 34, { align: 'center' });
 

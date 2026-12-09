@@ -143,7 +143,7 @@ export function InteractiveQuizCard({
     setPdfTitle(quiz.title);
     setPdfDescription(quiz.description || '');
     setPdfStudentName('');
-    setPdfExamDate(new Date().toLocaleDateString(isAr ? 'ar-EG' : 'en-US'));
+    setPdfExamDate(new Date().toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US'));
     setPdfScore('');
     setPdfSettingsOpen(true);
   };
@@ -256,7 +256,7 @@ export function InteractiveQuizCard({
     if (!canViewAttempts || attemptsLoading || attempts.length === 0) return;
     const headers = isAr ? ['اسم العضو', 'الدرجة', 'إجمالي الأسئلة', 'تاريخ الحل'] : ['Member', 'Score', 'Total Questions', 'Solved At'];
     const escapeCsv = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-    const rows = attempts.map((attempt) => [attempt.takerName, attempt.score, attempt.totalQuestions, attempt.createdAt ? new Date(attempt.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US') : '']);
+    const rows = attempts.map((attempt) => [attempt.takerName, attempt.score, attempt.totalQuestions, attempt.createdAt ? new Date(attempt.createdAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US') : '']);
     const csv = '\ufeff' + [headers, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n');
     downloadFile(`${quiz.title || 'quiz'}-members.csv`, csv, 'text/csv;charset=utf-8');
   };
@@ -266,7 +266,7 @@ export function InteractiveQuizCard({
     const headers = isAr ? ['اسم العضو', 'الدرجة', 'إجمالي الأسئلة', 'تاريخ الحل'] : ['Member', 'Score', 'Total Questions', 'Solved At'];
     const escapeHtml = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const cells = (row: unknown[]) => row.map((value) => `<td>${escapeHtml(value)}</td>`).join('');
-    const rows = attempts.map((attempt) => [attempt.takerName, attempt.score, attempt.totalQuestions, attempt.createdAt ? new Date(attempt.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US') : '']);
+    const rows = attempts.map((attempt) => [attempt.takerName, attempt.score, attempt.totalQuestions, attempt.createdAt ? new Date(attempt.createdAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US') : '']);
     const html = `\ufeff<html><head><meta charset="utf-8"><style>body{font-family:Arial}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:6px}</style></head><body><h2>${escapeHtml(quiz.title)}</h2><table><thead><tr>${cells(headers)}</tr></thead><tbody>${rows.map((row) => `<tr>${cells(row)}</tr>`).join('')}</tbody></table></body></html>`;
     downloadFile(`${quiz.title || 'quiz'}-members.xls`, html, 'application/vnd.ms-excel;charset=utf-8');
   };
@@ -346,7 +346,7 @@ export function InteractiveQuizCard({
                             </span>
                           )}
                         </div>
-                        <p className="text-xs font-bold text-slate-400 mt-0.5">{attempt.createdAt ? new Date(attempt.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</p>
+                        <p className="text-xs font-bold text-slate-400 mt-0.5">{attempt.createdAt ? new Date(attempt.createdAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">

@@ -90,7 +90,7 @@ export default function Security({ lang }: SecurityProps) {
           rawUa: s.userAgent,
           ip: s.ipAddress || 'الجلسة النشطة',
           location: s.location || userLocation,
-          lastActive: s.lastActive ? new Date(s.lastActive).toLocaleString(isAr ? 'ar-EG' : 'en-US') : (isAr ? 'نشط الآن' : 'Active Now'),
+          lastActive: s.lastActive ? new Date(s.lastActive).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US') : (isAr ? 'نشط الآن' : 'Active Now'),
           current: s.id === currentSessionId || idx === 0
         })));
       } else {

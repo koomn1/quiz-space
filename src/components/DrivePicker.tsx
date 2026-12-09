@@ -366,7 +366,7 @@ export default function DrivePicker({ isOpen, onClose, onFileSelected, lang }: D
                           <div className="text-start overflow-hidden">
                             <p className="text-xs font-black text-slate-200 group-hover:text-white transition-colors truncate">{f.name}</p>
                             <p className="text-xs text-slate-500 font-medium mt-0.5">
-                              {formatSize(f.size)} • {new Date(f.modifiedTime).toLocaleDateString(isAr ? 'ar-EG' : 'en-US')}
+                              {formatSize(f.size)} • {new Date(f.modifiedTime).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US')}
                             </p>
                           </div>
                         </div>

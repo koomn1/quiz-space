@@ -563,7 +563,7 @@ function CommunityPostCard({
               />
             </div>
             <p className="text-xs text-slate-500 font-bold mt-0.5">
-              {new Date(post.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
+              {new Date(post.createdAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
             </p>
           </div>
         </div>
@@ -1076,7 +1076,7 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
                           {isAr ? 'حل: ' : 'Solved: '}<span className="font-bold text-slate-700 dark:text-slate-300">{solver.quizTitle || (isAr ? 'اختبار' : 'Quiz')}</span>
                         </p>
                         <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                          {solver.createdAt ? new Date(solver.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US') : ''}
+                          {solver.createdAt ? new Date(solver.createdAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US') : ''}
                         </p>
                       </div>
                     </div>
@@ -1255,8 +1255,8 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
                 ) : (
                   <div className="space-y-2.5">
                     {selectedPostForInsights.viewers.map((viewer: any, idx: number) => {
-                      const timeStr = new Date(viewer.createdAt).toLocaleTimeString(isAr ? 'ar-EG' : 'en-US', { hour: '2-digit', minute: '2-digit' });
-                      const dateStr = new Date(viewer.createdAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { month: 'short', day: 'numeric' });
+                      const timeStr = new Date(viewer.createdAt).toLocaleTimeString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { hour: '2-digit', minute: '2-digit' });
+                      const dateStr = new Date(viewer.createdAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'short', day: 'numeric' });
                       return (
                         <div
                            key={viewer.userId || idx}
@@ -1410,7 +1410,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       id: 'ac2',
       titleAr: 'الدرجة الكاملة ',
       titleEn: 'Master of Truth ',
-      descAr: 'سجل درجة كاملة بنسبة ١٠٠٪ في أي اختبار تفاعلي متاح بالكتالوج.',
+      descAr: 'سجل درجة كاملة بنسبة 100٪ في أي اختبار تفاعلي متاح بالكتالوج.',
       descEn: 'Score a perfect 100% correct answer strike on any active quiz.',
       unlocked: maxScore >= 100,
       rewardText: '150 XP',
@@ -2568,7 +2568,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
                     <div className="w-full bg-white/85 dark:bg-slate-950/75 py-2.5 px-3 rounded-2xl flex items-center justify-around border border-slate-200/80 dark:border-slate-800 shadow-xs text-center">
                       <div>
                         <span className={`text-xs font-black font-mono block ${style.textColor}`}>
-                          {winner.xp.toLocaleString()} XP
+                          {winner.xp.toLocaleString('en-US')} XP
                         </span>
                         <span className="text-xs text-slate-400 font-bold block">{isAr ? 'نقاط خبرة' : 'XP Points'}</span>
                       </div>
@@ -2650,7 +2650,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
                           ? (item.quizzesSolved === null ? '—' : `${item.quizzesSolved}`)
                           : activeCriteria === 'accuracy'
                             ? (item.accuracy === null ? '—' : `${item.accuracy}%`)
-                            : `${item.xp.toLocaleString()} XP`}
+                            : `${item.xp.toLocaleString('en-US')} XP`}
                       </span>
                       <span className="text-xs text-slate-400 font-bold flex items-center gap-1 justify-end">
                         {activeCriteria === 'solved'

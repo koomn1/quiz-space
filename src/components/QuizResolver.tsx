@@ -2464,7 +2464,7 @@ export default function QuizResolver({
                 <span className="inline-block px-3.5 py-1.5 bg-primary/10 text-primary rounded-xl font-bold text-xs border border-primary/20">
                   وثيقة تفصيلية معتمدة
                 </span>
-                <p className="text-xs text-slate-400 mt-1.5 font-mono">{new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                <p className="text-xs text-slate-400 mt-1.5 font-mono">{new Date().toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
               </div>
             </div>
 

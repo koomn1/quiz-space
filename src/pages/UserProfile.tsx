@@ -975,7 +975,7 @@ export default function UserProfile({
                 <Calendar className="h-3.5 w-3.5 text-[#2AC3BB]" />
                 <span>
                   {(profileData?.joinedDate || (profileData as any)?.created_at)
-                    ? new Date(profileData?.joinedDate || (profileData as any)?.created_at).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', { month: 'short', year: 'numeric' })
+                    ? new Date(profileData?.joinedDate || (profileData as any)?.created_at).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'short', year: 'numeric' })
                     : (isAr ? 'عضو مميز' : 'Elite Member')}
                 </span>
               </span>
@@ -992,7 +992,7 @@ export default function UserProfile({
                   >
                     <Users className="h-3.5 w-3.5 text-[#007472] dark:text-[#2AC3BB]" />
                     <span className="font-mono font-black text-slate-900 dark:text-white">
-                      {followersCount.toLocaleString()}
+                      {followersCount.toLocaleString('en-US')}
                     </span>
                     <span className="text-slate-500 dark:text-slate-400">
                       {isAr ? 'متابع' : 'Followers'}
@@ -1008,7 +1008,7 @@ export default function UserProfile({
                   >
                     <UserCheck className="h-3.5 w-3.5 text-[#2AC3BB]" />
                     <span className="font-mono font-black text-slate-900 dark:text-white">
-                      {followingCount.toLocaleString()}
+                      {followingCount.toLocaleString('en-US')}
                     </span>
                     <span className="text-slate-500 dark:text-slate-400">
                       {isAr ? 'يتابعهم' : 'Following'}
@@ -1058,7 +1058,7 @@ export default function UserProfile({
                 title={isAr ? 'العملات الذهبية - افتح مركز المكافآت والألعاب' : 'Coins - Open rewards & arcade'}
               >
                 <QuizSpaceCoinsToken className="h-4 w-4" />
-                <span className="font-mono">{effectiveCoins.toLocaleString()}</span>
+                <span className="font-mono">{effectiveCoins.toLocaleString('en-US')}</span>
                 <span className="text-xs font-bold text-amber-600/80 dark:text-amber-300/80">{isAr ? 'عملة' : 'Coins'}</span>
               </div>
 
@@ -1068,7 +1068,7 @@ export default function UserProfile({
                 title={isAr ? 'نقاط المكافآت - افتح مركز المكافآت والألعاب' : 'Points - Open rewards & arcade'}
               >
                 <QuizSpacePointsToken className="h-4 w-4" />
-                <span className="font-mono">{effectivePoints.toLocaleString()}</span>
+                <span className="font-mono">{effectivePoints.toLocaleString('en-US')}</span>
                 <span className="text-xs font-bold text-[#007472]/70 dark:text-[#2AC3BB]/70">{isAr ? 'نقطة' : 'Pts'}</span>
               </div>
             </div>
@@ -1160,7 +1160,7 @@ export default function UserProfile({
             </span>
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <p className="text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{userXp.toLocaleString()}</p>
+            <p className="text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{userXp.toLocaleString('en-US')}</p>
             <span className="text-xs font-bold text-[#EE8361]">
               {levelInfo.isMaxLevel ? (isAr ? 'الحد الأقصى (MAX)' : 'MAX') : `${levelInfo.progressPercent}%`}
             </span>
@@ -1307,7 +1307,7 @@ export default function UserProfile({
                       <div>
                         <h4 className="text-xs font-black text-slate-900 dark:text-white">{comp.quizTitle || (isAr ? 'اختبار تعليمي' : 'Educational Quiz')}</h4>
                         <p className="mt-1 text-xs text-slate-400">
-                          {comp.completedAt ? new Date(comp.completedAt).toLocaleString() : ''}
+                          {comp.completedAt ? new Date(comp.completedAt).toLocaleString(undefined, { numberingSystem: 'latn' }) : ''}
                         </p>
                       </div>
                       <div className="text-end">
@@ -1348,7 +1348,7 @@ export default function UserProfile({
                 {profileData?.renewalDate && (
                   <div className="flex justify-between">
                     <span className="text-slate-500 dark:text-[#8BAEAD]">{isAr ? 'تاريخ التجديد:' : 'Renewal Date:'}</span>
-                    <span className="font-bold text-slate-900 dark:text-[#FCF6EE]">{new Date(profileData.renewalDate).toLocaleDateString()}</span>
+                    <span className="font-bold text-slate-900 dark:text-[#FCF6EE]">{new Date(profileData.renewalDate).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
