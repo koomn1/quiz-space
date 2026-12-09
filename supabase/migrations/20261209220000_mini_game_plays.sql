@@ -113,3 +113,10 @@ $$;
 
 revoke all on function public.get_mini_game_allowances() from public;
 grant execute on function public.get_mini_game_allowances() to authenticated;
+
+-- PostgREST reaches the table as `authenticated`. Without these grants the row
+-- policies are never consulted and every request fails with 42501 before RLS
+-- runs, so the feature would silently fall back to the local counter. anon
+-- gets nothing: a signed-out visitor has no rows to read and nothing to add.
+revoke all on public.mini_game_plays from anon;
+grant select, insert on public.mini_game_plays to authenticated;
