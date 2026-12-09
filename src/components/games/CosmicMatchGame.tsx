@@ -15,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  DAILY_GAME_LIMITS,
   generateMemoryCards,
   getDailyGameAllowance,
   MemoryCard,
@@ -185,7 +186,13 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
     // Record session & decrement daily allowance
     try {
       recordGamePlay(userId, 'cosmic_match', finalScore);
-      setAllowance(getDailyGameAllowance(userId, 'cosmic_match'));
+      const nextAllowance = getDailyGameAllowance(userId, 'cosmic_match');
+      setAllowance(nextAllowance);
+      // Stars for the shared bank, one award per play of the day, three a win.
+      const playIndex = Math.max(1, DAILY_GAME_LIMITS.cosmic_match - nextAllowance.remainingPlays);
+      void import('../../lib/db')
+        .then((m) => m.awardGameStars('cosmic_match', playIndex, 3))
+        .catch(() => {});
     } catch {}
 
     if (onComplete) {

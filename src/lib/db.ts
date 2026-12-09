@@ -1371,6 +1371,25 @@ export async function getSecretWordStars(userId: string): Promise<number | null>
   return data ? Number(data.stars || 0) : 0;
 }
 
+/**
+ * Stars from any arcade game. One shared bank: the same column the secret-word
+ * stars land in. Null when the function is not deployed, so a game still plays.
+ */
+export async function awardGameStars(
+  game: string,
+  level: number,
+  stars: number,
+): Promise<{ starsAwarded: number; totalStars: number } | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('award_game_stars', {
+    p_game: game,
+    p_level: level,
+    p_stars: stars,
+  });
+  if (error) return null;
+  return { starsAwarded: Number(data?.stars_awarded || 0), totalStars: Number(data?.total_stars || 0) };
+}
+
 export async function awardSecretWordStars(
   level: number,
   stars: number,

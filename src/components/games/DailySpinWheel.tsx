@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  DAILY_GAME_LIMITS,
   determineSpinOutcome,
   getDailyGameAllowance,
   recordGamePlay,
@@ -129,7 +130,12 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
         // Record play & update allowance
         try {
           recordGamePlay(userId, 'spin_wheel', outcome.prize.amount);
-          setAllowance(getDailyGameAllowance(userId, 'spin_wheel'));
+          const nextAllowance = getDailyGameAllowance(userId, 'spin_wheel');
+          setAllowance(nextAllowance);
+          const playIndex = Math.max(1, DAILY_GAME_LIMITS.spin_wheel - nextAllowance.remainingPlays);
+          void import('../../lib/db')
+            .then((m) => m.awardGameStars('spin_wheel', playIndex, 2))
+            .catch(() => {});
         } catch {}
 
         if (outcome.prize.type === 'coins' && onUpdateCoins) {
