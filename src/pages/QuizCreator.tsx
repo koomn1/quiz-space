@@ -13,6 +13,7 @@ import { getApiUrl, getAppOrigin } from '../lib/origin';
 import { supabase } from '../lib/supabaseClient';
 import { fetchWithAuth } from '../lib/authFetch';
 import { useQuizGenerator } from '../hooks/useQuizGenerator';
+import { showToast } from '../components/Toast';
 import { askAI, askAIStream, getRememberedExtractionJobId, clearRememberedExtractionJobId, type AiChatAttachment } from '../services/aiWorkerClient';
 import DrivePicker from '../components/DrivePicker';
 import ExtractionTerminalLog from '../components/ExtractionTerminalLog';
@@ -774,7 +775,22 @@ export default function QuizCreator({
     generationProgress,
     generationError,
     resetGeneration,
+    duplicatesRemoved,
+    clearDuplicatesNotice,
   } = useQuizGenerator();
+
+  // A generated set that repeated a question used to come back quietly short.
+  // Say it plainly instead, with the count that was collapsed.
+  React.useEffect(() => {
+    if (!duplicatesRemoved) return;
+    showToast(
+      'info',
+      isAr
+        ? `أزال التوليد ${duplicatesRemoved} سؤالاً مكرراً من النتيجة، فلن يتكرر السؤال في الاختبار.`
+        : `Generation repeated ${duplicatesRemoved} question(s). They were removed, so the quiz has no repeats.`,
+    );
+    clearDuplicatesNotice();
+  }, [duplicatesRemoved, isAr, clearDuplicatesNotice]);
   const hasCheckedPendingExtractionJob = React.useRef(false);
 
   // Synchronize extraction progress without overwriting the separate

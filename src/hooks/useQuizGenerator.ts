@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { createQuiz } from '../lib/db';
-import { filterValidGeneratedQuestions } from '../lib/quizGenerationValidation';
+import { dedupeGeneratedQuestions, filterValidGeneratedQuestions } from '../lib/quizGenerationValidation';
 import { Question, Quiz, GeneratedQuiz } from '../types';
 import { generateQuizWithFallback, validateAndCleanQuiz } from './useQuizzes';
 import { createExtractionJob, getExtractionJob } from '../services/aiWorkerClient';
@@ -77,6 +77,8 @@ async function generateQuestionBatches(options: {
 export function useQuizGenerator() {
   const queryClient = useQueryClient();
   const [progress, setProgress] = React.useState<ProgressState | null>(null);
+  // How many repeated questions the last run collapsed, so the page can say so.
+  const [duplicatesRemoved, setDuplicatesRemoved] = React.useState(0);
 
   const generatorMutation = useMutation({
     mutationFn: async (params: {
@@ -115,6 +117,8 @@ export function useQuizGenerator() {
         category,
         persist = true,
       } = params;
+
+      setDuplicatesRemoved(0);
 
       const automaticCount = totalQuestions <= 0 && type !== 'file_direct';
       const sourceLength = type === 'pasted_text' ? (text || '').length : type === 'topic' ? (topic || '').length : 0;
@@ -316,6 +320,16 @@ export function useQuizGenerator() {
         }
       }
 
+      // A repeated prompt used to vanish from the finished set without a word,
+      // so the quiz arrived with fewer questions than the run claimed. Collapse
+      // the repeats here, keep the count, and let the creator page say it out loud.
+      const dedupeResult = dedupeGeneratedQuestions(accumulatedQuestions);
+      if (dedupeResult.duplicateCount > 0) {
+        accumulatedQuestions = dedupeResult.questions;
+        setDuplicatesRemoved(dedupeResult.duplicateCount);
+        console.warn(`Generation returned ${dedupeResult.duplicateCount} repeated question(s); kept one of each.`);
+      }
+
       // A file job must remain source-grounded. Never fill a short extraction
       // from the user's topic or from the first 3,000 characters: that silently
       // drops the book/document reference and produces unrelated questions.
@@ -482,6 +496,8 @@ export function useQuizGenerator() {
 
   return {
     generateAndSaveQuiz: generatorMutation.mutateAsync,
+    duplicatesRemoved,
+    clearDuplicatesNotice: () => setDuplicatesRemoved(0),
     isGenerating: generatorMutation.isPending,
     generationProgress: progress,
     generationError: generatorMutation.error ? (generatorMutation.error as Error).message : null,
