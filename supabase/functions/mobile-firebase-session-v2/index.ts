@@ -33,6 +33,7 @@ const MAX_OPTION_LENGTH = 800;
 const MAX_EXPLANATION_LENGTH = 4_000;
 const MAX_ANSWERS = 200;
 const MAX_FEEDBACK_LENGTH = 2_000;
+const MAX_STARS_EXCHANGE = 100_000;
 const certificateUrl = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
 let certificateCache: CertificateCache | null = null;
 
@@ -438,6 +439,39 @@ async function loadQuizTakers(context: ServiceContext, appUid: string, quizId: s
   }));
 }
 
+/**
+ * The star bank, read for the signed-in app user. The app cannot read
+ * user_reward_balances itself: its Supabase client carries a Firebase token,
+ * and the balance is keyed by the app user id this function resolves.
+ */
+async function loadRewardBalance(context: ServiceContext, appUid: string): Promise<Record<string, number>> {
+  const result = await context.client.rpc("mobile_reward_balance", { p_user: appUid });
+  if (result.error || !result.data) throw new Error("reward_balance_failed");
+  const row = result.data as Record<string, unknown>;
+  return { stars: Number(row.stars || 0), coins: Number(row.coins || 0) };
+}
+
+/** Spends stars on coins at the store's fixed rate, for the signed-in app user. */
+async function exchangeStarsForCoins(context: ServiceContext, appUid: string, body: Record<string, unknown>): Promise<Record<string, number>> {
+  const raw = body.stars;
+  const stars = typeof raw === "number" && Number.isInteger(raw) ? raw : typeof raw === "string" && /^[0-9]{1,6}$/.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isInteger(stars) || stars < 1 || stars > MAX_STARS_EXCHANGE) throw new Error("invalid_star_amount");
+
+  const result = await context.client.rpc("mobile_exchange_stars_for_coins", { p_user: appUid, p_stars: stars });
+  if (result.error) {
+    const message = `${result.error.message || ""}`;
+    if (message.includes("not_enough_stars")) throw new Error("not_enough_stars");
+    if (message.includes("invalid_star_amount")) throw new Error("invalid_star_amount");
+    throw new Error("reward_exchange_failed");
+  }
+  const row = (result.data ?? {}) as Record<string, unknown>;
+  return {
+    coins_awarded: Number(row.coins_awarded || 0),
+    total_coins: Number(row.total_coins || 0),
+    stars_left: Number(row.stars_left || 0),
+  };
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") return response({}, 204);
   if (request.method !== "POST") return genericFailure(405);
@@ -496,6 +530,14 @@ Deno.serve(async (request: Request) => {
       return response({ user: await updateProfile(context, identity.uid, body) });
     }
 
+    if (action === "reward_balance") {
+      return response({ balance: await loadRewardBalance(context, identity.uid) });
+    }
+
+    if (action === "exchange_stars_for_coins") {
+      return response({ exchange: await exchangeStarsForCoins(context, identity.uid, body) });
+    }
+
     if (action === "notification_preferences") {
       if (body.write === true) return response({ preferences: await updateNotificationPreferences(context, identity.uid, body) });
       return response({ preferences: await loadNotificationPreferences(context, identity.uid) });
@@ -519,6 +561,9 @@ Deno.serve(async (request: Request) => {
     if (message === "quiz_not_owned" || message === "quiz_not_found") return genericFailure(404);
     if (message === "invalid_quiz" || message === "invalid_questions" || message === "invalid_attempt") return response({ error: "بيانات الاختبار أو المحاولة غير صالحة." }, 400);
     if (message === "attempt_save_failed") return response({ error: "تعذر حفظ المحاولة الآن. حاول مرة أخرى." }, 500);
+    if (message === "invalid_star_amount") return response({ error: "عدد النجوم غير صالح." }, 400);
+    if (message === "not_enough_stars") return response({ error: "معندكش نجوم كفاية للتحويل ده." }, 400);
+    if (message === "reward_balance_failed" || message === "reward_exchange_failed") return response({ error: "تعذر تحديث النجوم دلوقتي. حاول مرة أخرى." }, 500);
     if (message === "invalid_profile") return response({ error: "بيانات البروفايل غير صالحة." }, 400);
     if (message === "profile_update_failed") return response({ error: "تعذر حفظ بيانات البروفايل الآن." }, 500);
     if (message === "public_quizzes_failed") return response({ error: "تعذر تحميل الاختبارات العامة الآن." }, 500);
