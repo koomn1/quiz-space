@@ -5,7 +5,14 @@ interface CosmicLoaderProps {
   message?: string | null;
 }
 
-export default function CosmicLoader({ size = 'md', message = 'Loading...' }: CosmicLoaderProps) {
+export default function CosmicLoader({ size = 'md', message }: CosmicLoaderProps) {
+  // The default label follows the page language. A stray English "Loading..." under
+  // an Arabic page reads as a foreign word, and in RTL its dots jump to the front.
+  const defaultMessage =
+    typeof document !== 'undefined' && document.documentElement.lang === 'ar'
+      ? 'جارٍ التحميل...'
+      : 'Loading...';
+  const resolvedMessage = message === undefined ? defaultMessage : message;
   const containerWidth = size === 'sm' ? 'max-w-xs' : size === 'lg' ? 'max-w-xl' : 'max-w-md';
 
   return (
@@ -36,11 +43,11 @@ export default function CosmicLoader({ size = 'md', message = 'Loading...' }: Co
         </div>
       </div>
 
-      {message && (
+      {resolvedMessage && (
         <div className="flex items-center justify-center gap-2.5 text-center">
           <span className="w-2.5 h-2.5 rounded-full bg-[#EE8361] shadow-[0_0_12px_rgba(238,131,97,0.8)] animate-ping" />
           <p className="text-xs font-black text-slate-800 dark:text-[#FCF6EE] animate-pulse drop-shadow-sm">
-            {message}
+            {resolvedMessage}
           </p>
         </div>
       )}
