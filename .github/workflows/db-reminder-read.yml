@@ -1,0 +1,19 @@
+name: DB reminder read (one-off)
+
+# One-off read-only check: did the pg_cron job daily-engagement-reminder fire, and what did
+# the reminder function answer. Dispatched by hand, deleted after the read.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read reminder state
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: bash scripts/db/read_reminder_state.sh
