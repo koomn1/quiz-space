@@ -41,3 +41,24 @@ the letters stay readable and two words that cross show both. The wash runs from
 faint at the word's first letter to strong at its last, so the colour also shows
 which way the word runs. The word list uses the same colour per word, so a tint
 on the grid maps to one line in the list.
+
+## Levels
+
+A run is a ladder of levels. The board opens at 6×6 and grows to 7×7 once, and
+the word count climbs one per level and stops at twelve: 7, 8, 9, 10, 11, 12,
+then twelve for every level after that. The topic changes every level and cycles
+through the five categories, and each level carries its own backdrop (a wash and
+a dot field in the topic's colour) so a new level opens like a new screen.
+
+A run of levels counts as one of the day's three plays: only the first level
+spends an attempt. The done screen shows the level's score, the run total, and a
+button into the next level.
+
+## The highlighter
+
+Found words are marked the way a highlighter would mark them: one translucent
+stroke per word, drawn from the word's first letter to its last, fading from
+faint to strong so the direction stays readable. The strokes are measured off
+the live cells, so they follow the word across the board, work in all eight
+directions, and survive a resize. They sit over the letters with a screen
+blend, which tints the cells without hiding the letters.

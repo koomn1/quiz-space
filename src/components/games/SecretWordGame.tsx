@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { Clock, KeyRound, Lightbulb, Trophy, X } from 'lucide-react';
+import { ChevronLeft, Clock, KeyRound, Lightbulb, Trophy, X } from 'lucide-react';
 import { getDailyGameAllowance, recordGamePlay } from '../../lib/miniGamesEngine';
 import {
   buildSecretWordLevel,
@@ -10,6 +10,7 @@ import {
   scoreSecretWordLevel,
   summarizeSecretWordRun,
   wordBetween,
+  wordCells,
   wordPoints,
 } from '../../lib/secretWordEngine';
 import { playNotificationSound } from '../../lib/sound';
@@ -36,17 +37,44 @@ const wordHue = (index: number) => WORD_HUES[index % WORD_HUES.length];
 
 /**
  * Translucent wash for one word: faint at its first letter, strongest at its
- * last, so the grid shows which word was found and which way it runs. Two words
- * that cross layer their washes, and both stay visible.
+ * last, so the grid shows which word was found and which way it runs.
  */
 export const wordWash = (index: number, t: number, peak = 0.34) =>
   `hsla(${wordHue(index)}, 72%, 58%, ${(0.12 + (peak - 0.12) * t).toFixed(3)})`;
 
+/**
+ * The backdrop behind a level, one look per topic, so a level opens like a
+ * game screen instead of the same dark panel every time.
+ */
+const LEVEL_BACKDROPS: Record<string, { top: string; bottom: string; dots: string }> = {
+  fruits: { top: 'rgba(238,131,97,0.34)', bottom: 'rgba(251,223,199,0.16)', dots: 'rgba(238,131,97,0.5)' },
+  animals: { top: 'rgba(122,196,140,0.30)', bottom: 'rgba(42,195,187,0.18)', dots: 'rgba(122,196,140,0.45)' },
+  countries: { top: 'rgba(42,195,187,0.34)', bottom: 'rgba(0,116,114,0.26)', dots: 'rgba(42,195,187,0.45)' },
+  science: { top: 'rgba(96,165,210,0.32)', bottom: 'rgba(42,195,187,0.20)', dots: 'rgba(96,165,210,0.45)' },
+  arabic: { top: 'rgba(232,190,110,0.32)', bottom: 'rgba(238,131,97,0.18)', dots: 'rgba(232,190,110,0.45)' },
+};
+
+const backdropFor = (categoryId: string) =>
+  LEVEL_BACKDROPS[categoryId] ?? LEVEL_BACKDROPS.countries;
+
 const cellKey = (r: number, c: number) => `${r}-${c}`;
+
+interface Marker {
+  word: string;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  length: number;
+  thickness: number;
+  angle: number;
+  hue: number;
+}
 
 /**
  * «كلمة السر» — a word-search grid. Find the listed words; the letters no word
- * uses spell the secret word.
+ * uses spell the secret word. Every level has its own topic, its own backdrop
+ * and one more word than the level before it.
  */
 export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   onClose,
@@ -56,28 +84,32 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   levelIndex = 0,
   className = '',
 }) => {
+  const [levelNumber, setLevelNumber] = useState(levelIndex);
   const level = useMemo(
-    () => buildSecretWordLevel(initialDate ?? new Date().toISOString().slice(0, 10), levelIndex),
-    [initialDate, levelIndex],
+    () => buildSecretWordLevel(initialDate ?? new Date().toISOString().slice(0, 10), levelNumber),
+    [initialDate, levelNumber],
   );
 
   const [found, setFound] = useState<string[]>([]);
-  const [foundCells, setFoundCells] = useState<Record<string, Array<{ word: number; t: number }>>>({});
   const [startCell, setStartCell] = useState<Cell | null>(null);
   const [timeLeft, setTimeLeft] = useState(LEVEL_SECONDS);
   const [phase, setPhase] = useState<Phase>('play');
   const [score, setScore] = useState(0);
+  const [runScore, setRunScore] = useState(0);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [revealed, setRevealed] = useState(0);
   const [wrongAttempt, setWrongAttempt] = useState(false);
   const [rewards, setRewards] = useState<{ coins: number; xp: number } | null>(null);
   const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'secret_word'));
+  const [markers, setMarkers] = useState<Marker[]>([]);
+  const [gridBox, setGridBox] = useState({ w: 0, h: 0 });
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
   const totalWords = level.words.length;
   const allFound = found.length === totalWords;
+  const backdrop = backdropFor(level.categoryId);
 
   useEffect(() => {
     return () => {
@@ -91,6 +123,52 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     const id = setInterval(() => setTimeLeft((prev) => Math.max(0, prev - 1)), 1000);
     return () => clearInterval(id);
   }, [phase]);
+
+  /**
+   * The highlighter: one marker stroke per found word, measured off the live
+   * cells so it follows the word across the board and survives a resize.
+   */
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+
+    const measure = () => {
+      const box = grid.getBoundingClientRect();
+      setGridBox({ w: box.width, h: box.height });
+      const next: Marker[] = [];
+      found.forEach((word) => {
+        const cells = wordCells(level, word);
+        if (cells.length < 2) return;
+        const first = grid.querySelector<HTMLElement>(`[data-cell="${cellKey(cells[0][0], cells[0][1])}"]`);
+        const lastCell = cells[cells.length - 1];
+        const last = grid.querySelector<HTMLElement>(`[data-cell="${cellKey(lastCell[0], lastCell[1])}"]`);
+        if (!first || !last) return;
+        const a = first.getBoundingClientRect();
+        const b = last.getBoundingClientRect();
+        const x1 = a.left - box.left + a.width / 2;
+        const y1 = a.top - box.top + a.height / 2;
+        const x2 = b.left - box.left + b.width / 2;
+        const y2 = b.top - box.top + b.height / 2;
+        next.push({
+          word,
+          x1,
+          y1,
+          x2,
+          y2,
+          length: Math.hypot(x2 - x1, y2 - y1) + a.width * 0.94,
+          thickness: a.height * 0.74,
+          angle: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI,
+          hue: wordHue(level.words.indexOf(word)),
+        });
+      });
+      setMarkers(next);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [found, level]);
 
   const gatherLeftovers = useCallback(() => {
     level.leftover.forEach(([r, c], i) => {
@@ -123,14 +201,19 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         solvedSecret: true,
       });
       setScore(total);
+      setRunScore((prev) => prev + total);
       setRevealed(level.secret.length);
       setPhase('done');
       gatherLeftovers();
 
       const summary = summarizeSecretWordRun(total, 1);
       setRewards({ coins: summary.coins, xp: summary.xp });
-      recordGamePlay(userId, 'secret_word', summary.totalScore);
-      setAllowance(getDailyGameAllowance(userId, 'secret_word'));
+      // A run of levels is one play: only the first level of the run spends one
+      // of the day's attempts.
+      if (runScore === 0) {
+        recordGamePlay(userId, 'secret_word', summary.totalScore);
+        setAllowance(getDailyGameAllowance(userId, 'secret_word'));
+      }
 
       try {
         playNotificationSound('success');
@@ -146,8 +229,22 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         );
       } catch {}
     },
-    [gatherLeftovers, level.secret.length, userId],
+    [gatherLeftovers, level.secret.length, runScore, userId],
   );
+
+  const startLevel = (next: number) => {
+    setLevelNumber(next);
+    setFound([]);
+    setMarkers([]);
+    setStartCell(null);
+    setRevealed(0);
+    setTimeLeft(LEVEL_SECONDS);
+    setHintsUsed(0);
+    setScore(0);
+    setWrongAttempt(false);
+    setRewards(null);
+    setPhase('play');
+  };
 
   const handleCell = (r: number, c: number) => {
     if (phase !== 'play') return;
@@ -167,20 +264,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       return;
     }
     if (word) {
-      const wordIndex = Math.max(0, level.words.indexOf(word));
       const nextFound = [...found, word];
-      const cells = level.placements.find((p) => p.word === word)?.cells ?? [];
+      const cells = wordCells(level, word);
 
       setFound(nextFound);
-      setFoundCells((prev) => {
-        const next = { ...prev };
-        cells.forEach(([cr, cc], i) => {
-          const key = cellKey(cr, cc);
-          const t = cells.length > 1 ? i / (cells.length - 1) : 1;
-          next[key] = [...(next[key] ?? []), { word: wordIndex, t }];
-        });
-        return next;
-      });
       setStartCell(null);
       setScore((prev) => prev + wordPoints(word));
       setRevealed(Math.min(level.secret.length, nextFound.length));
@@ -242,13 +329,23 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     <div
       dir="rtl"
       data-testid="secret-word-game"
+      data-level={level.level}
       className={`relative mx-auto w-full max-w-md overflow-hidden rounded-[28px] bg-[#072424] font-['Cairo',sans-serif] text-[#FCF6EE] shadow-[0_24px_70px_rgba(0,0,0,0.55)] ring-1 ring-[#2AC3BB]/25 ${className}`}
     >
+      {/* Level backdrop: the topic's own light, plus a dot field */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          background:
-            'radial-gradient(120% 70% at 88% -10%, rgba(42,195,187,0.16), rgba(7,36,36,0) 60%)',
+          backgroundImage: `radial-gradient(130% 80% at 88% -12%, ${backdrop.top}, rgba(7,36,36,0) 62%), radial-gradient(90% 70% at 0% 112%, ${backdrop.bottom}, rgba(7,36,36,0) 62%)`,
+        }}
+      />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-40"
+        style={{
+          backgroundImage: `radial-gradient(${backdrop.dots} 1px, transparent 1px)`,
+          backgroundSize: '18px 18px',
+          maskImage: 'radial-gradient(120% 80% at 50% 0%, #000 30%, transparent 75%)',
+          WebkitMaskImage: 'radial-gradient(120% 80% at 50% 0%, #000 30%, transparent 75%)',
         }}
       />
 
@@ -261,7 +358,15 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             </span>
             <div>
               <h2 className="text-[17px] font-black leading-tight">كلمة السر</h2>
-              <p className="text-[11px] font-semibold text-[#8BAEAD]">{level.category}</p>
+              <p className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-[#8BAEAD]">
+                <span
+                  data-testid="sw-level"
+                  className="rounded-md bg-[#2AC3BB]/15 px-1.5 py-0.5 font-black text-[#2AC3BB]"
+                >
+                  المستوى {level.level}
+                </span>
+                <span>{level.category}</span>
+              </p>
             </div>
           </div>
 
@@ -279,7 +384,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 {minutes.toString().padStart(2, '0')}:{seconds.toString().padStart(2, '0')}
               </span>
             </div>
-            <div className="rounded-xl bg-[#0C3232] px-2 py-1.5 text-[12px] font-black text-[#FBDFC7] ring-1 ring-inset ring-[#2AC3BB]/25">
+            <div className="whitespace-nowrap rounded-xl bg-[#0C3232] px-2 py-1.5 text-[12px] font-black text-[#FBDFC7] ring-1 ring-inset ring-[#2AC3BB]/25">
               <span className="font-mono" data-testid="sw-score">
                 {score}
               </span>{' '}
@@ -325,11 +430,11 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         <div
           ref={gridRef}
           data-testid="sw-grid"
-          className="mt-3 grid grid-cols-7 gap-1.5 rounded-2xl border border-[#2AC3BB]/20 bg-[#031717] p-2 shadow-[inset_0_3px_16px_rgba(0,0,0,0.5)]"
+          className="relative mt-3 grid gap-1.5 rounded-2xl border border-[#2AC3BB]/20 bg-[#031717] p-2 shadow-[inset_0_3px_16px_rgba(0,0,0,0.5)]"
+          style={{ gridTemplateColumns: `repeat(${level.size}, minmax(0, 1fr))` }}
         >
           {level.grid.map((row, r) =>
             row.map((letter, c) => {
-              const marks = foundCells[cellKey(r, c)];
               const isStart = startCell?.[0] === r && startCell?.[1] === c;
               return (
                 <button
@@ -338,24 +443,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   data-cell={cellKey(r, c)}
                   data-testid={`sw-cell-${r}-${c}`}
                   onClick={() => handleCell(r, c)}
-                  style={
-                    marks
-                      ? {
-                          backgroundImage: marks
-                            .map((mark) => {
-                              const wash = wordWash(mark.word, mark.t);
-                              return `linear-gradient(${wash}, ${wash})`;
-                            })
-                            .join(', '),
-                        }
-                      : undefined
-                  }
-                  className={`flex h-9 items-center justify-center rounded-lg text-[17px] font-black transition-colors ${
+                  className={`relative z-10 flex h-9 items-center justify-center rounded-lg text-[17px] font-black transition-colors ${
                     isStart
                       ? 'bg-[#007472] text-[#FCF6EE] ring-2 ring-[#EE8361]'
-                      : marks
-                        ? 'text-[#FCF6EE] shadow-[inset_0_0_0_1px_rgba(252,246,238,0.16)]'
-                        : 'bg-[#0C3232] text-[#FCF6EE]'
+                      : 'bg-[#0C3232] text-[#FCF6EE]'
                   }`}
                 >
                   {letter}
@@ -363,6 +454,37 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               );
             }),
           )}
+
+          {/* The highlighter, drawn over the letters the way a marker would be */}
+          <svg
+            className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+            viewBox={`0 0 ${Math.max(1, gridBox.w)} ${Math.max(1, gridBox.h)}`}
+            style={{ mixBlendMode: 'screen' }}
+            aria-hidden="true"
+            data-testid="sw-marks"
+          >
+            <defs>
+              {markers.map((marker, i) => (
+                <linearGradient key={i} id={`sw-mark-${i}`} x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor={`hsl(${marker.hue}, 78%, 62%)`} stopOpacity="0.10" />
+                  <stop offset="100%" stopColor={`hsl(${marker.hue}, 84%, 66%)`} stopOpacity="0.40" />
+                </linearGradient>
+              ))}
+            </defs>
+            {markers.map((marker, i) => (
+              <rect
+                key={marker.word}
+                data-mark={marker.word}
+                x={0}
+                y={-marker.thickness / 2}
+                width={marker.length}
+                height={marker.thickness}
+                rx={marker.thickness / 2}
+                fill={`url(#sw-mark-${i})`}
+                transform={`translate(${marker.x1} ${marker.y1}) rotate(${marker.angle})`}
+              />
+            ))}
+          </svg>
         </div>
 
         {/* Word list */}
@@ -431,16 +553,18 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007472] text-[#FBDFC7] ring-1 ring-[#2AC3BB]/50">
             <Trophy className="h-7 w-7" strokeWidth={2.2} />
           </div>
-          <div className="mt-3 text-[11px] font-bold tracking-widest text-[#8BAEAD]">كلمة السر</div>
+          <div className="mt-3 text-[11px] font-bold tracking-widest text-[#8BAEAD]">
+            المستوى {level.level} · {level.category}
+          </div>
           <div className="mt-1 text-[34px] font-black leading-tight text-[#FBDFC7]">
             {level.secret}
           </div>
           <div className="mt-1 font-mono text-[15px] font-black text-[#FCF6EE]">{score} نقطة</div>
           <div className="mt-1 text-[12px] font-semibold text-[#8BAEAD]">
-            {found.length} من {totalWords}
+            {found.length} من {totalWords} · مجموع الرحلة {runScore} نقطة
           </div>
 
-          <div className="mt-5 flex w-full max-w-[280px] gap-2">
+          <div className="mt-4 flex w-full max-w-[280px] gap-2">
             <div className="flex-1 rounded-xl bg-[#0C3232] py-2.5 ring-1 ring-inset ring-[#2AC3BB]/25">
               <div className="text-[10px] font-bold text-[#8BAEAD]">عملات</div>
               <div className="font-mono text-[17px] font-black text-[#EE8361]" dir="ltr">
@@ -457,9 +581,19 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
           <button
             type="button"
+            onClick={() => startLevel(levelNumber + 1)}
+            data-testid="sw-next"
+            className="mt-4 flex w-full max-w-[280px] items-center justify-center gap-1 rounded-xl bg-[#2AC3BB] py-3 text-[15px] font-black text-[#072424] active:scale-[0.98]"
+          >
+            <span>المستوى {level.level + 1}</span>
+            <ChevronLeft className="h-4 w-4" strokeWidth={3} />
+          </button>
+
+          <button
+            type="button"
             onClick={finishAndClose}
             data-testid="sw-done-btn"
-            className="mt-5 w-full max-w-[280px] rounded-xl bg-[#EE8361] py-3 text-[15px] font-black text-[#072424] active:scale-[0.98]"
+            className="mt-2 w-full max-w-[280px] rounded-xl bg-[#EE8361] py-3 text-[15px] font-black text-[#072424] active:scale-[0.98]"
           >
             تم
           </button>

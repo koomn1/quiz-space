@@ -31,10 +31,38 @@ export interface SecretWordLevel {
   placements: SecretWordPlacement[];
   /** The cells no listed word uses, in row-major order. Their letters spell `secret`. */
   leftover: Array<[number, number]>;
+  /** 1-based level number, for the header. */
+  level: number;
+  /** Category id, for the level's backdrop. */
+  categoryId: string;
 }
 
-/** Grid side for a level. 8x8 keeps 64 cells on a phone without shrinking the letters. */
+/** Grid side for the last levels. 7x7 keeps 49 cells on a phone without shrinking the letters. */
 export const GRID_SIZE = 7;
+
+/**
+ * The run's ladder: the board grows once, then the word count climbs to twelve
+ * and stays there while the topic keeps changing level after level.
+ */
+export const LEVEL_LADDER: Array<{ size: number; words: number }> = [
+  { size: 6, words: 7 },
+  { size: 6, words: 8 },
+  { size: 7, words: 9 },
+  { size: 7, words: 10 },
+  { size: 7, words: 11 },
+  { size: 7, words: 12 },
+];
+
+/** Board size and word count for a level. Levels past the ladder keep its last step. */
+export function planForLevel(levelIndex: number): { size: number; words: number } {
+  const step = LEVEL_LADDER[Math.min(Math.max(0, levelIndex), LEVEL_LADDER.length - 1)];
+  return { size: step.size, words: step.words };
+}
+
+/** The category a level runs on: it changes every level and cycles through all five. */
+export function categoryForLevel(levelIndex: number): SecretWordCategory {
+  return SECRET_WORD_CATEGORIES[Math.abs(levelIndex) % SECRET_WORD_CATEGORIES.length];
+}
 
 /** Points a hint takes off the level's score. */
 export const HINT_COST_POINTS = 20;
@@ -321,6 +349,7 @@ export function packLevel(
   size: number,
   secretLength: number,
   seed: number,
+  maxWords = 12,
 ): { grid: string[][]; placements: SecretWordPlacement[]; leftover: Array<[number, number]> } | null {
   const grid = emptyGrid(size);
   const placements: SecretWordPlacement[] = [];
@@ -334,7 +363,6 @@ export function packLevel(
   const freeCount = () =>
     grid.reduce((total, row) => total + row.filter((cell) => cell === null).length, 0);
 
-  const maxWords = 12;
   for (const word of order) {
     if (placements.length >= maxWords) break;
     const candidates: Array<{ cells: Array<[number, number]>; crossings: number }> = [];
@@ -391,17 +419,18 @@ export function buildSecretWordLevel(
   categoryId?: string,
 ): SecretWordLevel {
   const seed = hashDateString(`${dateString}#kalimet-el-ser#${levelIndex}`);
+  const plan = planForLevel(levelIndex);
   const categories = categoryId
     ? SECRET_WORD_CATEGORIES.filter((c) => c.id === categoryId)
-    : seededShuffle(SECRET_WORD_CATEGORIES, seed);
+    : [categoryForLevel(levelIndex)];
 
   for (const category of categories) {
     const secrets = seededShuffle(category.secrets, seed + 3);
     for (const secret of secrets) {
-      const pool = category.words.filter((word) => word !== secret);
-      for (let attempt = 0; attempt < 120; attempt++) {
-        const packed = packLevel(pool, GRID_SIZE, secret.length, seed + attempt * 977);
-        if (!packed || packed.placements.length < 7) continue;
+      const pool = category.words.filter((word) => word !== secret && word.length < plan.size);
+      for (let attempt = 0; attempt < 160; attempt++) {
+        const packed = packLevel(pool, plan.size, secret.length, seed + attempt * 977, plan.words);
+        if (!packed || packed.placements.length !== plan.words) continue;
 
         const grid = packed.grid.map((row) => [...row]);
         packed.leftover.forEach(([r, c], i) => {
@@ -411,7 +440,9 @@ export function buildSecretWordLevel(
         return {
           id: `${category.id}-${levelIndex}-${secret}`,
           category: category.name,
-          size: GRID_SIZE,
+          categoryId: category.id,
+          level: levelIndex + 1,
+          size: plan.size,
           grid,
           words: packed.placements.map((p) => p.word),
           secret,

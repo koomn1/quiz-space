@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSecretWordLevel,
+  categoryForLevel,
   GRID_SIZE,
+  planForLevel,
   HINT_COST_POINTS,
   packLevel,
   scoreSecretWordLevel,
@@ -17,9 +19,9 @@ describe('secretWordEngine', () => {
 
   it('builds a full grid for every day', () => {
     levels.forEach((level) => {
-      expect(level.grid).toHaveLength(GRID_SIZE);
+      expect(level.grid).toHaveLength(level.size);
       level.grid.forEach((row) => {
-        expect(row).toHaveLength(GRID_SIZE);
+        expect(row).toHaveLength(level.size);
         row.forEach((cell) => expect(cell).toHaveLength(1));
       });
     });
@@ -91,5 +93,29 @@ describe('secretWordEngine', () => {
 
   it('packLevel refuses a board that cannot hold the secret', () => {
     expect(packLevel(['موز', 'عنب'], 4, 2, 1)).toBeNull();
+  });
+
+  it('grows the board once, then one more word per level up to twelve', () => {
+    const ladder = [0, 1, 2, 3, 4, 5].map((index) => buildSecretWordLevel('2026-12-09', index));
+    expect(ladder.map((level) => level.words.length)).toEqual([7, 8, 9, 10, 11, 12]);
+    expect(ladder.map((level) => level.size)).toEqual([6, 6, 7, 7, 7, 7]);
+    expect(ladder.map((level) => level.level)).toEqual([1, 2, 3, 4, 5, 6]);
+    ladder.forEach((level) => {
+      const leftovers = level.leftover.map(([r, c]) => level.grid[r][c]).join('');
+      expect(leftovers).toBe(level.secret);
+      level.placements.forEach((placement) => {
+        expect(placement.cells.map(([r, c]) => level.grid[r][c]).join('')).toBe(placement.word);
+      });
+    });
+  });
+
+  it('changes the topic every level and keeps the word count at twelve after the ladder', () => {
+    const topics = [0, 1, 2, 3, 4].map((index) => buildSecretWordLevel('2026-12-09', index).category);
+    expect(new Set(topics).size).toBe(5);
+    const late = [5, 6, 7].map((index) => buildSecretWordLevel('2026-12-09', index));
+    late.forEach((level) => expect(level.words.length).toBe(12));
+    expect(late[1].category).not.toBe(late[0].category);
+    expect(planForLevel(9)).toEqual({ size: 7, words: 12 });
+    expect(categoryForLevel(6).id).toBe(categoryForLevel(1).id);
   });
 });
