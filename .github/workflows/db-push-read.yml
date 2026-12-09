@@ -1,0 +1,19 @@
+name: DB push read (one-off)
+
+# One-off read-only check of the push chain state. Dispatched by hand, deleted after the read.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read push state
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: bash scripts/db/read_push_state.sh
