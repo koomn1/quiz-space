@@ -20,6 +20,7 @@ import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
 import 'package:quizspace_mobile/screens/categories_screen.dart';
 import 'package:quizspace_mobile/screens/achievements_screen.dart';
 import 'package:quizspace_mobile/screens/leaderboard_screen.dart';
+import 'package:quizspace_mobile/screens/support_screen.dart';
 import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
 /// Renders the converted screens at a 390x844 phone viewport and writes PNGs
@@ -150,6 +151,7 @@ void main() {
     Widget child, {
     Brightness brightness = Brightness.light,
     bool disableAnimations = false,
+    double scrollBy = 0,
   }) async {
     tester.view.physicalSize = const Size(390 * 2, 844 * 2);
     tester.view.devicePixelRatio = 2;
@@ -192,6 +194,13 @@ void main() {
     // repeats forever, so a fixed pump is used instead of pumpAndSettle.
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pump(const Duration(milliseconds: 400));
+
+    // Optional scroll, so a long page can be captured below the fold too.
+    if (scrollBy > 0) {
+      await tester.drag(find.byType(Scrollable).first, Offset(0, -scrollBy));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
 
     final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
     final image = await boundary.toImage(pixelRatio: 2);
@@ -518,5 +527,21 @@ void main() {
       ),
     );
   });
-}
 
+  testWidgets('capture support', (tester) async {
+    await capture(
+      tester,
+      'native-15-support',
+      shell(title: 'الدعم الفني', selected: 11, body: const SupportScreen()),
+    );
+  });
+
+  testWidgets('capture support bottom', (tester) async {
+    await capture(
+      tester,
+      'native-15b-support-bottom',
+      shell(title: 'الدعم الفني', selected: 11, body: const SupportScreen()),
+      scrollBy: 700,
+    );
+  });
+}

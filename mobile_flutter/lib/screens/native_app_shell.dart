@@ -19,6 +19,7 @@ import 'quiz_creator_screen.dart';
 import 'quiz_library_screen.dart';
 import 'quiz_solve_screen.dart';
 import 'settings_screen.dart';
+import 'support_screen.dart';
 import 'whiteboard_screen.dart';
 
 /// App shell: header, tab content and the web's slide-in navigation drawer.
@@ -174,6 +175,14 @@ class _NativeAppShellState extends State<NativeAppShell> {
       selectedIcon: Icons.settings_rounded,
       converted: false,
       page: SettingsScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'support',
+      label: 'الدعم الفني',
+      title: 'الدعم الفني',
+      icon: Icons.headset_mic_outlined,
+      selectedIcon: Icons.headset_mic_rounded,
+      page: const SupportScreen(),
     ),
     _ShellTab(
       id: 'profile',
