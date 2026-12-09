@@ -72,6 +72,27 @@ interface Ctx {
   variant: QuizPdfVariant;
   headerLeft: string;
   headerRight: string;
+  /** Brand mark as a data URL, or null when the asset could not be read. */
+  markLight: string | null;
+  markDark: string | null;
+}
+
+/**
+ * Read the brand mark as a data URL so jsPDF can embed it. Returns null rather
+ * than throwing: a missing asset must not stop a student exporting their paper.
+ */
+async function loadMarkDataUrl(theme: 'light' | 'dark'): Promise<string | null> {
+  try {
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+    const response = await fetch(`${base}brand/marks/qs-mark-${theme}-512.png`);
+    if (!response.ok) return null;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let binary = '';
+    for (let index = 0; index < bytes.length; index += 1) binary += String.fromCharCode(bytes[index]);
+    return `data:image/png;base64,${btoa(binary)}`;
+  } catch {
+    return null;
+  }
 }
 
 function font(ctx: Ctx, family: 'Cairo' | 'Caladea', style: 'normal' | 'bold', size: number) {
@@ -181,6 +202,12 @@ function drawPaperCover(ctx: Ctx, quiz: Quiz, branding: QuizPdfProBranding, tota
   const institution = textOf(branding.institutionName || quiz.creatorName || 'Quiz Space');
   const title = textOf(branding.pdfTitle || quiz.title) || 'اختبار';
   const description = textOf(branding.pdfDescription ?? quiz.description ?? '');
+
+  if (ctx.markLight) {
+    const markSize = 34;
+    pdf.addImage(ctx.markLight, 'PNG', (A4_W - markSize) / 2, ctx.y - 4, markSize, markSize, undefined, 'FAST');
+    ctx.y += markSize + 2;
+  }
 
   font(ctx, 'Cairo', 'bold', 7.5);
   pdf.setTextColor(...MUTED);
@@ -493,12 +520,17 @@ function drawBookletCover(ctx: Ctx, quiz: Quiz, branding: QuizPdfProBranding) {
   pdf.rect(0, 0, A4_W, bandHeight, 'F');
 
   let y = bandHeight * 0.33;
-  pdf.setFillColor(...GOLD);
-  pdf.circle(MX + 3, y - 3, 3.2, 'F');
+  const markSize = 20;
+  if (ctx.markDark) {
+    pdf.addImage(ctx.markDark, 'PNG', MX, y - markSize + 5, markSize, markSize, undefined, 'FAST');
+  } else {
+    pdf.setFillColor(...GOLD);
+    pdf.circle(MX + 3, y - 3, 3.2, 'F');
+  }
   font(ctx, 'Cairo', 'bold', 8.5);
   pdf.setTextColor(...PURPLE_PALE);
   pdf.setCharSpace(1.7);
-  pdf.text('QUIZ SPACE', MX + 12, y, { align: 'left' });
+  pdf.text('QUIZ SPACE', MX + (ctx.markDark ? markSize + 6 : 12), y, { align: 'left' });
   pdf.setCharSpace(0);
 
   y += 46;
@@ -823,6 +855,8 @@ export async function createQuizPdfPro(
   // reverses mixed Arabic/Latin runs.
   pdf.setR2L(false);
 
+  const [markLight, markDark] = await Promise.all([loadMarkDataUrl('light'), loadMarkDataUrl('dark')]);
+
   const branding = options.branding || {};
   const title = textOf(branding.pdfTitle || quiz.title) || 'اختبار';
   const ctx: Ctx = {
@@ -830,6 +864,8 @@ export async function createQuizPdfPro(
     y: TOP,
     page: 1,
     variant: options.variant,
+    markLight,
+    markDark,
     headerLeft:
       options.variant === 'paper'
         ? `ورقة أسئلة - ${quiz.questions.length} سؤالًا`

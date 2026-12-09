@@ -30,7 +30,9 @@ const spaceLetterColors = [
 /** Official QuizSpace mark with an animated, accessible wordmark. */
 export const MainLogo = ({ className = '', size = 'md', showText = true }: MainLogoProps) => {
   const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
-  const source = `${baseUrl}brand/quizspace-logo-512.webp`;
+  // Brand mark only: the wordmark beside it stays exactly as it is.
+  const markLight = `${baseUrl}brand/marks/qs-mark-small-light.svg`;
+  const markDark = `${baseUrl}brand/marks/qs-mark-small-dark.svg`;
   const currentSize = sizeMap[size];
   const rootRef = useRef<HTMLDivElement>(null);
   const lettersRef = useRef<HTMLSpanElement[]>([]);
@@ -87,11 +89,20 @@ export const MainLogo = ({ className = '', size = 'md', showText = true }: MainL
       aria-label="QuizSpace"
     >
       <img
-        src={source}
+        src={markLight}
         alt="QuizSpace"
         width={96}
         height={96}
-        className={`${currentSize.image} shrink-0 object-contain transition-all duration-300 group-hover:scale-[1.06] dark:drop-shadow-[0_0_14px_rgba(42,195,187,0.35)]`}
+        className={`${currentSize.image} shrink-0 object-contain transition-all duration-300 group-hover:scale-[1.06] dark:hidden`}
+        draggable={false}
+      />
+      <img
+        src={markDark}
+        alt=""
+        aria-hidden="true"
+        width={96}
+        height={96}
+        className={`${currentSize.image} hidden shrink-0 object-contain transition-all duration-300 group-hover:scale-[1.06] dark:block dark:drop-shadow-[0_0_14px_rgba(42,195,187,0.35)]`}
         draggable={false}
       />
       {showText && (

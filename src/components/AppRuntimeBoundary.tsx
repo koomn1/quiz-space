@@ -48,7 +48,7 @@ export class AppRuntimeBoundary extends Component<Props, State> {
         }}
       >
         <section style={{ maxWidth: 420, display: 'grid', gap: 16, justifyItems: 'center' }}>
-          <img src={`${base}brand/quizspace-icon-192.webp`} alt="QuizSpace" width={76} height={76} style={{ borderRadius: 22 }} />
+          <img src={`${base}brand/marks/qs-mark-light-512.png`} alt="QuizSpace" width={76} height={76} style={{ borderRadius: 22 }} />
           <h1 style={{ margin: 0, fontSize: 24 }}>حصل عطل مؤقت</h1>
           <p style={{ margin: 0, lineHeight: 1.8, color: '#cbd5e1' }}>
             التطبيق لسه بيحاول يجهز البيانات. اضغط إعادة المحاولة، وتأكد إن الإنترنت شغال.

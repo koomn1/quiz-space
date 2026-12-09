@@ -116,7 +116,7 @@ export default function SEO({ activeTab, lang }: SEOProps) {
           '@id': `${siteUrl}#organization`,
           name: 'Quiz Space',
           url: siteUrl,
-          logo: `${siteUrl}brand/quizspace-icon-192.webp`,
+          logo: `${siteUrl}brand/marks/qs-mark-light-512.png`,
           email: 'youssefbadawy5002@gmail.com',
         },
         {
