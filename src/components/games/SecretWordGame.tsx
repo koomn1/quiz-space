@@ -568,7 +568,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             className="absolute inset-0"
             style={{
               backgroundImage:
-                'linear-gradient(to bottom, rgba(6,29,29,0.97) 0%, rgba(6,29,29,0.85) 18%, rgba(6,29,29,0.22) 36%, rgba(6,29,29,0) 50%), linear-gradient(to top, rgba(6,29,29,0.97) 0%, rgba(6,29,29,0.86) 16%, rgba(6,29,29,0.22) 34%, rgba(6,29,29,0) 48%)',
+                'linear-gradient(to bottom, rgba(6,29,29,1) 0%, rgba(6,29,29,0.98) 14%, rgba(6,29,29,0.72) 24%, rgba(6,29,29,0.18) 34%, rgba(6,29,29,0) 42%), linear-gradient(to top, rgba(6,29,29,1) 0%, rgba(6,29,29,0.98) 18%, rgba(6,29,29,0.7) 30%, rgba(6,29,29,0.16) 40%, rgba(6,29,29,0) 48%)',
             }}
           />
         </div>
@@ -752,7 +752,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-bold ${
                   isFound
                     ? 'text-[#FCF6EE] line-through decoration-2'
-                    : 'bg-[#0C3232] text-[#FCF6EE]/85'
+                    : 'bg-[#0C3232]/95 text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/35'
                 }`}
               >
                 {isFound && <span className="text-[10px]">✓</span>}
