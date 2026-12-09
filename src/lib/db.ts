@@ -4,6 +4,7 @@
  */
 
 import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { isFirstAttemptNumber } from './attemptNumber';
 import { Quiz, QuizCompletion, UserStats, Question, QuestionRating, Promotion, Coupon, SubscriptionPlan, AccountCategory, CouponUsage, Season, SeasonMember, RewardsSummary, RewardLevel, RewardBadge, RewardLedgerEntry, RewardLedgerPage, PdfExportRecord, VipTier, RewardChallenge, DailyGiftStatus, WeeklyTask, WeeklyVipLeaderboardEntry, MotivationUsageSummary, MotivationUsageTab, PendingEssayReview, GlobalLeaderboardUser } from '../types';
 import { calculateUserLevel } from './levelingSystem';
 import { availableBadgeTiers, availableBadgeColors, availableNameColors, normalizeBadgeColor, normalizeBadgeTier, normalizeNameColor, BadgeTier, NameColorKey, BadgeColorKey } from '../components/PremiumNameTag';
@@ -1155,8 +1156,11 @@ export async function submitQuizAttempt(
             .maybeSingle();
 
           // One notification per solver per quiz: a retake is the same person coming back, not a new solver.
-          const isRetake = Number((completionRow as any).attempt_number) > 1;
-          if (quizRow && quizRow.creator_id && quizRow.creator_id !== authenticatedTakerId && !isRetake) {
+          // Fail closed: only a first attempt (exactly 1) notifies. A missing
+          // attempt_number used to compare as NaN against "> 1" and notified
+          // on every retake instead.
+          const isFirstAttempt = isFirstAttemptNumber((completionRow as any).attempt_number);
+          if (quizRow && quizRow.creator_id && quizRow.creator_id !== authenticatedTakerId && isFirstAttempt) {
             const takerName = data.takerName || 'أحد الطلاب';
             const scorePercent = typeof completionRow.percentage === 'number'
               ? Math.round(completionRow.percentage)
