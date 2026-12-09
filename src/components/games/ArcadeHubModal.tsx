@@ -302,7 +302,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                       2. تطابق الذاكرة
                     </h3>
                     <p className="text-xs text-white/70 line-clamp-3 mb-4 leading-relaxed">
-                      اقلب البطاقات وطابق الرموز الستة في شبكة 4x3 قبل انتهاء الـ 45 ثانية!
+                      اقلب البطاقات وطابق الرموز الستة في شبكة 4x3 قبل انتهاء 45 ثانية!
                     </p>
                   </div>
 

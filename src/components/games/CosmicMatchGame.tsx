@@ -249,7 +249,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
               طابق الذاكرة الكونية
             </h2>
             <p className="text-xs text-[#2AC3BB]">
-              طابق أزواج الرموز الستة قبل نفاد الـ 45 ثانية!
+              طابق أزواج الرموز الستة قبل نفاد 45 ثانية!
             </p>
           </div>
         </div>
