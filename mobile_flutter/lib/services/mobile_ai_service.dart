@@ -5,13 +5,24 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
 
 import '../data/quizspace_repository.dart';
+import 'cosmo_attachments.dart';
 
 class MobileAiService {
   static const workerUrl = String.fromEnvironment('AI_WORKER_URL');
 
-  Future<String> ask(String prompt, {List<Map<String, String>> history = const []}) async {
+  /// Asks Cosmo, optionally with the files the player attached. The files go
+  /// to the worker in the web composer's own shape (`attachments`), so the
+  /// same server-side reading, vision and file tools apply on the phone.
+  Future<String> ask(
+    String prompt, {
+    List<Map<String, String>> history = const [],
+    List<CosmoAttachment> attachments = const [],
+  }) async {
     final normalizedPrompt = prompt.trim();
-    if (normalizedPrompt.isEmpty || normalizedPrompt.length > 8000) {
+    if (normalizedPrompt.isEmpty && attachments.isEmpty) {
+      throw const MobileSessionException('اكتب سؤالًا واضحًا وقصيرًا لـCosmo.');
+    }
+    if (normalizedPrompt.length > 8000) {
       throw const MobileSessionException('اكتب سؤالًا واضحًا وقصيرًا لـCosmo.');
     }
     if (workerUrl.trim().isEmpty) {
@@ -35,8 +46,16 @@ class MobileAiService {
         'history': history.take(20).map((item) => {'role': item['role'], 'text': item['text']}).toList(growable: false),
         'currentPage': 'mobile-cosmo',
         'siteStatus': 'QuizSpace Native Android',
+        if (attachments.isNotEmpty)
+          'attachments': attachments
+              .map((attachment) => attachment.toRequestJson())
+              .toList(growable: false),
       })));
-      final response = await request.close().timeout(const Duration(seconds: 70));
+      // A file has to be read on the server before the answer starts (vision,
+      // OCR, extraction), so the wait is longer than a text-only question.
+      final response = await request
+          .close()
+          .timeout(Duration(seconds: attachments.isEmpty ? 70 : 150));
       final raw = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 8));
       final decoded = raw.trim().isEmpty ? <String, dynamic>{} : jsonDecode(raw);
       final body = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};

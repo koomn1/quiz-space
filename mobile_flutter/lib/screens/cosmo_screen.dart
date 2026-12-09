@@ -1,16 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import '../design/qs_effects.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
+import '../services/cosmo_attachments.dart';
 import '../services/mobile_ai_service.dart';
 
 class CosmoMessage {
-  const CosmoMessage({required this.text, required this.fromUser});
+  const CosmoMessage(
+      {required this.text, required this.fromUser, this.attachmentName});
 
   final String text;
   final bool fromUser;
+
+  /// The file that went with this message, shown above the words the way the
+  /// web chat shows it.
+  final String? attachmentName;
 }
 
 /// Cosmo chat on the web tokens: petrol orb, assistant bubbles on the card
@@ -26,28 +33,207 @@ class _CosmoScreenState extends State<CosmoScreen> {
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
   final _ai = MobileAiService();
+  final _speech = SpeechToText();
   final List<CosmoMessage> _messages = const [
     CosmoMessage(
         fromUser: false,
         text:
             'أهلًا بيك! أنا Cosmo. اسألني في سؤال دراسي أو اطلب شرحًا خطوة بخطوة.'),
   ].toList(growable: true);
+  final List<CosmoAttachment> _attachments = [];
   bool _sending = false;
+  bool _picking = false;
+  bool _listening = false;
+  String _interim = '';
+  String? _note;
+  bool _noteIsError = false;
 
   @override
   void dispose() {
+    if (_listening) _speech.cancel();
     _inputController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
+  void _say(String message, {bool error = true}) {
+    setState(() {
+      _note = message;
+      _noteIsError = error;
+    });
+  }
+
+  void _clearNote() {
+    if (_note == null) return;
+    setState(() => _note = null);
+  }
+
+  Future<void> _attach() async {
+    if (_sending || _picking) return;
+    if (_attachments.length >= CosmoAttachments.maxCount) {
+      _say('ملفان في الرسالة الواحدة كفاية. شيل واحد قبل ما تضيف التاني.');
+      return;
+    }
+    setState(() => _picking = true);
+    try {
+      final picked = await CosmoAttachments.pick();
+      if (picked == null) return;
+      final total = _attachments.fold<int>(0, (sum, item) => sum + item.sizeBytes) +
+          picked.sizeBytes;
+      if (total > CosmoAttachments.maxBytes) {
+        _say('الملفان مع بعض أكبر من 10 ميجابايت. ارفع ملفًا أصغر.');
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _attachments.add(picked);
+        _note = null;
+      });
+    } on CosmoAttachmentException catch (error) {
+      if (mounted) _say(error.message);
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  void _removeAttachment(int index) {
+    if (index < 0 || index >= _attachments.length) return;
+    setState(() => _attachments.removeAt(index));
+  }
+
+  Future<void> _toggleDictation() async {
+    if (_listening) {
+      await _speech.stop();
+      if (mounted) {
+        setState(() {
+          _listening = false;
+          _interim = '';
+        });
+      }
+      return;
+    }
+    if (_sending) return;
+    final available = await _speech.initialize(
+      onStatus: (status) {
+        if (!mounted) return;
+        if (status == 'done' || status == 'notListening') {
+          setState(() {
+            _listening = false;
+            _interim = '';
+          });
+        }
+      },
+      onError: (error) {
+        if (!mounted) return;
+        setState(() {
+          _listening = false;
+          _interim = '';
+        });
+        _say(_dictationMessage(error.errorMsg));
+      },
+    );
+    if (!mounted) return;
+    if (!available) {
+      _say('الإدخال الصوتي مش متاح على الجهاز ده. اتأكد إن إذن المايك مفتوح وجرّب تاني.');
+      return;
+    }
+    final locale = await _dictationLocale();
+    if (!mounted) return;
+    setState(() {
+      _listening = true;
+      _interim = '';
+      _note = null;
+    });
+    await _speech.listen(
+      listenOptions: SpeechListenOptions(
+        localeId: locale,
+        listenFor: const Duration(seconds: 60),
+        pauseFor: const Duration(seconds: 4),
+        partialResults: true,
+        cancelOnError: true,
+      ),
+      onResult: (result) {
+        if (!mounted) return;
+        final words = result.recognizedWords.trim();
+        if (result.finalResult) {
+          setState(() {
+            _listening = false;
+            _interim = '';
+          });
+          if (words.isNotEmpty) _appendDictation(words);
+        } else if (words.isNotEmpty) {
+          setState(() => _interim = words);
+        }
+      },
+    );
+  }
+
+  /// Arabic first, because the app is Arabic first; the device's own locale is
+  /// the fallback when no Arabic recognizer is installed.
+  Future<String?> _dictationLocale() async {
+    try {
+      final locales = await _speech.locales();
+      for (final wanted in ['ar-eg', 'ar_eg', 'ar-sa', 'ar']) {
+        for (final locale in locales) {
+          if (locale.localeId.toLowerCase() == wanted) return locale.localeId;
+        }
+      }
+      for (final locale in locales) {
+        if (locale.localeId.toLowerCase().startsWith('ar')) return locale.localeId;
+      }
+    } catch (_) {
+      // No locale list: let the device decide.
+    }
+    return null;
+  }
+
+  String _dictationMessage(String code) {
+    switch (code) {
+      case 'error_no_match':
+      case 'error_speech_timeout':
+        return 'معلش، مسمعتش حاجة. دوس المايك واتكلم تاني.';
+      case 'error_permission':
+      case 'error_permission_or_restriction':
+        return 'الإدخال الصوتي محتاج إذن المايك. افتحه من إعدادات التطبيق.';
+      case 'error_network':
+      case 'error_network_timeout':
+        return 'التفريغ الصوتي محتاج إنترنت. جرّب تاني لما الاتصال يرجع.';
+      default:
+        return 'معلش، التفريغ الصوتي وقف. جرّب تاني.';
+    }
+  }
+
+  void _appendDictation(String words) {
+    final current = _inputController.text.trim();
+    final next = current.isEmpty ? words : '$current $words';
+    _inputController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+  }
+
   Future<void> _send() async {
     final prompt = _inputController.text.trim();
-    if (prompt.isEmpty || _sending) return;
+    if ((prompt.isEmpty && _attachments.isEmpty) || _sending) return;
+    if (_listening) await _speech.stop();
+    final sending = List<CosmoAttachment>.of(_attachments);
+    final attachmentName = sending.isEmpty
+        ? null
+        : sending.map((attachment) => attachment.name).join(' + ');
     _inputController.clear();
     setState(() {
-      _messages.add(CosmoMessage(fromUser: true, text: prompt));
+      _messages.add(CosmoMessage(
+        fromUser: true,
+        text: prompt.isEmpty
+            ? 'مرفق: ${sending.first.name}'
+            : prompt,
+        attachmentName: attachmentName,
+      ));
+      _attachments.clear();
       _sending = true;
+      _listening = false;
+      _interim = '';
+      _note = null;
     });
     _scrollToEnd();
     try {
@@ -58,7 +244,8 @@ class _CosmoScreenState extends State<CosmoScreen> {
                 'text': message.text
               })
           .toList(growable: false);
-      final answer = await _ai.ask(prompt, history: history);
+      final answer =
+          await _ai.ask(prompt, history: history, attachments: sending);
       if (mounted)
         setState(
             () => _messages.add(CosmoMessage(fromUser: false, text: answer)));
@@ -100,6 +287,16 @@ class _CosmoScreenState extends State<CosmoScreen> {
         inputController: _inputController,
         scrollController: _scrollController,
         onSend: _send,
+        attachments: _attachments,
+        pickingAttachment: _picking,
+        listening: _listening,
+        interim: _interim,
+        note: _note,
+        noteIsError: _noteIsError,
+        onAttach: _attach,
+        onRemoveAttachment: _removeAttachment,
+        onMic: _toggleDictation,
+        onDismissNote: _clearNote,
       ),
     );
   }
@@ -114,6 +311,16 @@ class CosmoView extends StatefulWidget {
     required this.inputController,
     required this.onSend,
     this.scrollController,
+    this.attachments = const [],
+    this.pickingAttachment = false,
+    this.listening = false,
+    this.interim = '',
+    this.note,
+    this.noteIsError = false,
+    this.onAttach,
+    this.onRemoveAttachment,
+    this.onMic,
+    this.onDismissNote,
   });
 
   final List<CosmoMessage> messages;
@@ -121,14 +328,25 @@ class CosmoView extends StatefulWidget {
   final TextEditingController inputController;
   final Future<void> Function() onSend;
   final ScrollController? scrollController;
+  final List<CosmoAttachment> attachments;
+  final bool pickingAttachment;
+  final bool listening;
+
+  /// What the recognizer is hearing right now, shown before it is committed
+  /// to the composer.
+  final String interim;
+  final String? note;
+  final bool noteIsError;
+  final Future<void> Function()? onAttach;
+  final ValueChanged<int>? onRemoveAttachment;
+  final Future<void> Function()? onMic;
+  final VoidCallback? onDismissNote;
 
   @override
   State<CosmoView> createState() => _CosmoViewState();
 }
 
 class _CosmoViewState extends State<CosmoView> {
-  String? _note;
-
   static const _suggestions = [
     (
       Icons.description_outlined,
@@ -147,7 +365,7 @@ class _CosmoViewState extends State<CosmoView> {
     widget.inputController.text = text;
     widget.inputController.selection =
         TextSelection.collapsed(offset: text.length);
-    setState(() => _note = null);
+    widget.onDismissNote?.call();
   }
 
   @override
@@ -290,6 +508,29 @@ class _CosmoViewState extends State<CosmoView> {
                   ),
                   child: Column(
                     children: [
+                      if (widget.attachments.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Wrap(
+                              spacing: QsSpace.xs,
+                              runSpacing: QsSpace.xs,
+                              children: [
+                                for (var index = 0;
+                                    index < widget.attachments.length;
+                                    index++)
+                                  _AttachmentChip(
+                                    attachment: widget.attachments[index],
+                                    onRemove: widget.onRemoveAttachment == null
+                                        ? null
+                                        : () =>
+                                            widget.onRemoveAttachment!(index),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
                       TextField(
                         controller: widget.inputController,
                         minLines: 1,
@@ -311,30 +552,53 @@ class _CosmoViewState extends State<CosmoView> {
                           _ComposerButton(
                             icon: Icons.attach_file_rounded,
                             tooltip: 'إرفاق ملف',
-                            onTap: () => setState(() => _note =
-                                'الإرفاق والتفريغ الصوتي لسه مش متوصلين بالخدمة.'),
+                            busy: widget.pickingAttachment,
+                            onTap: widget.onAttach == null || widget.sending
+                                ? null
+                                : () => widget.onAttach!(),
                           ),
                           const SizedBox(width: 2),
                           _ComposerButton(
-                            icon: Icons.mic_none_rounded,
-                            tooltip: 'إدخال صوتي',
-                            onTap: () => setState(() => _note =
-                                'الإرفاق والتفريغ الصوتي لسه مش متوصلين بالخدمة.'),
+                            icon: widget.listening
+                                ? Icons.mic_rounded
+                                : Icons.mic_none_rounded,
+                            tooltip: widget.listening
+                                ? 'إيقاف الإدخال الصوتي'
+                                : 'إدخال صوتي',
+                            active: widget.listening,
+                            onTap: widget.onMic == null || widget.sending
+                                ? null
+                                : () => widget.onMic!(),
                           ),
                           const Spacer(),
-                          _SendButton(
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: widget.inputController,
+                            builder: (context, value, child) => _SendButton(
                               sending: widget.sending,
-                              onTap: () => widget.onSend()),
+                              canSend: value.text.trim().isNotEmpty ||
+                                  widget.attachments.isNotEmpty,
+                              onTap: () => widget.onSend(),
+                            ),
+                          ),
                         ],
                       ),
                     ],
                   ),
                 ),
-                if (_note != null)
+                if (widget.listening || widget.interim.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: _ListeningLine(interim: widget.interim),
+                  ),
+                if (widget.note != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(_note!,
-                        style: QsType.micro(t), textAlign: TextAlign.center),
+                    child: Text(
+                      widget.note!,
+                      style: QsType.micro(t).copyWith(
+                          color: widget.noteIsError ? t.danger : t.muted),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
               ],
             ),
@@ -347,11 +611,20 @@ class _CosmoViewState extends State<CosmoView> {
 
 class _ComposerButton extends StatelessWidget {
   const _ComposerButton(
-      {required this.icon, required this.tooltip, required this.onTap});
+      {required this.icon,
+      required this.tooltip,
+      required this.onTap,
+      this.active = false,
+      this.busy = false});
 
   final IconData icon;
   final String tooltip;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  /// The microphone while it is listening: the one button that changes state
+  /// instead of just reacting to a press.
+  final bool active;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -361,11 +634,137 @@ class _ComposerButton extends StatelessWidget {
       child: QsPressable(
         borderRadius: 999,
         onTap: onTap,
-        child: SizedBox(
+        child: AnimatedContainer(
+          duration: QsMotion.press,
           width: 40,
           height: 40,
-          child: Icon(icon, size: 20, color: t.muted),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: active ? t.coral.withValues(alpha: .16) : Colors.transparent,
+            border: Border.all(
+                color: active
+                    ? t.coral.withValues(alpha: .45)
+                    : Colors.transparent),
+          ),
+          child: busy
+              ? Center(
+                  child: SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: t.primary),
+                  ),
+                )
+              : Icon(icon,
+                  size: 20,
+                  color: active
+                      ? t.coral
+                      : (onTap == null ? t.muted.withValues(alpha: .5) : t.muted)),
         ),
+      ),
+    );
+  }
+}
+
+/// What the recognizer is hearing, before it is committed to the composer.
+class _ListeningLine extends StatelessWidget {
+  const _ListeningLine({required this.interim});
+
+  final String interim;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 7,
+          height: 7,
+          decoration:
+              BoxDecoration(color: t.coral, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 7),
+        Flexible(
+          child: Text(
+            interim.isEmpty
+                ? 'بتسمع… اتكلم وهتلاقي كلامك في الخانة'
+                : interim,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: QsType.micro(t).copyWith(color: t.coral),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One attached file above the composer: its kind, its name, its size, and the
+/// way to take it off again.
+class _AttachmentChip extends StatelessWidget {
+  const _AttachmentChip({required this.attachment, this.onRemove});
+
+  final CosmoAttachment attachment;
+  final VoidCallback? onRemove;
+
+  static IconData _iconFor(CosmoAttachment attachment) {
+    if (attachment.isImage) return Icons.image_outlined;
+    switch (CosmoAttachments.extensionOf(attachment.name)) {
+      case 'pdf':
+        return Icons.picture_as_pdf_outlined;
+      case 'doc':
+      case 'docx':
+        return Icons.description_outlined;
+      case 'xls':
+      case 'xlsx':
+        return Icons.table_chart_outlined;
+      case 'ppt':
+      case 'pptx':
+        return Icons.slideshow_outlined;
+      default:
+        return Icons.notes_rounded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 250),
+      padding: const EdgeInsetsDirectional.fromSTEB(9, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: t.isDark ? t.surface : t.surfaceStrong,
+        borderRadius: BorderRadius.circular(QsRadius.chip),
+        border: Border.all(color: t.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(_iconFor(attachment), size: 15, color: t.primary),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              attachment.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: QsType.micro(t).copyWith(color: t.text),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(attachment.sizeLabel, style: QsType.micro(t)),
+          if (onRemove != null) ...[
+            const SizedBox(width: 2),
+            QsPressable(
+              borderRadius: 999,
+              onTap: onRemove,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(Icons.close_rounded, size: 14, color: t.muted),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -374,9 +773,11 @@ class _ComposerButton extends StatelessWidget {
 /// The one action that has to feel alive: it presses in, fills with the accent
 /// and shows its work while the answer is coming.
 class _SendButton extends StatefulWidget {
-  const _SendButton({required this.sending, required this.onTap});
+  const _SendButton(
+      {required this.sending, required this.canSend, required this.onTap});
 
   final bool sending;
+  final bool canSend;
   final VoidCallback onTap;
 
   @override
@@ -389,7 +790,7 @@ class _SendButtonState extends State<_SendButton> {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
-    final enabled = !widget.sending;
+    final enabled = !widget.sending && widget.canSend;
     return Listener(
       onPointerDown: (_) => setState(() => _down = true),
       onPointerUp: (_) => setState(() => _down = false),
@@ -459,16 +860,46 @@ class _MessageBubble extends StatelessWidget {
           ),
           border: Border.all(color: fromUser ? t.primary : t.border),
         ),
-        child: Text(
-          message.text,
-          style: QsType.body(t)
-              .copyWith(color: fromUser ? t.ivory : t.text, height: 1.6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (message.attachmentName != null) ...[
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.attach_file_rounded,
+                      size: 13,
+                      color: fromUser
+                          ? t.ivory.withValues(alpha: .85)
+                          : t.primary),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      message.attachmentName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: QsType.micro(t).copyWith(
+                          color: fromUser
+                              ? t.ivory.withValues(alpha: .85)
+                              : t.muted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+            ],
+            Text(
+              message.text,
+              style: QsType.body(t)
+                  .copyWith(color: fromUser ? t.ivory : t.text, height: 1.6),
+            ),
+          ],
         ),
       ),
     );
   }
 }
-
 class _TypingBubble extends StatelessWidget {
   const _TypingBubble();
 

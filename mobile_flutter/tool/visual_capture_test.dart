@@ -18,6 +18,7 @@ import 'package:quizspace_mobile/screens/quiz_library_screen.dart';
 import 'package:quizspace_mobile/screens/quiz_solve_screen.dart';
 import 'package:quizspace_mobile/screens/quiz_creator_screen.dart';
 import 'package:quizspace_mobile/screens/cosmo_screen.dart';
+import 'package:quizspace_mobile/services/cosmo_attachments.dart';
 import 'package:quizspace_mobile/screens/profile_screen.dart';
 import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
@@ -932,6 +933,113 @@ void main() {
           sending: false,
           inputController: TextEditingController(),
           onSend: () async {},
+        ),
+      ),
+      brightness: Brightness.dark,
+    );
+  });
+
+  CosmoAttachment attachment(String name, String mimeType, int sizeBytes) =>
+      CosmoAttachment(
+          name: name, mimeType: mimeType, sizeBytes: sizeBytes, data: '');
+
+  testWidgets('capture cosmo attachments light', (tester) async {
+    await capture(
+      tester,
+      'native-37-cosmo-attachments',
+      shell(
+        title: 'Cosmo',
+        selected: 3,
+        body: CosmoView(
+          messages: const [],
+          sending: false,
+          inputController: TextEditingController(),
+          onSend: () async {},
+          attachments: [
+            attachment('محاضرة-الفيزياء-الثالثة.pdf', 'application/pdf', 1842000),
+            attachment('مسائل-الواجب.png', 'image/png', 214000),
+          ],
+          onRemoveAttachment: (_) {},
+          onAttach: () async {},
+          onMic: () async {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture cosmo attachments dark', (tester) async {
+    await capture(
+      tester,
+      'native-38-cosmo-attachments-dark',
+      shell(
+        title: 'Cosmo',
+        selected: 3,
+        body: CosmoView(
+          messages: const [],
+          sending: false,
+          inputController: TextEditingController(),
+          onSend: () async {},
+          attachments: [
+            attachment('محاضرة-الفيزياء-الثالثة.pdf', 'application/pdf', 1842000),
+            attachment('مسائل-الواجب.png', 'image/png', 214000),
+          ],
+          onRemoveAttachment: (_) {},
+          onAttach: () async {},
+          onMic: () async {},
+        ),
+      ),
+      brightness: Brightness.dark,
+    );
+  });
+
+  testWidgets('capture cosmo listening', (tester) async {
+    await capture(
+      tester,
+      'native-39-cosmo-listening',
+      shell(
+        title: 'Cosmo',
+        selected: 3,
+        body: CosmoView(
+          messages: const [],
+          sending: false,
+          inputController: TextEditingController(),
+          onSend: () async {},
+          listening: true,
+          interim: 'اشرحلي قانون فارادي في الحث الكهرومغناطيسي',
+          onAttach: () async {},
+          onMic: () async {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture cosmo attachment sent', (tester) async {
+    await capture(
+      tester,
+      'native-40-cosmo-attachment-sent',
+      shell(
+        title: 'Cosmo',
+        selected: 3,
+        body: CosmoView(
+          messages: const [
+            CosmoMessage(
+                fromUser: false,
+                text:
+                    'أهلًا بيك! أنا Cosmo. اسألني في سؤال دراسي أو اطلب شرحًا خطوة بخطوة.'),
+            CosmoMessage(
+                fromUser: true,
+                text: 'مرفق: محاضرة-الفيزياء-الثالثة.pdf',
+                attachmentName: 'محاضرة-الفيزياء-الثالثة.pdf'),
+            CosmoMessage(
+                fromUser: false,
+                text:
+                    'قرأت المحاضرة: ثلاث صفحات عن الحث الكهرومغناطيسي وقانون فارادي. ألخصهم لك؟'),
+          ],
+          sending: false,
+          inputController: TextEditingController(),
+          onSend: () async {},
+          onAttach: () async {},
+          onMic: () async {},
         ),
       ),
       brightness: Brightness.dark,

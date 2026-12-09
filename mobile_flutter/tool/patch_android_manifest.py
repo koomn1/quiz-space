@@ -19,6 +19,14 @@ permissions = (
     'android.permission.READ_MEDIA_IMAGES',
     'android.permission.READ_EXTERNAL_STORAGE',
     'android.permission.REQUEST_INSTALL_PACKAGES',
+    # Cosmo dictation (speech_to_text). INTERNET is declared here as well because
+    # the recognizer may be a network service and the release manifest is the one
+    # that ships: flutter create only adds it to the debug and profile manifests.
+    'android.permission.RECORD_AUDIO',
+    'android.permission.INTERNET',
+    'android.permission.BLUETOOTH',
+    'android.permission.BLUETOOTH_ADMIN',
+    'android.permission.BLUETOOTH_CONNECT',
 )
 for permission in permissions:
     declaration = f'    <uses-permission android:name="{permission}" />\n'
@@ -28,6 +36,23 @@ for permission in permissions:
         if marker_index == -1:
             raise SystemExit('The application entry was not found in AndroidManifest.xml')
         text = text[:marker_index] + declaration + text[marker_index:]
+
+# speech_to_text looks the device's recognizer up through a package-visibility
+# query. Android 11 and later hide installed services from an app that does not
+# declare this, and recognition then reports itself unavailable even with the
+# microphone permission granted.
+if 'android.speech.RecognitionService' not in text:
+    queries = '''    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+'''
+    application_marker = '<application'
+    marker_index = text.find(application_marker)
+    if marker_index == -1:
+        raise SystemExit('The application entry was not found in AndroidManifest.xml')
+    text = text[:marker_index] + queries + text[marker_index:]
 
 # Keep Android App Links limited to quiz-sharing routes. The website host must not
 # capture OAuth callbacks or ordinary website navigation.
