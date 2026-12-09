@@ -19,3 +19,21 @@ describe('SecretWordGame component', () => {
     expect(level.leftover.map(([r, c]) => level.grid[r][c]).join('')).toBe(level.secret);
   });
 });
+
+describe('found-word colours', () => {
+  it('gives each word its own translucent colour and fades along the word', async () => {
+    const { wordWash } = await import('./SecretWordGame');
+    const level = buildSecretWordLevel('2026-12-09', 0);
+    const starts = level.words.map((_, i) => wordWash(i, 0));
+    const ends = level.words.map((_, i) => wordWash(i, 1));
+    expect(new Set(ends).size).toBe(level.words.length);
+    expect(new Set(starts).size).toBe(level.words.length);
+    starts.forEach((wash, i) => {
+      expect(wash).not.toBe(ends[i]);
+      expect(wash).toMatch(/hsla\(/);
+      // translucent, never opaque
+      const alpha = Number(wash.match(/, ([\d.]+)\)$/)?.[1] ?? '1');
+      expect(alpha).toBeLessThan(0.6);
+    });
+  });
+});

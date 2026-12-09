@@ -33,3 +33,11 @@ Rewards come from `summarizeSecretWordRun`: coins and XP scale with the score.
 
 Petrol/teal/coral palette, Arabic RTL, Cairo. GSAP handles the per-cell pop, the
 wrong-pair shake and the leftover-letters flight into the secret slots.
+
+## Found-word colours
+
+Every word carries its own hue, and the grid paints it as a translucent wash so
+the letters stay readable and two words that cross show both. The wash runs from
+faint at the word's first letter to strong at its last, so the colour also shows
+which way the word runs. The word list uses the same colour per word, so a tint
+on the grid maps to one line in the list.

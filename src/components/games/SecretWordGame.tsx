@@ -27,12 +27,20 @@ export interface SecretWordGameProps {
 type Cell = [number, number];
 type Phase = 'play' | 'done';
 
-const FOUND_TINTS = [
-  'bg-[#EE8361] text-[#072424]',
-  'bg-[#2AC3BB] text-[#072424]',
-  'bg-[#FBDFC7] text-[#072424]',
-  'bg-[#9AD9C8] text-[#072424]',
-];
+// One hue per word, near the site palette and with no purple in the set.
+// Ordered so consecutive words land on opposite sides of the wheel: two words
+// found one after the other never share a family of colour.
+const WORD_HUES = [174, 26, 194, 45, 142, 208, 88, 6, 158, 332, 118, 62];
+
+const wordHue = (index: number) => WORD_HUES[index % WORD_HUES.length];
+
+/**
+ * Translucent wash for one word: faint at its first letter, strongest at its
+ * last, so the grid shows which word was found and which way it runs. Two words
+ * that cross layer their washes, and both stay visible.
+ */
+export const wordWash = (index: number, t: number, peak = 0.34) =>
+  `hsla(${wordHue(index)}, 72%, 58%, ${(0.12 + (peak - 0.12) * t).toFixed(3)})`;
 
 const cellKey = (r: number, c: number) => `${r}-${c}`;
 
@@ -54,7 +62,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   );
 
   const [found, setFound] = useState<string[]>([]);
-  const [foundCells, setFoundCells] = useState<Record<string, number>>({});
+  const [foundCells, setFoundCells] = useState<Record<string, Array<{ word: number; t: number }>>>({});
   const [startCell, setStartCell] = useState<Cell | null>(null);
   const [timeLeft, setTimeLeft] = useState(LEVEL_SECONDS);
   const [phase, setPhase] = useState<Phase>('play');
@@ -159,15 +167,17 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       return;
     }
     if (word) {
-      const index = found.length;
+      const wordIndex = Math.max(0, level.words.indexOf(word));
       const nextFound = [...found, word];
       const cells = level.placements.find((p) => p.word === word)?.cells ?? [];
 
       setFound(nextFound);
       setFoundCells((prev) => {
         const next = { ...prev };
-        cells.forEach(([cr, cc]) => {
-          next[cellKey(cr, cc)] = index % FOUND_TINTS.length;
+        cells.forEach(([cr, cc], i) => {
+          const key = cellKey(cr, cc);
+          const t = cells.length > 1 ? i / (cells.length - 1) : 1;
+          next[key] = [...(next[key] ?? []), { word: wordIndex, t }];
         });
         return next;
       });
@@ -319,7 +329,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         >
           {level.grid.map((row, r) =>
             row.map((letter, c) => {
-              const tint = foundCells[cellKey(r, c)];
+              const marks = foundCells[cellKey(r, c)];
               const isStart = startCell?.[0] === r && startCell?.[1] === c;
               return (
                 <button
@@ -328,11 +338,23 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   data-cell={cellKey(r, c)}
                   data-testid={`sw-cell-${r}-${c}`}
                   onClick={() => handleCell(r, c)}
+                  style={
+                    marks
+                      ? {
+                          backgroundImage: marks
+                            .map((mark) => {
+                              const wash = wordWash(mark.word, mark.t);
+                              return `linear-gradient(${wash}, ${wash})`;
+                            })
+                            .join(', '),
+                        }
+                      : undefined
+                  }
                   className={`flex h-9 items-center justify-center rounded-lg text-[17px] font-black transition-colors ${
                     isStart
                       ? 'bg-[#007472] text-[#FCF6EE] ring-2 ring-[#EE8361]'
-                      : tint !== undefined
-                        ? FOUND_TINTS[tint]
+                      : marks
+                        ? 'text-[#FCF6EE] shadow-[inset_0_0_0_1px_rgba(252,246,238,0.16)]'
                         : 'bg-[#0C3232] text-[#FCF6EE]'
                   }`}
                 >
@@ -345,14 +367,15 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
         {/* Word list */}
         <div className="mt-3 flex flex-wrap justify-center gap-1.5" data-testid="sw-words">
-          {level.words.map((word) => {
+          {level.words.map((word, wi) => {
             const isFound = found.includes(word);
             return (
               <span
                 key={word}
+                style={isFound ? { backgroundColor: wordWash(wi, 1, 0.45) } : undefined}
                 className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-bold ${
                   isFound
-                    ? 'bg-[#2AC3BB]/15 text-[#2AC3BB] line-through decoration-2'
+                    ? 'text-[#FCF6EE] line-through decoration-2'
                     : 'bg-[#0C3232] text-[#FCF6EE]/85'
                 }`}
               >
@@ -373,8 +396,14 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#EE8361] px-3 py-2.5 text-[13px] font-black text-[#072424] transition-transform active:scale-[0.98] disabled:bg-[#0C3232] disabled:text-[#8BAEAD]"
           >
             <Lightbulb className="h-4 w-4" strokeWidth={2.6} />
-            <span>اكشف حرف</span>
-            <span className="font-mono text-[11px] opacity-70">−{HINT_COST_POINTS}</span>
+            {revealed >= level.secret.length ? (
+              <span>كلمة السر ظهرت</span>
+            ) : (
+              <>
+                <span>اكشف حرف</span>
+                <span className="font-mono text-[11px] opacity-70">−{HINT_COST_POINTS}</span>
+              </>
+            )}
           </button>
 
           <span className="text-[11px] font-bold text-[#8BAEAD]">
