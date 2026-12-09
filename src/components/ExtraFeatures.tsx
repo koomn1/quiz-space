@@ -163,6 +163,41 @@ function writeExploreFilters(filters: ExploreFilters): void {
   window.history.replaceState(window.history.state, '', `${bag.path}${search ? `?${search}` : ''}${window.location.hash}`);
 }
 
+// Write one query parameter into the address bar without disturbing the rest.
+// src/hooks/useSearchParams.ts notifies the dashboard on every replaceState, so a
+// no-op write is skipped rather than fired.
+function writeUrlParam(key: string, value: string | null): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  const hash = url.hash;
+  const at = hash.indexOf('?');
+  const params = new URLSearchParams(at >= 0 ? hash.slice(at + 1) : url.search);
+  const before = params.toString();
+  if (value) params.set(key, value);
+  else params.delete(key);
+  const after = params.toString();
+  if (before === after) return;
+  if (at >= 0) {
+    const base = window.location.pathname + window.location.search;
+    window.history.replaceState(window.history.state, '', `${base}${hash.slice(0, at)}${after ? `?${after}` : ''}`);
+    return;
+  }
+  if (hash) {
+    const base = window.location.pathname + window.location.search;
+    window.history.replaceState(window.history.state, '', `${base}${hash}${after ? `?${after}` : ''}`);
+    return;
+  }
+  window.history.replaceState(window.history.state, '', `${url.pathname}${after ? `?${after}` : ''}`);
+}
+
+function readUrlParam(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  const hash = window.location.hash;
+  const at = hash.indexOf('?');
+  const params = new URLSearchParams(at >= 0 ? hash.slice(at + 1) : window.location.search);
+  return params.get(key);
+}
+
 export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPremium, planName, isLoading }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void, isPremium?: boolean, planName?: string, isLoading?: boolean }) {
   const [initialFilters] = useState<ExploreFilters>(readExploreFilters);
   const [search, setSearch] = useState(initialFilters.q);
@@ -875,7 +910,21 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
     setIsInsightsOpen(true);
   };
 
-  const [activeSubTab, setActiveSubTab] = useState<'discussions' | 'solvers'>('discussions');
+  const [activeSubTab, setActiveSubTab] = useState<'discussions' | 'solvers'>(
+    () => (readUrlParam('communityView') === 'solvers' ? 'solvers' : 'discussions')
+  );
+
+  // The sub-tab rides in the address bar so a reload comes back to the same view.
+  // The first render is skipped: writing on mount would notify the router and
+  // remount this tab, which is the trap the explore filters fell into.
+  const communityUrlArmed = useRef(false);
+  useEffect(() => {
+    if (!communityUrlArmed.current) {
+      communityUrlArmed.current = true;
+      return;
+    }
+    writeUrlParam('communityView', activeSubTab === 'solvers' ? 'solvers' : null);
+  }, [activeSubTab]);
   const [recentSolvers, setRecentSolvers] = useState<QuizCompletion[]>([]);
   const [loadingSolvers, setLoadingSolvers] = useState(false);
 
