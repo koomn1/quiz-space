@@ -146,6 +146,34 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [markers, setMarkers] = useState<Marker[]>([]);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [levelStars, setLevelStars] = useState(0);
+  const wordsRef = useRef<HTMLDivElement | null>(null);
+
+  // Per-word motion: the word chips arrive in sequence, and a word pops the
+  // moment it is found. Short and flat, no bounce.
+  useEffect(() => {
+    const host = wordsRef.current;
+    if (!host) return;
+    const chips = host.querySelectorAll('[data-sw-chip]');
+    if (!chips.length) return;
+    const tw = gsap.from(chips, {
+      y: 7,
+      opacity: 0,
+      duration: 0.3,
+      stagger: 0.035,
+      ease: 'power2.out',
+      clearProps: 'transform,opacity',
+    });
+    return () => {
+      tw.kill();
+    };
+  }, [level]);
+
+  useEffect(() => {
+    if (!found.length) return;
+    const last = found[found.length - 1];
+    const chip = wordsRef.current?.querySelector(`[data-sw-word="${last}"]`);
+    if (chip) gsap.fromTo(chip, { scale: 0.92 }, { scale: 1, duration: 0.26, ease: 'power2.out' });
+  }, [found.length]);
   const [speedTier, setSpeedTier] = useState<SpeedTier>('slow');
   const [starBank, setStarBank] = useState<number | null>(null);
   const [exchangeNote, setExchangeNote] = useState<string | null>(null);
@@ -742,12 +770,14 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         </div>
 
         {/* Word list */}
-        <div className="mt-3 flex flex-wrap justify-center gap-1.5" data-testid="sw-words">
+        <div ref={wordsRef} className="mt-3 flex flex-wrap justify-center gap-1.5" data-testid="sw-words">
           {level.words.map((word, wi) => {
             const isFound = found.includes(word);
             return (
               <span
                 key={word}
+                data-sw-chip
+                data-sw-word={word}
                 style={isFound ? { backgroundColor: wordWash(wi, 1, 0.45) } : undefined}
                 className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-bold ${
                   isFound

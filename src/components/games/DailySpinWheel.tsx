@@ -1,3 +1,4 @@
+import gsap from 'gsap';
 import { GAME_ART } from '../../data/gameLevels';
 import { backdropStyle } from '../../lib/gameBackdrop';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -63,6 +64,15 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
 
   // Daily Allowance (1 play / day)
   const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'spin_wheel'));
+
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  // Entrance: the card settles in once, flat and quick.
+  useEffect(() => {
+    if (!rootRef.current) return;
+    const tw = gsap.from(rootRef.current, { y: 10, opacity: 0, duration: 0.4, ease: 'power2.out', clearProps: 'transform,opacity' });
+    return () => { tw.kill(); };
+  }, []);
 
   const animFrameRef = useRef<number | null>(null);
   const lastSoundTickRef = useRef<number>(0);
@@ -249,6 +259,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
 
   return (
     <div
+      ref={rootRef}
       dir="rtl"
       className={`w-full max-w-lg mx-auto rounded-3xl text-[#FCF6EE] border border-[#2AC3BB]/30 shadow-2xl p-5 md:p-7 relative overflow-hidden select-none ${className}`}
       style={backdropStyle(GAME_ART.wheel.art, GAME_ART.wheel.gradient)}

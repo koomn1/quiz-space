@@ -1,6 +1,7 @@
+import gsap from 'gsap';
 import { GAME_ART } from '../../data/gameLevels';
 import { backdropStyle } from '../../lib/gameBackdrop';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Award,
@@ -92,6 +93,15 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
     }
   };
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  // Entrance: the dialog settles once, flat and quick.
+  useEffect(() => {
+    if (!dialogRef.current) return;
+    const tw = gsap.from(dialogRef.current, { y: 12, opacity: 0, duration: 0.38, ease: 'power2.out', clearProps: 'transform,opacity' });
+    return () => { tw.kill(); };
+  }, []);
+
   return (
     <div
       dir="rtl"
@@ -99,6 +109,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
     >
       {/* Modal Dialog Container */}
       <div
+        ref={dialogRef}
         className={`w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-[#072424] text-[#FCF6EE] border border-[#2AC3BB]/30 shadow-2xl relative flex flex-col ${className}`}
         style={backdropStyle(GAME_ART.arcade.art, GAME_ART.arcade.gradient)}
       >
