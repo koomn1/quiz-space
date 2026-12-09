@@ -1303,9 +1303,13 @@ export default function Classrooms({
         ))}
 
         {myCreatedClasses.length === 0 && enrolledClasses.length === 0 && (
-          <div className="text-center py-6 text-slate-600 border border-dashed border-slate-800 rounded-2xl">
-            <GraduationCap className="w-8 h-8 mx-auto text-slate-800 mb-1 animate-pulse" />
-            <p className="text-xs">{isAr ? 'لم تنضم لأي فصول بعد. سجّل الدخول أولاً لعرض فصولك.' : 'No enrolled classes. Sign in first to view your classrooms.'}</p>
+          <div className="text-center py-6 text-slate-500 border border-dashed border-slate-300 rounded-2xl dark:border-slate-800 dark:text-slate-400">
+            <GraduationCap className="w-8 h-8 mx-auto text-slate-400 mb-1 dark:text-slate-600" />
+            <p className="text-xs">
+              {currentUserId
+                ? (isAr ? 'لم تنضم لأي فصل بعد. اطلب كود الفصل من معلمك وأدخله بالأعلى.' : 'You have not joined a class yet. Ask your teacher for the class code and enter it above.')
+                : (isAr ? 'سجّل الدخول لعرض فصولك.' : 'Sign in to see your classrooms.')}
+            </p>
           </div>
         )}
       </div>
