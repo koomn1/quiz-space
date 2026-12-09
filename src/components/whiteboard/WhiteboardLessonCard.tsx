@@ -204,11 +204,21 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     if (!changed) return lesson;
     const rechecked = validateAiLesson({ ...lesson, steps }, model, { generated: true });
     if (rechecked.ok && rechecked.lesson) return rechecked.lesson;
-    // A repair can be made and then thrown away by the whole-lesson checker, and the board then shows
-    // the very shape the repair removed (a closed border kept after it was dropped, a map with no sea).
-    // The lesson still goes out as it came, but never silently: the reason is left where a person can read it.
-    noteTableRepair(`lesson: repaired steps rejected by the checker (${(rechecked.errors ?? []).slice(0, 2).join('; ') || 'no reason given'}); the board keeps the steps as they arrived.`);
-    return lesson;
+    // One repaired step can fail the whole-lesson check, and the old fallback then threw every repair
+    // away and drew the shape the repair had just removed (a closed border kept after it was dropped,
+    // a map with no sea). Adopt the repairs one step at a time instead, and leave on the board which
+    // ones the checker refused, so a discarded repair is never silent.
+    const kept: unknown[] = [];
+    const refused: string[] = [];
+    steps.forEach((step, i) => {
+      if (step === lesson.steps[i]) { kept.push(step); return; }
+      const alone = validateAiLesson({ ...lesson, steps: [step] as never }, model, { generated: true });
+      if (alone.ok && alone.lesson) { kept.push(step); return; }
+      kept.push(lesson.steps[i]);
+      refused.push(`step ${i + 1} kept as it arrived (${(alone.errors ?? []).slice(0, 1).join('; ') || 'the checker refused it'})`);
+    });
+    noteTableRepair(`lesson: whole-lesson check refused the repaired lesson (${(rechecked.errors ?? []).slice(0, 2).join('; ') || 'no reason given'}); ${refused.length ? refused.join('; ') : 'every repaired step adopted on its own'}.`);
+    return { ...lesson, steps: kept as WhiteboardLesson['steps'] };
   };
 
   /** Returns true when a lesson (possibly with fewer steps than asked, but at least 3) was produced from the stream. */
