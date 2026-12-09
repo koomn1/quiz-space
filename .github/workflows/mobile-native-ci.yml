@@ -161,6 +161,9 @@ jobs:
           grep -Eq 'shrinkResources true|isShrinkResources = true' "$gradle_file"
           echo 'R8 minification and resource shrinking are enabled for release.'
 
+      # UAT only: arm64 alone keeps the artifact small enough to hand over as a
+      # plain .apk. The fat build stays on the release path, which this file
+      # does not touch.
       - name: Build signed Native UAT APK without publishing
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -168,6 +171,7 @@ jobs:
           AI_WORKER_URL: ${{ secrets.VITE_AI_WORKER_URL }}
         run: >-
           flutter build apk --release
+          --target-platform android-arm64
           --build-name=3.0.0
           --build-number=$((3000000 + GITHUB_RUN_NUMBER))
           --dart-define=SUPABASE_URL=$SUPABASE_URL
