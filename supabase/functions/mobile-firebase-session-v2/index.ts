@@ -34,6 +34,8 @@ const MAX_EXPLANATION_LENGTH = 4_000;
 const MAX_ANSWERS = 200;
 const MAX_FEEDBACK_LENGTH = 2_000;
 const MAX_STARS_EXCHANGE = 100_000;
+const MAX_GAME_LEVEL = 9_999;
+const MAX_GAME_STARS = 3;
 const certificateUrl = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
 let certificateCache: CertificateCache | null = null;
 
@@ -444,6 +446,43 @@ async function loadQuizTakers(context: ServiceContext, appUid: string, quizId: s
  * user_reward_balances itself: its Supabase client carries a Firebase token,
  * and the balance is keyed by the app user id this function resolves.
  */
+/**
+ * Stars for a finished arcade game, credited to the signed-in app user. The
+ * caps live in the database, not here: three stars a level, nine a day per
+ * game, and the same event keys the web writes, so the two cannot farm each
+ * other. The secret word keeps its own function and ledger type, as on the web.
+ */
+async function awardGameStars(context: ServiceContext, appUid: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const game = boundedString(body.game, 40);
+  if (!game) throw new Error("invalid_game");
+
+  const rawLevel = body.level;
+  const level = typeof rawLevel === "number" && Number.isInteger(rawLevel) ? rawLevel : typeof rawLevel === "string" && /^[0-9]{1,4}$/.test(rawLevel) ? Number(rawLevel) : Number.NaN;
+  if (!Number.isInteger(level) || level < 1 || level > MAX_GAME_LEVEL) throw new Error("invalid_level");
+
+  const rawStars = body.stars;
+  const stars = typeof rawStars === "number" && Number.isInteger(rawStars) ? rawStars : typeof rawStars === "string" && /^[0-9]{1,2}$/.test(rawStars) ? Number(rawStars) : Number.NaN;
+  if (!Number.isInteger(stars) || stars < 0 || stars > MAX_GAME_STARS) throw new Error("invalid_star_amount");
+
+  const isSecretWord = game === "secret_word";
+  const result = isSecretWord
+    ? await context.client.rpc("mobile_award_secret_word_stars", { p_user: appUid, p_level: level, p_stars: stars })
+    : await context.client.rpc("mobile_award_game_stars", { p_user: appUid, p_game: game, p_level: level, p_stars: stars });
+  if (result.error) {
+    const message = `${result.error.message || ""}`;
+    if (message.includes("invalid_game")) throw new Error("invalid_game");
+    if (message.includes("invalid_level")) throw new Error("invalid_level");
+    if (message.includes("invalid_star_amount")) throw new Error("invalid_star_amount");
+    throw new Error("reward_award_failed");
+  }
+  const row = (result.data ?? {}) as Record<string, unknown>;
+  return {
+    stars_awarded: Number(row.stars_awarded || 0),
+    total_stars: Number(row.total_stars || 0),
+    reason: typeof row.reason === "string" ? row.reason : null,
+  };
+}
+
 async function loadRewardBalance(context: ServiceContext, appUid: string): Promise<Record<string, number>> {
   const result = await context.client.rpc("mobile_reward_balance", { p_user: appUid });
   if (result.error || !result.data) throw new Error("reward_balance_failed");
@@ -538,6 +577,10 @@ Deno.serve(async (request: Request) => {
       return response({ exchange: await exchangeStarsForCoins(context, identity.uid, body) });
     }
 
+    if (action === "award_game_stars") {
+      return response({ award: await awardGameStars(context, identity.uid, body) });
+    }
+
     if (action === "notification_preferences") {
       if (body.write === true) return response({ preferences: await updateNotificationPreferences(context, identity.uid, body) });
       return response({ preferences: await loadNotificationPreferences(context, identity.uid) });
@@ -561,6 +604,9 @@ Deno.serve(async (request: Request) => {
     if (message === "quiz_not_owned" || message === "quiz_not_found") return genericFailure(404);
     if (message === "invalid_quiz" || message === "invalid_questions" || message === "invalid_attempt") return response({ error: "بيانات الاختبار أو المحاولة غير صالحة." }, 400);
     if (message === "attempt_save_failed") return response({ error: "تعذر حفظ المحاولة الآن. حاول مرة أخرى." }, 500);
+    if (message === "invalid_game") return response({ error: "اللعبة غير معروفة." }, 400);
+    if (message === "invalid_level") return response({ error: "مستوى اللعبة غير صالح." }, 400);
+    if (message === "reward_award_failed") return response({ error: "تعذر تسجيل نجوم اللعبة دلوقتي. حاول مرة أخرى." }, 500);
     if (message === "invalid_star_amount") return response({ error: "عدد النجوم غير صالح." }, 400);
     if (message === "not_enough_stars") return response({ error: "معندكش نجوم كفاية للتحويل ده." }, 400);
     if (message === "reward_balance_failed" || message === "reward_exchange_failed") return response({ error: "تعذر تحديث النجوم دلوقتي. حاول مرة أخرى." }, 500);

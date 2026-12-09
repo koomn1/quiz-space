@@ -98,6 +98,19 @@ class QuizSpaceRepository {
     return RewardBalance.fromMap(balance);
   }
 
+  /// Stars for a finished arcade game. The caps (three a level, nine a day per
+  /// game) are the database's, not the app's.
+  Future<Map<String, dynamic>> awardGameStars({required String game, required int level, required int stars}) async {
+    final payload = await _invokeMobileSession(action: 'award_game_stars', extra: {
+      'game': game,
+      'level': level,
+      'stars': stars,
+    });
+    final award = _asMap(payload['award']);
+    if (award == null) throw const MobileSessionException('تعذر تسجيل نجوم اللعبة دلوقتي.');
+    return award;
+  }
+
   /// Trades [stars] for coins at the store's fixed rate.
   Future<StarExchangeResult> exchangeStarsForCoins(int stars) async {
     final payload = await _invokeMobileSession(action: 'exchange_stars_for_coins', extra: {'stars': stars});

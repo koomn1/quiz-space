@@ -22,6 +22,7 @@ import 'package:quizspace_mobile/screens/achievements_screen.dart';
 import 'package:quizspace_mobile/screens/leaderboard_screen.dart';
 import 'package:quizspace_mobile/screens/support_screen.dart';
 import 'package:quizspace_mobile/screens/store_screen.dart';
+import 'package:quizspace_mobile/screens/arcade_screen.dart';
 import 'package:quizspace_mobile/models/reward_models.dart';
 import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
@@ -562,6 +563,22 @@ void main() {
               onExchange: (_) {},
             ),
           ],
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture arcade hub', (tester) async {
+    await capture(
+      tester,
+      'native-17-arcade',
+      shell(
+        title: 'المكافآت',
+        selected: 9,
+        body: ArcadeView(
+          onOpenMemory: (_) {},
+          onOpenLeaderboard: (_) {},
+          onOpenStore: (_) {},
         ),
       ),
     );
