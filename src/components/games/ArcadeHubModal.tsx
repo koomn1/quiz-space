@@ -223,7 +223,8 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                 {/* 1. Word Matrix Puzzle */}
                 <div
                   onClick={() => setActiveGame('secret_word')}
-                  className="rounded-3xl bg-[#0C3232] border-2 border-[#2AC3BB]/30 hover:border-[#2AC3BB] p-5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(42,195,187,0.2)] group relative overflow-hidden"
+                  style={{ animationDelay: '0ms' }}
+                  className="hub-enter rounded-3xl bg-[#0C3232] border-2 border-[#2AC3BB]/30 hover:border-[#2AC3BB] p-5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(42,195,187,0.2)] group relative overflow-hidden"
                 >
                   <div className="absolute -top-12 -right-12 w-32 h-32 bg-[#2AC3BB]/10 rounded-full blur-2xl group-hover:bg-[#2AC3BB]/20 transition-all pointer-events-none" />
 
@@ -273,7 +274,8 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                 {/* 2. Cosmic Memory Match */}
                 <div
                   onClick={() => setActiveGame('cosmic_match')}
-                  className="rounded-3xl bg-[#0C3232] border-2 border-[#2AC3BB]/30 hover:border-[#2AC3BB] p-5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(42,195,187,0.2)] group relative overflow-hidden"
+                  style={{ animationDelay: '90ms' }}
+                  className="hub-enter rounded-3xl bg-[#0C3232] border-2 border-[#2AC3BB]/30 hover:border-[#2AC3BB] p-5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(42,195,187,0.2)] group relative overflow-hidden"
                 >
                   <div className="absolute -top-12 -right-12 w-32 h-32 bg-[#007472]/20 rounded-full blur-2xl group-hover:bg-[#007472]/30 transition-all pointer-events-none" />
 
@@ -300,7 +302,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                       2. تطابق الذاكرة
                     </h3>
                     <p className="text-xs text-white/70 line-clamp-3 mb-4 leading-relaxed">
-                      اقلب البطاقات وطابق الرموز التعليمية الستة في شبكة 4x3 قبل انتهاء الـ 45 ثانية!
+                      اقلب البطاقات وطابق الرموز الستة في شبكة 4x3 قبل انتهاء الـ 45 ثانية!
                     </p>
                   </div>
 
@@ -323,7 +325,8 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                 {/* 3. Daily Lucky Spin Wheel */}
                 <div
                   onClick={() => setActiveGame('spin_wheel')}
-                  className="rounded-3xl bg-[#0C3232] border-2 border-[#EE8361]/30 hover:border-[#EE8361] p-5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(238,131,97,0.2)] group relative overflow-hidden"
+                  style={{ animationDelay: '180ms' }}
+                  className="hub-enter rounded-3xl bg-[#0C3232] border-2 border-[#EE8361]/30 hover:border-[#EE8361] p-5 flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_10px_25px_rgba(238,131,97,0.2)] group relative overflow-hidden"
                 >
                   <div className="absolute -top-12 -right-12 w-32 h-32 bg-[#EE8361]/15 rounded-full blur-2xl group-hover:bg-[#EE8361]/25 transition-all pointer-events-none" />
 
