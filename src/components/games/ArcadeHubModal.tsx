@@ -250,7 +250,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                       1. كلمة السر
                     </h3>
                     <p className="text-xs text-white/70 line-clamp-3 mb-4 leading-relaxed">
-                      حروف متلخبطه في صندوق، وخانات فاضية بتوريك طول الكلمة، وجملة واحدة تدلك عليها. ركّب الكلمة قبل ما الوقت يخلص.
+                      شبكة ٧×٧ فيها ١٢ كلمة مخبّية في كل الاتجاهات. دوّر على كل كلمة، والحروف اللي مفيش كلمة بتستخدمها بتكوّن كلمة السر.
                     </p>
                   </div>
 
@@ -259,7 +259,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                     <div className="p-2.5 rounded-2xl bg-[#072424]/60 border border-[#2AC3BB]/20 mb-4 flex items-center justify-between text-xs">
                       <span className="text-white/60">المكافأة:</span>
                       <span className="font-bold text-[#FBDFC7] font-mono">
-                        حتى +90 عملة و +180 XP
+                        حتى +70 عملة و +170 XP
                       </span>
                     </div>
 
