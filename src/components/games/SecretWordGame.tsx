@@ -524,8 +524,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             <defs>
               {markers.map((marker, i) => (
                 <linearGradient key={i} id={`sw-mark-${i}`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor={`hsl(${marker.hue}, 78%, 62%)`} stopOpacity="0.10" />
-                  <stop offset="100%" stopColor={`hsl(${marker.hue}, 84%, 66%)`} stopOpacity="0.40" />
+                  <stop offset="0%" stopColor="#FFC24B" stopOpacity="0.16" />
+                  <stop offset="100%" stopColor="#FFB020" stopOpacity="0.48" />
                 </linearGradient>
               ))}
             </defs>
