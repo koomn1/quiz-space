@@ -3,6 +3,7 @@ import { ArrowLeft, Gamepad2, Store, Trophy } from 'lucide-react';
 import { getRewardsSummary } from '../lib/db';
 import { IndependentStore, type StoreRewards } from '../components/IndependentStore';
 import { ArcadeHub } from '../components/rewards/ArcadeHub';
+import StarsShelf from '../components/rewards/StarsShelf';
 import ArtClip from '../components/ArtClip';
 import { artBg, themePosterUrl, themeVideoUrl } from '../lib/levelArt';
 
@@ -123,6 +124,7 @@ export default function StorePage({
         </section>
       ) : (
         <section className="space-y-6">
+          <StarsShelf userId={userId} onChanged={() => void refresh()} />
           <IndependentStore
             userId={userId}
             isPremium={isPremium}

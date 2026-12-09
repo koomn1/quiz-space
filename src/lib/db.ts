@@ -1359,6 +1359,18 @@ export async function claimDailyChallenge(challengeId: string): Promise<{ claime
  * not on the database yet, so the game can show the stars it computed and skip
  * the exchange instead of offering something that cannot work.
  */
+/** The player's star balance. Null when the stars column or the row is missing. */
+export async function getSecretWordStars(userId: string): Promise<number | null> {
+  if (!userId || userId.startsWith('user-') || !isSupabaseConfigured) return null;
+  const { data, error } = await supabase
+    .from('user_reward_balances')
+    .select('stars')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) return null;
+  return data ? Number(data.stars || 0) : 0;
+}
+
 export async function awardSecretWordStars(
   level: number,
   stars: number,
