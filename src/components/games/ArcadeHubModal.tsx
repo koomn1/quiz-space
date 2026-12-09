@@ -363,7 +363,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                       3. عجلة الحظ اليومية
                     </h3>
                     <p className="text-xs text-white/70 line-clamp-3 mb-4 leading-relaxed">
-                      دوّر العجلة يومياً للحصول على عملات ونقاط خبرة وتجميد الستريك ومضاعفات النقاط!
+                      دوّر العجلة مرة كل يوم للحصول على عملات ونقاط خبرة.
                     </p>
                   </div>
 
@@ -372,7 +372,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                     <div className="p-2.5 rounded-2xl bg-[#072424]/60 border border-[#EE8361]/30 mb-4 flex items-center justify-between text-xs">
                       <span className="text-white/60">المكافأة:</span>
                       <span className="font-bold text-[#EE8361] font-mono">
-                        جوائز حتى +50 عملة
+                        جوائز حتى +75 عملة
                       </span>
                     </div>
 
