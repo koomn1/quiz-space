@@ -74,3 +74,39 @@ class DailyGiftResult {
         claimDate: map['claim_date'] as String?,
       );
 }
+
+/// What the daily wheel paid. [alreadyClaimed] means the day's spin is spent;
+/// the prize numbers are the server's, never the app's.
+class LuckyWheelResult {
+  const LuckyWheelResult({
+    required this.claimed,
+    required this.alreadyClaimed,
+    required this.segmentIndex,
+    required this.prizeLabel,
+    required this.coinsAwarded,
+    required this.pointsAwarded,
+    required this.starsAwarded,
+    this.claimDate,
+  });
+
+  final bool claimed;
+  final bool alreadyClaimed;
+  final int segmentIndex;
+  final String? prizeLabel;
+  final int coinsAwarded;
+  final int pointsAwarded;
+  final int starsAwarded;
+  final String? claimDate;
+
+  factory LuckyWheelResult.fromMap(Map<String, dynamic> map) => LuckyWheelResult(
+        claimed: map['claimed'] == true,
+        alreadyClaimed: map['already_claimed'] == true,
+        segmentIndex: (map['segment_index'] as num?)?.toInt() ?? 0,
+        prizeLabel: map['prize_label'] as String?,
+        coinsAwarded: (map['coins_awarded'] as num?)?.toInt() ?? 0,
+        pointsAwarded: (map['points_awarded'] as num?)?.toInt() ?? 0,
+        starsAwarded: (map['stars_awarded'] as num?)?.toInt() ?? 0,
+        claimDate: map['claim_date'] as String?,
+      );
+}
+

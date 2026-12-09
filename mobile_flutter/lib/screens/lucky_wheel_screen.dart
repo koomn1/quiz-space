@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
+import '../models/reward_models.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
@@ -23,20 +24,19 @@ const List<WheelSlice> wheelSlices = [
   WheelSlice(label: '+10 عملات', color: Color(0xFF007472), ink: Color(0xFFFCF6EE)),
   WheelSlice(label: '+25 XP', color: Color(0xFF2AC3BB), ink: Color(0xFF072424)),
   WheelSlice(label: '+50 عملة', color: Color(0xFFEE8361), ink: Color(0xFFFCF6EE)),
-  WheelSlice(label: 'تجميد الستريك', color: Color(0xFFFBDFC7), ink: Color(0xFF072424)),
+  WheelSlice(label: '+40 XP', color: Color(0xFFFBDFC7), ink: Color(0xFF072424)),
   WheelSlice(label: '+100 XP', color: Color(0xFF007472), ink: Color(0xFFFCF6EE)),
-  WheelSlice(label: 'صندوق مفاجأة', color: Color(0xFF2AC3BB), ink: Color(0xFF072424)),
+  WheelSlice(label: '+75 عملة', color: Color(0xFF2AC3BB), ink: Color(0xFF072424)),
   WheelSlice(label: '+15 عملة', color: Color(0xFFEE8361), ink: Color(0xFFFCF6EE)),
-  WheelSlice(label: 'مضاعف 2x', color: Color(0xFFFBDFC7), ink: Color(0xFF072424)),
+  WheelSlice(label: '+60 XP', color: Color(0xFFFBDFC7), ink: Color(0xFF072424)),
 ];
 
 class LuckyWheelScreen extends StatefulWidget {
   const LuckyWheelScreen({super.key, this.spin, this.restingIndex = 0});
 
-  /// Asks the server which slice won and returns its index. Null until the
-  /// claim exists, and then the wheel does not spin at all rather than showing
-  /// a prize it cannot pay.
-  final Future<int> Function()? spin;
+  /// Asks the server to roll and grant. Null until a claim is wired, and then
+  /// the wheel does not spin at all rather than showing a prize it cannot pay.
+  final Future<LuckyWheelResult> Function()? spin;
 
   /// Capture only: the angle the wheel rests at.
   final int restingIndex;
@@ -49,6 +49,7 @@ class _LuckyWheelScreenState extends State<LuckyWheelScreen> with SingleTickerPr
   late final AnimationController _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 4800));
   late Animation<double> _turn = const AlwaysStoppedAnimation(0);
   int? _landed;
+  LuckyWheelResult? _result;
   bool _asking = false;
   String? _note;
 
@@ -73,19 +74,26 @@ class _LuckyWheelScreenState extends State<LuckyWheelScreen> with SingleTickerPr
       _asking = true;
       _note = null;
     });
-    int index;
+    LuckyWheelResult result;
     try {
-      index = await ask();
+      result = await ask();
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _asking = false;
-        _note = error is MobileSessionException ? error.message : 'مقدرناش نلف العجلة دلوقتي. جرّب تاني.';
+        _note = error is MobileSessionException && error.message.trim().isNotEmpty
+            ? error.message
+            : 'مقدرناش نلف العجلة دلوقتي. جرّب تاني.';
       });
       return;
     }
     if (!mounted) return;
     setState(() => _asking = false);
+    if (!result.claimed) {
+      setState(() => _note = 'لفة النهاردة اتاخدت. العجلة بتلف مرة كل يوم من نص الليل UTC.');
+      return;
+    }
+    final index = result.segmentIndex;
     if (index < 0 || index >= wheelSlices.length) return;
     final from = _controller.value;
     final sliceAngle = 2 * math.pi / wheelSlices.length;
@@ -95,6 +103,11 @@ class _LuckyWheelScreenState extends State<LuckyWheelScreen> with SingleTickerPr
     final tween = Tween<double>(begin: from, end: from + target);
     setState(() => _turn = CurvedAnimation(parent: _controller, curve: const Cubic(.16, 1, .3, 1)).drive(tween));
     await _controller.forward(from: 0);
+    if (!mounted) return;
+    setState(() {
+      _landed = index;
+      _result = result;
+    });
     if (!mounted) return;
     setState(() => _landed = index);
   }
@@ -169,7 +182,7 @@ class _LuckyWheelScreenState extends State<LuckyWheelScreen> with SingleTickerPr
             children: [
               QsPill(label: '1 لفة كل يوم', icon: Icons.schedule_rounded, tone: QsPillTone.neutral),
               const Spacer(),
-              if (_landed != null)
+              if (_result != null)
                 QsPill(label: slice.label, icon: Icons.auto_awesome_rounded, tone: QsPillTone.coral, filled: true)
               else
                 Text(ready ? 'العجلة مستنية' : 'هنفعّلها قريب', style: QsType.micro(t)),
@@ -183,6 +196,23 @@ class _LuckyWheelScreenState extends State<LuckyWheelScreen> with SingleTickerPr
           busy: _asking || _spinning,
           onPressed: (!ready || _landed != null || _spinning) ? null : _spin,
         ),
+        if (_result != null) ...[
+          const SizedBox(height: QsSpace.md),
+          QsCard(
+            padding: const EdgeInsets.all(QsSpace.md),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                if (_result!.coinsAwarded > 0)
+                  _Prize(label: 'عملات', value: '+${_result!.coinsAwarded}', color: t.coral),
+                if (_result!.pointsAwarded > 0)
+                  _Prize(label: 'خبرة', value: '+${_result!.pointsAwarded}', color: t.secondary),
+                if (_result!.starsAwarded > 0)
+                  _Prize(label: 'نجوم', value: '+${_result!.starsAwarded}', color: t.gold),
+              ],
+            ),
+          ),
+        ],
         if (_note != null) ...[
           const SizedBox(height: QsSpace.sm),
           Text(_note!, style: QsType.small(t), textAlign: TextAlign.center),
@@ -190,7 +220,7 @@ class _LuckyWheelScreenState extends State<LuckyWheelScreen> with SingleTickerPr
         if (!ready) ...[
           const SizedBox(height: QsSpace.sm),
           Text(
-            'الجولة بتتفعّل أول ما السيرفر يبعت الجايزة. مش هنعرض جايزة التطبيق مش قادر يصرفها.',
+            'السيرفر هو اللي بيحدد الجايزة ويصرفها، والتطبيق بيلف على السلايس اللي رجعتله.',
             style: QsType.micro(t),
             textAlign: TextAlign.center,
           ),
@@ -263,4 +293,27 @@ class _PointerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PointerPainter oldDelegate) => oldDelegate.color != color;
+}
+
+class _Prize extends StatelessWidget {
+  const _Prize({required this.label, required this.value, required this.color});
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return Column(
+      children: [
+        Text(label, style: QsType.micro(t)),
+        const SizedBox(height: 2),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Text(value, style: QsType.cardTitle(t).copyWith(color: color, fontFamily: 'Cairo')),
+        ),
+      ],
+    );
+  }
 }

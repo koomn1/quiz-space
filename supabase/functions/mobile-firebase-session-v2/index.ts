@@ -483,6 +483,36 @@ async function awardGameStars(context: ServiceContext, appUid: string, body: Rec
   };
 }
 
+/**
+ * The daily wheel. The server rolls the prize and grants it; the app only learns
+ * which slice won, so the wheel can never pay something the server did not.
+ */
+async function claimLuckyWheel(context: ServiceContext, appUid: string): Promise<Record<string, unknown>> {
+  const result = await context.client.rpc("mobile_claim_lucky_wheel", { p_user: appUid });
+  if (result.error) {
+    const message = `${result.error.message || ""}`;
+    if (message.includes("already_claimed_today")) return { claimed: false, already_claimed: true };
+    if (message.includes("Authentication required")) throw new Error("invalid_user");
+    throw new Error("lucky_wheel_failed");
+  }
+  const row = (result.data ?? {}) as Record<string, unknown>;
+  const prize = (row.prize ?? {}) as Record<string, unknown>;
+  return {
+    claimed: row.claimed === true,
+    already_claimed: false,
+    segment_index: Number(row.segment_index ?? 0),
+    prize_label: typeof prize.label === "string" ? prize.label : null,
+    prize_type: typeof prize.type === "string" ? prize.type : null,
+    prize_amount: Number(prize.amount ?? 0),
+    coins_awarded: Number(row.coins_awarded ?? 0),
+    points_awarded: Number(row.points_awarded ?? 0),
+    coins: Number(row.coins ?? 0),
+    points: Number(row.points ?? 0),
+    stars_awarded: Number(row.stars_awarded ?? 0),
+    claim_date: typeof row.claim_date === "string" ? row.claim_date : null,
+  };
+}
+
 /** The daily mystery box, claimed for the signed-in app user. */
 async function claimDailyGift(context: ServiceContext, appUid: string): Promise<Record<string, unknown>> {
   const result = await context.client.rpc("mobile_claim_daily_gift", { p_user: appUid });
@@ -602,6 +632,10 @@ Deno.serve(async (request: Request) => {
 
     if (action === "claim_daily_gift") {
       return response({ gift: await claimDailyGift(context, identity.uid) });
+    }
+
+    if (action === "claim_lucky_wheel") {
+      return response({ wheel: await claimLuckyWheel(context, identity.uid) });
     }
 
     if (action === "notification_preferences") {

@@ -121,6 +121,16 @@ class QuizSpaceRepository {
     return DailyGiftResult.fromMap(gift);
   }
 
+  /// Spins the daily wheel. The server picks and grants the prize; the app only
+  /// learns which slice won, and a second spin the same UTC day comes back with
+  /// claimed false and alreadyClaimed true.
+  Future<LuckyWheelResult> claimLuckyWheel() async {
+    final payload = await _invokeMobileSession(action: 'claim_lucky_wheel');
+    final wheel = _asMap(payload['wheel']);
+    if (wheel == null) throw const MobileSessionException('تعذر لف العجلة دلوقتي.');
+    return LuckyWheelResult.fromMap(wheel);
+  }
+
   /// Trades [stars] for coins at the store's fixed rate.
   Future<StarExchangeResult> exchangeStarsForCoins(int stars) async {
     final payload = await _invokeMobileSession(action: 'exchange_stars_for_coins', extra: {'stars': stars});
