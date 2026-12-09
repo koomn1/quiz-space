@@ -9,9 +9,9 @@ on:
         default: false
         type: boolean
       release_tag:
-        description: 'Native release tag; must be mobile-v3.x.y or higher'
+        description: 'Flutter release tag; must be flutter-v3.x.y or higher'
         required: true
-        default: 'mobile-v3.0.0'
+        default: 'flutter-v3.0.0'
         type: string
 
 permissions:
@@ -50,9 +50,9 @@ jobs:
           fi
           requested_tag='${{ inputs.release_tag }}'
           release_tag="$requested_tag"
-          version_name="${release_tag#mobile-v}"
-          if ! [[ "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Release tag must look like mobile-v3.0.0"
+          version_name="${release_tag#flutter-v}"
+          if ! [[ "$release_tag" =~ ^flutter-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tag must look like flutter-v3.0.0"
             exit 1
           fi
           major="${version_name%%.*}"
@@ -187,7 +187,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          latest_url=$(curl -fsSL -H 'Accept: application/vnd.github+json' https://api.github.com/repos/koomn1/quiz-space/releases/latest | jq -r '.assets[]? | select(.name == "quizspace-mobile.apk") | .browser_download_url' | head -n1)
+          # The Flutter channel has its own asset name, so its predecessor is the newest
+          # release carrying quizspace-flutter.apk. /releases/latest is the web wrapper's
+          # channel and is never consulted here.
+          latest_url=$(curl -fsSL -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/koomn1/quiz-space/releases?per_page=30' | jq -r '[.[] | .assets[]? | select(.name == "quizspace-flutter.apk") | .browser_download_url] | first // empty')
           if [ -z "$latest_url" ] || [ "$latest_url" = "null" ]; then
             echo 'No previous APK release found; skipping continuity check.'
             exit 0
@@ -221,27 +224,31 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p ../release-artifacts
-          cp build/app/outputs/flutter-apk/app-release.apk ../release-artifacts/quizspace-mobile.apk
-          (cd ../release-artifacts && sha256sum quizspace-mobile.apk > quizspace-mobile.apk.sha256)
-          echo "apk_path=release-artifacts/quizspace-mobile.apk" >> "$GITHUB_OUTPUT"
-          echo "checksum_path=release-artifacts/quizspace-mobile.apk.sha256" >> "$GITHUB_OUTPUT"
+          cp build/app/outputs/flutter-apk/app-release.apk ../release-artifacts/quizspace-flutter.apk
+          (cd ../release-artifacts && sha256sum quizspace-flutter.apk > quizspace-flutter.apk.sha256)
+          echo "apk_path=release-artifacts/quizspace-flutter.apk" >> "$GITHUB_OUTPUT"
+          echo "checksum_path=release-artifacts/quizspace-flutter.apk.sha256" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_meta.outputs.release_tag }}
-          name: QuizSpace Mobile ${{ steps.release_meta.outputs.release_tag }}
+          name: QuizSpace Flutter ${{ steps.release_meta.outputs.version_name }}
+          # Kept off /releases/latest: that feed is the web wrapper's update channel.
+          prerelease: true
           generate_release_notes: true
           files: |
             ${{ steps.release_files.outputs.apk_path }}
             ${{ steps.release_files.outputs.checksum_path }}
           body: |
+            هذا إصدار Flutter الأصلي، مش نسخة الويب.
+
             نسخة Android أصلية من QuizSpace.
 
             الإصدار: `${{ steps.release_meta.outputs.version_name }}`.
 
             التطبيق يفحص هذا الـRelease تلقائيًا. عند وجود إصدار أعلى، تظهر شاشة تحديث إجبارية وتُنزل APK داخل التطبيق، تتحقق من SHA-256، ثم تفتح مثبت Android لتثبيت النسخة فوق القديمة.
 
-            التثبيت الأول: نزّل `quizspace-mobile.apk` وافتحه بعد السماح بتثبيت التطبيقات من هذا المصدر.
+            التثبيت الأول: نزّل `quizspace-flutter.apk` وافتحه بعد السماح بتثبيت التطبيقات من هذا المصدر.
 
             لا يتم حذف بيانات Firebase أو بيانات التطبيق أثناء التحديث. تحديث APK العادي يحتاج تأكيد مثبت Android من المستخدم؛ التثبيت الصامت غير متاح للتطبيقات العادية.
