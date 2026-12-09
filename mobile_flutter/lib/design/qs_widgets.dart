@@ -694,6 +694,28 @@ class QsErrorState extends StatelessWidget {
   }
 }
 
+/// The brand mark. The trace comes in two cuts: dark teal for light plates and
+/// ivory for dark ones, because the header tile and the page canvas both flip
+/// with the theme. `onDark` forces the ivory cut on a surface that stays dark
+/// whatever the theme is, like the update card.
+class QsLogo extends StatelessWidget {
+  const QsLogo({super.key, this.size, this.onDark});
+
+  final double? size;
+  final bool? onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = onDark ?? context.qs.isDark;
+    return Image.asset(
+      dark ? 'assets/quizspace-logo-dark.webp' : 'assets/quizspace-logo.webp',
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.high,
+    );
+  }
+}
+
 /// The quiz card used on the dashboard and in «اختباراتي», rebuilt from the
 /// web's `InteractiveQuizCard`: pill row, title, description, time, footer.
 class QsQuizCard extends StatelessWidget {
@@ -963,7 +985,7 @@ class QsHeaderBar extends StatelessWidget {
             height: 36,
             padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(color: t.surfaceStrong, borderRadius: BorderRadius.circular(12), border: Border.all(color: t.border)),
-            child: Image.asset('assets/quizspace-logo.webp', filterQuality: FilterQuality.high),
+            child: const QsLogo(),
           ),
           const SizedBox(width: 10),
           Expanded(

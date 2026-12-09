@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../services/app_update_service.dart';
 import '../services/background_download_service.dart';
 import '../services/permissions_service.dart';
+import '../design/qs_widgets.dart';
 
 class UpdateGate extends StatefulWidget {
   const UpdateGate({super.key, required this.child, this.service});
@@ -322,7 +323,8 @@ class _UpdateRequiredView extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Image.asset('assets/quizspace-logo.webp', width: 86, height: 86),
+                    // The card below is painted #151B31 whatever the theme is.
+                    const QsLogo(size: 86, onDark: true),
                     const SizedBox(height: 18),
                     Text(onDismiss == null ? 'تحديث مهم متاح' : 'تحديث جديد متاح', key: const ValueKey('update-title'), style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 10),

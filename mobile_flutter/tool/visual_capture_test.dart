@@ -24,6 +24,8 @@ import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
 import 'package:quizspace_mobile/screens/categories_screen.dart';
 import 'package:quizspace_mobile/screens/discover_screen.dart';
+import 'package:quizspace_mobile/screens/tampered_build_screen.dart';
+import 'package:quizspace_mobile/security/app_integrity.dart';
 import 'package:quizspace_mobile/screens/achievements_screen.dart';
 import 'package:quizspace_mobile/screens/leaderboard_screen.dart';
 import 'package:quizspace_mobile/screens/support_screen.dart';
@@ -1043,6 +1045,23 @@ void main() {
           onMic: () async {},
         ),
       ),
+      brightness: Brightness.dark,
+    );
+  });
+
+  testWidgets('capture tampered light', (tester) async {
+    await capture(
+      tester,
+      'native-45-tampered-light',
+      const TamperedBuildScreen(report: IntegrityReport(verdict: IntegrityVerdict.modified)),
+    );
+  });
+
+  testWidgets('capture tampered dark', (tester) async {
+    await capture(
+      tester,
+      'native-46-tampered-dark',
+      const TamperedBuildScreen(report: IntegrityReport(verdict: IntegrityVerdict.modified)),
       brightness: Brightness.dark,
     );
   });

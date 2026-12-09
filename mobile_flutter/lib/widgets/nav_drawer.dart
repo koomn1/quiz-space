@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
+import '../design/qs_widgets.dart';
 
 /// One row in the drawer. [id] matches the web's sidebar item ids so the
 /// labels and the order can be checked against `src/components/Sidebar.tsx`.
@@ -61,7 +62,7 @@ class QsNavDrawer extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: t.border),
                     ),
-                    child: Image.asset('assets/quizspace-logo.webp', filterQuality: FilterQuality.high),
+                    child: const QsLogo(),
                   ),
                   const SizedBox(width: 10),
                   Expanded(

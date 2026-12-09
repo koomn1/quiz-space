@@ -196,7 +196,7 @@ class _InternetRequiredGateState extends State<_InternetRequiredGate> {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Image.asset('assets/quizspace-logo.webp', width: 86, height: 86),
+              const QsLogo(size: 86),
               const SizedBox(height: 20),
               Text('الاتصال بالإنترنت مطلوب', textAlign: TextAlign.center, style: QsType.title(t)),
               const SizedBox(height: 10),
@@ -236,7 +236,7 @@ class _ConfigurationScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.asset('assets/quizspace-logo.webp', width: 86, height: 86),
+              const QsLogo(size: 86),
               const SizedBox(height: 18),
               Text('التطبيق جاهز، وينقصه إعداد الاتصال الآمن.', textAlign: TextAlign.center, style: QsType.title(context.qs)),
               const SizedBox(height: 10),

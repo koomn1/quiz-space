@@ -37,7 +37,7 @@ class TamperedBuildScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Image.asset('assets/quizspace-logo.webp', width: 86, height: 86),
+                const QsLogo(size: 86),
                 const SizedBox(height: 20),
                 Text('النسخة دي من التطبيق اتعدّلت', textAlign: TextAlign.center, style: QsType.title(t)),
                 const SizedBox(height: 12),

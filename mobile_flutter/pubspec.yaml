@@ -51,6 +51,7 @@ flutter:
           weight: 900
   assets:
     - assets/quizspace-logo.webp
+    - assets/quizspace-logo-dark.webp
     - assets/quizspace-icon.webp
     - assets/quizspace-icon.png
     - assets/whiteboard/stickers/
