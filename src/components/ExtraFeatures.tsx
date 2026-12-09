@@ -294,10 +294,10 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
               {isAr ? 'لم نجد أي اختبار يطابق هذا البحث' : 'No matching quizzes found'}
             </h4>
             <p className="text-xs text-slate-400">
-              {isAr ? 'جرّب البحث بكلمات أخرى أو اختر وسمًا مختلفًا من الأعلى.' : 'Try different search keywords or select a different tag.'}
+              {isAr ? 'لا يوجد اختبار يطابق الفلاتر المختارة. جرّب كلمة بحث أخرى، أو امسح كل الفلاتر وابدأ من جديد.' : 'The filters you picked do not match anything together. Try a different search term, or clear all filters and start again.'}
             </p>
-            <button type="button" onClick={() => { setSearch(''); setSelectedTag(null); }} className="uipro-btn-tactile text-xs font-black text-primary hover:underline">
-              {isAr ? 'إعادة ضبط الفلاتر' : 'Reset filters'}
+            <button type="button" onClick={() => { setSearch(''); setSelectedTag(null); setSelectedSubject(null); }} className="uipro-btn-tactile text-xs font-black text-primary hover:underline">
+              {isAr ? 'امسح كل الفلاتر' : 'Clear all filters'}
             </button>
           </div>
         )}
