@@ -24,6 +24,8 @@ import 'package:quizspace_mobile/screens/support_screen.dart';
 import 'package:quizspace_mobile/screens/store_screen.dart';
 import 'package:quizspace_mobile/screens/arcade_screen.dart';
 import 'package:quizspace_mobile/screens/secret_word_screen.dart';
+import 'package:quizspace_mobile/screens/mystery_box_screen.dart';
+import 'package:quizspace_mobile/screens/lucky_wheel_screen.dart';
 import 'package:quizspace_mobile/data/quizspace_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quizspace_mobile/models/reward_models.dart';
@@ -585,6 +587,29 @@ void main() {
           onOpenStore: (_) {},
         ),
       ),
+    );
+  });
+
+  testWidgets('capture mystery box', (tester) async {
+    await capture(
+      tester,
+      'native-19-mystery-box',
+      shell(
+        title: 'صندوق الغموض',
+        selected: 9,
+        body: MysteryBoxScreen(
+          repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
+          previewDay: 3,
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture lucky wheel', (tester) async {
+    await capture(
+      tester,
+      'native-20-lucky-wheel',
+      shell(title: 'عجلة الحظ', selected: 9, body: const LuckyWheelScreen()),
     );
   });
 

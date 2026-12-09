@@ -45,3 +45,32 @@ class StarExchangeResult {
         starsLeft: (map['stars_left'] as num?)?.toInt() ?? 0,
       );
 }
+
+/// What the daily mystery box paid. [claimed] false means the day was already
+/// taken; the server never pays twice for one UTC day.
+class DailyGiftResult {
+  const DailyGiftResult({
+    required this.claimed,
+    required this.dayNumber,
+    required this.streak,
+    required this.points,
+    required this.coins,
+    this.claimDate,
+  });
+
+  final bool claimed;
+  final int dayNumber;
+  final int streak;
+  final int points;
+  final int coins;
+  final String? claimDate;
+
+  factory DailyGiftResult.fromMap(Map<String, dynamic> map) => DailyGiftResult(
+        claimed: map['claimed'] == true,
+        dayNumber: (map['day_number'] as num?)?.toInt() ?? 0,
+        streak: (map['streak'] as num?)?.toInt() ?? 0,
+        points: (map['points'] as num?)?.toInt() ?? 0,
+        coins: (map['coins'] as num?)?.toInt() ?? 0,
+        claimDate: map['claim_date'] as String?,
+      );
+}

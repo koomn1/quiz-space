@@ -111,6 +111,16 @@ class QuizSpaceRepository {
     return award;
   }
 
+  /// Opens the daily mystery box for the signed-in player. The server owns the
+  /// cycle, the streak and the payout; a second call the same UTC day comes
+  /// back with claimed false and no coins.
+  Future<DailyGiftResult> claimDailyGift() async {
+    final payload = await _invokeMobileSession(action: 'claim_daily_gift');
+    final gift = _asMap(payload['gift']);
+    if (gift == null) throw const MobileSessionException('تعذر فتح الصندوق دلوقتي.');
+    return DailyGiftResult.fromMap(gift);
+  }
+
   /// Trades [stars] for coins at the store's fixed rate.
   Future<StarExchangeResult> exchangeStarsForCoins(int stars) async {
     final payload = await _invokeMobileSession(action: 'exchange_stars_for_coins', extra: {'stars': stars});
