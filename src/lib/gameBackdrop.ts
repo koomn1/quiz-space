@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 /**
@@ -24,3 +25,24 @@ export const backdropStyle = (art: string | null, gradient: string): CSSProperti
     backgroundRepeat: 'no-repeat, no-repeat, no-repeat',
   };
 };
+
+/**
+ * True on phone-width layouts. The wide art zooms into a corner at 390px, so
+ * narrow screens get the portrait crop of the same picture instead.
+ */
+export function useNarrowLayout(maxWidth = 640): boolean {
+  const [narrow, setNarrow] = useState(() =>
+    typeof window !== 'undefined' && !!window.matchMedia
+      ? window.matchMedia(`(max-width: ${maxWidth}px)`).matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia(`(max-width: ${maxWidth}px)`);
+    const sync = () => setNarrow(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, [maxWidth]);
+  return narrow;
+}

@@ -273,7 +273,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
       <span className="sw-blob sw-blob-b" style={{ bottom: '-24%', left: '-18%', width: 260, height: 260, opacity: 0.5, background: 'radial-gradient(circle, #2AC3BB, transparent 64%)' }} />
 
       {/* Header bar */}
-      <div className="relative flex items-center justify-between mb-4 pb-3 border-b border-[#2AC3BB]/20">
+      <div className="relative flex items-center justify-between mb-4 rounded-2xl border-b border-[#2AC3BB]/20 bg-[#061d1d]/80 px-3 py-2.5">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-[#007472] border border-[#2AC3BB]/40 flex items-center justify-center text-[#2AC3BB] shadow-inner">
             <Gift className="w-5 h-5 text-[#FBDFC7]" />
@@ -387,7 +387,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
       </div>
 
       {/* Hint / Subtext */}
-      <div className="text-center text-xs text-white/60 mt-3 pt-3 border-t border-[#2AC3BB]/15">
+      <div className="mt-3 rounded-2xl border-t border-[#2AC3BB]/15 bg-[#061d1d]/80 px-3 py-2.5 text-center text-xs text-white/70">
         {allowance.remainingPlays > 0 ? (
           <span className="text-[#2AC3BB]">
             اضغط على زر التدوير في المنتصف لتجربة حظك اليوم!

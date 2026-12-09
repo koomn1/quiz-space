@@ -17,7 +17,7 @@ import {
 import { QuizSpacePointsToken, QuizSpaceCoinsToken, QuizSpaceXpToken } from '../brand/QuizSpaceTokens';
 import { Cosmo3DGuide } from '../cosmo/Cosmo3DGuide';
 import { GAME_ART } from '../../data/gameLevels';
-import { backdropStyle } from '../../lib/gameBackdrop';
+import { backdropStyle, useNarrowLayout } from '../../lib/gameBackdrop';
 import { MysteryChestRoom } from './MysteryChestRoom';
 import { DailySpinWheel } from '../games/DailySpinWheel';
 import { SecretWordGame } from '../games/SecretWordGame';
@@ -102,8 +102,11 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
     setIsDailyClaimed(true);
   };
 
+  const narrow = useNarrowLayout();
+  const arcadeArt = narrow ? GAME_ART.arcade.artNarrow ?? GAME_ART.arcade.art : GAME_ART.arcade.art;
+
   return (
-    <div className="w-full min-h-[700px] select-none text-[#FCF6EE]" style={backdropStyle(GAME_ART.arcade.art, GAME_ART.arcade.gradient)}>
+    <div className="w-full min-h-[700px] select-none text-[#FCF6EE]" style={backdropStyle(arcadeArt, GAME_ART.arcade.gradient)}>
       {/* Top Arcade Player HUD Bar */}
       <div className="sticky top-0 z-30 mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2AC3BB]/30 bg-[#031717]/90 px-3 py-3 backdrop-blur-xl shadow-lg sm:gap-3 sm:px-4">
         {/* Back / Title */}
