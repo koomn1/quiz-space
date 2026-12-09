@@ -65,6 +65,14 @@ function normalizeUserPhoto(value: unknown): string | null {
   return raw ? resolveProfileImageUrl(raw) : null;
 }
 
+
+// A navigation must never end in a bare "?", which happens whenever the query is
+// empty: "#/dashboard/landing?" is what a student sees after finishing a quiz.
+function withQuery(path: string, params: URLSearchParams): string {
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
+
 export default function App() {
   const mainContainerRef = React.useRef<HTMLElement>(null);
 
@@ -228,10 +236,10 @@ export default function App() {
     if (isProfile) {
       const profileId = nextParams.get('profileId') || userId || '';
       if (profileId) nextParams.set('profileId', profileId);
-      window.history.pushState(null, '', `${basePath}#/profile/${profileId}?${nextParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/profile/${profileId}`, nextParams));
     } else {
       nextParams.delete('profileId');
-      window.history.pushState(null, '', `${basePath}#/dashboard/${tab}?${nextParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/dashboard/${tab}`, nextParams));
     }
   }, [userId, getAppBasePath, setSearchParams]);
 
@@ -241,14 +249,14 @@ export default function App() {
     if (quizId) {
       nextParams.set('quizId', quizId);
       nextParams.set('tab', 'quiz');
-      window.history.pushState(null, '', `${basePath}#/quiz/${quizId}?${nextParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/quiz/${quizId}`, nextParams));
     } else {
       nextParams.delete('quizId');
       if (nextParams.get('tab') === 'quiz') {
         nextParams.set('tab', 'landing');
       }
       const tab = nextParams.get('tab') || 'landing';
-      window.history.pushState(null, '', `${basePath}#/dashboard/${tab}?${nextParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/dashboard/${tab}`, nextParams));
     }
   }, [getAppBasePath]);
 
@@ -258,14 +266,14 @@ export default function App() {
     if (profileId) {
       nextParams.set('profileId', profileId);
       nextParams.set('tab', 'profile');
-      window.history.pushState(null, '', `${basePath}#/profile/${profileId}?${nextParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/profile/${profileId}`, nextParams));
     } else {
       nextParams.delete('profileId');
       if (nextParams.get('tab') === 'profile') {
         nextParams.set('tab', 'landing');
       }
       const tab = nextParams.get('tab') || 'landing';
-      window.history.pushState(null, '', `${basePath}#/dashboard/${tab}?${nextParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/dashboard/${tab}`, nextParams));
     }
   }, [getAppBasePath]);
 
@@ -572,7 +580,7 @@ export default function App() {
     if (access === 'admin-denied') {
       const basePath = getAppBasePath();
       const landingParams = new URLSearchParams({ tab: 'landing' });
-      window.history.replaceState(null, '', `${basePath}#/dashboard/landing?${landingParams.toString()}`);
+      window.history.replaceState(null, '', withQuery(`${basePath}#/dashboard/landing`, landingParams));
       setSearchParams(landingParams);
       return;
     }
@@ -585,7 +593,7 @@ export default function App() {
     if (access === 'billing-required') {
       const basePath = getAppBasePath();
       const billingParams = new URLSearchParams({ tab: 'billing' });
-      window.history.pushState(null, '', `${basePath}#/dashboard/billing?${billingParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/dashboard/billing`, billingParams));
       setSearchParams(billingParams);
       setActiveTab('billing');
       setNavKey(prev => prev + 1);
@@ -614,10 +622,10 @@ export default function App() {
     if (tab === 'profile') {
       const targetProfileId = validOverrideId ? overrideProfileId : userId;
       currentParams.set('profileId', targetProfileId || '');
-      window.history.pushState(null, '', `${basePath}#/profile/${targetProfileId}?${currentParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/profile/${targetProfileId}`, currentParams));
     } else {
       currentParams.delete('profileId');
-      window.history.pushState(null, '', `${basePath}#/dashboard/${tab}?${currentParams.toString()}`);
+      window.history.pushState(null, '', withQuery(`${basePath}#/dashboard/${tab}`, currentParams));
     }
     };
 
@@ -649,7 +657,7 @@ export default function App() {
     if (activeTab !== 'aichat' || hasActiveMembership || authContext.loading || !isStatsLoaded) return;
     const basePath = getAppBasePath();
     const billingParams = new URLSearchParams({ tab: 'billing' });
-    window.history.replaceState(null, '', `${basePath}#/dashboard/billing?${billingParams.toString()}`);
+    window.history.replaceState(null, '', withQuery(`${basePath}#/dashboard/billing`, billingParams));
     setSearchParams(billingParams);
     setActiveTab('billing');
   }, [activeTab, hasActiveMembership, authContext.loading, isStatsLoaded]);
