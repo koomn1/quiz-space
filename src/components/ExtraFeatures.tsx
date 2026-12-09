@@ -12,6 +12,7 @@ import {
   Compass, Layers, Users, Bookmark, Trophy, Award, Gem, Search, MessageSquare,
   Send, ThumbsUp, Trash2, PlusCircle, CheckCircle, Flame, Clock, Heart, Shield, Settings, Pencil,
   Volume2, VolumeX, Eye, BookOpen, Star, HelpCircle, User, Zap, Info, X, Bell, Globe, LockKeyhole, SlidersHorizontal,
+  Laugh, Frown, SmilePlus, type LucideIcon,
   Crown
 } from 'lucide-react';
 import { Quiz, QuizCompletion, GlobalLeaderboardUser } from '../types';
@@ -635,13 +636,13 @@ function CommunityPostCard({
 // Hover (desktop) or long-press (mobile) reveals the picker; a quick tap
 // toggles the user's current reaction (or defaults to 'like').
 // ----------------------------------------------------
-const REACTION_META: Record<ReactionType, { emoji: string; labelAr: string; labelEn: string; activeClasses: string }> = {
-  like:  { emoji: '👍', labelAr: 'إعجاب',       labelEn: 'Like',  activeClasses: 'bg-blue-50 dark:bg-blue-500/15 border-blue-200 dark:border-blue-500/30 text-blue-500 dark:text-blue-400' },
-  love:  { emoji: '❤️', labelAr: 'حب',          labelEn: 'Love',  activeClasses: 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-500 dark:text-rose-400' },
-  laugh: { emoji: '😂', labelAr: 'ضحك',         labelEn: 'Haha',  activeClasses: 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30 text-amber-500 dark:text-amber-400' },
-  wow:   { emoji: '😮', labelAr: 'إعجاب شديد',   labelEn: 'Wow',   activeClasses: 'bg-[#2AC3BB]/10 dark:bg-[#2AC3BB]/15 border-[#2AC3BB]/40 dark:border-[#2AC3BB]/30 text-[#007472] dark:text-[#2AC3BB]' },
-  sad:   { emoji: '😢', labelAr: 'حزن',          labelEn: 'Sad',   activeClasses: 'bg-sky-50 dark:bg-sky-500/15 border-sky-200 dark:border-sky-500/30 text-sky-500 dark:text-sky-400' },
-  fire:  { emoji: '🔥', labelAr: 'نار',          labelEn: 'Fire',  activeClasses: 'bg-orange-50 dark:bg-orange-500/15 border-orange-200 dark:border-orange-500/30 text-orange-500 dark:text-orange-400' },
+const REACTION_META: Record<ReactionType, { Icon: LucideIcon; labelAr: string; labelEn: string; activeClasses: string }> = {
+  like:  { Icon: ThumbsUp, labelAr: 'إعجاب',       labelEn: 'Like',  activeClasses: 'bg-[#2AC3BB]/10 dark:bg-[#2AC3BB]/15 border-[#2AC3BB]/40 dark:border-[#2AC3BB]/30 text-[#007472] dark:text-[#2AC3BB]' },
+  love:  { Icon: Heart,    labelAr: 'حب',          labelEn: 'Love',  activeClasses: 'bg-[#EE8361]/10 dark:bg-[#EE8361]/15 border-[#EE8361]/40 dark:border-[#EE8361]/30 text-[#EE8361]' },
+  laugh: { Icon: Laugh,    labelAr: 'ضحك',         labelEn: 'Haha',  activeClasses: 'bg-[#FBDFC7]/40 dark:bg-[#FBDFC7]/15 border-[#FBDFC7] dark:border-[#FBDFC7]/40 text-[#007472] dark:text-[#FBDFC7]' },
+  wow:   { Icon: SmilePlus,labelAr: 'إعجاب شديد',   labelEn: 'Wow',   activeClasses: 'bg-[#2AC3BB]/10 dark:bg-[#2AC3BB]/15 border-[#2AC3BB]/40 dark:border-[#2AC3BB]/30 text-[#007472] dark:text-[#2AC3BB]' },
+  sad:   { Icon: Frown,    labelAr: 'حزن',          labelEn: 'Sad',   activeClasses: 'bg-[#007472]/10 dark:bg-[#007472]/25 border-[#007472]/30 dark:border-[#007472]/40 text-[#007472] dark:text-[#8BAEAD]' },
+  fire:  { Icon: Flame,    labelAr: 'نار',          labelEn: 'Fire',  activeClasses: 'bg-[#EE8361]/15 dark:bg-[#EE8361]/20 border-[#EE8361]/50 dark:border-[#EE8361]/40 text-[#EE8361]' },
 };
 const REACTION_ORDER: ReactionType[] = ['like', 'love', 'laugh', 'wow', 'sad', 'fire'];
 
@@ -699,9 +700,9 @@ function ReactionButton({ post, isAr, onReact }: {
               type="button"
               title={isAr ? REACTION_META[r].labelAr : REACTION_META[r].labelEn}
               onClick={(e) => { onReact(r, e); setShowPicker(false); }}
-              className="text-xl leading-none p-1 rounded-full hover:scale-125 hover:-translate-y-1 transition-transform cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-full hover:scale-125 hover:-translate-y-1 transition-transform cursor-pointer text-[#007472] dark:text-[#2AC3BB]"
             >
-              {REACTION_META[r].emoji}
+              {(() => { const Icon = REACTION_META[r].Icon; return <Icon className="h-5 w-5" aria-hidden="true" />; })()}
             </button>
           ))}
         </div>
@@ -718,7 +719,7 @@ function ReactionButton({ post, isAr, onReact }: {
           }`}
           title={isAr ? 'إضافة إعجاب' : 'Add like'}
         >
-          <span className="text-sm leading-none">{buttonMeta?.emoji || '👍'}</span>
+          {buttonMeta ? <buttonMeta.Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : <ThumbsUp className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
           <span>{isAr ? 'تفاعل' : 'React'}</span>
           <span className="min-w-4 text-center">{total}</span>
         </button>
