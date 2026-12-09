@@ -230,8 +230,9 @@ class _CosmoViewState extends State<CosmoView> {
                                             ],
                                           ),
                                         ),
-                                        Icon(Icons.arrow_back_rounded,
-                                            size: 18, color: t.muted),
+                                        Icon(Icons.arrow_forward_rounded,
+                                            size: 18,
+                                            color: t.muted),
                                       ],
                                     ),
                                   ),
@@ -274,7 +275,18 @@ class _CosmoViewState extends State<CosmoView> {
                   decoration: BoxDecoration(
                     color: t.surfaceStrong,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: t.border),
+                    border: Border.all(
+                        color: t.isDark ? t.border : const Color(0xFFCBD5E1),
+                        width: t.isDark ? 1 : 1.2),
+                    boxShadow: t.isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                                color: const Color(0xFF0F172A)
+                                    .withValues(alpha: .06),
+                                blurRadius: 14,
+                                offset: const Offset(0, 5)),
+                          ],
                   ),
                   child: Column(
                     children: [
