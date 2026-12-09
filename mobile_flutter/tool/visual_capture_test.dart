@@ -23,6 +23,9 @@ import 'package:quizspace_mobile/screens/leaderboard_screen.dart';
 import 'package:quizspace_mobile/screens/support_screen.dart';
 import 'package:quizspace_mobile/screens/store_screen.dart';
 import 'package:quizspace_mobile/screens/arcade_screen.dart';
+import 'package:quizspace_mobile/screens/secret_word_screen.dart';
+import 'package:quizspace_mobile/data/quizspace_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quizspace_mobile/models/reward_models.dart';
 import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
@@ -576,9 +579,31 @@ void main() {
         title: 'المكافآت',
         selected: 9,
         body: ArcadeView(
+          onOpenSecretWord: (_) {},
           onOpenMemory: (_) {},
           onOpenLeaderboard: (_) {},
           onOpenStore: (_) {},
+        ),
+      ),
+    );
+  });
+
+  // Skipped: the board reads its daily play from the device allowance store,
+  // and that future never settles inside the widget tester, so the case writes
+  // its PNG and then waits out the per-test timeout. Run it by hand when the
+  // screenshot is needed; the app itself is unaffected.
+  testWidgets('capture secret word', skip: true, (tester) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await capture(
+      tester,
+      'native-18-secret-word',
+      shell(
+        title: 'كلمة السر',
+        selected: 9,
+        body: SecretWordScreen(
+          repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
+          seed: 7,
         ),
       ),
     );

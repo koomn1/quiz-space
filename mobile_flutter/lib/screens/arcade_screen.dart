@@ -11,6 +11,7 @@ import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 import 'leaderboard_screen.dart';
 import 'memory_game_screen.dart';
+import 'secret_word_screen.dart';
 import 'store_screen.dart';
 
 class ArcadeScreen extends StatelessWidget {
@@ -21,6 +22,9 @@ class ArcadeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ArcadeView(
+      onOpenSecretWord: (context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => Scaffold(body: SafeArea(child: SecretWordScreen(repository: repository)))),
+      ),
       onOpenMemory: (context) => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => Scaffold(body: SafeArea(child: MemoryGameScreen(repository: repository)))),
       ),
@@ -37,11 +41,13 @@ class ArcadeScreen extends StatelessWidget {
 class ArcadeView extends StatelessWidget {
   const ArcadeView({
     super.key,
+    required this.onOpenSecretWord,
     required this.onOpenMemory,
     required this.onOpenLeaderboard,
     required this.onOpenStore,
   });
 
+  final void Function(BuildContext context) onOpenSecretWord;
   final void Function(BuildContext context) onOpenMemory;
   final void Function(BuildContext context) onOpenLeaderboard;
   final void Function(BuildContext context) onOpenStore;
@@ -80,6 +86,20 @@ class ArcadeView extends StatelessWidget {
         QsEntrance(
           index: 1,
           child: _Station(
+            title: 'كلمة السر',
+            body: 'شبكة ٧×٧، ١٢ كلمة مخبّية في كل الاتجاهات، والحروف الفاضلة بتكوّن كلمة السر.',
+            icon: Icons.key_rounded,
+            tone: t.primary,
+            badge: 'لعبة كلمات',
+            reward: '+3 نجوم للجولة',
+            action: 'العب كلمة السر',
+            onTap: () => onOpenSecretWord(context),
+          ),
+        ),
+        const SizedBox(height: QsSpace.sm),
+        QsEntrance(
+          index: 2,
+          child: _Station(
             title: 'الذاكرة الفضائية',
             body: 'طابق الستة أزواج قبل ما الـ45 ثانية يخلصوا. الكومبو بيزوّد النقاط.',
             icon: Icons.psychology_alt_rounded,
@@ -92,7 +112,7 @@ class ArcadeView extends StatelessWidget {
         ),
         const SizedBox(height: QsSpace.sm),
         QsEntrance(
-          index: 2,
+          index: 3,
           child: _Station(
             title: 'لوحة المتصدرين',
             body: 'ترتيب اللاعبين بالنقاط والدقة والاختبارات اللي اتحلّت.',
@@ -106,7 +126,7 @@ class ArcadeView extends StatelessWidget {
         ),
         const SizedBox(height: QsSpace.sm),
         QsEntrance(
-          index: 3,
+          index: 4,
           child: _Station(
             title: 'المتجر',
             body: 'حوّل نجومك لعملات، واعرف سعر كل نجمة.',
@@ -120,7 +140,7 @@ class ArcadeView extends StatelessWidget {
         ),
         const SizedBox(height: QsSpace.lg),
         Text(
-          'عجلة الحظ وصندوق الغموض بيدّوا عملات من السيرفر، ولسه محتاجين مسار في التطبيق. كلمة السر جاية في الشريحة اللي بعد الجولة دي.',
+          'عجلة الحظ وصندوق الغموض بيدّوا عملات من السيرفر، ولسه محتاجين مسار في التطبيق قبل ما يتفتحوا من هنا.',
           style: QsType.micro(t),
         ),
       ],
