@@ -95,13 +95,98 @@ interface CommunityPost {
 // ----------------------------------------------------
 // EXPLORE SECTION
 // ----------------------------------------------------
+// ----------------------------------------------------
+// EXPLORE FILTERS IN THE ADDRESS BAR
+// ----------------------------------------------------
+// The explore filters used to live only in component state, so a reload or a
+// trip to another tab dropped them. They now ride in the address bar.
+//
+// Two rules keep this from fighting the router. src/hooks/useSearchParams.ts
+// wraps history.replaceState so every write notifies the dashboard shell and
+// re-renders it, and a re-render remounts this tab and refetches its data. So:
+// never write on mount, only when a person changes a filter; debounce; and
+// skip the write entirely when the query string is already what we would write.
+export interface ExploreFilters {
+  q: string;
+  tag: string | null;
+  subject: string | null;
+  feed: 'latest' | 'forYou';
+}
+
+const EMPTY_EXPLORE_FILTERS: ExploreFilters = { q: '', tag: null, subject: null, feed: 'forYou' };
+
+function exploreUrlBag(): { params: URLSearchParams; target: 'hash' | 'search'; path: string } | null {
+  if (typeof window === 'undefined') return null;
+  const url = new URL(window.location.href);
+  const hash = url.hash;
+  const hashQueryAt = hash.indexOf('?');
+  if (hashQueryAt >= 0) {
+    return { params: new URLSearchParams(hash.slice(hashQueryAt + 1)), target: 'hash', path: hash.slice(0, hashQueryAt) };
+  }
+  if (hash) {
+    return { params: new URLSearchParams(), target: 'hash', path: hash };
+  }
+  return { params: new URLSearchParams(url.search), target: 'search', path: url.pathname };
+}
+
+function readExploreFilters(): ExploreFilters {
+  const bag = exploreUrlBag();
+  if (!bag) return EMPTY_EXPLORE_FILTERS;
+  const feed = bag.params.get('feed');
+  return {
+    q: bag.params.get('q') || '',
+    tag: bag.params.get('tag'),
+    subject: bag.params.get('subject'),
+    feed: feed === 'latest' ? 'latest' : 'forYou',
+  };
+}
+
+function writeExploreFilters(filters: ExploreFilters): void {
+  const bag = exploreUrlBag();
+  if (!bag) return;
+  const next = new URLSearchParams(bag.params);
+  const put = (key: string, value: string | null) => {
+    if (value) next.set(key, value);
+    else next.delete(key);
+  };
+  put('q', filters.q.trim());
+  put('tag', filters.tag);
+  put('subject', filters.subject);
+  put('feed', filters.feed === 'latest' ? 'latest' : null);
+  const search = next.toString();
+  if (search === bag.params.toString()) return;
+  const base = window.location.pathname + window.location.search;
+  if (bag.target === 'hash') {
+    window.history.replaceState(window.history.state, '', `${base}${bag.path}${search ? `?${search}` : ''}`);
+    return;
+  }
+  window.history.replaceState(window.history.state, '', `${bag.path}${search ? `?${search}` : ''}${window.location.hash}`);
+}
+
 export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPremium, planName, isLoading }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void, isPremium?: boolean, planName?: string, isLoading?: boolean }) {
-  const [search, setSearch] = useState('');
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [initialFilters] = useState<ExploreFilters>(readExploreFilters);
+  const [search, setSearch] = useState(initialFilters.q);
+  const [selectedTag, setSelectedTag] = useState<string | null>(initialFilters.tag);
   const [showAllFilters, setShowAllFilters] = useState(false);
   const isAr = lang === 'ar';
-  const [feedMode, setFeedMode] = useState<'latest' | 'forYou'>('forYou');
-  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
+  const [feedMode, setFeedMode] = useState<'latest' | 'forYou'>(initialFilters.feed);
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(initialFilters.subject);
+
+  // Keep the address bar in step with the filters. The first render is skipped on
+  // purpose: writing on mount would notify the router and remount this tab, which
+  // refetches and empties the grid. Later writes are debounced so typing does not
+  // fire one router update per keystroke.
+  const urlSyncArmed = useRef(false);
+  useEffect(() => {
+    if (!urlSyncArmed.current) {
+      urlSyncArmed.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      writeExploreFilters({ q: search, tag: selectedTag, subject: selectedSubject, feed: feedMode });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [search, selectedTag, selectedSubject, feedMode]);
   const [signals, setSignals] = useState<ForYouSignals>(EMPTY_SIGNALS);
   const [signedIn, setSignedIn] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
