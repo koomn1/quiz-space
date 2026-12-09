@@ -70,7 +70,7 @@ export default function StarsShelf({ userId, onChanged }: StarsShelfProps) {
         <div className="flex flex-1 flex-col justify-between rounded-2xl bg-black/25 p-4">
           <div className="flex items-center gap-2 text-xs font-bold text-[#FBDFC7]/80">
             <Star className="h-4 w-4" fill="currentColor" />
-            نجومك من كلمة السر
+            نجومك من الألعاب
           </div>
           <div className="mt-3 flex items-end gap-2">
             <span className="text-4xl font-black leading-none text-[#FBDFC7]" data-testid="stars-shelf-count">
@@ -79,7 +79,7 @@ export default function StarsShelf({ userId, onChanged }: StarsShelfProps) {
             <span className="pb-1 text-sm text-white/70">نجمة</span>
           </div>
           <p className="mt-2 text-xs leading-6 text-white/70">
-            كل مستوى تخلصه في كلمة السر بيديك لحد ٣ نجوم، و١٠ نجوم في اليوم كتير.
+            كل لعبة في الردهة بيديك نجوم: كلمة السر، الذاكرة، وعجلة الحظ. لحد ٩ نجوم في اليوم من كل لعبة.
           </p>
         </div>
 
