@@ -221,7 +221,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
             <button type="button" onClick={() => setShowAllFilters(v => !v)} aria-expanded={showAllFilters}
               className="uipro-pill-badge flex items-center gap-1 py-1.5 px-3 text-xs font-black cursor-pointer border border-dashed border-slate-300 text-slate-500 dark:border-slate-700 dark:text-slate-400">
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              {showAllFilters ? (isAr ? 'أقل' : 'Less') : (isAr ? 'كل الفلاتر' : 'All filters')}
+              {showAllFilters ? (isAr ? 'وسوم أقل' : 'Fewer tags') : (isAr ? 'مزيد من الوسوم' : 'More tags')}
             </button>
           </div>
         )}
