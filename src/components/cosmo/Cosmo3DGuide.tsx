@@ -1,140 +1,8 @@
-import React, { useRef, useState, useEffect } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import * as THREE from 'three';
-import { Sparkles as ThreeSparkles } from '@react-three/drei';
-import { X, ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { X, ArrowLeft } from 'lucide-react';
 import gsap from 'gsap';
-import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion';
-
-// Procedural 3D Cosmo Robot Mesh in Three.js
-function CosmoProceduralMesh({
-  isCelebrating,
-  pointerPos,
-}: {
-  isCelebrating: boolean;
-  pointerPos: { x: number; y: number };
-}) {
-  const groupRef = useRef<THREE.Group>(null);
-  const headRef = useRef<THREE.Mesh>(null);
-  const leftEyeRef = useRef<THREE.Mesh>(null);
-  const rightEyeRef = useRef<THREE.Mesh>(null);
-  const leftThrusterRef = useRef<THREE.Group>(null);
-  const rightThrusterRef = useRef<THREE.Group>(null);
-  const antennaRef = useRef<THREE.Group>(null);
-
-  useFrame((state) => {
-    const t = state.clock.getElapsedTime();
-    if (!groupRef.current) return;
-
-    // Zero-g floating hover
-    groupRef.current.position.y = Math.sin(t * 2.5) * 0.12;
-
-    if (isCelebrating) {
-      // Victory 360 spin & joyful hop
-      groupRef.current.rotation.y += 0.15;
-      groupRef.current.position.y += Math.sin(t * 8) * 0.08;
-    } else {
-      // Smooth look-at tracking mouse pointer
-      const targetRotY = (pointerPos.x * 0.5);
-      const targetRotX = (-pointerPos.y * 0.3);
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetRotY, 0.08);
-      groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, targetRotX, 0.08);
-    }
-
-    // Floating satellite thrusters
-    if (leftThrusterRef.current && rightThrusterRef.current) {
-      leftThrusterRef.current.position.y = Math.sin(t * 3 + 1) * 0.06;
-      rightThrusterRef.current.position.y = Math.sin(t * 3 + 2) * 0.06;
-    }
-
-    // Antenna pulse bob
-    if (antennaRef.current) {
-      antennaRef.current.rotation.z = Math.sin(t * 4) * 0.1;
-    }
-
-    // Eye blink cycle every 4 seconds
-    const blinkCycle = Math.floor(t % 4);
-    const isBlinking = blinkCycle === 0 && (t % 1) < 0.15;
-    const eyeScaleY = isBlinking ? 0.1 : 1;
-    if (leftEyeRef.current && rightEyeRef.current) {
-      leftEyeRef.current.scale.y = eyeScaleY;
-      rightEyeRef.current.scale.y = eyeScaleY;
-    }
-  });
-
-  return (
-    <group ref={groupRef} position={[0, 0, 0]}>
-      {/* 1. Main Robot Head Ceramic Sphere */}
-      <mesh ref={headRef}>
-        <sphereGeometry args={[1, 32, 32]} />
-        <meshStandardMaterial
-          color="#FCF6EE"
-          roughness={0.25}
-          metalness={0.15}
-        />
-      </mesh>
-
-      {/* 2. Visor: a smooth glossy ellipsoid on the front of the face, with a thin
-             teal halo just behind it so the edge reads as a clean glowing rim. */}
-      <mesh position={[0, 0.06, 0.78]} scale={[0.75, 0.55, 0.32]}>
-        <sphereGeometry args={[1, 64, 48]} />
-        <meshBasicMaterial color="#2AC3BB" />
-      </mesh>
-      <mesh position={[0, 0.06, 0.82]} scale={[0.7, 0.5, 0.3]}>
-        <sphereGeometry args={[1, 64, 48]} />
-        <meshStandardMaterial color="#04201f" roughness={0.18} metalness={0.5} />
-      </mesh>
-
-      {/* 3. Expressive Cyber Eyes, resting on the visor surface */}
-      <mesh ref={leftEyeRef} position={[-0.23, 0.1, 1.09]}>
-        <capsuleGeometry args={[0.065, 0.11, 8, 16]} />
-        <meshBasicMaterial color="#7CF2EA" />
-      </mesh>
-      <mesh ref={rightEyeRef} position={[0.23, 0.1, 1.09]}>
-        <capsuleGeometry args={[0.065, 0.11, 8, 16]} />
-        <meshBasicMaterial color="#7CF2EA" />
-      </mesh>
-
-      {/* 5. Antenna with Glowing Energy Beacon */}
-      <group ref={antennaRef} position={[0, 0.98, 0]}>
-        <mesh position={[0, 0.22, 0]}>
-          <cylinderGeometry args={[0.025, 0.04, 0.4, 16]} />
-          <meshStandardMaterial color="#007472" metalness={0.8} roughness={0.3} />
-        </mesh>
-        <mesh position={[0, 0.45, 0]}>
-          <sphereGeometry args={[0.1, 16, 16]} />
-          <meshBasicMaterial color="#EE8361" />
-        </mesh>
-      </group>
-
-      {/* 6. Satellite Hover Hands / Thrusters */}
-      <group ref={leftThrusterRef} position={[-1.28, -0.2, 0]}>
-        <mesh>
-          <capsuleGeometry args={[0.18, 0.35, 12, 16]} />
-          <meshStandardMaterial color="#007472" roughness={0.3} metalness={0.6} />
-        </mesh>
-        <mesh position={[0, -0.28, 0]}>
-          <coneGeometry args={[0.12, 0.22, 16]} />
-          <meshBasicMaterial color="#2AC3BB" />
-        </mesh>
-      </group>
-
-      <group ref={rightThrusterRef} position={[1.28, -0.2, 0]}>
-        <mesh>
-          <capsuleGeometry args={[0.18, 0.35, 12, 16]} />
-          <meshStandardMaterial color="#007472" roughness={0.3} metalness={0.6} />
-        </mesh>
-        <mesh position={[0, -0.28, 0]}>
-          <coneGeometry args={[0.12, 0.22, 16]} />
-          <meshBasicMaterial color="#2AC3BB" />
-        </mesh>
-      </group>
-
-      {/* 7. Ambient Particle Dust around Cosmo */}
-      <ThreeSparkles count={18} scale={3} size={2} speed={0.4} color="#2AC3BB" />
-    </group>
-  );
-}
+import { RobotModel } from '../guide/RobotModel';
+import { useGuideOverlayOpen } from '../guide/guideBus';
 
 interface Cosmo3DGuideProps {
   onNavigateToTarget: (targetRoom: 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard') => void;
@@ -151,22 +19,14 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
   suggestedActionTitleEn = 'Open Daily Mystery Chest',
   isDailyClaimed = false,
 }) => {
-  const reducedMotion = usePrefersReducedMotion();
+  const guideOpen = useGuideOverlayOpen();
   const [isVisible, setIsVisible] = useState(true);
   const [isCelebrating, setIsCelebrating] = useState(false);
-  const [pointer, setPointer] = useState({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Auto-adapt prompt based on state
   const target = isDailyClaimed ? 'secret' : targetRoom;
   const actionText = isDailyClaimed ? 'العب مصفوفة الكلمات الذكية' : suggestedActionTitleAr;
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-    setPointer({ x, y });
-  };
 
   const handleActionClick = () => {
     setIsCelebrating(true);
@@ -200,28 +60,21 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
     }
   };
 
-  if (!isVisible) return null;
+  // The tab guide is the same robot: while it is talking, this card steps aside so there is one guide on screen.
+  if (!isVisible || guideOpen) return null;
 
   return (
     <div
       ref={containerRef}
-      onPointerMove={handlePointerMove}
       className="relative z-20 flex flex-col sm:flex-row items-center gap-4 rounded-3xl border border-[#2AC3BB]/40 bg-gradient-to-r from-[#031717]/95 via-[#072424]/95 to-[#007472]/80 p-4 sm:p-5 shadow-2xl backdrop-blur-xl transition-all"
     >
       {/* 3D Canvas Container */}
       <div className="relative h-28 w-28 sm:h-32 sm:w-32 shrink-0 overflow-visible cursor-grab active:cursor-grabbing">
-        <Canvas
-          frameloop={reducedMotion ? 'demand' : 'always'}
-          camera={{ position: [0, 0, 3.2], fov: 45 }}
+        <RobotModel
+          pose={isCelebrating ? 'dance' : 'wave'}
           className="h-full w-full"
-          gl={{ alpha: true, antialias: true }}
-        >
-          <ambientLight intensity={1.2} />
-          <directionalLight position={[3, 4, 2]} intensity={2.2} color="#FFFFFF" />
-          <pointLight position={[-2, -2, -1]} intensity={1.5} color="#2AC3BB" />
-          <pointLight position={[2, -1, 1]} intensity={1.2} color="#EE8361" />
-          <CosmoProceduralMesh isCelebrating={isCelebrating} pointerPos={pointer} />
-        </Canvas>
+          fallback={<span className="text-5xl" aria-hidden="true">🤖</span>}
+        />
         <div className="absolute -bottom-1 inset-x-0 mx-auto w-14 h-2 rounded-full bg-black/40 blur-xs" />
       </div>
 
@@ -230,7 +83,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#2AC3BB]/20 px-2.5 py-0.5 text-xs font-black text-[#2AC3BB]">
             <span className="h-2 w-2 rounded-full bg-[#2AC3BB] animate-ping" />
-            <span>كوزمو مرشد الألعاب 3D</span>
+            <span>مرشد الألعاب</span>
           </div>
           <button
             onClick={handleDismiss}

@@ -16,6 +16,7 @@ import Sidebar from './components/Sidebar';
 import { playChimeSound } from './lib/chime';
 import ShareModal from './components/ShareModal';
 import OnboardingTour from './components/OnboardingTour';
+const RobotGuide = React.lazy(() => import('./components/guide/RobotGuide'));
 import { OfferPopup } from './components/OfferPopup';
 import { PublicOffer, getPublishedOffers, getSeenOfferIds, markOfferSeen, pickUnseenOffer } from './lib/offers';
 import { AuthModal } from './components/AuthModal';
@@ -880,6 +881,13 @@ export default function App() {
               }
             }}
           />
+        )}
+
+        {/* The robot: explains each tab once, and says what is new when a tab gains a feature. */}
+        {!isQuizLocked && (
+          <React.Suspense fallback={null}>
+            <RobotGuide tab={activeTab} userId={userId} lang={lang} suppressed={showOnboarding} />
+          </React.Suspense>
         )}
       
 
