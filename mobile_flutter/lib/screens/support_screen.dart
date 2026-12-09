@@ -3,12 +3,13 @@
 // numbers the site publishes. The page is static on the web too, so there is
 // nothing to fetch here.
 //
-// The web turns each channel card into a link (wa.me / mailto: / tel:). The
-// app has no url_launcher dependency, so a tap copies the channel's value and
-// says so; opening it in the matching app is a one-line change once the
-// package is added.
+// The web turns each channel card into a link (wa.me / mailto: / tel:). A tap
+// here opens the same address in the matching app through url_launcher; if no
+// app can take it, the value is copied instead so the channel is never a dead
+// tap.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
@@ -30,6 +31,7 @@ class _SupportChannel {
     required this.value,
     required this.copyValue,
     required this.copyLabel,
+    required this.uri,
     required this.icon,
     required this.tone,
   });
@@ -39,6 +41,9 @@ class _SupportChannel {
   final String value;
   final String copyValue;
   final String copyLabel;
+
+  /// The same address the web's card links to.
+  final String uri;
   final IconData icon;
   final Color tone;
 }
@@ -71,6 +76,7 @@ const _channels = [
     value: '+20 101 899 5002',
     copyValue: 'https://wa.me/201018995002',
     copyLabel: 'تم نسخ رابط واتساب',
+    uri: 'https://wa.me/201018995002',
     icon: Icons.chat_rounded,
     tone: Color(0xFF10B981),
   ),
@@ -80,6 +86,7 @@ const _channels = [
     value: 'youssefbadawy5002@gmail.com',
     copyValue: 'youssefbadawy5002@gmail.com',
     copyLabel: 'تم نسخ البريد الإلكتروني',
+    uri: 'mailto:youssefbadawy5002@gmail.com',
     icon: Icons.alternate_email_rounded,
     tone: Color(0xFF2AC3BB),
   ),
@@ -89,6 +96,7 @@ const _channels = [
     value: '+20 101 899 5002',
     copyValue: '01018995002',
     copyLabel: 'تم نسخ رقم الهاتف',
+    uri: 'tel:01018995002',
     icon: Icons.call_rounded,
     tone: Color(0xFFEE8361),
   ),
@@ -160,7 +168,7 @@ class SupportScreen extends StatelessWidget {
           ),
         ],
         const SizedBox(height: QsSpace.xl),
-        QsSectionHeader(title: 'قنوات التواصل', subtitle: 'اضغط على أي قناة عشان تنسخ بياناتها وتتواصل معانا فورًا.'),
+        QsSectionHeader(title: 'قنوات التواصل', subtitle: 'اضغط على أي قناة عشان تفتحها على طول وتتواصل معانا فورًا.'),
         const SizedBox(height: QsSpace.sm),
         for (var i = 0; i < _channels.length; i++) ...[
           if (i > 0) const SizedBox(height: QsSpace.sm),
@@ -205,12 +213,24 @@ class _ChannelCard extends StatelessWidget {
     );
   }
 
+  /// Opens the channel the way the web's card does, and falls back to copying
+  /// when the device has nothing that can take the address.
+  Future<void> _open(BuildContext context) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri.parse(channel.uri), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && context.mounted) await _copy(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
     return QsCard(
       padding: const EdgeInsets.all(QsSpace.md),
-      onTap: () => _copy(context),
+      onTap: () => _open(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -264,7 +284,7 @@ class _ChannelCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(QsRadius.tile),
                   border: Border.all(color: t.border),
                 ),
-                child: Icon(Icons.copy_rounded, size: 16, color: t.muted),
+                child: Icon(Icons.open_in_new_rounded, size: 16, color: t.muted),
               ),
             ],
           ),
