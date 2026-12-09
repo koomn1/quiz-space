@@ -23,6 +23,7 @@ import 'package:quizspace_mobile/screens/profile_screen.dart';
 import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
 import 'package:quizspace_mobile/screens/categories_screen.dart';
+import 'package:quizspace_mobile/screens/discover_screen.dart';
 import 'package:quizspace_mobile/screens/achievements_screen.dart';
 import 'package:quizspace_mobile/screens/leaderboard_screen.dart';
 import 'package:quizspace_mobile/screens/support_screen.dart';
@@ -1046,6 +1047,39 @@ void main() {
     );
   });
 
+  testWidgets('capture discover light', (tester) async {
+    await capture(
+      tester,
+      'native-41-discover-light',
+      DiscoverScreen(repository: _DiscoverFakeRepository(_discoverQuizzes)),
+    );
+  });
+
+  testWidgets('capture discover dark', (tester) async {
+    await capture(
+      tester,
+      'native-42-discover-dark',
+      DiscoverScreen(repository: _DiscoverFakeRepository(_discoverQuizzes)),
+      brightness: Brightness.dark,
+    );
+  });
+
+  testWidgets('capture discover empty light', (tester) async {
+    await capture(
+      tester,
+      'native-43-discover-empty-light',
+      DiscoverScreen(repository: _DiscoverFakeRepository(const [])),
+    );
+  });
+
+  testWidgets('capture discover error light', (tester) async {
+    await capture(
+      tester,
+      'native-44-discover-error-light',
+      DiscoverScreen(repository: _DiscoverFakeRepository(const [], failing: true)),
+    );
+  });
+
   testWidgets('capture login keyboard', (tester) async {
     // The OS keyboard covers the bottom 320 of the 844 points. The app is given
     // that inset so its own layout shrinks, and the keys are painted over it.
@@ -1121,5 +1155,28 @@ class _KeyboardStandIn extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+const _discoverQuizzes = [
+  QuizModel(id: 'q1', title: 'أساسيات الذكاء الاصطناعي', description: 'مقدمة سريعة عن النماذج اللغوية وطريقة عملها.', creatorName: 'يوسف بدوي', category: 'علوم', totalPlays: 128, averageRating: 4.6, questionsCount: 12, timeLimit: 10),
+  QuizModel(id: 'q2', title: 'مراجعة الفيزياء — الحركة والقوى', description: 'أسئلة على قوانين نيوتن والحركة في خط مستقيم.', creatorName: 'سارة', category: 'فيزياء', totalPlays: 64, averageRating: 4.1, questionsCount: 8, timeLimit: 0),
+  QuizModel(id: 'q3', title: 'تاريخ مصر الحديث', description: 'من محمد علي حتى ثورة ١٩١٩.', creatorName: 'أحمد', category: 'تاريخ', totalPlays: 210, averageRating: 4.8, questionsCount: 20, timeLimit: 15),
+  QuizModel(id: 'q4', title: 'قواعد اللغة الإنجليزية', description: 'الأزمنة وحروف الجر.', creatorName: 'منى', category: 'لغات', totalPlays: 39, averageRating: 3.9, questionsCount: 10, timeLimit: 8),
+];
+
+/// Serves fixed quizzes so the discover states can be rendered without a
+/// network call: a populated page, an empty page and a failure.
+class _DiscoverFakeRepository extends QuizSpaceRepository {
+  _DiscoverFakeRepository(this._quizzes, {this.failing = false})
+      : super(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key');
+
+  final List<QuizModel> _quizzes;
+  final bool failing;
+
+  @override
+  Future<List<QuizModel>> loadPublicQuizzes({String search = '', String category = '', int limit = 20}) async {
+    if (failing) throw StateError('offline');
+    return _quizzes;
   }
 }
