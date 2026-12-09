@@ -483,6 +483,25 @@ async function awardGameStars(context: ServiceContext, appUid: string, body: Rec
   };
 }
 
+/** The daily mystery box, claimed for the signed-in app user. */
+async function claimDailyGift(context: ServiceContext, appUid: string): Promise<Record<string, unknown>> {
+  const result = await context.client.rpc("mobile_claim_daily_gift", { p_user: appUid });
+  if (result.error) {
+    const message = `${result.error.message || ""}`;
+    if (message.includes("invalid_user")) throw new Error("invalid_user");
+    throw new Error("daily_gift_failed");
+  }
+  const row = (result.data ?? {}) as Record<string, unknown>;
+  return {
+    claimed: row.claimed === true,
+    day_number: Number(row.day_number || 0),
+    streak: Number(row.streak || 0),
+    points: Number(row.points || 0),
+    coins: Number(row.coins || 0),
+    claim_date: typeof row.claim_date === "string" ? row.claim_date : null,
+  };
+}
+
 async function loadRewardBalance(context: ServiceContext, appUid: string): Promise<Record<string, number>> {
   const result = await context.client.rpc("mobile_reward_balance", { p_user: appUid });
   if (result.error || !result.data) throw new Error("reward_balance_failed");
@@ -579,6 +598,10 @@ Deno.serve(async (request: Request) => {
 
     if (action === "award_game_stars") {
       return response({ award: await awardGameStars(context, identity.uid, body) });
+    }
+
+    if (action === "claim_daily_gift") {
+      return response({ gift: await claimDailyGift(context, identity.uid) });
     }
 
     if (action === "notification_preferences") {
