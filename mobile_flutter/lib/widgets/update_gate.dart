@@ -1,22 +1,26 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_update_service.dart';
 import '../services/background_download_service.dart';
 import '../services/permissions_service.dart';
 
 class UpdateGate extends StatefulWidget {
-  const UpdateGate({super.key, required this.child});
+  const UpdateGate({super.key, required this.child, this.service});
 
   final Widget child;
+
+  /// Replaceable in tests.
+  final AppUpdateService? service;
 
   @override
   State<UpdateGate> createState() => _UpdateGateState();
 }
 
 class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
-  final _service = AppUpdateService();
+  late final AppUpdateService _service = widget.service ?? AppUpdateService();
   final _permissions = AppPermissionsService();
   AppUpdateInfo? _update;
   CachedUpdateDownload? _download;
@@ -24,6 +28,9 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
   bool _checking = true;
   bool _busy = false;
   bool _installPermissionBlocked = false;
+  bool _optionalDismissed = false;
+  bool _optionalExpanded = false;
+  int? _dismissedRun;
   String? _error;
 
   @override
@@ -160,6 +167,20 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     }
   }
 
+  /// The way forward that does not depend on the in-app download: the release
+  /// page in the browser, where the APK can be downloaded and opened by hand.
+  Future<void> _openReleasePage() async {
+    final update = _update;
+    if (update == null) return;
+    final target = update.releaseUrl.isNotEmpty ? update.releaseUrl : update.apkUrl;
+    try {
+      final opened = await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
+      if (!opened && mounted) setState(() => _error = 'تعذر فتح صفحة التحميل. انسخ الرابط وافتحه من المتصفح: $target');
+    } catch (_) {
+      if (mounted) setState(() => _error = 'تعذر فتح صفحة التحميل. انسخ الرابط وافتحه من المتصفح: $target');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_checking && _update == null) {
@@ -167,7 +188,33 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     }
     final update = _update;
     if (update == null) return widget.child;
-    return _UpdateRequiredView(
+    final optional = !update.mandatory;
+    if (optional && (_optionalDismissed && _dismissedRun == update.buildNumber) && !_optionalExpanded) {
+      return widget.child;
+    }
+    if (optional && !_optionalExpanded) {
+      return Stack(
+        children: [
+          widget.child,
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 12,
+            child: SafeArea(
+              child: _OptionalUpdateBanner(
+                update: update,
+                onLater: () => setState(() {
+                  _optionalDismissed = true;
+                  _dismissedRun = update.buildNumber;
+                }),
+                onUpdate: () => setState(() => _optionalExpanded = true),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    final view = _UpdateRequiredView(
       update: update,
       download: _download,
       busy: _busy,
@@ -176,6 +223,56 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
       onDownloadOrInstall: _downloadOrInstall,
       onRetry: _checkForUpdate,
       onOpenInstallSettings: _permissions.openInstallSettings,
+      onOpenReleasePage: _openReleasePage,
+      // Only an optional update can be put away. A mandatory one has no way out
+      // except installing.
+      onDismiss: optional
+          ? () => setState(() {
+                _optionalExpanded = false;
+                _optionalDismissed = true;
+                _dismissedRun = update.buildNumber;
+              })
+          : null,
+    );
+    // The system back gesture must not leave a mandatory screen either.
+    return PopScope(canPop: optional, child: view);
+  }
+}
+
+class _OptionalUpdateBanner extends StatelessWidget {
+  const _OptionalUpdateBanner({required this.update, required this.onLater, required this.onUpdate});
+
+  final AppUpdateInfo update;
+  final VoidCallback onLater;
+  final VoidCallback onUpdate;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const ValueKey('optional-update-banner'),
+      color: const Color(0xFF151B31),
+      elevation: 8,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('تحديث جديد متاح (${update.version})', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: Colors.white)),
+            const SizedBox(height: 4),
+            Text('تقدر تكمّل استخدام التطبيق وتحدّث وقت ما تحب.', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), height: 1.4)),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: FilledButton(key: const ValueKey('optional-update-now'), onPressed: onUpdate, child: const Text('تحديث'))),
+                const SizedBox(width: 10),
+                Expanded(child: OutlinedButton(key: const ValueKey('optional-update-later'), onPressed: onLater, child: const Text('لاحقاً'))),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -190,6 +287,8 @@ class _UpdateRequiredView extends StatelessWidget {
     required this.onDownloadOrInstall,
     required this.onRetry,
     required this.onOpenInstallSettings,
+    required this.onOpenReleasePage,
+    required this.onDismiss,
   });
 
   final AppUpdateInfo update;
@@ -200,6 +299,8 @@ class _UpdateRequiredView extends StatelessWidget {
   final VoidCallback onDownloadOrInstall;
   final VoidCallback onRetry;
   final VoidCallback onOpenInstallSettings;
+  final VoidCallback onOpenReleasePage;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -223,9 +324,9 @@ class _UpdateRequiredView extends StatelessWidget {
                   children: [
                     Image.asset('assets/quizspace-logo.webp', width: 86, height: 86),
                     const SizedBox(height: 18),
-                    const Text('تحديث مهم متاح', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                    Text(onDismiss == null ? 'تحديث مهم متاح' : 'تحديث جديد متاح', key: const ValueKey('update-title'), style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 10),
-                    Text('لازم تحدّث QuizSpace قبل ما تكمل استخدام التطبيق.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), height: 1.5)),
+                    Text(onDismiss == null ? 'لازم تحدّث QuizSpace قبل ما تكمل استخدام التطبيق.' : 'في نسخة أحدث من QuizSpace. تحديثها اختياري.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), height: 1.5)),
                     const SizedBox(height: 16),
                     Text('الإصدار الجديد ${update.version}', style: const TextStyle(color: Color(0xFFD8B4FE), fontWeight: FontWeight.w800)),
                     if (update.notes.trim().isNotEmpty) ...[
@@ -268,6 +369,9 @@ class _UpdateRequiredView extends StatelessWidget {
                         TextButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
                       ],
                     ],
+                    const SizedBox(height: 8),
+                    TextButton.icon(key: const ValueKey('update-open-release'), onPressed: onOpenReleasePage, icon: const Icon(Icons.open_in_browser_rounded), label: const Text('فتح صفحة التحميل في المتصفح')),
+                    if (onDismiss != null) TextButton(key: const ValueKey('update-dismiss'), onPressed: onDismiss, child: const Text('لاحقاً')),
                     const SizedBox(height: 15),
                     Text('سيتم تثبيت النسخة فوق القديمة، وبيانات الحساب لا تُحذف.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.48), fontSize: 12, height: 1.4)),
                   ],

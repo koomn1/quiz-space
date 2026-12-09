@@ -4,8 +4,11 @@ import 'dart:io';
 import 'package:apk_sideload/install_apk.dart';
 import 'package:crypto/crypto.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'background_download_service.dart';
+import 'native_release_policy.dart';
 import 'permissions_service.dart';
 
 class AppUpdateInfo {
@@ -17,7 +20,32 @@ class AppUpdateInfo {
     required this.releaseUrl,
     required this.notes,
     required this.buildNumber,
+    this.mandatory = true,
   });
+
+  /// True when the app must be updated before it can be used. A release read
+  /// without its stored state (the GitHub fallback) is treated as mandatory.
+  final bool mandatory;
+
+  factory AppUpdateInfo.fromRow(NativeReleaseRow row, {required bool mandatory}) => AppUpdateInfo(
+        version: '${row.run}',
+        tagName: row.tag,
+        apkUrl: row.apkUrl,
+        checksumUrl: row.checksumUrl,
+        releaseUrl: row.releaseUrl,
+        notes: row.notes,
+        buildNumber: row.run,
+        mandatory: mandatory,
+      );
+
+  Map<String, dynamic> toCacheJson() => {
+        'run': buildNumber,
+        'tag': tagName,
+        'apk_url': apkUrl,
+        'checksum_url': checksumUrl,
+        'release_url': releaseUrl,
+        'notes': notes,
+      };
 
   final String version;
   final String tagName;
@@ -74,12 +102,8 @@ class AppUpdateInfo {
 }
 
 class AppUpdateService {
-  // Native channel: list releases and pick the newest native-uat-<run> one.
-  // The wrapper channel (/releases/latest, mobile-vX.Y.Z) is never consulted,
-  // and /releases/latest never serves native builds because they are
-  // pre-releases, so the two channels stay independent in both directions.
-  static const releasesListUrl = 'https://api.github.com/repos/koomn1/quiz-space/releases?per_page=30';
-
+  // Native channel only: tags native-uat-<run>. The web wrapper's channel (mobile-vX.Y.Z)
+  // is never consulted, and its releases are never offered to this app.
   final _background = BackgroundUpdateDownloadService();
 
   /// Run number baked into the installed APK's Android versionCode
@@ -91,29 +115,125 @@ class AppUpdateService {
     return run > 0 ? run : 0;
   }
 
+  static const _cacheKey = 'native_update_pending_mandatory_v1';
+
+  /// Decides what the user is told. Order of sources:
+  /// 1. the release table (it carries each release's stored mandatory state);
+  /// 2. if the table cannot be read, GitHub's native tags, every one treated as
+  ///    mandatory because their stored state is unknown;
+  /// 3. if neither answers, the last mandatory update this device was shown, so a
+  ///    network failure never lets a forced build through. With nothing cached the
+  ///    app opens: no source has said an update is waiting.
+  /// Returns null only when a source positively says nothing newer exists, or when
+  /// no source answered and no forced update is known.
   Future<AppUpdateInfo?> checkForUpdate() async {
     if (!Platform.isAndroid) return null;
     final current = await currentNativeRun();
-    final releases = await _getJsonList(releasesListUrl);
-    if (releases == null) return null;
+    if (current <= 0) return null;
 
-    AppUpdateInfo? best;
-    for (final entry in releases) {
-      if (entry is! Map<String, dynamic>) continue;
-      if (entry['draft'] == true) continue;
-      final AppUpdateInfo? candidate = () {
-        try {
-          return AppUpdateInfo.fromNativeRelease(entry);
-        } on FormatException {
-          return null;
-        }
-      }();
-      if (candidate == null) continue;
-      if (best == null || candidate.buildNumber > best.buildNumber) best = candidate;
+    List<NativeReleaseRow>? rows = await _readReleaseTable();
+    if (rows != null) {
+      final decision = decideUpdate(installedRun: current, releases: rows);
+      return _finish(decision.latest, decision.kind, current);
     }
-    if (best == null) return null;
-    if (current > 0 && best.buildNumber <= current) return null;
-    return best;
+
+    final fromGithub = await _readGithubNativeReleases(current);
+    if (fromGithub != null) {
+      final newer = fromGithub.where((row) => row.run > current).toList();
+      if (newer.isEmpty) return _finish(null, UpdateKind.none, current);
+      newer.sort((a, b) => a.run.compareTo(b.run));
+      return _finish(newer.last, UpdateKind.mandatory, current);
+    }
+
+    return _cachedMandatory(current);
+  }
+
+  Future<AppUpdateInfo?> _finish(NativeReleaseRow? latest, UpdateKind kind, int current) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (latest == null || kind == UpdateKind.none) {
+      await prefs.remove(_cacheKey);
+      return null;
+    }
+    final info = AppUpdateInfo.fromRow(latest, mandatory: kind == UpdateKind.mandatory);
+    if (info.mandatory) {
+      await prefs.setString(_cacheKey, jsonEncode(info.toCacheJson()));
+    } else {
+      await prefs.remove(_cacheKey);
+    }
+    return info;
+  }
+
+  Future<AppUpdateInfo?> _cachedMandatory(int current) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null) return null;
+      final row = NativeReleaseRow.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      if (row.run <= current) {
+        await prefs.remove(_cacheKey);
+        return null;
+      }
+      return AppUpdateInfo.fromRow(row, mandatory: true);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Asks the sync function to register any release GitHub has that the table
+  /// lacks (best effort, a failure only means the table may be a little behind),
+  /// then reads the table. Null means the table could not be read.
+  Future<List<NativeReleaseRow>?> _readReleaseTable() async {
+    try {
+      final client = Supabase.instance.client;
+      try {
+        await client.functions.invoke('sync-native-releases').timeout(const Duration(seconds: 8));
+      } catch (_) {}
+      final data = await client
+          .from('app_releases')
+          .select('run,tag,seq,mandatory,apk_url,checksum_url,release_url,notes')
+          .order('run', ascending: false)
+          .limit(200)
+          .timeout(const Duration(seconds: 10));
+      final rows = <NativeReleaseRow>[];
+      for (final entry in data) {
+        try {
+          rows.add(NativeReleaseRow.fromJson(Map<String, dynamic>.from(entry)));
+        } on FormatException {
+          continue;
+        }
+      }
+      return rows;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// GitHub fallback. Uses the tag list, not the releases list: the releases
+  /// list is newest-first by date and the web wrapper's releases push every
+  /// native one off its first page. Returns null when GitHub cannot be read.
+  Future<List<NativeReleaseRow>?> _readGithubNativeReleases(int current) async {
+    try {
+      final refs = await _getJsonList('https://api.github.com/repos/koomn1/quiz-space/git/matching-refs/tags/native-uat-');
+      if (refs == null) return null;
+      final out = <NativeReleaseRow>[];
+      for (final ref in refs) {
+        if (ref is! Map<String, dynamic>) continue;
+        final tag = (ref['ref'] as String? ?? '').replaceFirst('refs/tags/', '');
+        final run = AppUpdateInfo.parseRunFromTag(tag);
+        if (run == null || run <= current) continue;
+        final release = await _getJsonObject('https://api.github.com/repos/koomn1/quiz-space/releases/tags/$tag');
+        if (release == null || release['draft'] == true) continue;
+        try {
+          final info = AppUpdateInfo.fromNativeRelease(release);
+          out.add(NativeReleaseRow(run: run, tag: tag, seq: 0, mandatory: true, apkUrl: info.apkUrl, checksumUrl: info.checksumUrl, releaseUrl: info.releaseUrl, notes: info.notes));
+        } on FormatException {
+          continue;
+        }
+      }
+      return out;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<CachedUpdateDownload?> cachedDownload(AppUpdateInfo update) {
@@ -195,6 +315,20 @@ class AppUpdateService {
     final allowedHost = host == 'github.com' || host.endsWith('.github.com') || host.endsWith('.githubusercontent.com');
     if (uri == null || uri.scheme != 'https' || !allowedHost) {
       throw const FormatException('Update URL is not trusted');
+    }
+  }
+
+  Future<Map<String, dynamic>?> _getJsonObject(String url) async {
+    final httpClient = HttpClient()..userAgent = 'QuizSpace-Mobile-Updater';
+    try {
+      final request = await httpClient.getUrl(Uri.parse(url));
+      request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
+      final response = await request.close();
+      if (response.statusCode != HttpStatus.ok) return null;
+      final decoded = jsonDecode(await response.transform(utf8.decoder).join());
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } finally {
+      httpClient.close(force: true);
     }
   }
 

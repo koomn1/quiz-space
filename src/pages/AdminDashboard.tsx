@@ -26,6 +26,7 @@ import AdminSubscriptions from '../components/AdminSubscriptions';
 import AdminOffersPanel from '../components/AdminOffersPanel';
 import AdminVerificationBadgesPanel from '../components/AdminVerificationBadgesPanel';
 import AdminAiModelHealth from '../components/AdminAiModelHealth';
+import AdminNativeUpdatesPanel from '../components/AdminNativeUpdatesPanel';
 import { isAttemptLog } from '../lib/aiModelMonitoring';
 import OverlayPortal from '../components/OverlayPortal';
 import { showToast, showAppMessage } from '../components/Toast';
@@ -1368,6 +1369,8 @@ export default function AdminDashboard({
                     />
                   </div>
                 </div>
+
+                <AdminNativeUpdatesPanel isAr={isAr} />
               </div>
             )}
           </div>
