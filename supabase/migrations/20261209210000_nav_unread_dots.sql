@@ -52,10 +52,10 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT coalesce(jsonb_object_agg(nav_key, seen_at), '{}'::jsonb)
+  SELECT coalesce(jsonb_object_agg(s.nav_key, s.seen_at), '{}'::jsonb)
     INTO v_seen
-    FROM public.nav_seen_state
-   WHERE user_id = v_uid;
+    FROM public.nav_seen_state s
+   WHERE s.user_id = v_uid;
 
   -- Someone finished one of your quizzes.
   BEGIN
@@ -209,8 +209,8 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN NULL; END;
 
   RETURN QUERY
-    SELECT k, coalesce((v_out ->> k)::boolean, false)
-      FROM jsonb_object_keys(v_out) AS k;
+    SELECT keys.key_name, coalesce((v_out ->> keys.key_name)::boolean, false)
+      FROM jsonb_object_keys(v_out) AS keys(key_name);
 END;
 $$;
 
