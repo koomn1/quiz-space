@@ -46,16 +46,17 @@ begin
 
   v_key := 'game-stars:' || v_game || ':' || v_user || ':' || v_today || ':' || v_level::text;
 
-  -- Twelve a day across the arcade: the same ceiling the arcade had for one game
-  -- plus room for the others, counted from this function's own ledger entries.
+  -- Nine a day per game, counted from this function's own entries for that game.
+  -- There is no ceiling across games: the bank is meant to grow from all of them.
   select coalesce(sum((metadata->>'stars')::integer), 0) into v_today_total
   from public.reward_points_ledger
   where user_id = v_user
     and event_type = 'game_stars'
+    and metadata->>'game' = v_game
     and created_at >= date_trunc('day', now());
 
-  if v_today_total + v_stars > 12 then
-    v_stars := greatest(0, 12 - v_today_total);
+  if v_today_total + v_stars > 9 then
+    v_stars := greatest(0, 9 - v_today_total);
   end if;
   if v_stars = 0 then
     select stars into v_total from public.user_reward_balances where user_id = v_user;
