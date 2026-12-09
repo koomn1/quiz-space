@@ -130,6 +130,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
   const [found, setFound] = useState<string[]>([]);
   const [startCell, setStartCell] = useState<Cell | null>(null);
+  /** Cells the finger is over during a drag, for the trail. */
+  const [dragPath, setDragPath] = useState<Cell[]>([]);
+  const dragRef = useRef<{ active: boolean; path: Cell[] }>({ active: false, path: [] });
+  const suppressClick = useRef(false);
   const [timeLeft, setTimeLeft] = useState(LEVEL_SECONDS);
   const [phase, setPhase] = useState<Phase>('play');
   const [score, setScore] = useState(0);
@@ -154,6 +158,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const totalWords = level.words.length;
   const allFound = found.length === totalWords;
   const backdrop = backdropFor(level.categoryId);
+  const art = themeById(SECRET_WORD_THEMES, level.categoryId)?.background ?? null;
 
   useEffect(() => {
     return () => {
@@ -372,8 +377,58 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     } catch {}
   };
 
+  /** Ticking a word off: score, reveal, the pop on each letter, and the finish. */
+  const commitWord = useCallback((word: string) => {
+    const nextFound = [...found, word];
+    const cells = wordCells(level, word);
+
+    setFound(nextFound);
+    setStartCell(null);
+    setScore((prev) => prev + wordPoints(word));
+    setRevealed(Math.min(level.secret.length, nextFound.length));
+    try {
+      playNotificationSound('chime');
+    } catch {}
+
+    cells.forEach(([cr, cc], i) => {
+      const el = document.querySelector(`[data-cell="${cellKey(cr, cc)}"]`);
+      if (!el) return;
+      gsap.fromTo(el, { scale: 0.82 }, { scale: 1, duration: 0.34, delay: i * 0.05, ease: 'back.out(2.4)' });
+    });
+
+    if (nextFound.length === totalWords) {
+      finish(nextFound.length, timeLeft, hintsUsed);
+    }
+  }, [found, level, totalWords, timeLeft, hintsUsed]);
+
+  const rejectAttempt = () => {
+    setStartCell(null);
+    setWrongAttempt(true);
+    try {
+      playNotificationSound('delete');
+    } catch {}
+    if (gridRef.current) {
+      gsap.fromTo(
+        gridRef.current,
+        { x: 0 },
+        { x: 6, duration: 0.06, repeat: 4, yoyo: true, clearProps: 'x', ease: 'power1.inOut' },
+      );
+    }
+    timers.current.push(setTimeout(() => setWrongAttempt(false), 420));
+  };
+
+  /**
+   * Two ways to play: drag across the letters, the way a highlighter runs, or
+   * tap the first letter and then the last. The drag keeps to one straight
+   * line, the same eight directions the tap accepts.
+   */
   const handleCell = (r: number, c: number) => {
     if (phase !== 'play') return;
+    // A drag already handled this gesture; the click that follows is not a tap.
+    if (suppressClick.current) {
+      suppressClick.current = false;
+      return;
+    }
 
     if (!startCell) {
       setStartCell([r, c]);
@@ -390,46 +445,77 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       return;
     }
     if (word) {
-      const nextFound = [...found, word];
-      const cells = wordCells(level, word);
-
-      setFound(nextFound);
-      setStartCell(null);
-      setScore((prev) => prev + wordPoints(word));
-      setRevealed(Math.min(level.secret.length, nextFound.length));
-      try {
-        playNotificationSound('chime');
-      } catch {}
-
-      cells.forEach(([cr, cc], i) => {
-        const el = document.querySelector(`[data-cell="${cellKey(cr, cc)}"]`);
-        if (!el) return;
-        gsap.fromTo(
-          el,
-          { scale: 0.82 },
-          { scale: 1, duration: 0.34, delay: i * 0.05, ease: 'back.out(2.4)' },
-        );
-      });
-
-      if (nextFound.length === totalWords) {
-        finish(nextFound.length, timeLeft, hintsUsed);
-      }
+      commitWord(word);
       return;
     }
 
-    setStartCell(null);
-    setWrongAttempt(true);
-    try {
-      playNotificationSound('delete');
-    } catch {}
-    if (gridRef.current) {
-      gsap.fromTo(
-        gridRef.current,
-        { x: 0 },
-        { x: 6, duration: 0.06, repeat: 4, yoyo: true, clearProps: 'x', ease: 'power1.inOut' },
-      );
+    rejectAttempt();
+  };
+
+  const cellFromPoint = (x: number, y: number): Cell | null => {
+    const el = document.elementFromPoint(x, y) as HTMLElement | null;
+    const cell = el?.closest('[data-cell]') as HTMLElement | null;
+    const key = cell?.getAttribute('data-cell');
+    if (!key) return null;
+    const [r, c] = key.split('-').map(Number);
+    return [r, c];
+  };
+
+  /** Extending the swipe: one straight line, the same eight directions a tap allows. */
+  const extendDrag = (x: number, y: number) => {
+    const drag = dragRef.current;
+    if (!drag.active) return;
+    const cell = cellFromPoint(x, y);
+    if (!cell) return;
+    const last = drag.path[drag.path.length - 1];
+    if (cell[0] === last[0] && cell[1] === last[1]) return;
+    if (drag.path.length >= 2) {
+      const first = drag.path[0];
+      const dir = [drag.path[1][0] - first[0], drag.path[1][1] - first[1]];
+      const expected: Cell = [first[0] + dir[0] * drag.path.length, first[1] + dir[1] * drag.path.length];
+      if (cell[0] !== expected[0] || cell[1] !== expected[1]) return;
+    } else if (Math.abs(cell[0] - last[0]) > 1 || Math.abs(cell[1] - last[1]) > 1) {
+      return;
     }
-    timers.current.push(setTimeout(() => setWrongAttempt(false), 420));
+    drag.path.push(cell);
+    if (drag.path.length === 2) setStartCell(drag.path[0]);
+    setDragPath([...drag.path]);
+    try {
+      playNotificationSound('tap');
+    } catch {}
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLElement>, r: number, c: number) => {
+    if (phase !== 'play') return;
+    dragRef.current = { active: true, path: [[r, c]] };
+    // A fresh gesture: a leftover click suppression from the last drag is stale.
+    suppressClick.current = false;
+    // Listen on the window, not the grid: capturing the pointer on the grid
+    // swallows the click a plain tap needs, and the finger leaves the cell at once.
+    const onMove = (ev: PointerEvent) => extendDrag(ev.clientX, ev.clientY);
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      handlePointerUp();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const handlePointerUp = () => {
+    const drag = dragRef.current;
+    drag.active = false;
+    const path = drag.path;
+    dragRef.current = { active: false, path: [] };
+    setDragPath([]);
+    if (path.length < 2) return; // a plain tap: onClick runs handleCell
+    suppressClick.current = true;
+    const word = wordBetween(level, path[0], path[path.length - 1]);
+    if (word && !found.includes(word)) commitWord(word);
+    else if (word) setStartCell(null);
+    else rejectAttempt();
   };
 
   const handleHint = () => {
@@ -468,6 +554,25 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           backgroundImage: `radial-gradient(120% 75% at 85% -10%, ${backdrop.blobs[0]}bb, rgba(6,29,29,0) 60%), radial-gradient(110% 70% at 8% 108%, ${backdrop.blobs[1]}aa, rgba(6,29,29,0) 62%)`,
         }}
       />
+      {art ? (
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          <img
+            src={art}
+            alt=""
+            className="h-full w-full object-cover"
+            style={{ opacity: 0.9 }}
+            decoding="async"
+          />
+          {/* scrims keep the header, the chips and the footer legible over the art */}
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundImage:
+                'linear-gradient(to bottom, rgba(6,29,29,0.97) 0%, rgba(6,29,29,0.85) 18%, rgba(6,29,29,0.22) 36%, rgba(6,29,29,0) 50%), linear-gradient(to top, rgba(6,29,29,0.97) 0%, rgba(6,29,29,0.86) 16%, rgba(6,29,29,0.22) 34%, rgba(6,29,29,0) 48%)',
+            }}
+          />
+        </div>
+      ) : null}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="sw-blobs" aria-hidden="true">
         <span className="sw-blob sw-blob-a" style={{ top: '-18%', right: '-20%', width: 360, height: 360, opacity: 0.75, background: `radial-gradient(circle, ${backdrop.blobs[0]}, transparent 62%)` }} />
         <span className="sw-blob sw-blob-b" style={{ bottom: '-24%', left: '-18%', width: 330, height: 330, opacity: 0.55, background: `radial-gradient(circle, ${backdrop.blobs[1]}, transparent 64%)` }} />
@@ -493,7 +598,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             </span>
             <div>
               <h2 className="text-[17px] font-black leading-tight">كلمة السر</h2>
-              <p className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-[#8BAEAD]">
+              <p className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
                 <span
                   data-testid="sw-level"
                   className="rounded-md bg-[#2AC3BB]/15 px-1.5 py-0.5 font-black text-[#2AC3BB]"
@@ -510,7 +615,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               className={`flex items-center gap-1 rounded-xl px-2 py-1.5 font-mono text-[13px] font-bold tabular-nums ring-1 ${
                 timeLow
                   ? 'bg-[#EE8361] text-[#072424] ring-[#EE8361]'
-                  : 'bg-[#031717] text-[#FCF6EE] ring-[#2AC3BB]/25'
+                  : 'bg-[#FCF6EE] text-[#072424] ring-[#FCF6EE]'
               }`}
               data-testid="sw-timer"
             >
@@ -570,7 +675,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             );
           })}
         </div>
-        <p className="mt-1.5 text-center text-[11px] font-semibold text-[#8BAEAD]">
+        <p className="mt-1.5 text-center text-[11px] font-semibold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
           ابحث عن الكلمات المتبقية لتكتشف كلمة السر
         </p>
 
@@ -578,12 +683,13 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         <div
           ref={gridRef}
           data-testid="sw-grid"
-          className="relative mt-3 grid gap-1.5 rounded-2xl border border-white/15 bg-white/[0.07] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-[2px]"
+          className="relative mt-3 grid touch-none select-none gap-1.5 rounded-2xl border border-white/15 bg-white/[0.07] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-[2px]"
           style={{ gridTemplateColumns: `repeat(${level.size}, minmax(0, 1fr))` }}
         >
           {level.grid.map((row, r) =>
             row.map((letter, c) => {
               const isStart = startCell?.[0] === r && startCell?.[1] === c;
+              const inDrag = dragPath.some(([dr, dc]) => dr === r && dc === c);
               return (
                 <button
                   key={cellKey(r, c)}
@@ -591,10 +697,13 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   data-cell={cellKey(r, c)}
                   data-testid={`sw-cell-${r}-${c}`}
                   onClick={() => handleCell(r, c)}
+                  onPointerDown={(event) => handlePointerDown(event, r, c)}
                   className={`relative z-10 flex h-9 items-center justify-center rounded-lg text-[17px] font-black transition-colors ${
                     isStart
                       ? 'bg-[#007472] text-[#FCF6EE] ring-2 ring-[#EE8361]'
-                      : 'bg-[#0C3232] text-[#FCF6EE]'
+                      : inDrag
+                        ? 'bg-[#007472] text-[#FCF6EE] ring-2 ring-[#2AC3BB]'
+                        : 'bg-[#0C3232] text-[#FCF6EE]'
                   }`}
                 >
                   {letter}
@@ -611,8 +720,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             aria-hidden="true"
             data-testid="sw-marks"
           >
-            {markers.map((marker) =>
-              marker.segments.map((segment, i) => (
+            {markers.map((marker) => {
+              const lastSegment = marker.segments.length - 1;
+              return marker.segments.map((segment, i) => (
                 <rect
                   key={`${marker.word}-${i}`}
                   data-mark={marker.word}
@@ -621,13 +731,13 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   y={0}
                   width={segment.len}
                   height={marker.thickness}
-                  rx={1.5}
+                  rx={i === 0 || i === lastSegment ? marker.thickness / 2 : 1.5}
                   fill={`hsl(${marker.hue}, 92%, 62%)`}
                   fillOpacity={0.62}
                   transform={`translate(${segment.cx} ${segment.cy}) rotate(${marker.angle}) translate(${-segment.len / 2} ${-marker.thickness / 2})`}
                 />
-              )),
-            )}
+              ));
+            })}
           </svg>
         </div>
 
@@ -683,7 +793,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           </p>
         )}
 
-        <div className="mt-2 flex items-center justify-between border-t border-[#2AC3BB]/15 pt-2 text-[11px] font-bold text-[#8BAEAD]">
+        <div className="mt-2 flex items-center justify-between border-t border-[#2AC3BB]/25 pt-2 text-[11px] font-bold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
           <span>محاولات النهارده: {allowance.remainingPlays} من {allowance.maxDailyPlays}</span>
           <span>{allFound ? 'كلمة السر ظهرت' : 'دوس على أول حرف وآخر حرف للكلمة'}</span>
         </div>

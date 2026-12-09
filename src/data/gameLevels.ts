@@ -59,7 +59,7 @@ export const SECRET_WORD_THEMES: LevelTheme[] = [
     ],
     secrets: ['فراولة', 'يوسفي', 'توت'],
     palette: { top: 'rgba(238,131,97,0.34)', bottom: 'rgba(251,223,199,0.16)', dots: 'rgba(238,131,97,0.5)', blobs: ['#EE8361', '#FFB020', '#FBDFC7'] },
-    background: null,
+    background: '/levels/fruits.webp',
     releaseWeek: '2026-11-02',
   },
   {
@@ -95,7 +95,7 @@ export const SECRET_WORD_THEMES: LevelTheme[] = [
     ],
     secrets: ['ضبع', 'فهد', 'سلحفاة'],
     palette: { top: 'rgba(122,196,140,0.30)', bottom: 'rgba(42,195,187,0.18)', dots: 'rgba(122,196,140,0.45)', blobs: ['#7AC48C', '#2AC3BB', '#FBDFC7'] },
-    background: null,
+    background: '/levels/animals.webp',
     releaseWeek: '2026-11-09',
   },
   {
@@ -123,7 +123,7 @@ export const SECRET_WORD_THEMES: LevelTheme[] = [
     ],
     secrets: ['أردن', 'فلسطين', 'موريتانيا'],
     palette: { top: 'rgba(42,195,187,0.34)', bottom: 'rgba(0,116,114,0.26)', dots: 'rgba(42,195,187,0.45)', blobs: ['#2AC3BB', '#007472', '#FBDFC7'] },
-    background: null,
+    background: '/levels/countries.webp',
     releaseWeek: '2026-11-16',
   },
   {
@@ -153,7 +153,7 @@ export const SECRET_WORD_THEMES: LevelTheme[] = [
     ],
     secrets: ['جاذبية', 'مغناطيس', 'تلسكوب'],
     palette: { top: 'rgba(96,165,210,0.32)', bottom: 'rgba(42,195,187,0.20)', dots: 'rgba(96,165,210,0.45)', blobs: ['#60A5D2', '#2AC3BB', '#FBDFC7'] },
-    background: null,
+    background: '/levels/science.webp',
     releaseWeek: '2026-11-23',
   },
   {
@@ -183,7 +183,7 @@ export const SECRET_WORD_THEMES: LevelTheme[] = [
     ],
     secrets: ['تشبيه', 'استعارة', 'مفعول'],
     palette: { top: 'rgba(232,190,110,0.32)', bottom: 'rgba(238,131,97,0.18)', dots: 'rgba(232,190,110,0.45)', blobs: ['#E8BE6E', '#EE8361', '#FBDFC7'] },
-    background: null,
+    background: '/levels/arabic.webp',
     releaseWeek: '2026-11-30',
   },
   {
@@ -205,7 +205,7 @@ export const SECRET_WORD_THEMES: LevelTheme[] = [
     ],
     secrets: ['جاذبية', 'نيازك', 'أقمار'],
     palette: { top: 'rgba(120,140,220,0.30)', bottom: 'rgba(42,195,187,0.20)', dots: 'rgba(120,140,220,0.45)', blobs: ['#5A6FC4', '#2AC3BB', '#FBDFC7'] },
-    background: null,
+    background: '/levels/space.webp',
     releaseWeek: '2026-12-14',
   },
 ]
@@ -216,7 +216,7 @@ export const COSMIC_THEMES: LevelTheme[] = [
     id: 'cosmic',
     name: 'الذاكرة الكونية',
     palette: { top: 'rgba(42,195,187,0.42)', bottom: 'rgba(238,131,97,0.30)', dots: 'rgba(42,195,187,0.45)', blobs: ['#2AC3BB', '#EE8361', '#FBDFC7'] },
-    background: null,
+    background: '/levels/cosmic.webp',
     releaseWeek: '2026-11-02',
   },
 ]

@@ -1,3 +1,4 @@
+import { COSMIC_THEMES, themeById } from '../../data/gameLevels';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
@@ -235,6 +236,24 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
         className="pointer-events-none absolute inset-0"
         style={{ backgroundImage: 'radial-gradient(120% 78% at 82% -8%, rgba(42,195,187,0.42), rgba(6,29,29,0) 62%), radial-gradient(110% 70% at 6% 106%, rgba(238,131,97,0.30), rgba(6,29,29,0) 64%)' }}
       />
+      {themeById(COSMIC_THEMES, 'cosmic')?.background ? (
+        <div className="pointer-events-none absolute inset-0" aria-hidden>
+          <img
+            src={themeById(COSMIC_THEMES, 'cosmic')!.background as string}
+            alt=""
+            className="h-full w-full object-cover"
+            style={{ opacity: 0.9 }}
+            decoding="async"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              backgroundImage:
+                'linear-gradient(to bottom, rgba(6,29,29,0.96) 0%, rgba(6,29,29,0.8) 17%, rgba(6,29,29,0.2) 34%, rgba(6,29,29,0) 48%), linear-gradient(to top, rgba(6,29,29,0.96) 0%, rgba(6,29,29,0.82) 15%, rgba(6,29,29,0.2) 32%, rgba(6,29,29,0) 46%)',
+            }}
+          />
+        </div>
+      ) : null}
       <span className="sw-blob sw-blob-a" style={{ top: '-16%', right: '-14%', width: 300, height: 300, opacity: 0.6, background: 'radial-gradient(circle, #2AC3BB, transparent 62%)' }} />
       <span className="sw-blob sw-blob-b" style={{ bottom: '-22%', left: '-16%', width: 280, height: 280, opacity: 0.45, background: 'radial-gradient(circle, #EE8361, transparent 64%)' }} />
 
