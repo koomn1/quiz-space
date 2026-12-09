@@ -84,7 +84,7 @@ interface Ctx {
 async function loadMarkDataUrl(theme: 'light' | 'dark'): Promise<string | null> {
   try {
     const base = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
-    const response = await fetch(`${base}brand/marks/qs-mark-${theme}-512.png`);
+    const response = await fetch(`${base}brand/marks/qs-trace-${theme}-512.png`);
     if (!response.ok) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
     let binary = '';

@@ -15,7 +15,7 @@ export const STORY_CARD_HEIGHT = 1920;
 
 const assetBase = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
 
-export const STORY_CARD_LOGO_URL = `${assetBase}brand/marks/qs-mark-dark-512.png`;
+export const STORY_CARD_LOGO_URL = `${assetBase}brand/marks/qs-trace-dark-512.png`;
 
 /** The address printed on the card: the host the site actually answers on. */
 export const STORY_CARD_SITE_LABEL = (() => {

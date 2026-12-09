@@ -123,7 +123,7 @@ class PushNotificationManager {
       try {
         const option = {
           body: payload.body,
-          icon: `${import.meta.env.BASE_URL || '/'}brand/marks/qs-mark-light-512.png`,
+          icon: `${import.meta.env.BASE_URL || '/'}brand/marks/qs-trace-dark-canvas-192.png`,
           tag: 'record-broken-' + quizId,
           renotify: true
         };
@@ -162,7 +162,7 @@ class PushNotificationManager {
       try {
         const option = {
           body: fullPayload.body,
-          icon: `${import.meta.env.BASE_URL || '/'}brand/marks/qs-mark-light-512.png`,
+          icon: `${import.meta.env.BASE_URL || '/'}brand/marks/qs-trace-dark-canvas-192.png`,
           tag: 'general-' + fullPayload.id,
           renotify: true
         };

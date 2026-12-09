@@ -31,8 +31,8 @@ const spaceLetterColors = [
 export const MainLogo = ({ className = '', size = 'md', showText = true }: MainLogoProps) => {
   const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
   // Brand mark only: the wordmark beside it stays exactly as it is.
-  const markLight = `${baseUrl}brand/marks/qs-mark-small-light.svg`;
-  const markDark = `${baseUrl}brand/marks/qs-mark-small-dark.svg`;
+  const markLight = `${baseUrl}brand/marks/qs-trace-light-on-white.svg`;
+  const markDark = `${baseUrl}brand/marks/qs-trace-dark.svg`;
   const currentSize = sizeMap[size];
   const rootRef = useRef<HTMLDivElement>(null);
   const lettersRef = useRef<HTMLSpanElement[]>([]);
