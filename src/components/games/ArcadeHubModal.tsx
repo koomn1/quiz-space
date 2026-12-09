@@ -1,3 +1,5 @@
+import { GAME_ART } from '../../data/gameLevels';
+import { backdropStyle } from '../../lib/gameBackdrop';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ArrowRight,
@@ -98,6 +100,7 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
       {/* Modal Dialog Container */}
       <div
         className={`w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-[#072424] text-[#FCF6EE] border border-[#2AC3BB]/30 shadow-2xl relative flex flex-col ${className}`}
+        style={backdropStyle(GAME_ART.arcade.art, GAME_ART.arcade.gradient)}
       >
         {/* Ambient background glows */}
         <div className="absolute top-0 right-1/4 w-80 h-80 bg-[#007472]/20 rounded-full blur-3xl pointer-events-none" />

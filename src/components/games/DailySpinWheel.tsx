@@ -1,3 +1,5 @@
+import { GAME_ART } from '../../data/gameLevels';
+import { backdropStyle } from '../../lib/gameBackdrop';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
@@ -249,7 +251,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
     <div
       dir="rtl"
       className={`w-full max-w-lg mx-auto rounded-3xl text-[#FCF6EE] border border-[#2AC3BB]/30 shadow-2xl p-5 md:p-7 relative overflow-hidden select-none ${className}`}
-      style={{ background: 'linear-gradient(158deg, #10514f 0%, #0a2f2d 46%, #1c1512 100%)' }}
+      style={backdropStyle(GAME_ART.wheel.art, GAME_ART.wheel.gradient)}
     >
       {/* Topic field: a lit gradient wash plus two drifting shapes */}
       <div

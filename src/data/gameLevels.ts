@@ -242,3 +242,17 @@ export function themeForLevel(themes: LevelTheme[], levelIndex: number, today: s
 export function themeById(themes: LevelTheme[], id: string): LevelTheme | undefined {
   return themes.find((t) => t.id === id);
 }
+
+/** Designed art for the games that are not level-based, so swapping art is a data change. */
+export interface GameArt {
+  /** Designed background under /levels/. Null keeps the gradient alone. */
+  art: string | null;
+  /** The instant-paint gradient under the art. */
+  gradient: string;
+}
+
+export const GAME_ART: Record<'wheel' | 'arcade' | 'chest', GameArt> = {
+  wheel: { art: '/levels/space.webp', gradient: 'linear-gradient(158deg, #10514f 0%, #0a2f2d 46%, #1c1512 100%)' },
+  arcade: { art: '/levels/cosmic.webp', gradient: 'linear-gradient(160deg, #0f5f5b 0%, #0a2f2d 48%, #061d1d 100%)' },
+  chest: { art: '/levels/arabic.webp', gradient: 'linear-gradient(160deg, #0a3a38 0%, #061d1d 60%, #031717 100%)' },
+};
