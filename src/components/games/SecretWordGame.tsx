@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { ChevronLeft, Clock, KeyRound, Lightbulb, Star, Trophy, X } from 'lucide-react';
+import { ChevronLeft, Clock, KeyRound, Lightbulb, Star, Trophy, X, Zap } from 'lucide-react';
 import { getDailyGameAllowance, recordGamePlay } from '../../lib/miniGamesEngine';
 import {
   buildSecretWordLevel,
@@ -14,7 +14,8 @@ import {
   wordPoints,
 } from '../../lib/secretWordEngine';
 import { playNotificationSound } from '../../lib/sound';
-import { STAR_COIN_RATE, starsForLevel, starsToCoins } from '../../lib/secretWordStars';
+import { STAR_COIN_RATE, starsToCoins } from '../../lib/secretWordStars';
+import { SPEED_MULTIPLIER, speedScore, speedStars, speedSummary, speedTier as speedTierFor, type SpeedTier } from '../../lib/speedScore';
 
 export interface SecretWordGameProps {
   onClose?: () => void;
@@ -138,6 +139,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'secret_word'));
   const [markers, setMarkers] = useState<Marker[]>([]);
   const [levelStars, setLevelStars] = useState(0);
+  const [speedTier, setSpeedTier] = useState<SpeedTier>('slow');
   const [starBank, setStarBank] = useState<number | null>(null);
   const [exchangeNote, setExchangeNote] = useState<string | null>(null);
   const [exchanging, setExchanging] = useState(false);
@@ -249,12 +251,15 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
   const finish = useCallback(
     (wordsFound: number, secondsLeft: number, hints: number) => {
-      const total = scoreSecretWordLevel({
+      const tier = speedTierFor(LEVEL_SECONDS - secondsLeft, LEVEL_SECONDS);
+      const baseTotal = scoreSecretWordLevel({
         wordsFound,
         secondsLeft,
         hintsUsed: hints,
         solvedSecret: true,
       });
+      const total = speedScore(baseTotal, tier);
+      setSpeedTier(tier);
       setScore(total);
       setRunScore((prev) => prev + total);
       setRevealed(level.secret.length);
@@ -264,12 +269,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       const summary = summarizeSecretWordRun(total, 1);
       setRewards({ coins: summary.coins, xp: summary.xp });
 
-      const earnedStars = starsForLevel({
-        score: total,
-        hintsUsed: hints,
-        wordsFound,
-        totalWords: level.words.length,
-      });
+      const earnedStars = speedStars(tier, hints);
       setLevelStars(earnedStars);
       // The stars function is not on the database until its migration runs, so a
       // null answer means the exchange stays hidden rather than failing on tap.
@@ -410,6 +410,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const minutes = Math.floor(timeLeft / 60);
   const seconds = timeLeft % 60;
   const timeLow = timeLeft <= 15;
+  const liveTier = speedTierFor(LEVEL_SECONDS - timeLeft, LEVEL_SECONDS);
 
   return (
     <div
@@ -469,6 +470,19 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               <span>
                 {minutes.toString().padStart(2, '0')}:{seconds.toString().padStart(2, '0')}
               </span>
+            </div>
+            <div
+              data-testid="sw-speed-live"
+              title="سرعة الحل: خلّص بدري وخد أكتر"
+              className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-[12px] font-black ring-1 tabular-nums ${
+                liveTier === 'fast'
+                  ? 'bg-[#2AC3BB] text-[#04231f] ring-[#2AC3BB]'
+                  : liveTier === 'middle'
+                    ? 'bg-[#FBDFC7] text-[#072424] ring-[#FBDFC7]'
+                    : 'bg-[#EE8361]/20 text-[#EE8361] ring-[#EE8361]/40'
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5" strokeWidth={2.6} />×{SPEED_MULTIPLIER[liveTier]}
             </div>
             <div className="whitespace-nowrap rounded-xl bg-[#0C3232] px-2 py-1.5 text-[12px] font-black text-[#FBDFC7] ring-1 ring-inset ring-[#2AC3BB]/25">
               <span className="font-mono" data-testid="sw-score">
@@ -644,6 +658,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           <div className="mt-1 font-mono text-[15px] font-black text-[#FCF6EE]">{score} نقطة</div>
           <div className="mt-1 text-[12px] font-semibold text-[#8BAEAD]">
             {found.length} من {totalWords} · مجموع الرحلة {runScore} نقطة
+          </div>
+          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#2AC3BB]/15 px-3 py-1 text-[11px] font-black text-[#2AC3BB]" data-testid="sw-speed">
+            <Clock className="h-3 w-3" strokeWidth={2.6} />
+            {speedSummary(speedTier)}
           </div>
 
           <div className="mt-3 flex items-center justify-center gap-1" data-testid="sw-stars">

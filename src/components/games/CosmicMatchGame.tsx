@@ -21,6 +21,7 @@ import {
   MemoryCard,
   recordGamePlay,
 } from '../../lib/miniGamesEngine';
+import { speedScore, speedStars, speedSummary, speedTier as speedTierFor, type SpeedTier } from '../../lib/speedScore';
 import { playNotificationSound } from '../../lib/sound';
 
 export interface CosmicMatchGameProps {
@@ -61,6 +62,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
 
   // Rewards state
   const [earnedRewards, setEarnedRewards] = useState<{ coins: number; xp: number } | null>(null);
+  const [speedTier, setSpeedTier] = useState<SpeedTier>('slow');
 
   // Sound effect helper
   const playSound = useCallback((type: 'success' | 'chime' | 'tap') => {
@@ -179,8 +181,10 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
       });
     } catch {}
 
-    // Rewards: +20 Quiz Coins, +30 XP
-    const rewards = { coins: 20, xp: 30 };
+    // Rewards scale with the clock: the faster the board falls, the more it pays.
+    const tier = speedTierFor(45 - timeLeft, 45);
+    setSpeedTier(tier);
+    const rewards = { coins: speedScore(20, tier), xp: speedScore(30, tier) };
     setEarnedRewards(rewards);
 
     // Record session & decrement daily allowance
@@ -191,7 +195,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
       // Stars for the shared bank, one award per play of the day, three a win.
       const playIndex = Math.max(1, DAILY_GAME_LIMITS.cosmic_match - nextAllowance.remainingPlays);
       void import('../../lib/db')
-        .then((m) => m.awardGameStars('cosmic_match', playIndex, 3))
+        .then((m) => m.awardGameStars('cosmic_match', playIndex, speedStars(tier)))
         .catch(() => {});
     } catch {}
 
@@ -394,19 +398,27 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
             </div>
 
             <h3 className="text-2xl font-black mb-1">نصر باهر! 🎉</h3>
-            <p className="text-xs text-[#FBDFC7] mb-4">
+            <p className="text-xs text-[#FBDFC7] mb-2">
               أتممت مطابقة جميع البطاقات في {45 - timeLeft} ثانية فقط!
             </p>
+            <div className="mb-4 flex flex-wrap items-center justify-center gap-2 text-[11px] font-black">
+              <span className="rounded-full bg-[#2AC3BB]/15 px-3 py-1 text-[#2AC3BB]" data-testid="cm-speed">
+                {speedSummary(speedTier)}
+              </span>
+              <span className="rounded-full bg-white/10 px-3 py-1 text-white/80" data-testid="cm-attempts">
+                محاولاتك النهارده: {DAILY_GAME_LIMITS.cosmic_match - allowance.remainingPlays} من {DAILY_GAME_LIMITS.cosmic_match}
+              </span>
+            </div>
 
             {/* Reward badges */}
             <div className="grid grid-cols-2 gap-3 mb-5">
               <div className="p-3 rounded-2xl bg-[#072424]/60 border border-[#2AC3BB]/40">
                 <div className="text-xs text-[#2AC3BB]">العملات المكتسبة</div>
-                <div className="text-xl font-bold text-amber-300 font-mono">+20 عملة</div>
+                <div className="text-xl font-bold text-amber-300 font-mono">+{earnedRewards?.coins ?? 0} عملة</div>
               </div>
               <div className="p-3 rounded-2xl bg-[#072424]/60 border border-[#2AC3BB]/40">
                 <div className="text-xs text-[#2AC3BB]">نقاط الخبرة</div>
-                <div className="text-xl font-bold text-[#2AC3BB] font-mono">+30 XP</div>
+                <div className="text-xl font-bold text-[#2AC3BB] font-mono">+{earnedRewards?.xp ?? 0} XP</div>
               </div>
             </div>
 
