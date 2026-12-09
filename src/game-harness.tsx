@@ -4,6 +4,7 @@ import { SecretWordGame } from './components/games/SecretWordGame';
 import { CosmicMatchGame } from './components/games/CosmicMatchGame';
 import { DailySpinWheel } from './components/games/DailySpinWheel';
 import { ArcadeHubModal } from './components/games/ArcadeHubModal';
+import { MysteryChestRoom } from './components/rewards/MysteryChestRoom';
 import { buildSecretWordLevel } from './lib/secretWordEngine';
 import './harness.css';
 
@@ -18,7 +19,9 @@ const Harness = () => {
 
   return (
     <div className="min-h-screen w-full bg-[#031717] px-3 py-4">
-      {game === 'hub' ? (
+      {game === 'room' ? (
+        <MysteryChestRoom userId="harness-player" isDailyClaimed={false} onBackToLobby={() => {}} onRewardClaimed={() => {}} streakDays={3} />
+      ) : game === 'hub' ? (
         <ArcadeHubModal isOpen onClose={() => {}} userId="harness-player" />
       ) : game === 'cosmic' ? (
         <CosmicMatchGame userId="harness-player" onClose={() => {}} onComplete={() => {}} />
