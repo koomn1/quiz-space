@@ -1,12 +1,15 @@
 import React, { useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { SecretWordGame } from './components/games/SecretWordGame';
+import { CosmicMatchGame } from './components/games/CosmicMatchGame';
+import { DailySpinWheel } from './components/games/DailySpinWheel';
 import { buildSecretWordLevel } from './lib/secretWordEngine';
 import './harness.css';
 
 const params = new URLSearchParams(window.location.search);
 const date = params.get('date') || '2026-12-09';
 const levelIndex = Number(params.get('level') || 0);
+const game = params.get('game') || 'secret';
 
 const Harness = () => {
   const level = useMemo(() => buildSecretWordLevel(date, levelIndex), []);
@@ -14,13 +17,19 @@ const Harness = () => {
 
   return (
     <div className="min-h-screen w-full bg-[#031717] px-3 py-4">
-      <SecretWordGame
-        initialDate={date}
-        levelIndex={levelIndex}
-        userId="harness-player"
-        onClose={() => {}}
-        onComplete={() => {}}
-      />
+      {game === 'cosmic' ? (
+        <CosmicMatchGame userId="harness-player" onClose={() => {}} onComplete={() => {}} />
+      ) : game === 'wheel' ? (
+        <DailySpinWheel userId="harness-player" onClose={() => {}} />
+      ) : (
+        <SecretWordGame
+          initialDate={date}
+          levelIndex={levelIndex}
+          userId="harness-player"
+          onClose={() => {}}
+          onComplete={() => {}}
+        />
+      )}
     </div>
   );
 };

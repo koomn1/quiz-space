@@ -320,7 +320,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
 
       {/* 4x3 Card Flip Grid */}
       <div
-        className="relative grid grid-cols-4 gap-2.5 md:gap-3.5 mb-5 rounded-2xl border border-white/15 bg-white/[0.07] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-[2px]"
+        className="relative grid grid-cols-4 gap-2.5 md:gap-3.5 mb-5 rounded-2xl border border-[#2AC3BB]/35 bg-[#04191a]/70 p-2.5 shadow-[inset_0_2px_18px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08),0_12px_34px_rgba(0,0,0,0.45)] backdrop-blur-[2px]"
         style={{ perspective: '1200px' }}
       >
         {cards.map((card, index) => {
@@ -342,8 +342,8 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
               >
                 {/* Card Back (Petrol #007472 background) */}
                 <div
-                  className="absolute inset-0 w-full h-full rounded-2xl bg-[#007472] border-2 border-[#2AC3BB]/40 flex flex-col items-center justify-center p-2 shadow-md hover:border-[#2AC3BB] hover:shadow-[0_0_15px_rgba(42,195,187,0.3)] transition-all"
-                  style={{ backfaceVisibility: 'hidden' }}
+                  className="absolute inset-0 w-full h-full rounded-2xl border-2 border-[#2AC3BB]/55 flex flex-col items-center justify-center p-2 shadow-[0_6px_16px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] hover:border-[#2AC3BB] hover:shadow-[0_0_15px_rgba(42,195,187,0.3)] transition-all"
+                  style={{ backfaceVisibility: 'hidden', background: 'linear-gradient(150deg, #0a8a84 0%, #007472 55%, #00534f 100%)' }}
                 >
                   <div className="w-10 h-10 rounded-xl bg-[#072424]/40 border border-[#2AC3BB]/30 flex items-center justify-center text-[#2AC3BB]">
                     <Gem className="w-5 h-5 text-[#2AC3BB]/80" />

@@ -254,10 +254,10 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
       {/* Topic field: a lit gradient wash plus two drifting shapes */}
       <div
         className="pointer-events-none absolute inset-0"
-        style={{ backgroundImage: 'radial-gradient(120% 76% at 80% -8%, rgba(238,131,97,0.40), rgba(6,29,29,0) 62%), radial-gradient(110% 70% at 8% 108%, rgba(42,195,187,0.34), rgba(6,29,29,0) 64%)' }}
+        style={{ backgroundImage: 'radial-gradient(120% 76% at 80% -8%, rgba(238,131,97,0.52), rgba(6,29,29,0) 62%), radial-gradient(110% 70% at 8% 108%, rgba(42,195,187,0.44), rgba(6,29,29,0) 64%)' }}
       />
-      <span className="sw-blob sw-blob-a" style={{ top: '-18%', right: '-16%', width: 260, height: 260, opacity: 0.55, background: 'radial-gradient(circle, #EE8361, transparent 62%)' }} />
-      <span className="sw-blob sw-blob-b" style={{ bottom: '-24%', left: '-18%', width: 250, height: 250, opacity: 0.4, background: 'radial-gradient(circle, #2AC3BB, transparent 64%)' }} />
+      <span className="sw-blob sw-blob-a" style={{ top: '-18%', right: '-16%', width: 270, height: 270, opacity: 0.68, background: 'radial-gradient(circle, #EE8361, transparent 62%)' }} />
+      <span className="sw-blob sw-blob-b" style={{ bottom: '-24%', left: '-18%', width: 260, height: 260, opacity: 0.5, background: 'radial-gradient(circle, #2AC3BB, transparent 64%)' }} />
 
       {/* Header bar */}
       <div className="relative flex items-center justify-between mb-4 pb-3 border-b border-[#2AC3BB]/20">
