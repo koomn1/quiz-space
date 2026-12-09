@@ -75,7 +75,7 @@ export default function IOS27Header({
             <MainLogo size="sm" showText />
           </button>
           <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-            {isAuthenticated && <button type="button" onClick={() => setTab('rewards')} aria-label={label('فتح الألعاب والمكافآت', 'Open games and rewards')} title={label('الألعاب', 'Games')} className="quizspace-header-icon quizspace-header-games"><Gamepad2 aria-hidden="true" /></button>}
+            {isAuthenticated && <button type="button" onClick={() => setTab('rewards')} aria-label={label('فتح الألعاب والمكافآت', 'Open games and rewards')} title={label('الألعاب', 'Games')} className="quizspace-header-icon quizspace-header-games"><Gamepad2 aria-hidden="true" /><span className="quizspace-header-games-dot" aria-hidden="true" /></button>}
             {isAuthenticated && <button type="button" onClick={() => setTab('notifications')} aria-label={label('فتح الإشعارات', 'Open notifications')} className="quizspace-header-icon relative"><Bell aria-hidden="true" />{unreadCount > 0 && <span className="quizspace-header-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>}</button>}
             <button type="button" onClick={() => setDarkMode(!darkMode)} aria-label={label(darkMode ? 'الوضع الفاتح' : 'الوضع الداكن', darkMode ? 'Light mode' : 'Dark mode')} className="quizspace-header-icon">{darkMode ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}</button>
             <button type="button" onClick={() => setLang(isAr ? 'en' : 'ar')} aria-label={label('التبديل للإنجليزية', 'Switch to Arabic')} className="quizspace-header-language"><Globe2 aria-hidden="true" /><span>{isAr ? 'EN' : 'ع'}</span></button>

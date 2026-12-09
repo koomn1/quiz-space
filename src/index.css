@@ -2661,8 +2661,9 @@ html[dir="rtl"] .quizspace-sidebar-panel,
 .quizspace-header-language { padding-inline: .65rem; }
 .quizspace-header-login { padding-inline: .8rem; color: #fff; background: linear-gradient(100deg, var(--theme-primary), var(--theme-gradient-to)); box-shadow: 0 6px 16px color-mix(in srgb, var(--theme-primary) 22%, transparent); }
 .quizspace-header-badge { position: absolute; inset-inline-end: -.15rem; inset-block-start: -.2rem; display: inline-flex; min-width: 1rem; height: 1rem; align-items: center; justify-content: center; padding-inline: .2rem; border: 2px solid var(--app-surface-strong); border-radius: 999px; background: #e11d48; color: #fff; font-size: .55rem; line-height: 1; }
-.quizspace-header-games { position: relative; color: #14100c; background: var(--color-coral, var(--theme-coral, #EE8361)); border-color: transparent; box-shadow: 0 6px 16px color-mix(in srgb, #EE8361 26%, transparent); }
-.quizspace-header-games:hover { background: var(--color-coral, var(--theme-coral, #EE8361)); border-color: transparent; filter: brightness(1.05); }
+.quizspace-header-games { position: relative; color: #fff; background: linear-gradient(100deg, var(--theme-primary), var(--theme-gradient-to)); border-color: transparent; box-shadow: 0 6px 16px color-mix(in srgb, var(--theme-primary) 26%, transparent); }
+.quizspace-header-games:hover { background: linear-gradient(100deg, var(--theme-primary), var(--theme-gradient-to)); border-color: transparent; filter: brightness(1.06); }
+.quizspace-header-games-dot { position: absolute; inset-inline-end: .38rem; inset-block-start: .38rem; width: .42rem; height: .42rem; border-radius: 999px; background: #EE8361; box-shadow: 0 0 0 2px var(--app-surface-strong); }
 .quizspace-sidebar-panel { width: min(19rem, calc(100vw - 1rem)) !important; border-inline-end: 1px solid var(--app-border); box-shadow: 0 20px 60px rgba(2, 6, 23, .18); }
 .quizspace-sidebar-panel .liquid-sidebar { padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
 .sidebar-close-button { display: inline-flex; }
@@ -2681,23 +2682,24 @@ html[dir="rtl"] .quizspace-sidebar-panel,
 /* Narrow phones: the header has five controls, so the logo button keeps its own width,
    never overlaps the menu button, and drops the mark image (the wordmark stays). */
 @media (max-width: 430px) {
-  /* The phone bar carries the mark and the name together. To make room the bar goes
-     full-bleed (it already drops its side borders below 640px), the controls sit a little
-     closer together, and the mark and the wordmark scale down. Every control keeps its
-     2.75rem touch target and its place in the bar. */
+  /* The phone bar carries the mark and the name together. The Games tile steps out of the
+     phone bar (the Arcade stays reachable from the drawer), which is what leaves room for
+     the name; the bar goes full-bleed as it already does below 640px. Every remaining
+     control keeps its 2.75rem touch target and its place in the bar. */
   .quizspace-header-shell { padding-inline: 0; }
   .quizspace-header-bar { padding-inline: .375rem; gap: .1875rem; }
   .quizspace-header-bar > .flex.shrink-0 { gap: .1875rem; }
+  .quizspace-header-games { display: none; }
   .quizspace-header-logo { flex: 1 1 auto; min-width: 0; overflow: hidden; justify-content: flex-start; }
   .quizspace-header-logo img { display: inline-block; width: 1.25rem; height: 1.25rem; }
   .quizspace-header-logo .main-logo-wordmark { max-width: none; gap: .25rem; }
-  .quizspace-header-logo [class*="text-lg"] { font-size: clamp(0.62rem, calc((100vw - 320px) / 4.84), 0.875rem); }
+  .quizspace-header-logo [class*="text-lg"] { font-size: .9375rem; }
   .quizspace-header-logo .main-logo-wordmark [class*="rounded-full"] { display: none; }
 }
 
-/* Below ~362px the mark and the name cannot share the bar beside five controls. The mark
-   stays and the name steps aside, rather than the name being cut to its last letters. */
-@media (max-width: 362px) {
+/* Below ~344px the mark and the name cannot share the bar with the remaining controls. The
+   mark stays and the name steps aside, rather than the name being cut to its last letters. */
+@media (max-width: 343px) {
   .quizspace-header-logo img { width: 1.5rem; height: 1.5rem; }
   .quizspace-header-logo .main-logo-wordmark > span[aria-hidden="true"] { display: none; }
 }
