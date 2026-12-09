@@ -2682,11 +2682,24 @@ html[dir="rtl"] .quizspace-sidebar-panel,
 /* Narrow phones: the header has five controls, so the logo button keeps its own width,
    never overlaps the menu button, and drops the mark image (the wordmark stays). */
 @media (max-width: 430px) {
+  /* Give the wordmark the width it needs instead of clipping it: the bar goes full-bleed
+     (it already drops its side borders below 640px) and the controls sit closer together.
+     Every control keeps its 2.75rem box and its place in the bar. */
+  .quizspace-header-shell { padding-inline: 0; }
+  .quizspace-header-bar { padding-inline: .5rem; gap: .25rem; }
+  .quizspace-header-bar > .flex.shrink-0 { gap: .25rem; }
   .quizspace-header-logo { flex: 1 1 auto; min-width: 0; overflow: hidden; justify-content: flex-start; }
   .quizspace-header-logo img { display: none; }
   .quizspace-header-logo .main-logo-wordmark { max-width: none; }
-  .quizspace-header-logo [class*="text-lg"] { font-size: 1rem; }
+  .quizspace-header-logo [class*="text-lg"] { font-size: clamp(0.8rem, 3.85vw, 1rem); }
   .quizspace-header-logo .main-logo-wordmark [class*="rounded-full"] { display: none; }
+}
+
+/* Below ~372px the full wordmark no longer fits beside five controls, so the mark carries
+   the brand on its own rather than the name being cut to its last letters. */
+@media (max-width: 371px) {
+  .quizspace-header-logo img { display: inline-block; }
+  .quizspace-header-logo .main-logo-wordmark > span[aria-hidden="true"] { display: none; }
 }
 
 /* ===== Guest landing v2: orbit hero, marquee, spotlight cards ===== */
