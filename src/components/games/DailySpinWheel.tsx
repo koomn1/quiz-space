@@ -16,20 +16,15 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import {
-  DAILY_GAME_LIMITS,
-  determineSpinOutcome,
-  getDailyGameAllowance,
-  recordGamePlay,
-  SPIN_WHEEL_SEGMENTS,
-  SpinPrize,
-} from '../../lib/miniGamesEngine';
+import { SPIN_WHEEL_SEGMENTS, SpinPrize } from '../../lib/miniGamesEngine';
+import { claimLuckyWheel, luckyWheelStatus } from '../../lib/db';
 import { playNotificationSound } from '../../lib/sound';
 
 export interface DailySpinWheelProps {
   onClose?: () => void;
   onClaimPrize?: (prize: SpinPrize) => void;
-  onUpdateCoins?: (coinsEarned: number) => void;
+  /** The server's real balances after a spin. Nothing is added on the client. */
+  onBalance?: (balance: { coins: number; points: number; level: number }) => void;
   userId?: string;
   className?: string;
 }
@@ -39,11 +34,11 @@ const SLICE_COLORS = [
   { bg: '#007472', text: '#FCF6EE', subtext: '#FBDFC7' }, // Slice 0: Petrol (+10 عملات)
   { bg: '#2AC3BB', text: '#072424', subtext: '#004847' }, // Slice 1: Bright Teal (+25 XP)
   { bg: '#EE8361', text: '#FCF6EE', subtext: '#FCF6EE' }, // Slice 2: Coral (+50 عملة)
-  { bg: '#FBDFC7', text: '#072424', subtext: '#004847' }, // Slice 3: Sand (تجميد الستريك)
+  { bg: '#FBDFC7', text: '#072424', subtext: '#004847' }, // Slice 3: Sand (+40 XP)
   { bg: '#007472', text: '#FCF6EE', subtext: '#FBDFC7' }, // Slice 4: Petrol (+100 XP)
-  { bg: '#2AC3BB', text: '#072424', subtext: '#004847' }, // Slice 5: Bright Teal (صندوق مفاجأة)
+  { bg: '#2AC3BB', text: '#072424', subtext: '#004847' }, // Slice 5: Bright Teal (+75 عملة)
   { bg: '#EE8361', text: '#FCF6EE', subtext: '#FCF6EE' }, // Slice 6: Coral (+15 عملة)
-  { bg: '#FBDFC7', text: '#072424', subtext: '#004847' }, // Slice 7: Sand (مضاعف 2x)
+  { bg: '#FBDFC7', text: '#072424', subtext: '#004847' }, // Slice 7: Sand (+60 XP)
 ];
 
 function easeOutQuart(x: number): number {
@@ -53,7 +48,7 @@ function easeOutQuart(x: number): number {
 export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
   onClose,
   onClaimPrize,
-  onUpdateCoins,
+  onBalance,
   userId = 'guest-player',
   className = '',
 }) => {
@@ -62,8 +57,36 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
   const [wonPrize, setWonPrize] = useState<SpinPrize | null>(null);
   const [showPrizeModal, setShowPrizeModal] = useState(false);
 
-  // Daily Allowance (1 play / day)
-  const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'spin_wheel'));
+  // One spin a day, and the server is the one that says whether it is spent.
+  const [claimedToday, setClaimedToday] = useState(false);
+  const [statusLoaded, setStatusLoaded] = useState(false);
+  const [spinError, setSpinError] = useState<string | null>(null);
+  const [balance, setBalance] = useState<{ coins: number; points: number; level: number } | null>(null);
+  const onBalanceRef = useRef(onBalance);
+  useEffect(() => {
+    onBalanceRef.current = onBalance;
+  }, [onBalance]);
+
+  // Ask the server whether today's spin is still there, and load the real balances.
+  useEffect(() => {
+    let alive = true;
+    luckyWheelStatus()
+      .then((status) => {
+        if (!alive) return;
+        setStatusLoaded(true);
+        if (!status) return;
+        setClaimedToday(status.claimedToday);
+        const next = { coins: status.coins, points: status.points, level: status.level };
+        setBalance(next);
+        onBalanceRef.current?.(next);
+      })
+      .catch(() => {
+        if (alive) setStatusLoaded(true);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -84,21 +107,36 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
     };
   }, []);
 
-  // Spin handler with authentic angular deceleration
-  const handleSpin = useCallback(() => {
-    if (isSpinning || allowance.remainingPlays <= 0) return;
+  // Spin: the server rolls the prize and pays it, then the wheel lands on the
+  // index it returned. A refusal is shown as a refusal, never as a prize.
+  const handleSpin = useCallback(async () => {
+    if (isSpinning || claimedToday) return;
 
     setIsSpinning(true);
+    setSpinError(null);
     setWonPrize(null);
     setShowPrizeModal(false);
 
-    // 1. Get server-authoritative outcome
-    const outcome = determineSpinOutcome(userId);
+    const claim = await claimLuckyWheel();
+    if (!claim.ok) {
+      setIsSpinning(false);
+      if (claim.reason === 'already_claimed') {
+        setClaimedToday(true);
+        setSpinError('استلمت جائزة اليوم بالفعل. موعدنا غداً بمحاولة جديدة!');
+      } else if (claim.reason === 'unauthenticated') {
+        setSpinError('سجّل الدخول أولاً لتلعب عجلة الحظ اليومية.');
+      } else {
+        setSpinError('تعذّر الوصول إلى الخادم الآن، ولم يُسجّل شيء. حاول مرة أخرى.');
+      }
+      return;
+    }
+
+    const segmentAngle = 360 / SPIN_WHEEL_SEGMENTS.length;
     const startAngle = wheelRotation % 360;
-    const targetAngle = outcome.targetAngle;
+    const targetAngle = 360 * 5 + claim.segmentIndex * segmentAngle + segmentAngle / 2;
     const duration = 4800; // 4.8 seconds deceleration
     const startTime = performance.now();
-    lastSoundTickRef.current = Math.floor(startAngle / 45);
+    lastSoundTickRef.current = Math.floor(startAngle / segmentAngle);
 
     const animateWheel = (now: number) => {
       const elapsed = now - startTime;
@@ -107,7 +145,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
       const currentAngle = startAngle + (targetAngle - startAngle) * easedProgress;
 
       // Play soft tick sound when passing slice boundaries
-      const currentSliceBoundary = Math.floor(currentAngle / 45);
+      const currentSliceBoundary = Math.floor(currentAngle / segmentAngle);
       if (currentSliceBoundary !== lastSoundTickRef.current) {
         try {
           playNotificationSound('tap');
@@ -120,16 +158,26 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
       if (progress < 1) {
         animFrameRef.current = requestAnimationFrame(animateWheel);
       } else {
-        // Spin finished precisely on winning slice!
+        // The wheel stops exactly on the wedge the server paid.
         setIsSpinning(false);
-        setWonPrize(outcome.prize);
+        setClaimedToday(true);
+        setWonPrize({
+          id: `prize_${claim.segmentIndex + 1}`,
+          label: claim.prizeLabel,
+          type: claim.prizeType as SpinPrize['type'],
+          amount: claim.prizeAmount,
+          description: 'مكافأة مضافة إلى حسابك',
+        });
         setShowPrizeModal(true);
+
+        const next = { coins: claim.coins, points: claim.points, level: claim.level };
+        setBalance(next);
+        onBalanceRef.current?.(next);
 
         try {
           playNotificationSound('success');
         } catch {}
 
-        // Confetti celebration
         try {
           confetti({
             particleCount: 90,
@@ -138,26 +186,11 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
             colors: ['#007472', '#2AC3BB', '#EE8361', '#FBDFC7', '#FCF6EE'],
           });
         } catch {}
-
-        // Record play & update allowance
-        try {
-          recordGamePlay(userId, 'spin_wheel', outcome.prize.amount);
-          const nextAllowance = getDailyGameAllowance(userId, 'spin_wheel');
-          setAllowance(nextAllowance);
-          const playIndex = Math.max(1, DAILY_GAME_LIMITS.spin_wheel - nextAllowance.remainingPlays);
-          void import('../../lib/db')
-            .then((m) => m.awardGameStars('spin_wheel', playIndex, 2))
-            .catch(() => {});
-        } catch {}
-
-        if (outcome.prize.type === 'coins' && onUpdateCoins) {
-          onUpdateCoins(outcome.prize.amount);
-        }
       }
     };
 
     animFrameRef.current = requestAnimationFrame(animateWheel);
-  }, [isSpinning, allowance.remainingPlays, userId, wheelRotation, onUpdateCoins]);
+  }, [isSpinning, claimedToday, wheelRotation]);
 
   // Claim Prize handler
   const handleClaimPrize = () => {
@@ -299,7 +332,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
         )}
       </div>
 
-      {/* Daily allowance status badge */}
+      {/* Daily spin status badge, from the server */}
       <div className="flex items-center justify-between px-3.5 py-2 rounded-2xl bg-[#007472]/40 border border-[#2AC3BB]/30 mb-4 text-xs">
         <div className="flex items-center gap-2">
           <Award className="w-4 h-4 text-[#FBDFC7]" />
@@ -307,12 +340,12 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
         </div>
         <span
           className={`font-bold font-mono px-2.5 py-0.5 rounded-full ${
-            allowance.remainingPlays > 0
+            !claimedToday
               ? 'bg-[#2AC3BB]/20 text-[#2AC3BB] border border-[#2AC3BB]/40'
               : 'bg-white/10 text-white/50 border border-white/10'
           }`}
         >
-          {allowance.remainingPlays > 0 ? 'متاحة الآن (1)' : 'تم التدوير اليوم (0)'}
+          {!claimedToday ? 'متاحة الآن (1)' : 'تم التدوير اليوم (0)'}
         </span>
       </div>
 
@@ -360,9 +393,9 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
           <div className="absolute z-10 flex items-center justify-center">
             <button
               onClick={handleSpin}
-              disabled={isSpinning || allowance.remainingPlays <= 0}
+              disabled={isSpinning || claimedToday || !statusLoaded}
               className={`w-20 h-20 rounded-full flex flex-col items-center justify-center font-bold text-xs text-[#FCF6EE] transition-all transform active:scale-95 border-3 border-[#FCF6EE] ${
-                allowance.remainingPlays <= 0 && !isSpinning
+                claimedToday && !isSpinning
                   ? 'bg-[#004847] opacity-75 cursor-not-allowed shadow-inner'
                   : isSpinning
                   ? 'bg-gradient-to-br from-[#EE8361] to-[#D96B49] brightness-90 cursor-wait shadow-lg'
@@ -377,7 +410,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
               <span className="font-black text-sm tracking-wide">
                 {isSpinning
                   ? 'يدور...'
-                  : allowance.remainingPlays <= 0
+                  : claimedToday
                   ? 'تم اليوم'
                   : 'تدوير'}
               </span>
@@ -386,9 +419,15 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
         </div>
       </div>
 
+      {spinError && (
+        <div className="mt-3 rounded-2xl border border-[#EE8361]/50 bg-[#EE8361]/15 px-3 py-2.5 text-center text-xs font-bold text-[#FBDFC7]">
+          {spinError}
+        </div>
+      )}
+
       {/* Hint / Subtext */}
       <div className="mt-3 rounded-2xl border-t border-[#2AC3BB]/15 bg-[#061d1d]/80 px-3 py-2.5 text-center text-xs text-white/70">
-        {allowance.remainingPlays > 0 ? (
+        {!claimedToday ? (
           <span className="text-[#2AC3BB]">
             اضغط على زر التدوير في المنتصف لتجربة حظك اليوم!
           </span>
@@ -427,8 +466,13 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
                 {wonPrize.label}
               </div>
               <div className="text-xs text-[#2AC3BB]">
-                {wonPrize.description || 'مكافأة فورية مضافة إلى حسابك'}
+                {wonPrize.description || 'مكافأة مضافة إلى حسابك'}
               </div>
+              {balance && (
+                <div className="mt-2 text-xs text-[#FCF6EE]/80 font-mono tabular-nums">
+                  رصيدك الآن: {balance.coins.toLocaleString('en-US')} عملة · {balance.points.toLocaleString('en-US')} نقطة
+                </div>
+              )}
             </div>
 
             <button

@@ -196,16 +196,9 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
                   setActiveGame(null);
                   refreshAllowances();
                 }}
-                onClaimPrize={(prize) => {
-                  if (prize.type === 'coins') {
-                    handleGameReward({ coins: prize.amount });
-                  } else if (prize.type === 'xp') {
-                    handleGameReward({ xp: prize.amount });
-                  } else {
-                    refreshAllowances();
-                  }
-                }}
-                onUpdateCoins={(coins) => handleGameReward({ coins })}
+                // The server already paid and returned the real balances, so the
+                // wheel adds nothing here; it only refreshes what is shown.
+                onBalance={() => refreshAllowances()}
               />
             </div>
           )}

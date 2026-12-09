@@ -226,15 +226,20 @@ export interface SpinPrize {
   description?: string;
 }
 
+// Display order of the daily wheel's wedges. Every wedge is payable: coins or XP
+// only, so no wedge shows a prize that does nothing. The server holds the same
+// table in the same order with weights in public.lucky_wheel_table() and rolls
+// the prize there; the wheel only animates to the index the server returns, so
+// keep this list and that function in step.
 export const SPIN_WHEEL_SEGMENTS: SpinPrize[] = [
   { id: 'prize_1', label: '+10 عملات', type: 'coins', amount: 10, description: '10 عملات كويز سبيس' },
   { id: 'prize_2', label: '+25 XP', type: 'xp', amount: 25, description: '25 نقطة خبرة' },
   { id: 'prize_3', label: '+50 عملة', type: 'coins', amount: 50, description: '50 عملة كويز سبيس' },
-  { id: 'prize_4', label: 'تجميد الستريك', type: 'streak_freeze', amount: 1, description: 'درع حماية الستريك ليوم كامل' },
+  { id: 'prize_4', label: '+40 XP', type: 'xp', amount: 40, description: '40 نقطة خبرة' },
   { id: 'prize_5', label: '+100 XP', type: 'xp', amount: 100, description: '100 نقطة خبرة ممتازة' },
-  { id: 'prize_6', label: 'صندوق مفاجأة', type: 'mystery', amount: 75, description: 'صندوق غامض يحمل مفاجآت رائعة' },
+  { id: 'prize_6', label: '+75 عملة', type: 'coins', amount: 75, description: '75 عملة كويز سبيس' },
   { id: 'prize_7', label: '+15 عملة', type: 'coins', amount: 15, description: '15 عملة كويز سبيس' },
-  { id: 'prize_8', label: 'مضاعف 2x', type: 'multiplier', amount: 2, description: 'مضاعفة نقاط الاختبار القادم' },
+  { id: 'prize_8', label: '+60 XP', type: 'xp', amount: 60, description: '60 نقطة خبرة' },
 ];
 
 /**

@@ -1390,6 +1390,80 @@ export async function awardGameStars(
   return { starsAwarded: Number(data?.stars_awarded || 0), totalStars: Number(data?.total_stars || 0) };
 }
 
+export type LuckyWheelClaim =
+  | {
+      ok: true;
+      segmentIndex: number;
+      prizeLabel: string;
+      prizeType: string;
+      prizeAmount: number;
+      coinsAwarded: number;
+      pointsAwarded: number;
+      coins: number;
+      points: number;
+      level: number;
+      stars: number;
+    }
+  | { ok: false; reason: 'already_claimed' | 'unauthenticated' | 'unavailable' };
+
+/**
+ * The daily lucky wheel, claimed on the server. The server rolls the prize,
+ * writes the grant and returns the wedge index plus the player's real new
+ * balances; the wheel animates to that index and shows those numbers. A second
+ * claim the same UTC day is refused, and the refusal is not a prize.
+ */
+export async function claimLuckyWheel(): Promise<LuckyWheelClaim> {
+  if (!isSupabaseConfigured) return { ok: false, reason: 'unavailable' };
+  const { data, error } = await supabase.rpc('claim_lucky_wheel');
+  if (error) {
+    const message = `${error.message || ''} ${error.details || ''}`;
+    if (/already_claimed_today/i.test(message)) return { ok: false, reason: 'already_claimed' };
+    if (/Authentication required|JWT|not authenticated|401/i.test(message)) {
+      return { ok: false, reason: 'unauthenticated' };
+    }
+    return { ok: false, reason: 'unavailable' };
+  }
+  const row = data as Record<string, unknown> | null;
+  if (!row || row.claimed !== true) return { ok: false, reason: 'unavailable' };
+  const prize = (row.prize || {}) as Record<string, unknown>;
+  return {
+    ok: true,
+    segmentIndex: Number(row.segment_index ?? 0),
+    prizeLabel: String(prize.label ?? ''),
+    prizeType: String(prize.type ?? 'coins'),
+    prizeAmount: Number(prize.amount ?? 0),
+    coinsAwarded: Number(row.coins_awarded ?? 0),
+    pointsAwarded: Number(row.points_awarded ?? 0),
+    coins: Number(row.coins ?? 0),
+    points: Number(row.points ?? 0),
+    level: Number(row.level ?? 1),
+    stars: Number(row.stars ?? 0),
+  };
+}
+
+/** Whether today's wheel has been claimed, and the player's real balances. */
+export async function luckyWheelStatus(): Promise<{
+  claimedToday: boolean;
+  segmentIndex: number | null;
+  coins: number;
+  points: number;
+  level: number;
+  stars: number;
+} | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('lucky_wheel_status');
+  if (error || !data) return null;
+  const row = data as Record<string, unknown>;
+  return {
+    claimedToday: row.claimed_today === true,
+    segmentIndex: row.segment_index === null || row.segment_index === undefined ? null : Number(row.segment_index),
+    coins: Number(row.coins ?? 0),
+    points: Number(row.points ?? 0),
+    level: Number(row.level ?? 1),
+    stars: Number(row.stars ?? 0),
+  };
+}
+
 export async function awardSecretWordStars(
   level: number,
   stars: number,

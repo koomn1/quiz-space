@@ -80,11 +80,11 @@ describe('miniGamesEngine Contract Test (Task 4)', () => {
       expect(labels).toContain('+10 عملات');
       expect(labels).toContain('+25 XP');
       expect(labels).toContain('+50 عملة');
-      expect(labels).toContain('تجميد الستريك');
+      expect(labels).toContain('+40 XP');
       expect(labels).toContain('+100 XP');
-      expect(labels).toContain('صندوق مفاجأة');
+      expect(labels).toContain('+75 عملة');
       expect(labels).toContain('+15 عملة');
-      expect(labels).toContain('مضاعف 2x');
+      expect(labels).toContain('+60 XP');
     });
 
     it('produces deterministic outcome for identical user and date', () => {

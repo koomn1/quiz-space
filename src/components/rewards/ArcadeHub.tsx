@@ -368,7 +368,11 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
             <DailySpinWheel
               userId={userId}
               onClose={() => navigateToRoom('lobby')}
-              onUpdateCoins={(earned) => setUserCoins((prev) => prev + earned)}
+              onBalance={(next) => {
+                setUserCoins(next.coins);
+                setUserPoints(next.points);
+                setUserLevel(next.level);
+              }}
             />
           </div>
         )}
