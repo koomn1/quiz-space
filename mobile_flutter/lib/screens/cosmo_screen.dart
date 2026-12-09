@@ -246,9 +246,10 @@ class _CosmoScreenState extends State<CosmoScreen> {
           .toList(growable: false);
       final answer =
           await _ai.ask(prompt, history: history, attachments: sending);
-      if (mounted)
+      if (mounted) {
         setState(
             () => _messages.add(CosmoMessage(fromUser: false, text: answer)));
+      }
     } catch (error) {
       if (mounted) {
         setState(() => _messages.add(CosmoMessage(
@@ -470,8 +471,9 @@ class _CosmoViewState extends State<CosmoView> {
                     itemCount:
                         widget.messages.length + (widget.sending ? 1 : 0),
                     itemBuilder: (context, index) {
-                      if (widget.sending && index == widget.messages.length)
+                      if (widget.sending && index == widget.messages.length) {
                         return const _TypingBubble();
+                      }
                       return QsEntrance(
                           child:
                               _MessageBubble(message: widget.messages[index]));
