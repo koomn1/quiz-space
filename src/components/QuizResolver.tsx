@@ -177,6 +177,9 @@ export default function QuizResolver({
   const [feedbackText, setFeedbackText] = React.useState<string>('');
   const [hasRatedQuiz, setHasRatedQuiz] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  // A completed attempt that the server did not record used to fail silently: the score was on
+  // screen, nothing was saved, and there was no way to try again. This drives that banner.
+  const [attemptSaveError, setAttemptSaveError] = React.useState<string | null>(null);
   const [isSharedToCommunity, setIsSharedToCommunity] = React.useState(false);
   const [isSharingCommunity, setIsSharingCommunity] = React.useState(false);
   const attemptKeyRef = React.useRef<string>('');
@@ -638,14 +641,22 @@ export default function QuizResolver({
             window.dispatchEvent(new CustomEvent('quizspace:daily-completed', { detail: { userId, quizId } }));
           }
           window.dispatchEvent(new CustomEvent('quizspace:xp-updated', { detail: { userId, xpAwarded: savedRow?.xp_awarded ?? 0 } }));
+          setAttemptSaveError(null);
           return savedRow?.id ? String(savedRow.id) : null;
         } catch (e) {
           console.error('Quiz auto-save failed:', e);
           if (isDailyQuiz) setSaveError(isAr ? 'تعذر اعتماد النتيجة من الخادم. أعد المحاولة.' : 'The server could not verify this result. Please retry.');
+          setAttemptSaveError(isAr
+            ? 'تعذّر حفظ نتيجتك على الخادم. الدرجة معروضة أمامك لكنها لم تُسجَّل بعد، ولن تُحتسب في سجلك أو نقاطك حتى تُحفظ. أعد المحاولة.'
+            : 'Your result was not saved on the server. The score is shown, but it is not in your record or XP yet. Please retry.');
           throw e;
         }
       };
-      autoSavePromiseRef.current = autoSave();
+      const savePromise = autoSave();
+      autoSavePromiseRef.current = savePromise;
+      // The failure is already shown in the banner below; swallow the rejection here so a failed
+      // save does not also surface as an unhandled promise rejection.
+      void savePromise.catch(() => {});
     } else {
       if (onQuizLockChange) {
         onQuizLockChange(false);
@@ -2001,6 +2012,21 @@ export default function QuizResolver({
       ) : (
         /* Completed Results Screen Panel */
         <div className="space-y-8 animate-fade-in print:bg-white print:p-0">
+          {attemptSaveError && (
+            <div role="alert" className="flex flex-col gap-3 rounded-2xl border border-rose-400/45 bg-rose-500/10 p-4 text-xs font-semibold leading-6 text-rose-700 dark:text-rose-200 sm:flex-row sm:items-center sm:justify-between">
+              <p>{attemptSaveError}</p>
+              <button
+                type="button"
+                onClick={() => void handleSaveResult()}
+                disabled={isSubmittingReview}
+                className="shrink-0 rounded-xl bg-rose-600 px-4 py-2 text-xs font-black text-white transition-colors hover:bg-rose-500 disabled:opacity-50"
+              >
+                {isSubmittingReview
+                  ? (isAr ? 'جارٍ إعادة المحاولة...' : 'Retrying...')
+                  : (isAr ? 'أعد المحاولة' : 'Retry saving')}
+              </button>
+            </div>
+          )}
 
           {/* Circular Graph and scores info card */}
           <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-800 p-8 sm:p-12 rounded-3xl shadow-sm text-center space-y-6 print:border-none print:shadow-none">
