@@ -2048,7 +2048,7 @@ export default function QuizResolver({
                     <span className="font-display font-black text-2xl text-amber-500 block">
                       {isDisplayedScoreReady ? <CountUp to={displayedScore} duration={1.2} separator="," /> : '—'} / {quiz.questions.filter(q => q.type !== 'essay').length}
                     </span>
-                    <span className="text-xs text-slate-400 font-medium block">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">
                       {isAr ? 'درجة الموضوعي' : 'Objective Score'}
                     </span>
                   </div>
@@ -2073,7 +2073,7 @@ export default function QuizResolver({
                     <span className="font-display font-black text-3xl text-primary block">
                       {isDisplayedScoreReady ? <CountUp to={Math.round((displayedScore / quiz.questions.length) * 100)} suffix="%" duration={1.5} /> : '—'}
                     </span>
-                    <span className="text-xs text-slate-400 font-medium">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                       {isDisplayedScoreReady ? (
                         <>
                           <CountUp to={displayedScore} duration={1} separator="," /> {isAr ? `من أصل ${quiz.questions.length} صحيح` : `of ${quiz.questions.length} correct`}

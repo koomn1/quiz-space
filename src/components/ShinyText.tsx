@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 
 import './ShinyText.css';
@@ -13,6 +13,10 @@ export interface ShinyTextProps {
   children?: ReactNode;
   color?: string;
   shineColor?: string;
+  /** Base text color used when the app is in light mode. */
+  lightColor?: string;
+  /** Shine color used when the app is in light mode. */
+  lightShineColor?: string;
   speed?: number;
   delay?: number;
   angle?: number;
@@ -94,6 +98,8 @@ const ShinyText = ({
   children,
   color = '#b5b5b5',
   shineColor = '#ffffff',
+  lightColor = '#1e293b',
+  lightShineColor = '#2AC3BB',
   speed = 2,
   delay = 0,
   angle = 120,
@@ -117,9 +123,29 @@ const ShinyText = ({
   const syncRef = useRef<(() => void) | null>(null);
   const content = children ?? text;
 
+  // The sweep paints the glyphs from a gradient, so the text color comes from
+  // here and not from the parent's text-* classes. A single pale grey base is
+  // unreadable on white surfaces, so follow the app's light/dark mode.
+  const [isDark, setIsDark] = useState<boolean>(
+    () => (typeof document === 'undefined' ? true : document.documentElement.classList.contains('dark'))
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const root = document.documentElement;
+    const read = () => setIsDark(root.classList.contains('dark'));
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  const baseColor = isDark ? color : lightColor;
+  const baseShineColor = isDark ? shineColor : lightShineColor;
+
   settingsRef.current = {
-    color,
-    shineColor,
+    color: baseColor,
+    shineColor: baseShineColor,
     speed: Math.max(0.1, speed),
     delay: Math.max(0, delay),
     angle,
