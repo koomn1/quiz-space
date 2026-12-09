@@ -56,12 +56,12 @@ export const wordWash = (index: number, t: number, peak = 0.34) =>
  * The backdrop behind a level, one look per topic, so a level opens like a
  * game screen instead of the same dark panel every time.
  */
-const LEVEL_BACKDROPS: Record<string, { top: string; bottom: string; dots: string }> = {
-  fruits: { top: 'rgba(238,131,97,0.34)', bottom: 'rgba(251,223,199,0.16)', dots: 'rgba(238,131,97,0.5)' },
-  animals: { top: 'rgba(122,196,140,0.30)', bottom: 'rgba(42,195,187,0.18)', dots: 'rgba(122,196,140,0.45)' },
-  countries: { top: 'rgba(42,195,187,0.34)', bottom: 'rgba(0,116,114,0.26)', dots: 'rgba(42,195,187,0.45)' },
-  science: { top: 'rgba(96,165,210,0.32)', bottom: 'rgba(42,195,187,0.20)', dots: 'rgba(96,165,210,0.45)' },
-  arabic: { top: 'rgba(232,190,110,0.32)', bottom: 'rgba(238,131,97,0.18)', dots: 'rgba(232,190,110,0.45)' },
+const LEVEL_BACKDROPS: Record<string, { top: string; bottom: string; dots: string; blobs: [string, string, string] }> = {
+  fruits: { top: 'rgba(238,131,97,0.34)', bottom: 'rgba(251,223,199,0.16)', dots: 'rgba(238,131,97,0.5)', blobs: ['#EE8361', '#FFB020', '#FBDFC7'] },
+  animals: { top: 'rgba(122,196,140,0.30)', bottom: 'rgba(42,195,187,0.18)', dots: 'rgba(122,196,140,0.45)', blobs: ['#7AC48C', '#2AC3BB', '#FBDFC7'] },
+  countries: { top: 'rgba(42,195,187,0.34)', bottom: 'rgba(0,116,114,0.26)', dots: 'rgba(42,195,187,0.45)', blobs: ['#2AC3BB', '#007472', '#FBDFC7'] },
+  science: { top: 'rgba(96,165,210,0.32)', bottom: 'rgba(42,195,187,0.20)', dots: 'rgba(96,165,210,0.45)', blobs: ['#60A5D2', '#2AC3BB', '#FBDFC7'] },
+  arabic: { top: 'rgba(232,190,110,0.32)', bottom: 'rgba(238,131,97,0.18)', dots: 'rgba(232,190,110,0.45)', blobs: ['#E8BE6E', '#EE8361', '#FBDFC7'] },
 };
 
 const backdropFor = (categoryId: string) =>
@@ -138,6 +138,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [rewards, setRewards] = useState<{ coins: number; xp: number } | null>(null);
   const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'secret_word'));
   const [markers, setMarkers] = useState<Marker[]>([]);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const [levelStars, setLevelStars] = useState(0);
   const [speedTier, setSpeedTier] = useState<SpeedTier>('slow');
   const [starBank, setStarBank] = useState<number | null>(null);
@@ -157,6 +158,43 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       timers.current.forEach(clearTimeout);
     };
   }, []);
+
+  // The board breathes: the topic's colour drifts, and a level opens with its
+  // letters arriving instead of appearing. Off when the reader asks for less motion.
+  useEffect(() => {
+    const root = cardRef.current;
+    if (!root) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const blobs = Array.from(root.querySelectorAll<HTMLElement>('.sw-blob'));
+    const drift = blobs.map((blob, i) =>
+      gsap.to(blob, {
+        x: i % 2 === 0 ? 24 : -20,
+        y: i % 2 === 0 ? -16 : 22,
+        scale: 1.14,
+        duration: 8 + i * 2.5,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: i * 0.5,
+      }),
+    );
+    const cells = Array.from(root.querySelectorAll<HTMLElement>('[data-cell]'));
+    const entry = cells.length
+      ? gsap.from(cells, {
+          opacity: 0,
+          scale: 0.88,
+          y: 10,
+          duration: 0.4,
+          stagger: { each: 0.012, from: 'center' },
+          ease: 'power2.out',
+          clearProps: 'opacity,transform',
+        })
+      : null;
+    return () => {
+      drift.forEach((tween) => tween.kill());
+      entry?.kill();
+    };
+  }, [level.level]);
 
   // Level clock
   useEffect(() => {
@@ -414,18 +452,25 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
   return (
     <div
+      ref={cardRef}
       dir="rtl"
       data-testid="secret-word-game"
       data-level={level.level}
       className={`relative mx-auto w-full max-w-md overflow-hidden rounded-[28px] bg-[#072424] font-['Cairo',sans-serif] text-[#FCF6EE] shadow-[0_24px_70px_rgba(0,0,0,0.55)] ring-1 ring-[#2AC3BB]/25 ${className}`}
     >
-      {/* Level backdrop: the topic's own light, plus a dot field */}
+      {/* Level backdrop: the topic's own light, drifting colour and a dot field */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage: `radial-gradient(130% 80% at 88% -12%, ${backdrop.top}, rgba(7,36,36,0) 62%), radial-gradient(90% 70% at 0% 112%, ${backdrop.bottom}, rgba(7,36,36,0) 62%)`,
         }}
       />
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="sw-blobs" aria-hidden="true">
+        <span className="sw-blob" style={{ top: '-16%', right: '-18%', width: 320, height: 320, background: `radial-gradient(circle, ${backdrop.blobs[0]}, transparent 66%)` }} />
+        <span className="sw-blob" style={{ bottom: '-30%', left: '-22%', width: 320, height: 320, opacity: 0.34, background: `radial-gradient(circle, ${backdrop.blobs[1]}, transparent 68%)` }} />
+        <span className="sw-blob" style={{ top: '34%', left: '52%', width: 260, height: 260, background: `radial-gradient(circle, ${backdrop.blobs[2]}, transparent 70%)` }} />
+        <span className="sw-blob" style={{ top: '2%', left: '16%', width: 170, height: 170, opacity: 0.3, background: `radial-gradient(circle, ${backdrop.blobs[2]}, transparent 72%)` }} />
+      </div>
       <div
         className="pointer-events-none absolute inset-0 opacity-40"
         style={{

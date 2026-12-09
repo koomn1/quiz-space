@@ -1,0 +1,7 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
+@import "tailwindcss";
+
+html, body { margin: 0; background: #031717; }
+
+/* Mirrors src/index.css so the harness shows the game as the site does. */
+.sw-blob { position: absolute; border-radius: 999px; filter: blur(38px); opacity: .46; pointer-events: none; will-change: transform; mix-blend-mode: screen; }

@@ -2798,3 +2798,7 @@ canvas:not([data-allow-download] canvas):not([data-allow-download]) {
 }
 video::-internal-media-controls-download-button { display: none; }
 video::-webkit-media-controls-enclosure { overflow: hidden; }
+
+/* The drifting colour behind a كلمة السر level: soft, slow, never in the way. */
+.sw-blob { position: absolute; border-radius: 999px; filter: blur(38px); opacity: .46; pointer-events: none; will-change: transform; mix-blend-mode: screen; }
+@media (prefers-reduced-motion: reduce) { .sw-blob { opacity: .4; } }
