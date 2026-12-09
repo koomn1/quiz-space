@@ -2830,3 +2830,84 @@ video::-webkit-media-controls-enclosure { overflow: hidden; }
 @keyframes hub-rise { from { opacity: 0; transform: translate3d(0,16px,0) scale(0.985); } to { opacity: 1; transform: translate3d(0,0,0) scale(1); } }
 .hub-enter { animation: hub-rise 560ms cubic-bezier(0.22, 0.68, 0.36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .hub-enter { animation: none; } }
+
+/* ---------------------------------------------------------------------------
+   Dashboard surfaces that bleed into the page.
+   A card used to stop on a hard rounded edge over a dark drop shadow, so it
+   read as a slab pasted onto the page, and the hero's gradient ran out into a
+   tan that belongs to nothing else on the screen. Now the hero's colour falls
+   away from the top, a blurred halo of the card's own teal spills past its
+   edge, and nothing casts a dark shadow. Every colour stays in the page's
+   teal and cream family: no tan, no brown.
+--------------------------------------------------------------------------- */
+.qs-bleed-glow {
+  position: relative;
+}
+.qs-bleed-glow::before {
+  content: '';
+  position: absolute;
+  inset: -24px -20px -38px;
+  z-index: 0;
+  border-radius: 2.4rem;
+  background: radial-gradient(125% 130% at 50% 6%, rgba(42, 195, 187, 0.6), rgba(0, 116, 114, 0.34) 50%, transparent 74%);
+  filter: blur(30px);
+  pointer-events: none;
+}
+.qs-bleed-glow > header {
+  position: relative;
+  z-index: 1;
+}
+html.dark .qs-bleed-glow::before {
+  opacity: 0.65;
+}
+
+/* Light: the hero is a teal field that fades out towards the bottom instead of
+   turning tan. Dark: the same shape, deeper, so it still sits on #031717. */
+.qs-bleed-hero {
+  background: radial-gradient(125% 140% at 50% -10%, #0a807d 0%, #00716f 32%, #02514f 64%, #043634 100%) !important;
+  border-color: rgba(42, 195, 187, 0.22) !important;
+  box-shadow: none !important;
+}
+html.dark .qs-bleed-hero {
+  background: radial-gradient(125% 140% at 50% -10%, #056462 0%, #034c4a 40%, #033230 72%, #021f1f 100%) !important;
+}
+
+/* Light theme: the dashboard is a pale page, so its cards are pale too. The
+   teal comes in as a wash from the top of each card instead of a dark slab
+   sitting on the page, and the ink is dark so nothing is white-on-white. */
+html:not(.dark) .qs-bleed-glow::before {
+  background: radial-gradient(120% 125% at 50% 8%, rgba(42, 195, 187, 0.34), rgba(0, 116, 114, 0.12) 52%, transparent 76%);
+}
+html:not(.dark) .qs-bleed-hero {
+  background:
+    radial-gradient(120% 130% at 50% -12%, rgba(42, 195, 187, 0.38) 0%, rgba(42, 195, 187, 0.14) 44%, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(180deg, #f3fbfa 0%, #f7fbfa 58%, #f8fafc 100%) !important;
+  border-color: rgba(0, 116, 114, 0.16) !important;
+}
+html:not(.dark) .qs-bleed-hero :is(h1, h2, p, span) {
+  color: #0b3b3a !important;
+}
+html:not(.dark) .qs-bleed-hero > div:last-child {
+  border-color: rgba(0, 116, 114, 0.14) !important;
+}
+html:not(.dark) .qs-bleed-hero button {
+  border-color: rgba(0, 116, 114, 0.2) !important;
+}
+html:not(.dark) .qs-bleed-hero button:not([class*="bg-[#2AC3BB]"]) {
+  background: rgba(0, 116, 114, 0.14) !important;
+  color: #043f3e !important;
+  font-weight: 800;
+}
+html:not(.dark) .qs-bleed-hero button[class*="bg-[#2AC3BB]"] {
+  color: #04211f !important;
+}
+
+/* The arcade panel and the game tiles join the same family in light mode. */
+html:not(.dark) .qs-light-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f5fbfa 100%) !important;
+  border-color: rgba(0, 116, 114, 0.16) !important;
+  box-shadow: 0 18px 40px -34px rgba(0, 116, 114, 0.45) !important;
+}
+html:not(.dark) .qs-light-card :is(span, p, h1, h2, h3, h4) {
+  color: #0b3b3a !important;
+}

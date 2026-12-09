@@ -108,7 +108,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
   return (
     <div className="w-full min-h-[700px] select-none text-[#FCF6EE]" style={backdropStyle(arcadeArt, GAME_ART.arcade.gradient)}>
       {/* Top Arcade Player HUD Bar */}
-      <div className="sticky top-0 z-30 mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2AC3BB]/30 bg-[#031717]/90 px-3 py-3 backdrop-blur-xl shadow-lg sm:gap-3 sm:px-4">
+      <div className="sticky top-0 z-30 mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2AC3BB]/30 qs-light-card bg-[#031717]/90 px-3 py-3 backdrop-blur-xl shadow-[0_16px_40px_-28px_rgba(42,195,187,0.5)] sm:gap-3 sm:px-4">
         {/* Back / Title */}
         <div className="flex min-w-0 items-center gap-3">
           {currentRoom !== 'lobby' ? (
@@ -179,7 +179,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 1: Daily Mystery Chest */}
               <div
                 onClick={() => navigateToRoom('chest')}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-xl transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-2xl hover:shadow-[#2AC3BB]/20 cursor-pointer"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#2AC3BB] group-hover:scale-110 transition-transform">
@@ -219,7 +219,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 2: Cosmic Spin Wheel */}
               <div
                 onClick={() => navigateToRoom('spin')}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#EE8361]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-xl transition-all hover:scale-[1.02] hover:border-[#EE8361] hover:shadow-2xl hover:shadow-[#EE8361]/20 cursor-pointer"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#EE8361]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(238,131,97,0.5)] transition-all hover:scale-[1.02] hover:border-[#EE8361] hover:shadow-[0_26px_60px_-30px_rgba(238,131,97,0.65)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#EE8361]/30 to-[#007472]/40 text-[#EE8361] group-hover:rotate-45 transition-transform duration-500">
@@ -251,7 +251,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 3: Arabic Word Matrix Puzzle */}
               <div
                 onClick={() => navigateToRoom('secret')}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-xl transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-2xl hover:shadow-[#2AC3BB]/20 cursor-pointer"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#2AC3BB] group-hover:scale-110 transition-transform">
@@ -283,7 +283,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 4: Cosmic Memory Match */}
               <div
                 onClick={() => navigateToRoom('memory')}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-amber-500/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-xl transition-all hover:scale-[1.02] hover:border-amber-400 hover:shadow-2xl hover:shadow-amber-500/20 cursor-pointer"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-amber-500/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(245,158,11,0.5)] transition-all hover:scale-[1.02] hover:border-amber-400 hover:shadow-[0_26px_60px_-30px_rgba(245,158,11,0.65)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500/30 to-[#007472]/40 text-amber-300 group-hover:scale-110 transition-transform">
@@ -315,7 +315,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 5: VIP Leaderboard & Levels */}
               <div
                 onClick={() => navigateToRoom('leaderboard')}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#007472]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-xl transition-all hover:scale-[1.02] hover:border-[#007472] hover:shadow-2xl hover:shadow-[#007472]/20 cursor-pointer sm:col-span-2"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#007472]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(0,116,114,0.5)] transition-all hover:scale-[1.02] hover:border-[#007472] hover:shadow-[0_26px_60px_-30px_rgba(0,116,114,0.65)] cursor-pointer sm:col-span-2"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#007472] dark:text-[#2AC3BB] group-hover:scale-110 transition-transform">
