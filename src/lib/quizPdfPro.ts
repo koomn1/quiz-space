@@ -460,12 +460,16 @@ function drawExplanations(ctx: Ctx, quiz: Quiz) {
     const height = lines.length * 11.5 + 7;
     if (ctx.y + height > A4_H - BOTTOM) newPage(ctx);
 
+    // An Arabic explanation reads from the right; an English one is a plain
+    // left-to-right numbered line, the way sample A set them.
+    const arabic = /[\u0600-\u06FF]/.test(item.text);
     font(ctx, 'Cairo', 'bold', 8.5);
     pdf.setTextColor(...INK);
-    pdf.text(`${item.number}.`, RIGHT, ctx.y + 9, { align: 'right' });
+    pdf.text(`${item.number}.`, arabic ? RIGHT : MX, ctx.y + 9, { align: arabic ? 'right' : 'left' });
     font(ctx, 'Cairo', 'normal', 8.5);
     pdf.setTextColor(...SLATE_700);
-    drawBlock(ctx, lines, RIGHT - 18, ctx.y + 9, 11.5, 'right');
+    if (arabic) drawBlock(ctx, lines, RIGHT - 18, ctx.y + 9, 11.5, 'right');
+    else drawBlock(ctx, lines, MX + 18, ctx.y + 9, 11.5, 'left');
     ctx.y += height;
   });
 }
