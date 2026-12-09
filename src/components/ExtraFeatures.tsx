@@ -270,7 +270,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
       )}
 
       {/* Quizzes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start justify-items-stretch content-start">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch justify-items-stretch content-start">
         {orderedQuizzes.map((quiz, idx) => (
           <InteractiveQuizCard
             key={quiz.id}
