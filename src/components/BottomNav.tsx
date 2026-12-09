@@ -12,6 +12,7 @@ interface BottomNavProps {
 const items = [
   { id: 'landing', ar: 'الرئيسية', en: 'Home', icon: 'home' },
   { id: 'explore', ar: 'استكشاف', en: 'Explore', icon: 'globe' },
+  { id: 'rewards', ar: 'الألعاب', en: 'Games', icon: 'trophy' },
   { id: 'my-quizzes', ar: 'اختباراتي', en: 'Quizzes', icon: 'book' },
   { id: 'community', ar: 'المجتمع', en: 'Community', icon: 'layers' },
   { id: 'profile', ar: 'الملف', en: 'Profile', icon: 'crown' },
