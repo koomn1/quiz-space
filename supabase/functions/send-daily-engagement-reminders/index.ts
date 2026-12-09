@@ -80,7 +80,10 @@ Deno.serve(async (req) => {
 
     const streakByUser = new Map((streaks ?? []).map((row: any) => [String(row.user_id), row.last_login_date ? String(row.last_login_date).slice(0, 10) : null]));
     const alreadyReminded = new Set((events ?? []).map((row: any) => String(row.user_id)));
-    const uniqueUsers = new Set<string>();
+    // A user can hold several subscriptions (phone, laptop, a second browser). The reminder is
+    // once a day per user, but it has to reach every device that user actually has, otherwise the
+    // one row picked first wins and the phone can be the one that never hears about it.
+    const deliveredUsers = new Set<string>();
     const vapidSubject = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:admin@spacequiz.app';
     webpush.setVapidDetails(vapidSubject, Deno.env.get('VAPID_PUBLIC_KEY') ?? '', Deno.env.get('VAPID_PRIVATE_KEY') ?? '');
 
@@ -89,8 +92,6 @@ Deno.serve(async (req) => {
     const expiredIds: string[] = [];
     for (const subscription of subscriptions ?? []) {
       const userId = String(subscription.user_id);
-      if (uniqueUsers.has(userId)) { skipped++; continue; }
-      uniqueUsers.add(userId);
       if (streakByUser.get(userId) === today || alreadyReminded.has(userId)) { skipped++; continue; }
 
       try {
@@ -98,13 +99,16 @@ Deno.serve(async (req) => {
           { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
           JSON.stringify({ title: REMINDER_TITLE, body: REMINDER_BODY, url: REMINDER_URL, category: REMINDER_CATEGORY, tag: 'daily-engagement-spacequiz' }),
         );
-        await adminClient.from('push_notification_events').insert({
-          user_id: userId,
-          category: REMINDER_CATEGORY,
-          title: REMINDER_EVENT_TITLE,
-          body: REMINDER_BODY,
-          target_url: REMINDER_URL,
-        });
+        if (!deliveredUsers.has(userId)) {
+          await adminClient.from('push_notification_events').insert({
+            user_id: userId,
+            category: REMINDER_CATEGORY,
+            title: REMINDER_EVENT_TITLE,
+            body: REMINDER_BODY,
+            target_url: REMINDER_URL,
+          });
+          deliveredUsers.add(userId);
+        }
         sent++;
       } catch (error) {
         const statusCode = (error as { statusCode?: number })?.statusCode;
@@ -114,7 +118,7 @@ Deno.serve(async (req) => {
     }
 
     if (expiredIds.length) await adminClient.from('push_subscriptions').delete().in('id', expiredIds);
-    return new Response(JSON.stringify({ sent, skipped, removed: expiredIds.length, date: localDay, local_hour: localHourNow, window }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    return new Response(JSON.stringify({ sent, users: deliveredUsers.size, skipped, removed: expiredIds.length, date: localDay, local_hour: localHourNow, window }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   } catch (error) {
     console.error('Daily engagement reminder failed:', error instanceof Error ? error.message : 'unknown error');
     return new Response(JSON.stringify({ error: 'daily_reminder_failed' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
