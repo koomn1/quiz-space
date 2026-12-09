@@ -449,3 +449,33 @@ export function needsArrow(step: StepLike): boolean {
   if (!hasArrowhead(step.nodes)) return true;
   return !arrowsConnectParts(step);
 }
+
+/**
+ * A word the writer split in two on the board («يف يض» for «يفيض») reads as a typo to every student.
+ * A split is only rejoined when joining the two pieces makes a word the step itself uses in its title
+ * or narration: the lesson is then the evidence for the rejoin, and a correct short word is never
+ * touched. Anything else is left exactly as it came.
+ */
+const ARABIC_PAIR = /[\u0621-\u064A]{1,3}\s+[\u0621-\u064A]{1,3}(?=\s|$)/g;
+const stripTashkeel = (s: string): string => s.replace(/[\u064B-\u0652]/g, '');
+
+export function rejoinSplitWords(step: StepLike): { step: StepLike; fixed: string[] } {
+  const words = stripTashkeel(`${step.title ?? ''} ${step.narration ?? ''}`).match(/[\u0621-\u064A]+/g) ?? [];
+  const known = new Set(words);
+  if (!known.size) return { step, fixed: [] };
+  const fixed: string[] = [];
+  const nodes = (step.nodes ?? []).map(node => {
+    if (node.type !== 'text' || !node.text) return node;
+    const before = node.text;
+    const text = before.replace(ARABIC_PAIR, whole => {
+      const parts = whole.split(/\s+/);
+      const joined = parts[0] + parts[1];
+      if (!known.has(joined) || known.has(parts[0]) || known.has(parts[1])) return whole;
+      return joined;
+    });
+    if (text === before) return node;
+    fixed.push(before + ' -> ' + text);
+    return { ...node, text };
+  });
+  return fixed.length ? { step: { ...step, nodes }, fixed } : { step, fixed: [] };
+}

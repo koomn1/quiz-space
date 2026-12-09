@@ -9,7 +9,7 @@ import { currentAccountId, deleteServerLesson, syncLessonToServer, syncLibraryFr
 import { canGenerateWhiteboardLesson } from '../../lib/whiteboard/access';
 import { ensureBoardFonts } from '../../lib/whiteboard/textMetrics';
 import { needsTableRepair, noteTableRepair, repairedStepHasTable } from '../../lib/whiteboard/comparisonTable';
-import { asTextStep, arrowsConnectParts, drawingsOutsideBox, dropClosedBorders, hasArrowhead, isLocationStep, missingMapElements, needsArrow, stripOrphanArrows, stripUnjustifiedDrawings, summaryAsText } from '../../lib/whiteboard/drawingRules';
+import { asTextStep, rejoinSplitWords, arrowsConnectParts, drawingsOutsideBox, dropClosedBorders, hasArrowhead, isLocationStep, missingMapElements, needsArrow, stripOrphanArrows, stripUnjustifiedDrawings, summaryAsText } from '../../lib/whiteboard/drawingRules';
 import { fitDrawingsToBox } from '../../lib/whiteboard/layout';
 import WhiteboardPlayer, { type AskResult } from './WhiteboardPlayer';
 
@@ -106,6 +106,14 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     const label = `step ${index}`;
     const lessonTitle = title || topic.trim() || (isAr ? 'درس' : 'Lesson');
     let current = rawStep as { title?: string; narration?: string; intent?: string; nodes?: { type?: string }[] };
+
+    // A word split across two pieces is a typo on the board, and the lesson own narration is the
+    // evidence for joining it back: «يف يض» becomes «يفيض» when the narration says يفيض.
+    const rejoined = rejoinSplitWords(current as never);
+    if (rejoined.fixed.length) {
+      noteTableRepair(`${label}: split word rejoined (${rejoined.fixed[0]}).`);
+      current = rejoined.step as typeof current;
+    }
 
     const need = needsTableRepair(current, warnings);
     if (need.needed) {
