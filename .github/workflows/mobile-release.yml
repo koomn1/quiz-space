@@ -192,6 +192,22 @@ jobs:
           --dart-define=AI_WORKER_URL=$AI_WORKER_URL
           --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID
 
+      # The gate that stops a malformed or wrongly signed APK from ever being
+      # uploaded again: if apksigner does not verify the artifact, this job
+      # fails here and nothing is published. The digest and size are printed so
+      # a report of "package appears to be invalid" can be compared against the
+      # exact bytes we shipped.
+      - name: Verify the release APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          apksigner_path=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)
+          test -x "$apksigner_path"
+          "$apksigner_path" verify --verbose --print-certs "$apk"
+          echo "apk bytes: $(stat -c%s "$apk")"
+          sha256sum "$apk"
+
       - name: Verify signing continuity
         shell: bash
         run: |
