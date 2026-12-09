@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import gsap from 'gsap';
 import { ChevronLeft, Clock, KeyRound, Lightbulb, Star, Trophy, X, Zap } from 'lucide-react';
 import { getDailyGameAllowance, recordGamePlay } from '../../lib/miniGamesEngine';
+import { SECRET_WORD_THEMES, themeById, type LevelPalette } from '../../data/gameLevels';
 import {
   buildSecretWordLevel,
   HINT_COST_POINTS,
@@ -56,16 +57,17 @@ export const wordWash = (index: number, t: number, peak = 0.34) =>
  * The backdrop behind a level, one look per topic, so a level opens like a
  * game screen instead of the same dark panel every time.
  */
-const LEVEL_BACKDROPS: Record<string, { top: string; bottom: string; dots: string; blobs: [string, string, string] }> = {
-  fruits: { top: 'rgba(238,131,97,0.34)', bottom: 'rgba(251,223,199,0.16)', dots: 'rgba(238,131,97,0.5)', blobs: ['#EE8361', '#FFB020', '#FBDFC7'] },
-  animals: { top: 'rgba(122,196,140,0.30)', bottom: 'rgba(42,195,187,0.18)', dots: 'rgba(122,196,140,0.45)', blobs: ['#7AC48C', '#2AC3BB', '#FBDFC7'] },
-  countries: { top: 'rgba(42,195,187,0.34)', bottom: 'rgba(0,116,114,0.26)', dots: 'rgba(42,195,187,0.45)', blobs: ['#2AC3BB', '#007472', '#FBDFC7'] },
-  science: { top: 'rgba(96,165,210,0.32)', bottom: 'rgba(42,195,187,0.20)', dots: 'rgba(96,165,210,0.45)', blobs: ['#60A5D2', '#2AC3BB', '#FBDFC7'] },
-  arabic: { top: 'rgba(232,190,110,0.32)', bottom: 'rgba(238,131,97,0.18)', dots: 'rgba(232,190,110,0.45)', blobs: ['#E8BE6E', '#EE8361', '#FBDFC7'] },
+/** The backdrop comes from the level table, so a new topic carries its own palette. */
+const backdropFor = (categoryId: string): LevelPalette =>
+  themeById(SECRET_WORD_THEMES, categoryId)?.palette ?? DEFAULT_PALETTE;
+
+const DEFAULT_PALETTE: LevelPalette = {
+  top: 'rgba(42,195,187,0.34)',
+  bottom: 'rgba(0,116,114,0.26)',
+  dots: 'rgba(42,195,187,0.45)',
+  blobs: ['#2AC3BB', '#007472', '#FBDFC7'],
 };
 
-const backdropFor = (categoryId: string) =>
-  LEVEL_BACKDROPS[categoryId] ?? LEVEL_BACKDROPS.countries;
 
 const cellKey = (r: number, c: number) => `${r}-${c}`;
 

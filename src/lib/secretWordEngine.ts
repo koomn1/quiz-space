@@ -1,4 +1,5 @@
 import { hashDateString, seededShuffle } from './miniGamesEngine';
+import { SECRET_WORD_THEMES, themeForLevel } from '../data/gameLevels';
 
 /**
  * «كلمة السر» — a word-search grid.
@@ -60,8 +61,9 @@ export function planForLevel(levelIndex: number): { size: number; words: number 
 }
 
 /** The category a level runs on: it changes every level and cycles through all five. */
-export function categoryForLevel(levelIndex: number): SecretWordCategory {
-  return SECRET_WORD_CATEGORIES[Math.abs(levelIndex) % SECRET_WORD_CATEGORIES.length];
+export function categoryForLevel(levelIndex: number, date?: string): SecretWordCategory {
+  const theme = themeForLevel(SECRET_WORD_THEMES, levelIndex, date);
+  return SECRET_WORD_CATEGORIES.find((c) => c.id === theme.id) ?? SECRET_WORD_CATEGORIES[0];
 }
 
 /** Points a hint takes off the level's score. */
@@ -78,147 +80,13 @@ const DIRECTIONS: Array<[number, number]> = [
   [-1, -1],
 ];
 
-export const SECRET_WORD_CATEGORIES: SecretWordCategory[] = [
-  {
-    id: 'fruits',
-    name: 'فواكه',
-    words: [
-      'تفاح',
-      'موز',
-      'عنب',
-      'مانجو',
-      'بطيخ',
-      'كيوي',
-      'رمان',
-      'خوخ',
-      'برتقال',
-      'ليمون',
-      'مشمش',
-      'تين',
-      'جوافة',
-      'أناناس',
-      'كرز',
-      'تمر',
-      'جوز',
-      'شمام',
-      'برقوق',
-      'أفوكادو',
-    ],
-    secrets: ['فراولة', 'يوسفي', 'توت'],
-  },
-  {
-    id: 'animals',
-    name: 'حيوانات',
-    words: [
-      'أسد',
-      'نمر',
-      'فيل',
-      'قرد',
-      'زرافة',
-      'تمساح',
-      'غزال',
-      'أرنب',
-      'حصان',
-      'دلفين',
-      'ببغاء',
-      'نعامة',
-      'ثعبان',
-      'خروف',
-      'كلب',
-      'بطة',
-      'ثور',
-      'جمل',
-      'ضفدع',
-      'بطريق',
-      'نملة',
-      'نحلة',
-      'صقر',
-      'بومة',
-      'حمار',
-      'ديك',
-    ],
-    secrets: ['ضبع', 'فهد', 'سلحفاة'],
-  },
-  {
-    id: 'countries',
-    name: 'بلدان عربية',
-    words: [
-      'مصر',
-      'ليبيا',
-      'تونس',
-      'سوريا',
-      'لبنان',
-      'عمان',
-      'قطر',
-      'كويت',
-      'بحرين',
-      'يمن',
-      'سودان',
-      'مغرب',
-      'جزائر',
-      'عراق',
-      'إمارات',
-      'صومال',
-      'جيبوتي',
-      'قدس',
-    ],
-    secrets: ['أردن', 'فلسطين', 'موريتانيا'],
-  },
-  {
-    id: 'science',
-    name: 'علوم',
-    words: [
-      'ذرة',
-      'خلية',
-      'طاقة',
-      'كيمياء',
-      'تجربة',
-      'كوكب',
-      'نجم',
-      'مجرة',
-      'ضوء',
-      'حرارة',
-      'أكسجين',
-      'معمل',
-      'جزيء',
-      'فيزياء',
-      'عدسة',
-      'نواة',
-      'ضغط',
-      'مختبر',
-      'أحماض',
-      'تبخر',
-    ],
-    secrets: ['جاذبية', 'مغناطيس', 'تلسكوب'],
-  },
-  {
-    id: 'arabic',
-    name: 'لغة عربية',
-    words: [
-      'حرف',
-      'كلمة',
-      'جملة',
-      'قصيدة',
-      'بلاغة',
-      'نحو',
-      'معجم',
-      'خطاب',
-      'رواية',
-      'شاعر',
-      'قافية',
-      'إعراب',
-      'مجاز',
-      'نثر',
-      'أسلوب',
-      'خيال',
-      'وزن',
-      'صرف',
-      'إملاء',
-      'مثل',
-    ],
-    secrets: ['تشبيه', 'استعارة', 'مفعول'],
-  },
-];
+/** The word-search content comes from the level table; a level is a row there. */
+export const SECRET_WORD_CATEGORIES: SecretWordCategory[] = SECRET_WORD_THEMES.map((t) => ({
+  id: t.id,
+  name: t.name,
+  words: t.words ?? [],
+  secrets: t.secrets ?? [],
+}));
 
 /** Points for one found word. */
 export function wordPoints(word: string): number {
@@ -422,7 +290,7 @@ export function buildSecretWordLevel(
   const plan = planForLevel(levelIndex);
   const categories = categoryId
     ? SECRET_WORD_CATEGORIES.filter((c) => c.id === categoryId)
-    : [categoryForLevel(levelIndex)];
+    : [categoryForLevel(levelIndex, dateString)];
 
   for (const category of categories) {
     const secrets = seededShuffle(category.secrets, seed + 3);
