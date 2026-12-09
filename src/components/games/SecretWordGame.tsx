@@ -198,7 +198,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         const firstPoint = line[0];
         const lastPoint = line[line.length - 1];
         const angle = (Math.atan2(lastPoint.cy - firstPoint.cy, lastPoint.cx - firstPoint.cx) * 180) / Math.PI;
-        const thickness = firstPoint.h * 0.66;
+        const thickness = firstPoint.h * 0.62;
         // The gap at each joint: wide enough to see two strokes pass each other.
         const gap = Math.max(2.5, firstPoint.w * 0.1);
         const segments: MarkerSegment[] = [];
@@ -559,9 +559,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   y={0}
                   width={segment.len}
                   height={marker.thickness}
-                  rx={marker.thickness * 0.3}
+                  rx={1.5}
                   fill={`hsl(${marker.hue}, 92%, 62%)`}
-                  fillOpacity={0.5}
+                  fillOpacity={0.62}
                   transform={`translate(${segment.cx} ${segment.cy}) rotate(${marker.angle}) translate(${-segment.len / 2} ${-marker.thickness / 2})`}
                 />
               )),
