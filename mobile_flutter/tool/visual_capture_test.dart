@@ -609,7 +609,14 @@ void main() {
     await capture(
       tester,
       'native-20-lucky-wheel',
-      shell(title: 'عجلة الحظ', selected: 9, body: const LuckyWheelScreen()),
+      shell(
+        title: 'عجلة الحظ',
+        selected: 9,
+        body: LuckyWheelScreen(
+          // Wired exactly as the app wires it; the capture never spins.
+          spin: () => QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key').claimLuckyWheel(),
+        ),
+      ),
     );
   });
 

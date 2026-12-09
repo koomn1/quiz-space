@@ -253,11 +253,16 @@ class _WheelPainter extends CustomPainter {
         ),
         textDirection: TextDirection.rtl,
       )..layout();
+      // Sit the label in the middle of its slice, then run the text along the
+      // rim. A label whose run would face left gets a half turn, the way a
+      // printed wheel does it.
+      final labelAngle = start + sliceAngle / 2;
+      final flip = math.cos(labelAngle + math.pi / 2) < 0;
       canvas.save();
       canvas.translate(center.dx, center.dy);
-      canvas.rotate(start + sliceAngle / 2);
-      canvas.translate(radius * .60, 0);
-      canvas.rotate(math.pi / 2);
+      canvas.rotate(labelAngle);
+      canvas.translate(radius * .58, 0);
+      canvas.rotate(math.pi / 2 + (flip ? math.pi : 0));
       labelPainter.paint(canvas, Offset(-labelPainter.width / 2, -labelPainter.height / 2));
       canvas.restore();
     }
