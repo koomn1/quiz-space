@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import gsap from 'gsap';
 import { Check, ChevronLeft, Clock, KeyRound, Lightbulb, Star, Trophy, X, Zap } from 'lucide-react';
 import { getDailyGameAllowance, recordGamePlay } from '../../lib/miniGamesEngine';
+import { fetchGameAllowance, recordGamePlayServer } from '../../lib/miniGamesServer';
 import { SECRET_WORD_THEMES, themeById, type LevelPalette } from '../../data/gameLevels';
 import {
   buildSecretWordLevel,
@@ -143,6 +144,18 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [wrongAttempt, setWrongAttempt] = useState(false);
   const [rewards, setRewards] = useState<{ coins: number; xp: number } | null>(null);
   const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'secret_word'));
+
+  // The server knows how many plays are left today; the local counter is only
+  // the instant answer while that request is in flight.
+  useEffect(() => {
+    let alive = true;
+    fetchGameAllowance('secret_word').then((serverAllowance) => {
+      if (alive && serverAllowance) setAllowance(serverAllowance);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
   const [markers, setMarkers] = useState<Marker[]>([]);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [levelStars, setLevelStars] = useState(0);
@@ -354,6 +367,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       if (runScore === 0) {
         recordGamePlay(userId, 'secret_word', summary.totalScore);
         setAllowance(getDailyGameAllowance(userId, 'secret_word'));
+        void recordGamePlayServer('secret_word', summary.totalScore).then((saved) => {
+          if (saved?.allowance) setAllowance(saved.allowance);
+        });
       }
 
       try {

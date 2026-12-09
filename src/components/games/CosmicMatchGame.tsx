@@ -22,6 +22,7 @@ import {
   MemoryCard,
   recordGamePlay,
 } from '../../lib/miniGamesEngine';
+import { fetchGameAllowance, recordGamePlayServer } from '../../lib/miniGamesServer';
 import { speedScore, speedStars, speedSummary, speedTier as speedTierFor, type SpeedTier } from '../../lib/speedScore';
 import { playNotificationSound } from '../../lib/sound';
 
@@ -110,6 +111,10 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
     setIsVictory(false);
     setEarnedRewards(null);
     setAllowance(getDailyGameAllowance(userId, 'cosmic_match'));
+    // The server owns the day's remaining plays; the local count is the instant answer.
+    void fetchGameAllowance('cosmic_match').then((serverAllowance) => {
+      if (serverAllowance) setAllowance(serverAllowance);
+    });
   }, [userId]);
 
   // Handle card click
@@ -193,6 +198,9 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
       recordGamePlay(userId, 'cosmic_match', finalScore);
       const nextAllowance = getDailyGameAllowance(userId, 'cosmic_match');
       setAllowance(nextAllowance);
+      void recordGamePlayServer('cosmic_match', finalScore).then((saved) => {
+        if (saved?.allowance) setAllowance(saved.allowance);
+      });
       // Stars for the shared bank, one award per play of the day, three a win.
       const playIndex = Math.max(1, DAILY_GAME_LIMITS.cosmic_match - nextAllowance.remainingPlays);
       void import('../../lib/db')

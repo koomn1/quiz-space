@@ -1,4 +1,4 @@
-name: DB nav schema read (one-off)
+name: DB mini games apply and RLS proof (one-off)
 on:
   workflow_dispatch:
 permissions:
@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Read
+      - name: Apply and prove
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: bash scripts/db/nav_schema_read.sh
+        run: bash scripts/db/apply_mini_games.sh
