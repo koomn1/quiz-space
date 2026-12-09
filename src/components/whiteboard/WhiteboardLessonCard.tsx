@@ -203,7 +203,12 @@ export function WhiteboardLessonCard({ lang, isPremium, planName, defaultOpen = 
     }
     if (!changed) return lesson;
     const rechecked = validateAiLesson({ ...lesson, steps }, model, { generated: true });
-    return rechecked.ok && rechecked.lesson ? rechecked.lesson : lesson;
+    if (rechecked.ok && rechecked.lesson) return rechecked.lesson;
+    // A repair can be made and then thrown away by the whole-lesson checker, and the board then shows
+    // the very shape the repair removed (a closed border kept after it was dropped, a map with no sea).
+    // The lesson still goes out as it came, but never silently: the reason is left where a person can read it.
+    noteTableRepair(`lesson: repaired steps rejected by the checker (${(rechecked.errors ?? []).slice(0, 2).join('; ') || 'no reason given'}); the board keeps the steps as they arrived.`);
+    return lesson;
   };
 
   /** Returns true when a lesson (possibly with fewer steps than asked, but at least 3) was produced from the stream. */
