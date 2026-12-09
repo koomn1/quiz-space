@@ -95,95 +95,13 @@ interface CommunityPost {
 // ----------------------------------------------------
 // EXPLORE SECTION
 // ----------------------------------------------------
-// ----------------------------------------------------
-// EXPLORE FILTERS IN THE ADDRESS BAR
-// ----------------------------------------------------
-// The explore filters used to live only in component state, so a reload or a
-// trip to another tab silently dropped them. They now ride in the address bar:
-// the hash query when the app is on a hash route (#/dashboard/explore?tab=explore),
-// the search string otherwise.
-export interface ExploreFilters {
-  q: string;
-  tag: string | null;
-  subject: string | null;
-  feed: 'latest' | 'forYou';
-}
-
-const EMPTY_EXPLORE_FILTERS: ExploreFilters = { q: '', tag: null, subject: null, feed: 'forYou' };
-
-function exploreFilterParams(): { params: URLSearchParams; write: (next: URLSearchParams) => void } | null {
-  if (typeof window === 'undefined') return null;
-  const url = new URL(window.location.href);
-  const hash = url.hash;
-  const hashQueryAt = hash.indexOf('?');
-  if (hashQueryAt >= 0) {
-    const params = new URLSearchParams(hash.slice(hashQueryAt + 1));
-    return {
-      params,
-      write: next => {
-        const search = next.toString();
-        const nextHash = hash.slice(0, hashQueryAt) + (search ? `?${search}` : '');
-        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${nextHash}`);
-      },
-    };
-  }
-  if (hash) {
-    const params = new URLSearchParams();
-    return {
-      params,
-      write: next => {
-        const search = next.toString();
-        window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${hash}${search ? `?${search}` : ''}`);
-      },
-    };
-  }
-  const params = new URLSearchParams(url.search);
-  return {
-    params,
-    write: next => {
-      const search = next.toString();
-      window.history.replaceState(window.history.state, '', `${url.pathname}${search ? `?${search}` : ''}${hash}`);
-    },
-  };
-}
-
-function readExploreFilters(): ExploreFilters {
-  const bag = exploreFilterParams();
-  if (!bag) return EMPTY_EXPLORE_FILTERS;
-  const feed = bag.params.get('feed');
-  return {
-    q: bag.params.get('q') || '',
-    tag: bag.params.get('tag'),
-    subject: bag.params.get('subject'),
-    feed: feed === 'latest' ? 'latest' : 'forYou',
-  };
-}
-
 export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPremium, planName, isLoading }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void, isPremium?: boolean, planName?: string, isLoading?: boolean }) {
-  const [initialFilters] = useState<ExploreFilters>(readExploreFilters);
-  const [search, setSearch] = useState(initialFilters.q);
-  const [selectedTag, setSelectedTag] = useState<string | null>(initialFilters.tag);
+  const [search, setSearch] = useState('');
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [showAllFilters, setShowAllFilters] = useState(false);
   const isAr = lang === 'ar';
-  const [feedMode, setFeedMode] = useState<'latest' | 'forYou'>(initialFilters.feed);
-  const [selectedSubject, setSelectedSubject] = useState<string | null>(initialFilters.subject);
-
-  // Keep the address bar in step with the filters, so a reload, a bookmark or a
-  // trip to another tab comes back to the same list.
-  useEffect(() => {
-    const bag = exploreFilterParams();
-    if (!bag) return;
-    const next = new URLSearchParams(bag.params);
-    const put = (key: string, value: string | null) => {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    };
-    put('q', search.trim());
-    put('tag', selectedTag);
-    put('subject', selectedSubject);
-    put('feed', feedMode === 'latest' ? 'latest' : null);
-    bag.write(next);
-  }, [search, selectedTag, selectedSubject, feedMode]);
+  const [feedMode, setFeedMode] = useState<'latest' | 'forYou'>('forYou');
+  const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
   const [signals, setSignals] = useState<ForYouSignals>(EMPTY_SIGNALS);
   const [signedIn, setSignedIn] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
