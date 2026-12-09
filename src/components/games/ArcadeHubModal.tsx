@@ -105,8 +105,6 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, activeGame, onClose, refreshAllowances]);
 
-  if (!isOpen) return null;
-
   // Reward handler wrapper
   const handleGameReward = (rewards: { coins?: number; xp?: number }) => {
     refreshAllowances();
@@ -126,6 +124,10 @@ export const ArcadeHubModal: React.FC<ArcadeHubModalProps> = ({
 
   const narrow = useNarrowLayout();
   const arcadeArt = narrow ? GAME_ART.arcade.artNarrow ?? GAME_ART.arcade.art : GAME_ART.arcade.art;
+
+  // The guard sits below every hook: an early return above them made the modal
+  // render more hooks than the closed pass, which crashed the page on open.
+  if (!isOpen) return null;
 
   return (
     <div
