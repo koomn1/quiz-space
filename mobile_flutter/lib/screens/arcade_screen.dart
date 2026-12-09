@@ -88,7 +88,7 @@ class ArcadeView extends StatelessWidget {
                 Text('مركز المكافآت والألعاب', style: QsType.title(t).copyWith(color: Colors.white)),
                 const SizedBox(height: QsSpace.xs),
                 Text(
-                  'العب، اجمع نجوم، وحوّلها عملات من المتجر. لحد ٩ نجوم في اليوم من كل لعبة.',
+                  'العب، اجمع نجوم، وحوّلها عملات من المتجر. لحد 9 نجوم في اليوم من كل لعبة.',
                   style: QsType.small(t).copyWith(color: Colors.white.withValues(alpha: .88)),
                 ),
               ],
@@ -100,7 +100,7 @@ class ArcadeView extends StatelessWidget {
           index: 1,
           child: _Station(
             title: 'صندوق الغموض اليومي',
-            body: 'صندوق واحد كل يوم، وسلسلة سبعة أيام بتزوّد اللي جواه لحد ١٥٠ عملة.',
+            body: 'صندوق واحد كل يوم، وسلسلة سبعة أيام بتزوّد اللي جواه لحد 150 عملة.',
             icon: Icons.card_giftcard_rounded,
             tone: t.coral,
             badge: 'هدية اليوم',
@@ -118,7 +118,7 @@ class ArcadeView extends StatelessWidget {
             icon: Icons.casino_rounded,
             tone: t.primary,
             badge: 'لفة يومية',
-            reward: '+٢ نجوم للفة',
+            reward: '+2 نجوم للفة',
             action: 'لف العجلة',
             onTap: () => onOpenWheel(context),
           ),
@@ -128,7 +128,7 @@ class ArcadeView extends StatelessWidget {
           index: 3,
           child: _Station(
             title: 'كلمة السر',
-            body: 'شبكة ٧×٧، ١٢ كلمة مخبّية في كل الاتجاهات، والحروف الفاضلة بتكوّن كلمة السر.',
+            body: 'شبكة 7×7، 12 كلمة مخبّية في كل الاتجاهات، والحروف الفاضلة بتكوّن كلمة السر.',
             icon: Icons.key_rounded,
             tone: t.primary,
             badge: 'لعبة كلمات',
