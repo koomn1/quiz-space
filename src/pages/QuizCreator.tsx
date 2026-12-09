@@ -6,7 +6,7 @@
 import React from 'react';
 
 import { Question, Quiz } from '../types';
-import { Plus, Trash2, Camera, Star, Bot, Wand2, Save, FileText, ChevronLeft, Image as ImageIcon, HelpCircle, Clock, Check, MessageSquare, User, BookOpen, Tag, FolderOpen, XCircle, Search, Crown } from 'lucide-react';
+import { Plus, Trash2, Camera, Star, Bot, Wand2, Save, FileText, ChevronLeft, Image as ImageIcon, HelpCircle, Clock, Check, MessageSquare, User, BookOpen, Tag, FolderOpen, XCircle, Search, Crown, Eye } from 'lucide-react';
 import { createQuiz, updateQuiz, getQuizzes, getOwnedQuizWithAnswers, persistQuestionImages } from '../lib/db';
 import { translations } from '../lib/i18n';
 import { getApiUrl, getAppOrigin } from '../lib/origin';
@@ -431,6 +431,9 @@ export default function QuizCreator({
   const draftOwnerId = React.useMemo(() => getQuizCreatorDraftOwnerId(userId, lang), [userId, lang]);
   const [pendingExtractedDraft, setPendingExtractedDraft] = React.useState<ExtractedQuizDraft | null>(null);
   const [showResumeExtractedDraft, setShowResumeExtractedDraft] = React.useState(false);
+  // The resume prompt used to ask for a decision without showing anything. This opens the
+  // extracted questions inside the prompt so the draft can be read before choosing.
+  const [showExtractedDraftPreview, setShowExtractedDraftPreview] = React.useState(false);
   const [activeMode, setActiveMode] = React.useState<'manual' | 'ocr' | 'ai' | 'paste'>('manual');
   const [isModeMenuOpen, setIsModeMenuOpen] = React.useState(false);
 
@@ -2596,6 +2599,31 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
                   ? `تم العثور على ${pendingExtractedDraft.questions.length} سؤالًا مستخرجًا من ملف «${pendingExtractedDraft.fileName}». يمكنك استكمال مراجعتها أو مسحها والبدء من جديد.`
                   : `${pendingExtractedDraft.questions.length} extracted questions from “${pendingExtractedDraft.fileName}” were found. You can continue reviewing them or clear them and start over.`}
               </p>
+              <button
+                type="button"
+                onClick={() => setShowExtractedDraftPreview((open) => !open)}
+                aria-expanded={showExtractedDraftPreview}
+                className="mt-4 inline-flex min-h-9 items-center gap-2 rounded-xl border border-[#007472]/25 bg-[#007472]/5 px-3.5 py-2 text-xs font-black text-[#007472] transition hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#2AC3BB]/10 dark:text-[#2AC3BB]"
+              >
+                <Eye className="h-4 w-4" />
+                <span>
+                  {showExtractedDraftPreview
+                    ? (isAr ? 'إخفاء الأسئلة' : 'Hide the questions')
+                    : (isAr ? 'اعرض الأسئلة قبل أن تقرر' : 'Preview the questions first')}
+                </span>
+              </button>
+              {showExtractedDraftPreview && (
+                <ol className="mt-3 max-h-64 space-y-2 overflow-y-auto rounded-2xl border border-slate-200/70 bg-white/70 p-3 text-start text-xs leading-6 text-slate-700 dark:border-white/10 dark:bg-slate-950/40 dark:text-slate-200">
+                  {pendingExtractedDraft.questions.map((question, index) => (
+                    <li key={index} className="flex gap-2">
+                      <span className="shrink-0 font-black text-[#007472] dark:text-[#2AC3BB]">{index + 1}.</span>
+                      <span className="min-w-0 break-words">
+                        {String(question.text || '').slice(0, 160) || (isAr ? '(سؤال بلا نص)' : '(question without text)')}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <button type="button" onClick={handleResumeExtractedDraft} className="min-h-11 rounded-xl bg-[#EE8361] px-4 py-3 text-sm font-black text-[#14100c] shadow-md shadow-[#EE8361]/25 transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-[#EE8361]">
                   {isAr ? 'نعم، استكمال الاختبار' : 'Yes, continue'}
