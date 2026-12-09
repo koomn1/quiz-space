@@ -392,6 +392,82 @@ function buildPaper(ctx: Ctx, quiz: Quiz, branding: QuizPdfProBranding) {
   if (ctx.y + 40 < A4_H - BOTTOM) {
     ctx.pdf.text(`— انتهت الأسئلة - ${total} سؤالًا —`, A4_W / 2, ctx.y + 22, { align: 'center' });
   }
+
+  drawAnswerKey(ctx, quiz);
+  drawExplanations(ctx, quiz);
+}
+
+/* ------------------------------------------------------------------ */
+/* Answer key and explanations, at the end of the paper                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The paper ends with the same two blocks sample A ended with: a compact grid
+ * of question number and correct letter, then the stored explanations. The
+ * question pages themselves stay answer-free, so the sheet can be handed out.
+ */
+function drawAnswerKey(ctx: Ctx, quiz: Quiz) {
+  const { pdf } = ctx;
+  newPage(ctx);
+  const answered = quiz.questions.filter((question) => {
+    const options = optionsOf(question);
+    return options.length > 0 && typeof question.correctIndex === 'number' && question.correctIndex >= 0;
+  }).length;
+  drawSectionBar(ctx, 'مفتاح الإجابات', `${answered} سؤالًا`);
+
+  const cols = 10;
+  const cellWidth = CW / cols;
+  const rowHeight = 27;
+  let rowY = ctx.y;
+
+  quiz.questions.forEach((question, index) => {
+    const col = index % cols;
+    if (col === 0 && index > 0) {
+      if (rowY + rowHeight > A4_H - BOTTOM) {
+        newPage(ctx);
+        rowY = ctx.y;
+      } else {
+        rowY += rowHeight;
+      }
+    }
+    const centerX = RIGHT - col * cellWidth - cellWidth / 2;
+    const options = optionsOf(question);
+    const valid = options.length > 0 && typeof question.correctIndex === 'number' && question.correctIndex >= 0 && question.correctIndex < options.length;
+    font(ctx, 'Cairo', 'normal', 7);
+    pdf.setTextColor(...MUTED);
+    pdf.text(String(index + 1), centerX, rowY + 8, { align: 'center' });
+    font(ctx, 'Cairo', 'bold', 10);
+    pdf.setTextColor(...INK);
+    pdf.text(valid ? LETTERS[question.correctIndex as number] : '—', centerX, rowY + 20, { align: 'center' });
+  });
+
+  ctx.y = rowY + rowHeight;
+}
+
+function drawExplanations(ctx: Ctx, quiz: Quiz) {
+  const { pdf } = ctx;
+  const items = quiz.questions
+    .map((question, index) => ({ number: index + 1, text: textOf(question.explanation || '') }))
+    .filter((item) => item.text);
+  if (!items.length) return;
+
+  newPage(ctx);
+  drawSectionBar(ctx, 'التعليلات', `${items.length} تعليلًا`);
+
+  items.forEach((item) => {
+    font(ctx, 'Cairo', 'normal', 8.5);
+    const lines = wrap(ctx, item.text, CW - 26);
+    const height = lines.length * 11.5 + 7;
+    if (ctx.y + height > A4_H - BOTTOM) newPage(ctx);
+
+    font(ctx, 'Cairo', 'bold', 8.5);
+    pdf.setTextColor(...INK);
+    pdf.text(`${item.number}.`, RIGHT, ctx.y + 9, { align: 'right' });
+    font(ctx, 'Cairo', 'normal', 8.5);
+    pdf.setTextColor(...SLATE_700);
+    drawBlock(ctx, lines, RIGHT - 18, ctx.y + 9, 11.5, 'right');
+    ctx.y += height;
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -794,22 +870,41 @@ export function quizPdfProBranding(quiz: Quiz): QuizPdfProBranding {
  * the sheet on paper is the same document the download gives. iOS cannot print a
  * PDF from a hidden frame, so there the file is opened for the share sheet.
  */
+export type QuizPdfPrintResult = 'printed' | 'downloaded' | 'opened';
+
+/**
+ * Hands the paper to the printer.
+ *
+ * A phone cannot print a PDF from a hidden frame, and a window opened after the
+ * PDF has been built is usually blocked as a popup, which is why tapping print
+ * on a phone used to do nothing at all. So on a touch device the file is
+ * downloaded to the device instead, and the caller tells the reader where it
+ * went and what to tap next. On a desktop the browser prints the generated PDF
+ * itself, so the sheet on paper is the same document the download gives.
+ */
 export async function printQuizPdfPro(
   quiz: Quiz,
   options: { branding?: QuizPdfProBranding | null } = {},
-): Promise<'printed' | 'opened'> {
+): Promise<QuizPdfPrintResult> {
   const bytes = await createQuizPdfPro(quiz, { variant: 'paper', branding: options.branding });
   const buffer = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(buffer).set(bytes);
   const url = URL.createObjectURL(new Blob([buffer], { type: 'application/pdf' }));
   const release = () => window.setTimeout(() => URL.revokeObjectURL(url), 90000);
 
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (isIOS) {
-    window.open(url, '_blank');
+  const isTouch = (navigator.maxTouchPoints ?? 0) > 0
+    || /Android|iPad|iPhone|iPod|Mobile/i.test(navigator.userAgent);
+
+  if (isTouch) {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = getQuizPdfProFileName(quiz, 'paper');
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
     release();
-    return 'opened';
+    return 'downloaded';
   }
 
   const frame = document.createElement('iframe');
@@ -819,6 +914,7 @@ export async function printQuizPdfPro(
   document.body.appendChild(frame);
   release();
 
+  let opened = false;
   await new Promise<void>((resolve) => {
     let fired = false;
     const fire = () => {
@@ -828,6 +924,7 @@ export async function printQuizPdfPro(
         frame.contentWindow?.focus();
         frame.contentWindow?.print();
       } catch {
+        opened = true;
         window.open(url, '_blank');
       }
       window.setTimeout(() => frame.remove(), 60000);
@@ -837,5 +934,5 @@ export async function printQuizPdfPro(
     window.setTimeout(fire, 3000);
   });
 
-  return 'printed';
+  return opened ? 'opened' : 'printed';
 }

@@ -1232,7 +1232,8 @@ export default function QuizResolver({
     if (!quiz) return;
     try {
       const result = await printQuizPdfPro(quiz, { branding: quizPdfProBranding(quiz) });
-      if (result === 'opened') showAppMessage('افتح الملف ثم اختر «مشاركة» ← «طباعة».');
+      if (result === 'downloaded') showAppMessage('نزّلنا ورقة الأسئلة على جهازك. افتحها من التنزيلات ثم اختر طباعة.');
+      else if (result === 'opened') showAppMessage('افتح الملف ثم اختر «مشاركة» ← «طباعة».');
     } catch (error) {
       console.error('Quiz print failed:', error);
       showAppMessage('تعذر تجهيز نسخة الطباعة حالياً. حاول مرة أخرى.');

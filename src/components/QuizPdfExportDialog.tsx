@@ -81,8 +81,8 @@ export function QuizPdfExportDialog({
       Icon: FileText,
       title: isAr ? 'ورقة أسئلة' : 'Question paper',
       body: isAr
-        ? 'بدون أي إجابات، مع خانات الاسم ورقم الجلوس والدرجة. جاهزة للطباعة والتوزيع.'
-        : 'No answers at all, with name, seat and score boxes. Ready to print and hand out.',
+        ? 'صفحات الأسئلة بدون أي إجابات، مع خانات الاسم ورقم الجلوس والدرجة، وفي آخرها مفتاح الإجابات والتعليلات.'
+        : 'Answer-free question pages with name, seat and score boxes, plus the answer key and explanations at the end.',
     },
     {
       variant: 'answers' as const,

@@ -101,7 +101,11 @@ export function MyQuizzes({
   const printQuiz = async (quiz: Quiz) => {
     try {
       const result = await printQuizPdfPro(quiz, { branding: quizPdfProBranding(quiz) });
-      if (result === 'opened') {
+      if (result === 'downloaded') {
+        showAppMessage(isAr
+          ? 'نزّلنا ورقة الأسئلة على جهازك. افتحها من التنزيلات ثم اختر طباعة.'
+          : 'The question paper was saved to your device. Open it from Downloads, then print.');
+      } else if (result === 'opened') {
         showAppMessage(isAr ? 'افتح الملف ثم اختر «مشاركة» ← «طباعة».' : 'Open the file, then choose Share → Print.');
       }
     } catch (error) {
