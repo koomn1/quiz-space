@@ -3,14 +3,20 @@
 // last one to claim a word, and when all twelve are found the cells no word
 // used spell the secret. Three stars for a clean board, two with one hint, one
 // with more, which is what the database pays for a cleared level.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../arcade/arcade_allowance.dart';
+import '../arcade/speed_score.dart';
 import '../arcade/secret_word_engine.dart';
 import '../data/quizspace_repository.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
+
+/// The clock a level runs against, the same two minutes the web gives.
+const int secretWordLevelSeconds = 120;
 
 class SecretWordScreen extends StatefulWidget {
   const SecretWordScreen({super.key, required this.repository, this.seed});
@@ -30,6 +36,8 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   final List<(int, int)> _selection = [];
   int _hints = 0;
   int _playIndex = 1;
+  int _secondsLeft = secretWordLevelSeconds;
+  Timer? _clock;
   bool _finished = false;
   bool _awarding = false;
   String? _note;
@@ -40,10 +48,37 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     super.initState();
     _newBoard();
     _takePlay();
+    _startClock();
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
+  }
+
+  void _startClock() {
+    _clock?.cancel();
+    _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return;
+      if (_secondsLeft <= 1) {
+        timer.cancel();
+        setState(() {
+          _secondsLeft = 0;
+          _finished = true;
+          _note = 'الوقت خلص قبل ما تكمّل. مفيش نجوم المرة دي.';
+          _flash = null;
+        });
+        return;
+      }
+      setState(() => _secondsLeft -= 1);
+    });
   }
 
   void _newBoard() {
+    _startClock();
     setState(() {
+      _secondsLeft = secretWordLevelSeconds;
       _puzzle = buildSecretWordPuzzle(seed: widget.seed);
       _found.clear();
       _foundCells.clear();
@@ -61,10 +96,19 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     if (mounted) setState(() => _playIndex = index);
   }
 
-  int get _starsForBoard => _hints <= 0 ? 3 : (_hints == 1 ? 2 : 1);
+  SpeedTier get _tier => speedTierFor(secretWordLevelSeconds - _secondsLeft, secretWordLevelSeconds);
+
+  int get _starsForBoard => speedStars(_tier, hintsUsed: _hints);
+
+  String get _clockLabel {
+    final minutes = (_secondsLeft ~/ 60).toString().padLeft(2, '0');
+    final seconds = (_secondsLeft % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
 
   Future<void> _finish() async {
     if (_finished) return;
+    _clock?.cancel();
     setState(() => _finished = true);
     setState(() => _awarding = true);
     try {
@@ -191,6 +235,18 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
             Expanded(child: QsStatCard(value: '${_puzzle.words.length - remaining}', label: 'كلمة اتلقت', icon: Icons.search_rounded, tone: t.primary)),
             const SizedBox(width: QsSpace.sm),
             Expanded(child: QsStatCard(value: '$_starsForBoard', label: 'نجوم الجولة', icon: Icons.star_rounded, tone: t.gold)),
+          ],
+        ),
+        const SizedBox(height: QsSpace.sm),
+        Row(
+          children: [
+            QsPill(
+              label: _clockLabel,
+              tone: _secondsLeft <= 20 ? QsPillTone.coral : QsPillTone.neutral,
+              filled: _secondsLeft <= 20,
+            ),
+            const SizedBox(width: QsSpace.xs),
+            QsPill(label: speedSummary(_tier), tone: QsPillTone.teal, filled: true),
           ],
         ),
         const SizedBox(height: QsSpace.md),
