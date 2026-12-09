@@ -32,6 +32,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # The runner's default JDK is now 25 and Gradle 8.12 refuses it: the
+      # assembleRelease step died in 18s on 9 Dec with just the JVM version in
+      # "What went wrong". Pin the JDK the Android toolchain expects.
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
