@@ -348,6 +348,36 @@ async function updateNotificationPreferences(context: ServiceContext, appUid: st
   return result.data[0] as Record<string, boolean>;
 }
 
+const MAX_DEVICE_TOKEN_LENGTH = 4096;
+
+/// The app never holds a Supabase session: every call arrives with a Firebase
+/// ID token, so the device token is written here, on the resolved app uid,
+/// rather than from the client.
+async function registerDeviceToken(context: ServiceContext, appUid: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const token = boundedString(body.token, MAX_DEVICE_TOKEN_LENGTH);
+  if (token.length < 20) throw new Error("device_token_invalid");
+  const platform = boundedString(body.platform, 16) || "android";
+  const appVersion = boundedString(body.app_version, 32) || null;
+  const result = await context.client
+    .from("device_tokens")
+    .upsert(
+      { user_id: appUid, token, platform, app_version: appVersion, last_seen_at: new Date().toISOString() },
+      { onConflict: "token" },
+    )
+    .select("id")
+    .limit(1);
+  if (result.error || !result.data?.length) throw new Error("device_token_register_failed");
+  return { registered: true, id: (result.data[0] as Record<string, unknown>).id };
+}
+
+async function unregisterDeviceToken(context: ServiceContext, appUid: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const token = boundedString(body.token, MAX_DEVICE_TOKEN_LENGTH);
+  if (token.length < 20) throw new Error("device_token_invalid");
+  const result = await context.client.from("device_tokens").delete().eq("token", token).eq("user_id", appUid);
+  if (result.error) throw new Error("device_token_unregister_failed");
+  return { unregistered: true };
+}
+
 async function updateProfile(context: ServiceContext, appUid: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const name = boundedString(body.name, MAX_NAME_LENGTH);
   const bio = boundedString(body.bio, 2_000);
@@ -641,6 +671,14 @@ Deno.serve(async (request: Request) => {
     if (action === "notification_preferences") {
       if (body.write === true) return response({ preferences: await updateNotificationPreferences(context, identity.uid, body) });
       return response({ preferences: await loadNotificationPreferences(context, identity.uid) });
+    }
+
+    if (action === "register_device_token") {
+      return response(await registerDeviceToken(context, identity.uid, body), 201);
+    }
+
+    if (action === "unregister_device_token") {
+      return response(await unregisterDeviceToken(context, identity.uid, body));
     }
 
     if (action === "admin_overview") {

@@ -1,16 +1,115 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../design/qs_splash.dart';
+import '../design/qs_tokens.dart';
 import '../widgets/native_fx.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../data/quizspace_repository.dart';
 
-const _authBg = Color(0xFF080D1C);
-const _authCard = Color(0xFF111A33);
-const _authCardSoft = Color(0xFF182342);
-const _authLavender = Color(0xFFC4B5FD);
-const _authCyan = Color(0xFF67E8F9);
+/// The login's own palette, one set per theme, so the same composition holds on
+/// a white ground and a black one: the surface, the edge that defines the glass
+/// and what the light behind it does all change, the layout never does.
+@immutable
+class _AuthPalette {
+  const _AuthPalette({
+    required this.canvas,
+    required this.ink,
+    required this.muted,
+    required this.dim,
+    required this.accent,
+    required this.action,
+    required this.actionInk,
+    required this.glassTop,
+    required this.glassBottom,
+    required this.edge,
+    required this.shadowAlpha,
+    required this.backdrop,
+    required this.scrimTop,
+    required this.scrimMid,
+    required this.scrimBottom,
+    required this.fieldFill,
+    required this.fieldEdge,
+    required this.markRing,
+    required this.markTail,
+  });
+
+  final Color canvas;
+  final Color ink;
+  final Color muted;
+  final Color dim;
+  final Color accent;
+  final Color action;
+  final Color actionInk;
+  final Color glassTop;
+  final Color glassBottom;
+  final Color edge;
+  final double shadowAlpha;
+  final String backdrop;
+  final Color scrimTop;
+  final Color scrimMid;
+  final Color scrimBottom;
+  final Color fieldFill;
+  final Color fieldEdge;
+  final Color markRing;
+  final Color markTail;
+
+  /// Night: the photograph carries the material, the scrim only keeps the type
+  /// off the stone. The glass is a thin white veil, never a grey slab.
+  static const dark = _AuthPalette(
+    canvas: Color(0xFF031717),
+    ink: Color(0xFFFCF6EE),
+    muted: Color(0xFFB7CDCC),
+    dim: Color(0xFF8BAEAD),
+    accent: Color(0xFF2AC3BB),
+    action: Color(0xFFEE8361),
+    actionInk: Color(0xFF031717),
+    glassTop: Color(0x24FFFFFF),
+    glassBottom: Color(0x0AFFFFFF),
+    edge: Color(0x33FFFFFF),
+    shadowAlpha: .34,
+    backdrop: 'assets/login-bg.jpg',
+    scrimTop: Color(0x73000000),
+    scrimMid: Color(0x1A000000),
+    scrimBottom: Color(0x8C000000),
+    fieldFill: Color(0xFF072424),
+    fieldEdge: Color(0x3DFFFFFF),
+    markRing: Color(0xFF2AC3BB),
+    markTail: Color(0xFFFCF6EE),
+  );
+
+  /// Day: the same photograph's ivory paper is the page, so the glass is a
+  /// white veil thin enough for the fibres to show through, held by a hairline.
+  static const light = _AuthPalette(
+    canvas: Color(0xFFF4F1EA),
+    ink: Color(0xFF0F172A),
+    muted: Color(0xFF475569),
+    dim: Color(0xFF64748B),
+    accent: Color(0xFF007472),
+    action: Color(0xFFEE8361),
+    actionInk: Color(0xFF0F172A),
+    glassTop: Color(0xA6FFFFFF),
+    glassBottom: Color(0x66FFFFFF),
+    edge: Color(0x661F2937),
+    shadowAlpha: .08,
+    backdrop: 'assets/login-bg-light.jpg',
+    scrimTop: Color(0x66FFFFFF),
+    scrimMid: Color(0x1FFFFFFF),
+    scrimBottom: Color(0x59FFFFFF),
+    fieldFill: Color(0xFFFFFFFF),
+    fieldEdge: Color(0xFF64748B),
+    markRing: Color(0xFF007472),
+    markTail: Color(0xFFEE8361),
+  );
+
+  static _AuthPalette of(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? dark : light;
+}
+
+extension _AuthPaletteAccess on BuildContext {
+  _AuthPalette get auth => _AuthPalette.of(this);
+}
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key, required this.repository});
@@ -149,152 +248,183 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
+    // Resolved here, above the fields' own theme, so the card's own chrome
+    // never takes the colour of the theme forced on the inputs.
+    final page = _AuthPalette.of(context);
     final busy = _loading || _googleLoading;
+    // The keyboard takes real estate from the form, not from the photograph:
+    // the page keeps its full height behind the keyboard and the scroll view
+    // shrinks to what is left, so a focused field is never under the keys.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    // With the keys up there is no room for the mark and the greeting: the card
+    // takes the space that is left so the sign-in button stays on screen.
+    final compact = keyboard > 0;
 
     return Scaffold(
-      backgroundColor: _authBg,
+      resizeToAvoidBottomInset: false,
+      backgroundColor: page.canvas,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          const Positioned.fill(child: _AuthBackdrop()),
-          SafeArea(
-            child: Directionality(
-              textDirection: TextDirection.rtl,
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 430),
-                    child: Column(
-                      children: [
-                        _BrandHeader(isRegister: _isRegister),
-                        const SizedBox(height: 26),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: _authCard.withValues(alpha: 0.96),
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
-                            boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 30, offset: const Offset(0, 18)),
-                            ],
+          Image(image: AssetImage(page.backdrop), fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [page.scrimTop, page.scrimMid, page.scrimBottom],
+                stops: const [0, .42, 1],
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(bottom: keyboard),
+            child: SafeArea(
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 430),
+                      child: Column(
+                        children: [
+                          if (!compact) ...[
+                            _BrandHeader(isRegister: _isRegister),
+                            const SizedBox(height: 26),
+                          ] else
+                            const SizedBox(height: 6),
+                          _GlassCard(
+                            child: Column(
+                              children: [
+                                _ModeSwitcher(isRegister: _isRegister, enabled: !busy, onChanged: (_) => _toggleMode()),
+                                const SizedBox(height: 20),
+                                Theme(
+                                  data: Theme.of(context).brightness == Brightness.dark
+                                      ? QsTheme.dark()
+                                      : QsTheme.light().copyWith(
+                                          inputDecorationTheme: QsTheme.light().inputDecorationTheme.copyWith(
+                                            fillColor: page.fieldFill,
+                                            enabledBorder: OutlineInputBorder(
+                                              borderRadius: BorderRadius.circular(QsRadius.field),
+                                              borderSide: BorderSide(color: page.fieldEdge, width: 1.2),
+                                            ),
+                                            border: OutlineInputBorder(
+                                              borderRadius: BorderRadius.circular(QsRadius.field),
+                                              borderSide: BorderSide(color: page.fieldEdge, width: 1.2),
+                                            ),
+                                          ),
+                                        ),
+                                  child: Form(
+                                    key: _formKey,
+                                    child: AutofillGroup(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          _FieldLabel(text: 'البريد الإلكتروني', icon: Icons.alternate_email_rounded, color: page.ink),
+                                          const SizedBox(height: 8),
+                                          TextFormField(
+                                            controller: _emailController,
+                                            keyboardType: TextInputType.emailAddress,
+                                            textDirection: TextDirection.ltr,
+                                            textInputAction: TextInputAction.next,
+                                            autofillHints: const [AutofillHints.email],
+                                            enabled: !busy,
+                                            decoration: const InputDecoration(hintText: 'name@example.com'),
+                                            validator: (value) {
+                                              final email = value?.trim() ?? '';
+                                              return email.contains('@') && email.contains('.') ? null : 'اكتب بريدًا إلكترونيًا صحيحًا';
+                                            },
+                                          ),
+                                          const SizedBox(height: 17),
+                                          _FieldLabel(text: 'كلمة المرور', icon: Icons.lock_outline_rounded, color: page.ink),
+                                          const SizedBox(height: 8),
+                                          TextFormField(
+                                            controller: _passwordController,
+                                            obscureText: !_showPassword,
+                                            textInputAction: TextInputAction.done,
+                                            autofillHints: const [AutofillHints.password],
+                                            enabled: !busy,
+                                            decoration: InputDecoration(
+                                              hintText: _isRegister ? '6 أحرف على الأقل' : 'اكتب كلمة المرور',
+                                              suffixIcon: IconButton(
+                                                tooltip: _showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور',
+                                                onPressed: busy ? null : () => setState(() => _showPassword = !_showPassword),
+                                                icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                                              ),
+                                            ),
+                                            validator: (value) => value == null || value.length < 6 ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' : null,
+                                            onFieldSubmitted: (_) => _submit(),
+                                          ),
+                                          if (!_isRegister)
+                                            Align(alignment: AlignmentDirectional.centerStart, child: TextButton(onPressed: busy ? null : _resetPassword, child: const Text('نسيت كلمة المرور؟'))),
+                                          if (_error != null) ...[
+                                            const SizedBox(height: 16),
+                                            _MessageBanner(text: _error!, color: colors.error, icon: Icons.error_outline_rounded),
+                                          ],
+                                          if (_success != null) ...[
+                                            const SizedBox(height: 16),
+                                            _MessageBanner(text: _success!, color: const Color(0xFF5EEAD4), icon: Icons.mark_email_read_outlined),
+                                          ],
+                                          const SizedBox(height: 22),
+                                          SizedBox(
+                                            height: 56,
+                                            child: NativePressable(
+                                              child: FilledButton(
+                                                onPressed: busy ? null : _submit,
+                                                style: FilledButton.styleFrom(
+                                                  backgroundColor: page.action,
+                                                  foregroundColor: page.actionInk,
+                                                  disabledBackgroundColor: page.action.withValues(alpha: 0.4),
+                                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                                ),
+                                                child: AnimatedSwitcher(
+                                                  duration: const Duration(milliseconds: 180),
+                                                  child: _loading
+                                                      ? const SizedBox(key: ValueKey('loading'), height: 22, child: NativeLoadingDots(size: 6, color: Color(0xFF211338)))
+                                                      : Row(key: const ValueKey('label'), mainAxisAlignment: MainAxisAlignment.center, children: [Text(_isRegister ? 'إنشاء حساب' : 'تسجيل الدخول', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 10), const Icon(Icons.arrow_back_rounded)]),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                _OrDivider(color: page.muted.withValues(alpha: 0.3)),
+                                const SizedBox(height: 18),
+                                SizedBox(
+                                  height: 54,
+                                  child: OutlinedButton(
+                                    onPressed: busy ? null : _signInWithGoogle,
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: page.ink,
+                                      backgroundColor: page.fieldFill.withValues(alpha: page.fieldFill.a * .55),
+                                      side: BorderSide(color: page.fieldEdge),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                    ),
+                                    child: _googleLoading
+                                        ? const SizedBox(height: 22, child: NativeLoadingDots(size: 6, color: Colors.white))
+                                        : Row(mainAxisAlignment: MainAxisAlignment.center, children: [_GoogleMark(), const SizedBox(width: 10), Text('المتابعة باستخدام Google', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: page.ink))]),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-                          child: Column(
+                          const SizedBox(height: 18),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              _ModeSwitcher(isRegister: _isRegister, enabled: !busy, onChanged: (_) => _toggleMode()),
-                              const SizedBox(height: 24),
-                              Form(
-                                key: _formKey,
-                                child: AutofillGroup(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      _FieldLabel(text: 'البريد الإلكتروني', icon: Icons.alternate_email_rounded),
-                                      const SizedBox(height: 8),
-                                      TextFormField(
-                                        controller: _emailController,
-                                        keyboardType: TextInputType.emailAddress,
-                                        textDirection: TextDirection.ltr,
-                                        textInputAction: TextInputAction.next,
-                                        autofillHints: const [AutofillHints.email],
-                                        enabled: !busy,
-                                        decoration: const InputDecoration(hintText: 'name@example.com'),
-                                        validator: (value) {
-                                          final email = value?.trim() ?? '';
-                                          return email.contains('@') && email.contains('.') ? null : 'اكتب بريدًا إلكترونيًا صحيحًا';
-                                        },
-                                      ),
-                                      const SizedBox(height: 17),
-                                      _FieldLabel(text: 'كلمة المرور', icon: Icons.lock_outline_rounded),
-                                      const SizedBox(height: 8),
-                                      TextFormField(
-                                        controller: _passwordController,
-                                        obscureText: !_showPassword,
-                                        textInputAction: TextInputAction.done,
-                                        autofillHints: const [AutofillHints.password],
-                                        enabled: !busy,
-                                        decoration: InputDecoration(
-                                          hintText: _isRegister ? '6 أحرف على الأقل' : 'اكتب كلمة المرور',
-                                          suffixIcon: IconButton(
-                                            tooltip: _showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور',
-                                            onPressed: busy ? null : () => setState(() => _showPassword = !_showPassword),
-                                            icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                                          ),
-                                        ),
-                                        validator: (value) => value == null || value.length < 6 ? 'كلمة المرور يجب أن تكون 6 أحرف على الأقل' : null,
-                                        onFieldSubmitted: (_) => _submit(),
-                                      ),
-                                      if (!_isRegister)
-                                        Align(alignment: AlignmentDirectional.centerStart, child: TextButton(onPressed: busy ? null : _resetPassword, child: const Text('نسيت كلمة المرور؟'))),
-                                      if (_error != null) ...[
-                                        const SizedBox(height: 16),
-                                        _MessageBanner(text: _error!, color: colors.error, icon: Icons.error_outline_rounded),
-                                      ],
-                                      if (_success != null) ...[
-                                        const SizedBox(height: 16),
-                                        _MessageBanner(text: _success!, color: const Color(0xFF5EEAD4), icon: Icons.mark_email_read_outlined),
-                                      ],
-                                      const SizedBox(height: 22),
-                                      SizedBox(
-                                        height: 56,
-                                        child: NativePressable(
-                                          child: FilledButton(
-                                          onPressed: busy ? null : _submit,
-                                          style: FilledButton.styleFrom(
-                                            backgroundColor: _authLavender,
-                                            foregroundColor: const Color(0xFF211338),
-                                            disabledBackgroundColor: _authLavender.withValues(alpha: 0.45),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                                          ),
-                                          child: AnimatedSwitcher(
-                                            duration: const Duration(milliseconds: 180),
-                                            child: _loading
-                                                ? const SizedBox(key: ValueKey('loading'), height: 22, child: NativeLoadingDots(size: 6, color: Color(0xFF211338)))
-                                                : Row(key: const ValueKey('label'), mainAxisAlignment: MainAxisAlignment.center, children: [Text(_isRegister ? 'إنشاء حساب' : 'تسجيل الدخول', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)), const SizedBox(width: 10), const Icon(Icons.arrow_back_rounded)]),
-                                          ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 22),
-                              _OrDivider(color: Colors.white.withValues(alpha: 0.18)),
-                              const SizedBox(height: 18),
-                              SizedBox(
-                                height: 54,
-                                child: OutlinedButton(
-                                  onPressed: busy ? null : _signInWithGoogle,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                                  ),
-                                  child: _googleLoading
-                                      ? const SizedBox(height: 22, child: NativeLoadingDots(size: 6, color: Colors.white))
-                                      : Row(mainAxisAlignment: MainAxisAlignment.center, children: [const _GoogleMark(), const SizedBox(width: 10), Text('المتابعة باستخدام Google', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700))]),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              TextButton(
-                                onPressed: busy ? null : _toggleMode,
-                                child: Text(_isRegister ? 'عندك حساب؟ سجّل الدخول' : 'لسه جديد؟ أنشئ حسابك', style: const TextStyle(fontWeight: FontWeight.w700, color: _authLavender)),
-                              ),
+                              Icon(Icons.shield_outlined, size: 16, color: page.dim),
+                              const SizedBox(width: 7),
+                              Text('تسجيل آمن بدون مفاتيح إدارية داخل التطبيق', style: TextStyle(color: page.dim, fontSize: 12)),
                             ],
                           ),
-                        ),
-                        const SizedBox(height: 18),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.shield_outlined, size: 16, color: Colors.white.withValues(alpha: 0.46)),
-                            const SizedBox(width: 7),
-                            Text('تسجيل آمن بدون مفاتيح إدارية داخل التطبيق', style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 12)),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -307,31 +437,37 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 }
 
-class _AuthBackdrop extends StatelessWidget {
-  const _AuthBackdrop();
+/// The glass. One clean edge all the way round, a real blur behind it so the
+/// paper or the stone shows through, and a shadow that sits under the card
+/// rather than ringing it.
+class _GlassCard extends StatelessWidget {
+  const _GlassCard({required this.child});
+
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(painter: _AuthBackdropPainter());
+    final page = context.auth;
+    final radius = BorderRadius.circular(26);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: page.edge),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: page.shadowAlpha), blurRadius: 28, offset: const Offset(0, 14)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(25),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [page.glassTop, page.glassBottom]),
+          ),
+          child: Padding(padding: const EdgeInsets.fromLTRB(18, 16, 18, 18), child: child),
+        ),
+      ),
+    );
   }
-}
-
-class _AuthBackdropPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final topGlow = Paint()..shader = const RadialGradient(colors: [Color(0x554C1D95), Color(0x00080D1C)]).createShader(Rect.fromCircle(center: Offset(size.width * 0.82, size.height * 0.12), radius: size.width * 0.82));
-    final bottomGlow = Paint()..shader = const RadialGradient(colors: [Color(0x3330C4D8), Color(0x00080D1C)]).createShader(Rect.fromCircle(center: Offset(size.width * 0.1, size.height * 0.86), radius: size.width * 0.7));
-    canvas.drawRect(Offset.zero & size, Paint()..color = _authBg);
-    canvas.drawRect(Offset.zero & size, topGlow);
-    canvas.drawRect(Offset.zero & size, bottomGlow);
-    final line = Paint()..color = Colors.white.withValues(alpha: 0.035)..style = PaintingStyle.stroke..strokeWidth = 1;
-    for (var i = -size.height; i < size.width + size.height; i += 58) {
-      canvas.drawLine(Offset(i.toDouble(), 0), Offset(i.toDouble() + size.height, size.height), line);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _BrandHeader extends StatelessWidget {
@@ -341,29 +477,18 @@ class _BrandHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final page = context.auth;
     return Column(
       children: [
-        Container(
-          width: 96,
-          height: 96,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.06),
-            shape: BoxShape.circle,
-            border: Border.all(color: _authLavender.withValues(alpha: 0.32)),
-            boxShadow: [BoxShadow(color: _authLavender.withValues(alpha: 0.12), blurRadius: 28)],
-          ),
-          child: Image.asset('assets/quizspace-logo.webp', filterQuality: FilterQuality.high),
-        ),
-        const SizedBox(height: 17),
-        const Text('QuizSpace', style: TextStyle(fontSize: 35, fontWeight: FontWeight.w900, letterSpacing: 0.3)),
-        const SizedBox(height: 7),
-        Text(isRegister ? 'مكانك تبدأ رحلة تعلّم مختلفة' : 'أهلاً بعودتك إلى مساحة التعلّم', style: TextStyle(color: Colors.white.withValues(alpha: 0.67), fontSize: 15, height: 1.4)),
+        // The mark sits on the page itself: no disc, no tile, no badge.
+        QsMark(size: 92, ring: page.markRing, accent: page.action, tail: page.markTail),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: BoxDecoration(color: _authCyan.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(30), border: Border.all(color: _authCyan.withValues(alpha: 0.18))),
-          child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.auto_awesome_rounded, color: _authCyan, size: 15), SizedBox(width: 6), Text('حلّ أذكى • تقدّم أسرع', style: TextStyle(color: _authCyan, fontSize: 12, fontWeight: FontWeight.w700))]),
+        Text('Quiz Space', style: TextStyle(fontSize: 36, fontWeight: FontWeight.w900, color: page.ink, letterSpacing: 0.4, height: 1.1)),
+        const SizedBox(height: 10),
+        Text(
+          isRegister ? 'مكانك تبدأ رحلة تعلّم مختلفة' : 'أهلاً بعودتك إلى مساحة التعلّم',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: page.muted, fontSize: 15, height: 1.5),
         ),
       ],
     );
@@ -379,22 +504,25 @@ class _ModeSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: _authCardSoft.withValues(alpha: 0.78), borderRadius: BorderRadius.circular(16)),
-      child: Row(
-        children: [
-          Expanded(child: _ModeButton(label: 'تسجيل الدخول', selected: !isRegister, enabled: enabled, onTap: () => onChanged(false))),
-          Expanded(child: _ModeButton(label: 'حساب جديد', selected: isRegister, enabled: enabled, onTap: () => onChanged(true))),
-        ],
-      ),
+    final page = context.auth;
+    return Column(
+      children: [
+        Row(
+          children: [
+            _ModeTab(label: 'تسجيل الدخول', selected: !isRegister, enabled: enabled, onTap: () => onChanged(false)),
+            const SizedBox(width: 24),
+            _ModeTab(label: 'حساب جديد', selected: isRegister, enabled: enabled, onTap: () => onChanged(true)),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Divider(height: 1, thickness: 1, color: page.edge.withValues(alpha: .55)),
+      ],
     );
   }
 }
 
-class _ModeButton extends StatelessWidget {
-  const _ModeButton({required this.label, required this.selected, required this.enabled, required this.onTap});
+class _ModeTab extends StatelessWidget {
+  const _ModeTab({required this.label, required this.selected, required this.enabled, required this.onTap});
 
   final String label;
   final bool selected;
@@ -403,18 +531,29 @@ class _ModeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final page = context.auth;
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       child: GestureDetector(
         onTap: enabled ? onTap : null,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: selected ? _authLavender : Colors.transparent, borderRadius: BorderRadius.circular(12)),
-          child: Text(label, style: TextStyle(color: selected ? const Color(0xFF211338) : Colors.white.withValues(alpha: 0.68), fontWeight: FontWeight.w800, fontSize: 13)),
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Text(label, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: selected ? page.ink : page.muted)),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              height: 2.5,
+              width: selected ? 30 : 0,
+              decoration: BoxDecoration(color: page.action, borderRadius: BorderRadius.circular(2)),
+            ),
+          ],
         ),
       ),
     );
@@ -422,14 +561,15 @@ class _ModeButton extends StatelessWidget {
 }
 
 class _FieldLabel extends StatelessWidget {
-  const _FieldLabel({required this.text, required this.icon});
+  const _FieldLabel({required this.text, required this.icon, required this.color});
 
   final String text;
   final IconData icon;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [Icon(icon, size: 17, color: _authLavender), const SizedBox(width: 7), Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))]);
+    return Row(children: [Icon(icon, size: 17, color: context.auth.accent), SizedBox(width: 7), Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: context.auth.ink))]);
   }
 }
 
@@ -440,7 +580,7 @@ class _OrDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [Expanded(child: Divider(color: color)), Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text('أو', style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontWeight: FontWeight.w700))), Expanded(child: Divider(color: color))]);
+    return Row(children: [Expanded(child: Divider(color: color)), Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('أو', style: TextStyle(color: context.auth.muted, fontWeight: FontWeight.w700))), Expanded(child: Divider(color: color))]);
   }
 }
 

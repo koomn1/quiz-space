@@ -109,42 +109,49 @@ class QsPrimaryButton extends StatelessWidget {
   final bool expand;
   final bool busy;
 
+  /// A disabled primary button keeps the coral hue but gives up its
+  /// saturation, and the label is chosen for contrast against that fill.
+  /// Fading the whole control turned the text into the least readable thing
+  /// on the screen in both themes.
+  static Color disabledFill(Color coral, {required bool dark}) {
+    final hsl = HSLColor.fromColor(coral);
+    return hsl.withSaturation(0.30).withLightness(dark ? 0.34 : 0.80).toColor();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
     final enabled = onPressed != null && !busy;
+    final fill = enabled ? t.coral : QsPrimaryButton.disabledFill(t.coral, dark: t.isDark);
+    final ink = enabled ? _ink : t.text;
     return QsPressable(
       borderRadius: QsRadius.chip,
       onTap: enabled ? onPressed : null,
-      child: AnimatedOpacity(
-        duration: QsMotion.press,
-        opacity: enabled ? 1 : .55,
-        child: Container(
-          height: height,
-          width: expand ? double.infinity : null,
-          padding: EdgeInsets.symmetric(horizontal: expand ? 16 : 20),
-          decoration: BoxDecoration(color: t.coral, borderRadius: BorderRadius.circular(QsRadius.chip)),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-            children: [
-              if (busy) ...[
-                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: _ink.withValues(alpha: .7))),
-                const SizedBox(width: 8),
-              ] else if (icon != null) ...[
-                Icon(icon, size: 18, color: _ink),
-                const SizedBox(width: 8),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: QsType.button(t, color: _ink),
-                ),
-              ),
+      child: Container(
+        height: height,
+        width: expand ? double.infinity : null,
+        padding: EdgeInsets.symmetric(horizontal: expand ? 16 : 20),
+        decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(QsRadius.chip)),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+          children: [
+            if (busy) ...[
+              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: ink.withValues(alpha: .7))),
+              const SizedBox(width: 8),
+            ] else if (icon != null) ...[
+              Icon(icon, size: 18, color: ink),
+              const SizedBox(width: 8),
             ],
-          ),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: QsType.button(t, color: ink),
+              ),
+            ),
+          ],
         ),
       ),
     );

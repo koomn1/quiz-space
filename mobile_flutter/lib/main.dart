@@ -7,12 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/quizspace_repository.dart';
+import 'design/qs_splash.dart';
 import 'design/qs_tokens.dart';
 import 'design/qs_widgets.dart';
 import 'screens/auth_screen.dart';
 import 'screens/native_app_shell.dart';
 import 'widgets/update_gate.dart';
 import 'services/deep_link_service.dart';
+import 'services/push_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,6 +66,7 @@ class _AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<_AuthGate> {
   late final QuizSpaceRepository _repository;
+  late final PushService _push;
   StreamSubscription<firebase.User?>? _authSubscription;
   firebase.User? _user;
   bool _initializing = true;
@@ -76,19 +79,27 @@ class _AuthGateState extends State<_AuthGate> {
       supabaseUrl: const String.fromEnvironment('SUPABASE_URL'),
       supabaseAnonKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
     );
+    _push = PushService(repository: _repository);
     _user = _repository.currentUser;
+    if (_user != null) _push.start();
     _authSubscription = _repository.authChanges.listen(_onAuthChanged);
     _initializing = false;
   }
 
   void _onAuthChanged(firebase.User? user) {
     if (!mounted) return;
+    if (user == null) {
+      _push.stop();
+    } else {
+      _push.start();
+    }
     setState(() => _user = user);
   }
 
   @override
   void dispose() {
     _authSubscription?.cancel();
+    _push.stop();
     super.dispose();
   }
 
@@ -172,22 +183,8 @@ class _AuthLoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.qs;
-    return Scaffold(
-      backgroundColor: t.canvas,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Image.asset('assets/quizspace-logo.webp', width: 84, height: 84),
-            const SizedBox(height: 22),
-            SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: t.primary)),
-            const SizedBox(height: 18),
-            Text(label, style: QsType.small(t)),
-          ],
-        ),
-      ),
-    );
+    // The mark does the waiting: a drawn Q sweeping its own arc, no bar.
+    return QsSplashView(label: label);
   }
 }
 

@@ -6,7 +6,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
-import '../design/qs_chest_art.dart';
+import '../design/qs_chest_frames.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
@@ -98,7 +98,7 @@ class _MysteryBoxScreenState extends State<MysteryBoxScreen> {
         const SizedBox(height: QsSpace.lg),
         QsEntrance(
           child: QsCard(
-            padding: const EdgeInsets.symmetric(vertical: QsSpace.xl, horizontal: QsSpace.lg),
+            padding: const EdgeInsets.symmetric(vertical: QsSpace.md, horizontal: QsSpace.lg),
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
@@ -106,7 +106,28 @@ class _MysteryBoxScreenState extends State<MysteryBoxScreen> {
             ),
             child: Column(
               children: [
-                QsChestArt(open: _claimedToday, size: 150),
+                // A soft light behind the chest so it sits inside the card
+                // rather than on a flat field, brightest right behind it.
+                SizedBox(
+                  height: 232,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 300,
+                        height: 300,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [t.primary.withValues(alpha: .20), t.primary.withValues(alpha: 0)],
+                            stops: const [0.05, 1],
+                          ),
+                        ),
+                      ),
+                      QsChestFrames(open: _claimedToday, size: 212),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: QsSpace.md),
                 Text(
                   _claimedToday ? 'الصندوق اتفتح' : 'صندوق النهاردة جاهز',

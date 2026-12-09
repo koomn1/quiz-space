@@ -23,6 +23,7 @@ dependencies:
   vector_graphics: ^1.1.11+1
   flutter_svg: ^2.0.10+1
   url_launcher: ^6.3.1
+  firebase_messaging: ^16.7.1
 
 dev_dependencies:
   flutter_test:
@@ -49,8 +50,11 @@ flutter:
     - assets/quizspace-icon.webp
     - assets/quizspace-icon.png
     - assets/whiteboard/stickers/
+    - assets/chest/
     - assets/badges/
     - assets/frames/
+    - assets/login-bg.jpg
+    - assets/login-bg-light.jpg
 
 flutter_launcher_icons:
   android: true

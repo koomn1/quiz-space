@@ -56,6 +56,15 @@ class DeepLinkService {
     );
   }
 
+  /// A push notification that carries a link hands it to the same router the
+  /// app links use, so a tap lands on the same screen a shared link would.
+  void deliver(String link) {
+    final raw = link.trim();
+    if (raw.isEmpty) return;
+    _pendingLink = raw;
+    _controller.add(raw);
+  }
+
   String? takePendingLink() {
     final link = _pendingLink;
     _pendingLink = null;

@@ -384,6 +384,20 @@ class QuizSpaceRepository {
     }
   }
 
+  /// The device's FCM token is registered through the session function, which
+  /// is the only place that knows who the Firebase token belongs to.
+  Future<void> registerDeviceToken(String token, {String platform = 'android', String? appVersion}) async {
+    await _invokeMobileSession(action: 'register_device_token', extra: {
+      'token': token,
+      'platform': platform,
+      if (appVersion != null && appVersion.isNotEmpty) 'app_version': appVersion,
+    });
+  }
+
+  Future<void> unregisterDeviceToken(String token) async {
+    await _invokeMobileSession(action: 'unregister_device_token', extra: {'token': token});
+  }
+
   Future<Map<String, dynamic>> _invokeMobileSession({String action = 'bootstrap', String? quizId, Map<String, dynamic>? extra}) async {
     final user = currentUser;
     if (user == null) {

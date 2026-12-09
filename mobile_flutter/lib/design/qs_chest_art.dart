@@ -1,14 +1,15 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// The daily chest, drawn with the same geometry and the same two gradients as
-/// the web's illustrated chest (`src/components/rewards/MysteryChestRoom.tsx`,
-/// the SVG it keeps behind its 3D model): teal body, gold straps, gold domed
-/// lid, dark lock with a teal keyhole, ground shadow, and the teal halo behind
-/// it. The lid swings up and back when the chest opens, so the app's chest is
-/// the same object the site shows instead of a flat rounded box.
+/// The daily chest, drawn front-on so both halves agree about the camera: a
+/// teal body with a metal lip, a domed lid hinged at the back, coral straps
+/// that stay inside the lid's own silhouette, a lock, and a shadow the body
+/// actually sits on.
+///
+/// Closed, the lid rests on the lip. Open, it tips back out of view and the
+/// inside lights up, spilling gold light up out of the opening with a few
+/// motes rising. Drawn in a 200x180 space and scaled, so it holds at any size.
 class QsChestArt extends StatelessWidget {
-  const QsChestArt({super.key, required this.open, this.size = 150});
+  const QsChestArt({super.key, required this.open, this.size = 160});
 
   final bool open;
   final double size;
@@ -17,30 +18,16 @@ class QsChestArt extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: open ? 1 : 0, end: open ? 1 : 0),
-      duration: const Duration(milliseconds: 620),
-      curve: const Cubic(.16, 1, .3, 1),
+      duration: const Duration(milliseconds: 760),
+      curve: Curves.easeOutCubic,
       builder: (context, value, _) => SizedBox(
         width: size,
-        height: size * 140 / 160,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Container(
-              width: size * .95,
-              height: size * .95,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  const Color(0xFF2AC3BB).withValues(alpha: open ? .40 : .28),
-                  const Color(0xFF2AC3BB).withValues(alpha: 0),
-                ]),
-              ),
-            ),
-            CustomPaint(
-              size: Size(size, size * 140 / 160),
-              painter: _ChestPainter(open: value),
-            ),
-          ],
+        height: size * 180 / 200,
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size(size, size * 180 / 200),
+            painter: _ChestPainter(open: value),
+          ),
         ),
       ),
     );
@@ -53,83 +40,214 @@ class _ChestPainter extends CustomPainter {
   /// 0 closed, 1 fully open.
   final double open;
 
+  static const _tealLight = Color(0xFF3FD6CD);
+  static const _teal = Color(0xFF007472);
+  static const _tealDeep = Color(0xFF023B3A);
+  static const _tealDark = Color(0xFF022827);
+  static const _coral = Color(0xFFEE8361);
+  static const _coralDeep = Color(0xFFC9613F);
+  static const _gold = Color(0xFFF5C265);
+  static const _goldDeep = Color(0xFFB5791F);
+  static const _goldLight = Color(0xFFFDE7B0);
+  static const _ivory = Color(0xFFFCF6EE);
+
   @override
   void paint(Canvas canvas, Size size) {
+    final s = size.width / 200;
     canvas.save();
-    canvas.scale(size.width / 160, size.height / 140);
+    canvas.scale(s, size.height / (180 * s));
 
-    const bodyGrad = LinearGradient(
-      begin: Alignment(-.8, -.5),
-      end: Alignment(.8, .6),
-      colors: [Color(0xFF007472), Color(0xFF032525), Color(0xFF011313)],
-      stops: [0, .6, 1],
-    );
-    const goldGrad = LinearGradient(
-      begin: Alignment(-.85, -.85),
-      end: Alignment(.85, .85),
-      colors: [Color(0xFFFDE68A), Color(0xFFF59E0B), Color(0xFF92400E)],
-      stops: [0, .5, 1],
-    );
-    final bodyRect = Rect.fromLTWH(25, 65, 110, 60);
-    final bodyRRect = RRect.fromRectAndRadius(bodyRect, const Radius.circular(8));
+    final v = Curves.easeOutCubic.transform(open);
 
-    // Ground shadow.
+    const bodyRect = Rect.fromLTWH(40, 84, 120, 62);
+    const lipRect = Rect.fromLTWH(36, 76, 128, 12);
+
+    // Halo behind the chest.
+    canvas.drawCircle(
+      const Offset(100, 100),
+      84,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          _tealLight.withValues(alpha: .14 + .12 * v),
+          _tealLight.withValues(alpha: 0),
+        ]).createShader(Rect.fromCircle(center: const Offset(100, 100), radius: 84)),
+    );
+
+    // Contact shadow: sits under the body, touching it.
     canvas.drawOval(
-      Rect.fromCenter(center: const Offset(80, 132), width: 120, height: 12),
-      Paint()..color = const Color(0x66000000),
+      Rect.fromCenter(center: const Offset(100, 149), width: 116 + 6 * v, height: 15 - 2 * v),
+      Paint()..color = Colors.black.withValues(alpha: .26 - .06 * v),
     );
 
-    // Base.
-    final bodyPaint = Paint()..shader = bodyGrad.createShader(bodyRect);
-    canvas.drawRRect(bodyRRect, bodyPaint);
-    final goldStroke = Paint()
-      ..shader = goldGrad.createShader(bodyRect)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3;
-    canvas.drawRRect(bodyRRect, goldStroke);
+    // Light leaving the opening, drawn behind the lid so it reads as coming
+    // from inside the box.
+    if (v > .01) {
+      final shaft = Path()
+        ..moveTo(52, 80)
+        ..lineTo(148, 80)
+        ..lineTo(172, 8)
+        ..lineTo(28, 8)
+        ..close();
+      canvas.drawPath(
+        shaft,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              const Color(0xFFFFE7B8).withValues(alpha: .55 * v),
+              _tealLight.withValues(alpha: .16 * v),
+              _tealLight.withValues(alpha: 0),
+            ],
+            stops: const [0, .5, 1],
+          ).createShader(const Rect.fromLTWH(28, 8, 144, 72)),
+      );
+    }
 
-    // Vertical straps.
-    final strapPaint = Paint()..shader = goldGrad.createShader(bodyRect);
-    canvas.drawRect(const Rect.fromLTWH(45, 65, 12, 60), strapPaint);
-    canvas.drawRect(const Rect.fromLTWH(103, 65, 12, 60), strapPaint);
+    // Inside of the box: visible above the lip once the lid is back.
+    if (v > .01) {
+      final inside = RRect.fromRectAndRadius(
+        Rect.fromLTWH(44, 62 - 4 * v, 112, 20),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(inside, Paint()..color = const Color(0xFF04211F));
+      canvas.drawRRect(
+        inside,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              const Color(0xFFFFE7B8).withValues(alpha: .75 * v),
+              _tealLight.withValues(alpha: .25 * v),
+            ],
+          ).createShader(inside.outerRect),
+      );
+    }
 
-    // Lid, hinged at the back edge.
-    canvas.save();
-    canvas.translate(0, -24 * open);
-    canvas.translate(80, 65);
-    canvas.rotate(-28 * math.pi / 180 * open);
-    canvas.translate(-80, -65);
-
+    // The lid: a dome whose bottom edge is the lip. Tipping back lifts that
+    // edge and flattens the dome, so it shrinks out of the way instead of
+    // pretending to be seen from above.
+    final lidBottom = 78 - 20 * v;
+    final apex = 44 + 16 * v;
     final lid = Path()
-      ..moveTo(20, 65)
-      ..cubicTo(20, 40, 50, 30, 80, 30)
-      ..cubicTo(110, 30, 140, 40, 140, 65)
+      ..moveTo(36, lidBottom)
+      ..cubicTo(36, apex + 4, 164, apex + 4, 164, lidBottom)
       ..close();
-    final lidRect = const Rect.fromLTWH(20, 30, 120, 35);
-    canvas.drawPath(lid, Paint()..shader = goldGrad.createShader(lidRect));
+    final lidRect = Rect.fromLTRB(36, apex.toDouble(), 164, lidBottom);
     canvas.drawPath(
       lid,
       Paint()
-        ..color = const Color(0xFFFDE68A)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.5,
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: v > .5
+              ? [Color.lerp(_tealDark, _teal, .35)!, _tealDark]
+              : const [_tealLight, _teal, _tealDeep],
+        ).createShader(lidRect),
     );
-    final lightStrap = Paint()..color = const Color(0xFFFDE68A).withValues(alpha: .6);
-    canvas.drawRect(const Rect.fromLTWH(45, 32, 12, 33), lightStrap);
-    canvas.drawRect(const Rect.fromLTWH(103, 32, 12, 33), lightStrap);
 
-    // Lock flap and keyhole.
-    final lock = RRect.fromRectAndRadius(const Rect.fromLTWH(72, 55, 16, 18), const Radius.circular(4));
-    canvas.drawRRect(lock, Paint()..color = const Color(0xFF031717));
-    canvas.drawRRect(
-      lock,
-      Paint()
-        ..color = const Color(0xFFFDE68A)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-    canvas.drawCircle(const Offset(80, 62), 3, Paint()..color = const Color(0xFF2AC3BB));
+    // Straps over the lid, clipped to the lid's own silhouette so nothing
+    // reaches past it.
+    canvas.save();
+    canvas.clipPath(lid);
+    final rib = Paint()..color = Color.lerp(_coral, _coralDeep, v * .4)!;
+    canvas.drawRect(Rect.fromLTRB(64, apex, 78, lidBottom), rib);
+    canvas.drawRect(Rect.fromLTRB(122, apex, 136, lidBottom), rib);
     canvas.restore();
+    canvas.drawPath(
+      lid,
+      Paint()
+        ..color = _goldLight.withValues(alpha: .8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2,
+    );
+
+    // Metal lip between lid and body.
+    final lip = RRect.fromRectAndRadius(lipRect, const Radius.circular(5));
+    canvas.drawRRect(
+      lip,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_goldLight, _gold, _goldDeep],
+        ).createShader(lipRect),
+    );
+
+    // Body.
+    final body = RRect.fromRectAndCorners(
+      bodyRect,
+      bottomLeft: const Radius.circular(10),
+      bottomRight: const Radius.circular(10),
+    );
+    canvas.drawRRect(
+      body,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_teal, _tealDeep, _tealDark],
+          stops: [0, .55, 1],
+        ).createShader(bodyRect),
+    );
+
+    // Straps down the body, clipped to it.
+    canvas.save();
+    canvas.clipRRect(body);
+    final strap = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [_coral, _coralDeep],
+      ).createShader(bodyRect);
+    canvas.drawRect(const Rect.fromLTRB(64, 84, 78, 146), strap);
+    canvas.drawRect(const Rect.fromLTRB(122, 84, 136, 146), strap);
+    // A lit top edge, so the front face has a plane to catch the light.
+    canvas.drawRect(
+      const Rect.fromLTWH(44, 84, 112, 4),
+      Paint()..color = _tealLight.withValues(alpha: .30),
+    );
+    canvas.restore();
+
+    // Lock plate and keyhole.
+    final plate = RRect.fromRectAndRadius(const Rect.fromLTWH(91, 88, 18, 22), const Radius.circular(5));
+    canvas.drawRRect(
+      plate,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_goldLight, _gold, _goldDeep],
+        ).createShader(const Rect.fromLTWH(91, 88, 18, 22)),
+    );
+    canvas.drawCircle(const Offset(100, 96), 3.2, Paint()..color = const Color(0xFF04211F));
+    canvas.drawPath(
+      Path()
+        ..moveTo(98.6, 97)
+        ..lineTo(101.4, 97)
+        ..lineTo(102.1, 103)
+        ..lineTo(97.9, 103)
+        ..close(),
+      Paint()..color = const Color(0xFF04211F),
+    );
+
+    // Corner studs on the body.
+    final stud = Paint()..color = _gold.withValues(alpha: .85);
+    for (final p in const [Offset(48, 92), Offset(152, 92), Offset(48, 138), Offset(152, 138)]) {
+      canvas.drawCircle(p, 2.3, stud);
+    }
+
+    // Motes rising out of the opening.
+    if (v > .01) {
+      for (final m in const [(88.0, .55, 1.8), (103.0, .85, 2.3), (116.0, .38, 1.4)]) {
+        canvas.drawCircle(
+          Offset(m.$1, 74 - 44 * v * m.$2),
+          m.$3,
+          Paint()..color = _ivory.withValues(alpha: .8 * v),
+        );
+      }
+    }
 
     canvas.restore();
   }

@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quizspace_mobile/design/qs_fonts.dart';
 import 'package:quizspace_mobile/design/qs_frames.dart';
+import 'package:quizspace_mobile/design/qs_splash.dart';
+import 'package:quizspace_mobile/screens/auth_screen.dart';
 import 'package:quizspace_mobile/design/qs_tokens.dart';
 import 'package:quizspace_mobile/design/qs_widgets.dart';
 import 'package:quizspace_mobile/models/profile_models.dart';
@@ -194,6 +196,13 @@ void main() {
     await tester.runAsync(() async {
       final context = tester.element(find.byType(MaterialApp));
       await precacheImage(const AssetImage('assets/quizspace-logo.webp'), context);
+      await precacheImage(const AssetImage('assets/login-bg.jpg'), context);
+      await precacheImage(const AssetImage('assets/login-bg-light.jpg'), context);
+      for (final rig in ['light', 'dark']) {
+        for (final frame in ['00', '06', '12']) {
+          await precacheImage(AssetImage('assets/chest/chest-$rig-$frame.png'), context);
+        }
+      }
       for (final id in ['ac1', 'ac2', 'ac3', 'ac4', 'ac5']) {
         await precacheImage(AssetImage('assets/badges/badge-$id.webp'), context);
       }
@@ -779,4 +788,230 @@ void main() {
     );
   });
 
+  testWidgets('capture splash', (tester) async {
+    await capture(tester, 'native-26-splash', const QsSplashView(label: 'بنجهّز مساحتك'));
+  });
+
+  testWidgets('capture login', (tester) async {
+    await capture(
+      tester,
+      'native-27-login',
+      AuthScreen(repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key')),
+    );
+  });
+
+  testWidgets('capture chest open dressed', (tester) async {
+    final avatarFile = File('/tmp/avatar.webp');
+    final avatar = avatarFile.existsSync() ? MemoryImage(avatarFile.readAsBytesSync()) : null;
+    await capture(
+      tester,
+      'native-28-chest-open-dressed',
+      Builder(builder: (context) {
+        final t = context.qs;
+        return Scaffold(
+          backgroundColor: t.canvas,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                QsHeaderBar(
+                  title: 'صندوق الغموض',
+                  photoProvider: avatar,
+                  frameAsset: QsFrames.assetFor('frame_ice_dragon'),
+                  notifications: 0,
+                  onMenu: () {},
+                ),
+                Expanded(
+                  child: MysteryBoxScreen(
+                    repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
+                    previewDay: 3,
+                    previewClaimed: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  });
+  Widget boxScreen() {
+    final avatarFile = File('/tmp/avatar.webp');
+    final avatar = avatarFile.existsSync() ? MemoryImage(avatarFile.readAsBytesSync()) : null;
+    return Builder(builder: (context) {
+      final t = context.qs;
+      return Scaffold(
+        backgroundColor: t.canvas,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              QsHeaderBar(
+                title: 'صندوق الغموض',
+                photoProvider: avatar,
+                frameAsset: QsFrames.assetFor('frame_ice_dragon'),
+                notifications: 0,
+                onMenu: () {},
+              ),
+              Expanded(
+                child: MysteryBoxScreen(
+                  repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
+                  previewDay: 3,
+                  previewClaimed: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget boxScreenClosed() {
+    return Builder(builder: (context) {
+      final t = context.qs;
+      return Scaffold(
+        backgroundColor: t.canvas,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              QsHeaderBar(title: 'صندوق الغموض', photoProvider: null, frameAsset: null, notifications: 0, onMenu: () {}),
+              Expanded(
+                child: MysteryBoxScreen(
+                  repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
+                  previewDay: 3,
+                  previewClaimed: false,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  testWidgets('capture chest closed dark', (tester) async {
+    await capture(tester, 'native-35-chest-closed-dark', boxScreenClosed(), brightness: Brightness.dark);
+  });
+
+  testWidgets('capture chest light', (tester) async {
+    await capture(tester, 'native-33-chest-light', boxScreen(), brightness: Brightness.light);
+  });
+
+  testWidgets('capture chest dark', (tester) async {
+    await capture(tester, 'native-34-chest-dark', boxScreen(), brightness: Brightness.dark);
+  });
+
+  testWidgets('capture cosmo empty', (tester) async {
+    await capture(
+      tester,
+      'native-29-cosmo-empty',
+      shell(
+        title: 'Cosmo',
+        selected: 3,
+        body: CosmoView(
+          messages: const [],
+          sending: false,
+          inputController: TextEditingController(),
+          onSend: () async {},
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture cosmo empty dark', (tester) async {
+    await capture(
+      tester,
+      'native-36-cosmo-empty-dark',
+      shell(
+        title: 'Cosmo',
+        selected: 3,
+        body: CosmoView(
+          messages: const [],
+          sending: false,
+          inputController: TextEditingController(),
+          onSend: () async {},
+        ),
+      ),
+      brightness: Brightness.dark,
+    );
+  });
+
+  testWidgets('capture login keyboard', (tester) async {
+    // The OS keyboard covers the bottom 320 of the 844 points. The app is given
+    // that inset so its own layout shrinks, and the keys are painted over it.
+    await capture(
+      tester,
+      'native-30-login-keyboard',
+      Stack(
+        fit: StackFit.expand,
+        children: [
+          MediaQuery(
+            data: MediaQueryData.fromView(tester.view).copyWith(viewInsets: const EdgeInsets.only(bottom: 320)),
+            child: AuthScreen(repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key')),
+          ),
+          const Positioned(left: 0, right: 0, bottom: 0, height: 320, child: _KeyboardStandIn()),
+        ],
+      ),
+      brightness: Brightness.dark,
+    );
+  });
+
+  testWidgets('capture login light', (tester) async {
+    await capture(
+      tester,
+      'native-31-login-light',
+      AuthScreen(repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key')),
+      brightness: Brightness.light,
+    );
+  });
+
+  testWidgets('capture login dark', (tester) async {
+    await capture(
+      tester,
+      'native-32-login-dark',
+      AuthScreen(repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key')),
+      brightness: Brightness.dark,
+    );
+  });
+
+}
+
+/// A neutral stand-in for the OS keyboard, drawn by the harness only so the
+/// frame shows where the keys sit. The app paints none of this.
+class _KeyboardStandIn extends StatelessWidget {
+  const _KeyboardStandIn();
+
+  @override
+  Widget build(BuildContext context) {
+    const rows = [10, 9, 7];
+    return Container(
+      color: const Color(0xFF0D1315),
+      padding: const EdgeInsets.fromLTRB(5, 12, 5, 14),
+      child: Column(
+        children: [
+          for (final keys in rows)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < keys; i++)
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(color: const Color(0xFF2E3A3D), borderRadius: BorderRadius.circular(6)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
