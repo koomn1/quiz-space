@@ -17,10 +17,12 @@ export interface ChestModelProps {
   opened: boolean;
   /** Called once the open clip has finished, for the coin burst to start. */
   onOpened?: () => void;
+  /** Called if three.js or the model cannot load, so the caller can keep its own chest. */
+  onError?: () => void;
   className?: string;
 }
 
-export const ChestModel: React.FC<ChestModelProps> = ({ opened, onOpened, className = '' }) => {
+export const ChestModel: React.FC<ChestModelProps> = ({ opened, onOpened, onError, className = '' }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -150,7 +152,10 @@ export const ChestModel: React.FC<ChestModelProps> = ({ opened, onOpened, classN
           host.removeChild(renderer.domElement);
         };
       } catch {
-        if (!disposed) setFailed(true);
+        if (!disposed) {
+          setFailed(true);
+          onError?.();
+        }
       }
     })();
 

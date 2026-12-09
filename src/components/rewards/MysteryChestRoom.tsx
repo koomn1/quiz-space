@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ArrowLeft, Clock, CheckCircle2, Gift, Star, Trophy } from 'lucide-react';
 import { QuizSpacePointsToken, QuizSpaceCoinsToken, QuizSpaceChestToken } from '../brand/QuizSpaceTokens';
 import { claimDailyGift } from '../../lib/db';
+import { ChestModel } from './ChestModel';
 
 interface MysteryChestRoomProps {
   userId: string;
@@ -22,6 +23,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(initialClaimed);
   const [isOpening, setIsOpening] = useState(false);
+  const [modelFailed, setModelFailed] = useState(false);
   const [wonReward, setWonReward] = useState<{ points: number; coins: number; itemTitle: string } | null>(
     initialClaimed ? { points: 150, coins: 50, itemTitle: 'مكافأة الحضور اليومي المستمر 🌟' } : null
   );
@@ -78,7 +80,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
           // Call db claim
           if (userId) {
             try {
-              await claimDailyGift(userId);
+              await claimDailyGift();
             } catch (err) {
               console.warn('Daily gift claim sync error:', err);
             }
@@ -182,52 +184,59 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
         >
           <div className="relative flex items-center justify-center">
             {/* Custom SVG High-Def Illustrated Chest */}
-            <svg
-              viewBox="0 0 160 140"
-              className="h-48 w-48 sm:h-56 sm:w-56 drop-shadow-[0_15px_25px_rgba(0,116,114,0.4)]"
-            >
-              <defs>
-                <linearGradient id="chestBodyGrad" x1="20" y1="50" x2="140" y2="130" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#007472" />
-                  <stop offset="60%" stopColor="#032525" />
-                  <stop offset="100%" stopColor="#011313" />
-                </linearGradient>
-                <linearGradient id="chestGoldRim" x1="10" y1="20" x2="150" y2="130" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#FDE68A" />
-                  <stop offset="50%" stopColor="#F59E0B" />
-                  <stop offset="100%" stopColor="#92400E" />
-                </linearGradient>
-              </defs>
-
-              {/* Chest Lower Base */}
-              <rect x="25" y="65" width="110" height="60" rx="8" fill="url(#chestBodyGrad)" stroke="url(#chestGoldRim)" strokeWidth="3" />
-              {/* Vertical Gold Straps */}
-              <rect x="45" y="65" width="12" height="60" fill="url(#chestGoldRim)" />
-              <rect x="103" y="65" width="12" height="60" fill="url(#chestGoldRim)" />
-
-              {/* Chest Domed Lid (Rotates open if isOpen) */}
-              <g
-                className="transition-all duration-700 origin-[80px_65px]"
-                style={{
-                  transform: isOpen ? 'translateY(-24px) rotate(-28deg)' : 'none',
-                }}
+            {modelFailed ? (
+              <svg
+                viewBox="0 0 160 140"
+                className="h-48 w-48 sm:h-56 sm:w-56 drop-shadow-[0_15px_25px_rgba(0,116,114,0.4)]"
               >
-                <path
-                  d="M20 65 C20 40, 50 30, 80 30 C110 30, 140 40, 140 65 Z"
-                  fill="url(#chestGoldRim)"
-                  stroke="#FDE68A"
-                  strokeWidth="2.5"
-                />
-                <rect x="45" y="32" width="12" height="33" fill="#FDE68A" opacity="0.6" />
-                <rect x="103" y="32" width="12" height="33" fill="#FDE68A" opacity="0.6" />
-                {/* Center Lock Flap */}
-                <rect x="72" y="55" width="16" height="18" rx="4" fill="#031717" stroke="#FDE68A" strokeWidth="2" />
-                <circle cx="80" cy="62" r="3" fill="#2AC3BB" />
-              </g>
-
-              {/* Bottom Shadow */}
-              <ellipse cx="80" cy="132" rx="60" ry="6" fill="#000000" opacity="0.4" />
-            </svg>
+                <defs>
+                  <linearGradient id="chestBodyGrad" x1="20" y1="50" x2="140" y2="130" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#007472" />
+                    <stop offset="60%" stopColor="#032525" />
+                    <stop offset="100%" stopColor="#011313" />
+                  </linearGradient>
+                  <linearGradient id="chestGoldRim" x1="10" y1="20" x2="150" y2="130" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FDE68A" />
+                    <stop offset="50%" stopColor="#F59E0B" />
+                    <stop offset="100%" stopColor="#92400E" />
+                  </linearGradient>
+                </defs>
+  
+                {/* Chest Lower Base */}
+                <rect x="25" y="65" width="110" height="60" rx="8" fill="url(#chestBodyGrad)" stroke="url(#chestGoldRim)" strokeWidth="3" />
+                {/* Vertical Gold Straps */}
+                <rect x="45" y="65" width="12" height="60" fill="url(#chestGoldRim)" />
+                <rect x="103" y="65" width="12" height="60" fill="url(#chestGoldRim)" />
+  
+                {/* Chest Domed Lid (Rotates open if isOpen) */}
+                <g
+                  className="transition-all duration-700 origin-[80px_65px]"
+                  style={{
+                    transform: isOpen ? 'translateY(-24px) rotate(-28deg)' : 'none',
+                  }}
+                >
+                  <path
+                    d="M20 65 C20 40, 50 30, 80 30 C110 30, 140 40, 140 65 Z"
+                    fill="url(#chestGoldRim)"
+                    stroke="#FDE68A"
+                    strokeWidth="2.5"
+                  />
+                  <rect x="45" y="32" width="12" height="33" fill="#FDE68A" opacity="0.6" />
+                  <rect x="103" y="32" width="12" height="33" fill="#FDE68A" opacity="0.6" />
+                  {/* Center Lock Flap */}
+                  <rect x="72" y="55" width="16" height="18" rx="4" fill="#031717" stroke="#FDE68A" strokeWidth="2" />
+                  <circle cx="80" cy="62" r="3" fill="#2AC3BB" />
+                </g>
+  
+                {/* Bottom Shadow */}
+                <ellipse cx="80" cy="132" rx="60" ry="6" fill="#000000" opacity="0.4" />
+              </svg>
+            ) : (
+              <ChestModel
+                opened={isOpen}
+                onError={() => setModelFailed(true)}
+              />
+            )}
           </div>
         </div>
       </div>
