@@ -145,7 +145,8 @@ describe('an example comes from the lesson own subject', () => {
 
   it('gives the flood and the map as drawings that fill the box', () => {
     const p = buildLessonPrompt({ topic: 'فيضان النيل', lang: 'ar', steps: 5 });
-    expect(p).toContain('فيضان: ضفتان أفقيتان');
+    expect(p).toContain('فيضان: ضفة النهر تنكسر');
+    expect(p).toContain('M 60 300 L 190 300 M 310 300 L 450 300');
     expect(p).toContain('M 60 190 L 432 190');
     expect(p).toContain('فارسم الحدث نفسه');
   });
