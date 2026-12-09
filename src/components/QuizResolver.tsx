@@ -2080,7 +2080,12 @@ export default function QuizResolver({
                         </>
                       ) : attemptHasNoAnswers ? (
                         <>{isAr ? 'لا توجد إجابات محفوظة لهذه المحاولة' : 'No answers were recorded for this attempt'}</>
-                      ) : (isAr ? 'جارٍ اعتماد الدرجة من الخادم' : 'Final score is being verified by the server')}
+                      ) : (
+                        <>
+                          <Loader2 className="mx-auto mb-1 h-3.5 w-3.5 animate-spin text-primary" />
+                          {isAr ? 'جارٍ اعتماد الدرجة من الخادم' : 'Final score is being verified by the server'}
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>
