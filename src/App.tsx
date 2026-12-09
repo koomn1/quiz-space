@@ -1,4 +1,5 @@
 import { useCommandPaletteShortcut, useXpRefresh } from './hooks/useAppGlobalListeners';
+import { markNavSeen } from './lib/navUnread';
 import { clearLocalSession, ownsCachedClassroom } from './lib/appSession';
 import CosmicLoader from "./components/CosmicLoader";
 /**
@@ -548,6 +549,8 @@ export default function App() {
   // Switch tabs and handle client-side HTML5 route cleanups
   const handleSetTab = (tab: string, bypassAuth = false, overrideProfileId: string | null = null) => {
     playNotificationSound('tap');
+    // Opening a tab clears its sidebar dot; the server records the open so it stays cleared.
+    markNavSeen(tab);
 
     const validOverrideId = overrideProfileId && overrideProfileId.trim() !== '';
 

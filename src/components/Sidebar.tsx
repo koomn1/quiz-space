@@ -11,6 +11,7 @@ import CosmoOrb from './CosmoOrb';
 import ProfileAvatar from './ProfileAvatar';
 import { showToast } from './Toast';
 import { MainLogo } from './MainLogo';
+import { fetchNavUnread, markNavSeen, subscribeNavSeen } from '../lib/navUnread';
 
 interface SidebarProps {
   currentTab: string;
@@ -56,6 +57,30 @@ export default function Sidebar({
 }: SidebarProps) {
   const t = translations[lang] as any;
   const isAr = lang === 'ar';
+
+  // Sidebar dots: one server call for every tab, refreshed when the window regains focus.
+  const [navUnread, setNavUnread] = React.useState<Record<string, boolean>>({});
+  const isGuestUser = !userEmail;
+
+  React.useEffect(() => {
+    if (isGuestUser) return;
+    let mounted = true;
+    const refresh = async () => {
+      const next = await fetchNavUnread();
+      if (mounted) setNavUnread(next);
+    };
+    void refresh();
+    const unsubscribe = subscribeNavSeen((key) => {
+      setNavUnread((prev) => (prev[key] ? { ...prev, [key]: false } : prev));
+    });
+    const onFocus = () => void refresh();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      mounted = false;
+      unsubscribe();
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [isGuestUser]);
 
   // Robustly determine active tier from plan name or premium flag
   const planClean = (planName || '').toLowerCase();
@@ -299,6 +324,13 @@ export default function Sidebar({
                   </span>
                 )}
               </div>
+              {navUnread[item.id] && (
+                <span
+                  className="sidebar-nav-dot"
+                  aria-label={isAr ? 'فيه جديد' : 'New'}
+                  title={isAr ? 'فيه جديد' : 'New'}
+                />
+              )}
               {item.showBadge !== undefined && (
                 <span className="inline-flex items-center justify-center bg-red-500 text-white font-black text-[9px] w-4.5 h-4.5 rounded-full animate-bounce px-1 py-1 leading-none shrink-0 border border-white dark:border-[#090d16] shadow-md z-10">
                   {item.showBadge}
