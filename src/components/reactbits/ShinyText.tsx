@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 
 type Easing = 'smooth' | 'linear' | 'snappy';
@@ -11,6 +11,10 @@ export interface ShinyTextProps {
   children?: ReactNode;
   color?: string;
   shineColor?: string;
+  /** Base text color used when the app is in light mode. */
+  lightColor?: string;
+  /** Shine color used when the app is in light mode. */
+  lightShineColor?: string;
   speed?: number;
   delay?: number;
   angle?: number;
@@ -92,6 +96,8 @@ const ShinyText = ({
   children,
   color = '#b5b5b5',
   shineColor = '#ffffff',
+  lightColor = '#1e293b',
+  lightShineColor = '#2AC3BB',
   speed = 2,
   delay = 0,
   angle = 120,
@@ -112,12 +118,32 @@ const ShinyText = ({
   const rootRef = useRef<HTMLSpanElement>(null);
   const glowRef = useRef<HTMLSpanElement>(null);
   const settingsRef = useRef<Settings | null>(null);
+
+  // The sweep paints the glyphs from a gradient, so the parent's text-* color
+  // never reaches them. A single pale grey base is unreadable on white cards,
+  // so follow the app's light/dark class.
+  const [isDark, setIsDark] = useState<boolean>(
+    () => (typeof document === 'undefined' ? true : document.documentElement.classList.contains('dark'))
+  );
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const root = document.documentElement;
+    const read = () => setIsDark(root.classList.contains('dark'));
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
+
+  const baseColor = isDark ? color : lightColor;
+  const baseShineColor = isDark ? shineColor : lightShineColor;
   const syncRef = useRef<(() => void) | null>(null);
   const content = children ?? text;
 
   settingsRef.current = {
-    color,
-    shineColor,
+    color: baseColor,
+    shineColor: baseShineColor,
     speed: Math.max(0.1, speed),
     delay: Math.max(0, delay),
     angle,
@@ -393,7 +419,7 @@ const ShinyText = ({
     <span
       ref={rootRef}
       className={`relative inline-block bg-no-repeat [background-size:100%_100%] bg-clip-text [-webkit-background-clip:text] [-webkit-text-fill-color:transparent] ${className}`}
-      style={{ backgroundImage: `linear-gradient(${color}, ${color})`, ...style }}
+      style={{ backgroundImage: `linear-gradient(${baseColor}, ${baseColor})`, ...style }}
     >
       {content}
       {glow > 0 ? (
