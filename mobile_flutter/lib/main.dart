@@ -14,6 +14,7 @@ import 'screens/native_app_shell.dart';
 import 'screens/tampered_build_screen.dart';
 import 'security/app_integrity.dart';
 import 'security/pinned_http.dart';
+import 'security/security_flags.dart';
 import 'security/secure_session_storage.dart';
 import 'widgets/update_gate.dart';
 import 'services/deep_link_service.dart';
@@ -29,6 +30,12 @@ Future<void> main() async {
     runApp(QuizSpaceApp(integrity: integrity));
     return;
   }
+
+  // The remote switch is read in the background, never before the first frame:
+  // a slow github raw fetch must not slow a cold start. Until it lands the app
+  // is pinned, and it applies to every request made after it arrives. If it
+  // cannot be read, it turns pinning off for the rest of the run.
+  unawaited(loadSecurityFlags().then((flags) => setPinningAllowed(flags.pinningEnabled)));
 
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');

@@ -35,6 +35,16 @@ bool _pinningDegraded = false;
 
 bool get pinningDegraded => _pinningDegraded;
 
+/// Whether pinning is enforced this run. Set once at launch from the remote
+/// switch in lib/security/security_flags.dart, which fails open: if the flag
+/// cannot be read the app connects with the platform trust store rather than
+/// refusing every request.
+bool _pinningAllowed = true;
+
+bool get pinningAllowed => _pinningAllowed;
+
+void setPinningAllowed(bool value) => _pinningAllowed = value;
+
 SecurityContext? _context;
 
 /// The trust store built from [pinnedCertificateAuthorities].
@@ -57,9 +67,10 @@ SecurityContext pinnedSecurityContext() {
   }
 }
 
-/// A `dart:io` client that only accepts the pinned authorities.
+/// A `dart:io` client that only accepts the pinned authorities, unless the
+/// remote switch has turned pinning off for this run.
 HttpClient createPinnedHttpClient({String? userAgent, Duration? connectionTimeout}) {
-  final client = HttpClient(context: pinnedSecurityContext());
+  final client = HttpClient(context: _pinningAllowed ? pinnedSecurityContext() : null);
   if (connectionTimeout != null) client.connectionTimeout = connectionTimeout;
   if (userAgent != null) client.userAgent = userAgent;
   return client;
@@ -67,7 +78,32 @@ HttpClient createPinnedHttpClient({String? userAgent, Duration? connectionTimeou
 
 /// The same pinning for libraries that take a `package:http` client, such as
 /// the Supabase SDK.
-http.Client createPinnedHttpPackageClient() => IOClient(createPinnedHttpClient());
+http.Client createPinnedHttpPackageClient() => SwitchingHttpClient();
+
+/// A client that decides pinned or plain per request, so the remote switch can
+/// land after the first frame without the app having to wait for it. The SDK
+/// takes its client once, at initialize time; without this it would keep
+/// whatever decision was current in that instant.
+class SwitchingHttpClient extends http.BaseClient {
+  IOClient? _pinned;
+  IOClient? _plain;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (pinningAllowed) {
+      _pinned ??= IOClient(createPinnedHttpClient());
+      return _pinned!.send(request);
+    }
+    _plain ??= IOClient(HttpClient());
+    return _plain!.send(request);
+  }
+
+  @override
+  void close() {
+    _pinned?.close();
+    _plain?.close();
+  }
+}
 
 /// True when [error] is a refused handshake rather than a network failure, so
 /// callers can say the connection was blocked instead of "no internet".

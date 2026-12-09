@@ -6,7 +6,6 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase;
 
 import '../data/quizspace_repository.dart';
 import '../security/app_integrity.dart';
-import '../security/pinned_http.dart';
 import 'cosmo_attachments.dart';
 
 class MobileAiService {
@@ -36,7 +35,11 @@ class MobileAiService {
     final token = await user.getIdToken(true);
     if (token == null || token.isEmpty) throw const MobileSessionException('تعذر تأمين جلسة Cosmo. سجّل الدخول مرة أخرى.');
 
-    final client = createPinnedHttpClient(connectionTimeout: const Duration(seconds: 8));
+    // Deliberately not pinned: this is a data API behind the account's own
+    // token, and its host is a build-time secret. Pinning a host we cannot name
+    // in the source risks the paid features for every subscriber, which is a
+    // worse trade than the interception this would prevent. See docs/SECURITY.md.
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final endpoint = Uri.parse('${workerUrl.replaceFirst(RegExp(r'/+$'), '')}/api/ai/chat');
       final request = await client.postUrl(endpoint).timeout(const Duration(seconds: 10));
@@ -74,8 +77,6 @@ class MobileAiService {
       rethrow;
     } on TamperedBuildException {
       throw const MobileSessionException(tamperedBuildMessage);
-    } on HandshakeException {
-      throw const MobileSessionException(pinnedTransportMessage);
     } on SocketException {
       throw const MobileSessionException('تعذر الاتصال بـCosmo. تحقق من الإنترنت وحاول مرة أخرى.');
     } on TimeoutException {

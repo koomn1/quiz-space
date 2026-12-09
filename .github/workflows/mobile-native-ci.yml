@@ -162,7 +162,7 @@ jobs:
           set -euo pipefail
           keytool -list -v -keystore android/upload-keystore.jks \
             -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" \
-            | awk -F': ' '/^SHA256:/ {print $2; exit}' > /tmp/keystore-cert.txt
+            | awk -F': ' '/SHA256:/ {print $2; exit}' > /tmp/keystore-cert.txt
           python3 tool/verify_pinned_certificate.py --digest-file /tmp/keystore-cert.txt --source keystore
 
       - name: Verify Android release hardening

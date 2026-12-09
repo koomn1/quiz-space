@@ -100,8 +100,9 @@ class MainActivity : FlutterActivity() {
                 val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
                 val signers = info.signingInfo?.apkContentsSigners ?: emptyArray()
                 for (signer in signers) {
-                    digests.add(sha256Hex(signer.toByteArray()))
-                    if (subject.isEmpty()) subject = signer.subjectDN?.name ?: ""
+                    val bytes = signer.toByteArray()
+                    digests.add(sha256Hex(bytes))
+                    if (subject.isEmpty()) subject = certificateSubject(bytes)
                 }
             } else {
                 @Suppress("DEPRECATION")
@@ -109,8 +110,9 @@ class MainActivity : FlutterActivity() {
                 @Suppress("DEPRECATION")
                 val signers = info.signatures ?: emptyArray()
                 for (signer in signers) {
-                    digests.add(sha256Hex(signer.toByteArray()))
-                    if (subject.isEmpty()) subject = signer.subjectDN?.name ?: ""
+                    val bytes = signer.toByteArray()
+                    digests.add(sha256Hex(bytes))
+                    if (subject.isEmpty()) subject = certificateSubject(bytes)
                 }
             }
         } catch (_: Exception) {
@@ -123,6 +125,16 @@ class MainActivity : FlutterActivity() {
             "sha256" to digests,
             "subject" to subject,
         )
+    }
+
+    private fun certificateSubject(bytes: ByteArray): String {
+        return try {
+            val factory = java.security.cert.CertificateFactory.getInstance("X.509")
+            val certificate = factory.generateCertificate(java.io.ByteArrayInputStream(bytes)) as java.security.cert.X509Certificate
+            certificate.subjectDN?.name ?: ""
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     private fun sha256Hex(bytes: ByteArray): String {

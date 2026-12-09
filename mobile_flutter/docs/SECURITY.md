@@ -57,9 +57,55 @@ installed on the phone (Charles, mitmproxy, Burp, a school or corporate
 interception profile), so API traffic and tokens cannot be read or rewritten
 that way.
 
+**What is pinned is the root set, not intermediates and not leaf certificates.**
+Every anchor in the bundle is a CA root certificate (four distinct roots, plus
+the cross-signed forms the hosts serve). That is the defensible form: a leaf
+renewal, which happens every few months, changes nothing here, because the new
+leaf still chains to a pinned root. Only a change of certificate authority
+touches the bundle, and that is what the kill switch below exists for.
+
+### The AI worker is deliberately not pinned
+
+Cosmo and the whiteboard talk to the AI worker, whose URL arrives as a build-time
+secret rather than something the source can name. Pinning a host the code cannot
+name means a pin nobody can verify, and if that host were ever on another
+authority the paid features would refuse to connect for every Gold and Diamond
+subscriber, in a build that cannot be hotfixed. That is a worse trade than the
+interception it would prevent, so those two call sites use the platform trust
+store on purpose (`lib/services/mobile_ai_service.dart`,
+`lib/whiteboard/whiteboard_service.dart`). They are still protected by the
+account's own token and the worker's own auth. If the worker host ever becomes a
+fixed, named host in the source, it can be added to `HOSTS` in
+`tool/generate_pinned_roots.py` and pinned like the rest.
+
 `tool/generate_pinned_roots.py` rebuilds the bundle: it fetches each host's
 chain, verifies it against the bundle it would write, and only writes when every
 host validates. Run it with `--check` to test whether the bundle is stale.
+
+### The kill switch
+
+Pinning can be turned off without shipping a build. The app reads
+`mobile_flutter/config/security.json` from the repository
+(`raw.githubusercontent.com`, plain client, 4 second timeout) in the background
+and looks at `pinning`:
+
+The read never holds up the first frame. The app renders, and the answer applies
+to every request made after it arrives; until then the app is pinned. The
+Supabase SDK gets a client that picks pinned or plain per request for exactly
+that reason, so a switch that lands after startup still takes effect.
+
+- `true` (the committed value): pinning is enforced.
+- `false`: the app connects with the platform trust store for that run.
+- unreadable, timed out, 404 or unparsable: **the app connects unpinned**. Failing
+  open is deliberate. A theoretical man in the middle on a phone app costs less
+  than the product being unreachable for everyone with no way to fix it from here.
+
+So a CA change or a bad pin is recovered by editing one file, not by a release.
+The honest cost: an attacker who can intercept traffic can also block that one
+request and get an unpinned session. Pinning here defends against a proxy or a
+rogue authority installed on the phone; it does not defend against an attacker
+who owns the network path, and this switch trades a little of that for never
+being able to brick the app.
 
 ### Rotating a pin
 
@@ -75,7 +121,8 @@ server change.
 
 If a host is added (a new API domain), add it to `HOSTS` in that script and
 regenerate. A host the bundle does not cover fails its handshake, which the app
-reports as a stopped secure connection rather than "no internet".
+reports as a stopped secure connection rather than "no internet" - and the kill
+switch is the way out if that ever happens in the field.
 
 ## Signing
 

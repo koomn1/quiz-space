@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:quizspace_mobile/security/pinned_http.dart';
+import 'package:quizspace_mobile/security/security_flags.dart';
 import 'package:quizspace_mobile/security/pinned_roots.dart';
 
 void main() {
@@ -34,5 +35,38 @@ void main() {
     expect(isPinnedTransportFailure(const HandshakeException('refused')), isTrue);
     expect(isPinnedTransportFailure(const SocketException('no route')), isFalse);
     expect(isPinnedTransportFailure(const FormatException('bad body')), isFalse);
+  });
+
+  group('the remote pinning switch', () {
+    test('an explicit true keeps pinning on', () {
+      final flags = parseSecurityFlags('{"pinning": true}');
+      expect(flags.pinningEnabled, isTrue);
+      expect(flags.source, 'remote');
+    });
+
+    test('an explicit false turns pinning off', () {
+      expect(parseSecurityFlags('{"pinning": false}').pinningEnabled, isFalse);
+    });
+
+    test('a body without the key keeps pinning on', () {
+      expect(parseSecurityFlags('{"note": "hello"}').pinningEnabled, isTrue);
+    });
+
+    test('an unreadable answer fails open', () {
+      expect(parseSecurityFlags(null).pinningEnabled, isFalse);
+      expect(parseSecurityFlags('').pinningEnabled, isFalse);
+      expect(parseSecurityFlags('not json').pinningEnabled, isFalse);
+      expect(parseSecurityFlags('[]').pinningEnabled, isFalse);
+      expect(parseSecurityFlags('{}').source, 'remote');
+    });
+
+    test('turning the switch off builds a client on the platform trust store', () {
+      setPinningAllowed(false);
+      expect(pinningAllowed, isFalse);
+      final client = createPinnedHttpClient();
+      client.close(force: true);
+      setPinningAllowed(true);
+      expect(pinningAllowed, isTrue);
+    });
   });
 }
