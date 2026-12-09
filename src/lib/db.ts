@@ -739,6 +739,27 @@ export const SAMPLE_QUIZZES: Quiz[] = [
   }
 ];
 
+// Creator branding comes from the public profile roster, which is the same list for
+// every visitor. Explore remounts often, and each remount used to pull the whole roster
+// again, so it is held here for a few minutes instead of being refetched each time.
+const PUBLIC_PROFILE_TTL_MS = 5 * 60 * 1000;
+let publicProfileCache: { at: number; rows: any[] } | null = null;
+
+async function getPublicProfileRoster(): Promise<any[]> {
+  const now = Date.now();
+  if (publicProfileCache && now - publicProfileCache.at < PUBLIC_PROFILE_TTL_MS) {
+    return publicProfileCache.rows;
+  }
+  const { data, error } = await supabase.rpc('get_public_profiles');
+  if (error) {
+    console.warn('Could not enrich quiz creator avatars:', error.message);
+    return publicProfileCache ? publicProfileCache.rows : [];
+  }
+  const rows = Array.isArray(data) ? data : [];
+  publicProfileCache = { at: now, rows };
+  return rows;
+}
+
 export async function getQuizzes(): Promise<Quiz[]> {
   let dbQuizzes: Quiz[] = [];
 
@@ -752,21 +773,17 @@ export async function getQuizzes(): Promise<Quiz[]> {
       // Keep creator branding current without reading the protected users table.
       const creatorIds = Array.from(new Set(dbQuizzes.map((quiz) => quiz.creatorId).filter(Boolean)));
       if (creatorIds.length > 0) {
-        const { data: allProfiles, error: profilesError } = await supabase.rpc('get_public_profiles');
-        const profiles = (allProfiles || []).filter((profile: any) => creatorIds.includes(profile.uid));
-        if (profilesError) {
-          console.warn('Could not enrich quiz creator avatars:', profilesError.message);
-        } else {
-          const profileById = new Map<string, any>(
-            (profiles || []).map((profile: any) => [profile.uid, profile]),
-          );
-          dbQuizzes = dbQuizzes.map((quiz) => ({
-            ...quiz,
-            creatorPhotoURL: resolveProfileImageUrl(profileById.get(quiz.creatorId)?.photo_url) || quiz.creatorPhotoURL || '',
-            creatorQuizFrameId: profileById.get(quiz.creatorId)?.active_quiz_frame_id || '',
-            creatorIsPremium: profileById.get(quiz.creatorId)?.is_premium === true,
-          }));
-        }
+        const allProfiles = await getPublicProfileRoster();
+        const profiles = allProfiles.filter((profile: any) => creatorIds.includes(profile.uid));
+        const profileById = new Map<string, any>(
+          profiles.map((profile: any) => [profile.uid, profile]),
+        );
+        dbQuizzes = dbQuizzes.map((quiz) => ({
+          ...quiz,
+          creatorPhotoURL: resolveProfileImageUrl(profileById.get(quiz.creatorId)?.photo_url) || quiz.creatorPhotoURL || '',
+          creatorQuizFrameId: profileById.get(quiz.creatorId)?.active_quiz_frame_id || '',
+          creatorIsPremium: profileById.get(quiz.creatorId)?.is_premium === true,
+        }));
       }
     }
   }
