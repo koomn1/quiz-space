@@ -95,7 +95,7 @@ interface CommunityPost {
 // ----------------------------------------------------
 // EXPLORE SECTION
 // ----------------------------------------------------
-export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPremium, planName }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void, isPremium?: boolean, planName?: string }) {
+export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPremium, planName, isLoading }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void, isPremium?: boolean, planName?: string, isLoading?: boolean }) {
   const [search, setSearch] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [showAllFilters, setShowAllFilters] = useState(false);
@@ -159,6 +159,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
     return matchesSearch && matchesTag && matchesSubject;
   });
   const orderedQuizzes = feedMode === 'forYou' ? rankForYou(filtered, signals).map(r => r.quiz) : filtered;
+  const hasActiveFilters = Boolean(search.trim() || selectedTag || selectedSubject);
 
   return (
     <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
@@ -287,18 +288,35 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
             onViewProfile={onViewProfile}
           />
         ))}
-        {filtered.length === 0 && (
+        {isLoading && quizzes.length === 0 && Array.from({ length: 6 }).map((_, index) => (
+          <div
+            key={`explore-skeleton-${index}`}
+            aria-hidden="true"
+            className="glass-card animate-pulse rounded-3xl border border-slate-200/60 bg-white/60 p-5 dark:border-slate-800 dark:bg-slate-900/40"
+          >
+            <div className="mb-3 h-4 w-2/3 rounded-full bg-slate-200/80 dark:bg-slate-700/60" />
+            <div className="mb-2 h-3 w-full rounded-full bg-slate-200/60 dark:bg-slate-700/40" />
+            <div className="h-3 w-1/2 rounded-full bg-slate-200/60 dark:bg-slate-700/40" />
+          </div>
+        ))}
+        {!isLoading && filtered.length === 0 && (
           <div className="col-span-full py-16 bg-white/60 dark:bg-slate-900/40 border border-dashed border-slate-200 dark:border-slate-800 rounded-3xl text-center space-y-3 max-w-md mx-auto w-full p-8">
             <Search className="w-10 h-10 mx-auto text-slate-400" />
             <h4 className="font-display font-black text-sm text-slate-800 dark:text-slate-200">
-              {isAr ? 'لم نجد أي اختبار يطابق هذا البحث' : 'No matching quizzes found'}
+              {hasActiveFilters
+                ? (isAr ? 'لم نجد أي اختبار يطابق هذا البحث' : 'No matching quizzes found')
+                : (isAr ? 'لا توجد اختبارات عامة بعد' : 'No public quizzes yet')}
             </h4>
             <p className="text-xs text-slate-400">
-              {isAr ? 'لا يوجد اختبار يطابق الفلاتر المختارة. جرّب كلمة بحث أخرى، أو امسح كل الفلاتر وابدأ من جديد.' : 'The filters you picked do not match anything together. Try a different search term, or clear all filters and start again.'}
+              {hasActiveFilters
+                ? (isAr ? 'لا يوجد اختبار يطابق الفلاتر المختارة. جرّب كلمة بحث أخرى، أو امسح كل الفلاتر وابدأ من جديد.' : 'The filters you picked do not match anything together. Try a different search term, or clear all filters and start again.')
+                : (isAr ? 'أول اختبار يُنشر هينزل هنا فورًا.' : 'The first published quiz will appear here.')}
             </p>
-            <button type="button" onClick={() => { setSearch(''); setSelectedTag(null); setSelectedSubject(null); }} className="uipro-btn-tactile text-xs font-black text-primary hover:underline">
-              {isAr ? 'امسح كل الفلاتر' : 'Clear all filters'}
-            </button>
+            {hasActiveFilters && (
+              <button type="button" onClick={() => { setSearch(''); setSelectedTag(null); setSelectedSubject(null); }} className="uipro-btn-tactile text-xs font-black text-primary hover:underline">
+                {isAr ? 'امسح كل الفلاتر' : 'Clear all filters'}
+              </button>
+            )}
           </div>
         )}
       </div>

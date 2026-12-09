@@ -499,6 +499,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                   onViewProfile={(creatorId) => { handleSetTab('profile', false, creatorId); }}
                   isPremium={isUserPremium}
                   planName={userPlanName}
+                  isLoading={isLoadingQuizzes}
                 />
               )}
 
