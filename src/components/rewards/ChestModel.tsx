@@ -55,8 +55,8 @@ export const ChestModel: React.FC<ChestModelProps> = ({ opened, onOpened, onErro
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 50);
-        camera.position.set(1.25, 0.95, 1.65);
-        camera.lookAt(0, 0.34, 0);
+        camera.position.set(0.98, 0.8, 1.3);
+        camera.lookAt(0, 0.32, 0);
 
         scene.add(new THREE.HemisphereLight('#FCF6EE', '#007472', 1.15));
         const key = new THREE.DirectionalLight('#FFF4E6', 2.1);
@@ -72,7 +72,7 @@ export const ChestModel: React.FC<ChestModelProps> = ({ opened, onOpened, onErro
           return;
         }
         const root = gltf.scene;
-        root.scale.setScalar(1.35);
+        root.scale.setScalar(1.6);
         root.position.y = 0.16;
         scene.add(root);
 
