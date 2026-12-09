@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quizspace_mobile/design/qs_fonts.dart';
 import 'package:quizspace_mobile/design/qs_tokens.dart';
 import 'package:quizspace_mobile/design/qs_widgets.dart';
 import 'package:quizspace_mobile/models/profile_models.dart';
@@ -41,10 +42,10 @@ void main() {
   final outputDir = Directory('/tmp/qs_shots');
 
   setUpAll(() async {
-    final loader = FontLoader('Cairo');
-    for (final weight in [400, 600, 700, 800, 900]) {
-      loader.addFont(rootBundle.load('assets/fonts/Cairo-$weight.ttf'));
-    }
+    // The app's own family, both faces, loaded the way pubspec declares them.
+    final loader = FontLoader(QsFont.family);
+    loader.addFont(rootBundle.load(QsFont.semiBoldAsset));
+    loader.addFont(rootBundle.load(QsFont.heavyAsset));
     await loader.load();
 
     // Widget tests do not ship the Material icon font; load it from the SDK
@@ -602,6 +603,37 @@ void main() {
         body: MysteryBoxScreen(
           repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
           previewDay: 3,
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture mystery box new face', (tester) async {
+    await capture(
+      tester,
+      'native-22-mystery-box-new',
+      shell(
+        title: 'صندوق الغموض',
+        selected: 9,
+        body: MysteryBoxScreen(
+          repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
+          previewDay: 3,
+        ),
+      ),
+    );
+  });
+
+  testWidgets('capture chest opened', (tester) async {
+    await capture(
+      tester,
+      'native-23-chest-open',
+      shell(
+        title: 'صندوق الغموض',
+        selected: 9,
+        body: MysteryBoxScreen(
+          repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
+          previewDay: 3,
+          previewClaimed: true,
         ),
       ),
     );

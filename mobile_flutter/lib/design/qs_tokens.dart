@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'qs_fonts.dart';
+
 /// Design tokens lifted from the web app's `src/index.css`.
 ///
 /// The web keeps one palette in CSS custom properties and swaps it on
@@ -187,18 +189,18 @@ extension QsTokenAccess on BuildContext {
 /// Type ramp. Sizes follow the web's `text-card-title` / `text-body` /
 /// `text-small` utilities as they land on a 390px phone.
 abstract final class QsType {
-  static const String family = 'Cairo';
+  static const String family = QsFont.family;
 
-  static TextStyle hero(QsTokens t) => TextStyle(fontFamily: family, fontSize: 26, height: 1.25, fontWeight: FontWeight.w900, color: t.text);
-  static TextStyle title(QsTokens t) => TextStyle(fontFamily: family, fontSize: 21, height: 1.3, fontWeight: FontWeight.w900, color: t.text);
-  static TextStyle cardTitle(QsTokens t) => TextStyle(fontFamily: family, fontSize: 17, height: 1.35, fontWeight: FontWeight.w800, color: t.text);
-  static TextStyle section(QsTokens t) => TextStyle(fontFamily: family, fontSize: 19, height: 1.3, fontWeight: FontWeight.w900, color: t.text);
-  static TextStyle body(QsTokens t) => TextStyle(fontFamily: family, fontSize: 14, height: 1.6, fontWeight: FontWeight.w500, color: t.text);
-  static TextStyle small(QsTokens t) => TextStyle(fontFamily: family, fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w600, color: t.muted);
-  static TextStyle micro(QsTokens t) => TextStyle(fontFamily: family, fontSize: 11.5, height: 1.4, fontWeight: FontWeight.w700, color: t.muted);
-  static TextStyle metric(QsTokens t) => TextStyle(fontFamily: family, fontSize: 24, height: 1.1, fontWeight: FontWeight.w900, color: t.text);
+  static TextStyle hero(QsTokens t) => TextStyle(fontFamily: family, fontSize: 26, height: 1.25, fontWeight: QsFont.heavy, color: t.text);
+  static TextStyle title(QsTokens t) => TextStyle(fontFamily: family, fontSize: 21, height: 1.3, fontWeight: QsFont.heavy, color: t.text);
+  static TextStyle cardTitle(QsTokens t) => TextStyle(fontFamily: family, fontSize: 17, height: 1.35, fontWeight: QsFont.heavy, color: t.text);
+  static TextStyle section(QsTokens t) => TextStyle(fontFamily: family, fontSize: 19, height: 1.3, fontWeight: QsFont.heavy, color: t.text);
+  static TextStyle body(QsTokens t) => TextStyle(fontFamily: family, fontSize: 14, height: 1.6, fontWeight: QsFont.semiBold, color: t.text);
+  static TextStyle small(QsTokens t) => TextStyle(fontFamily: family, fontSize: 12.5, height: 1.5, fontWeight: QsFont.semiBold, color: t.muted);
+  static TextStyle micro(QsTokens t) => TextStyle(fontFamily: family, fontSize: 11.5, height: 1.4, fontWeight: QsFont.semiBold, color: t.muted);
+  static TextStyle metric(QsTokens t) => TextStyle(fontFamily: family, fontSize: 24, height: 1.1, fontWeight: QsFont.heavy, color: t.text);
   static TextStyle button(QsTokens t, {Color? color}) =>
-      TextStyle(fontFamily: family, fontSize: 14.5, fontWeight: FontWeight.w800, color: color ?? t.text);
+      TextStyle(fontFamily: family, fontSize: 14.5, fontWeight: QsFont.heavy, color: color ?? t.text);
 }
 
 /// Builds the app themes from the web palette.

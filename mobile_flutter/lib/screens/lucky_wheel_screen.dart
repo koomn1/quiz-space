@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
 import '../models/reward_models.dart';
+import '../design/qs_fonts.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
@@ -249,7 +250,7 @@ class _WheelPainter extends CustomPainter {
       final labelPainter = TextPainter(
         text: TextSpan(
           text: slice.label,
-          style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w800, color: slice.ink),
+          style: TextStyle(fontFamily: QsFont.family, fontSize: 11, fontWeight: QsFont.heavy, color: slice.ink),
         ),
         textDirection: TextDirection.rtl,
       )..layout();
@@ -316,7 +317,7 @@ class _Prize extends StatelessWidget {
         const SizedBox(height: 2),
         Directionality(
           textDirection: TextDirection.ltr,
-          child: Text(value, style: QsType.cardTitle(t).copyWith(color: color, fontFamily: 'Cairo')),
+          child: Text(value, style: QsType.cardTitle(t).copyWith(color: color, fontFamily: QsFont.family)),
         ),
       ],
     );

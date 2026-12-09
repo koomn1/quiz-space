@@ -233,7 +233,7 @@ class _ChestArt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
-    final body = open ? t.primary.withValues(alpha: .35) : t.coral;
+    final body = open ? t.coral.withValues(alpha: .62) : t.coral;
     return SizedBox(
       width: size,
       height: size,

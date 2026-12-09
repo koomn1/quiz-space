@@ -32,18 +32,17 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # The app's one typeface. Two faces, two weights: heavy for headings and
+  # titles, semibold for body and labels. Swapping the face means replacing the
+  # two files below and the family name in lib/design/qs_fonts.dart, nothing in
+  # any widget. The Cairo files stay in the repo, unbundled, so switching back is
+  # the same one-line change.
   fonts:
-    - family: Cairo
+    - family: QsAppFont
       fonts:
-        - asset: assets/fonts/Cairo-400.ttf
-          weight: 400
-        - asset: assets/fonts/Cairo-600.ttf
+        - asset: assets/fonts/QsApp-SemiBold.ttf
           weight: 600
-        - asset: assets/fonts/Cairo-700.ttf
-          weight: 700
-        - asset: assets/fonts/Cairo-800.ttf
-          weight: 800
-        - asset: assets/fonts/Cairo-900.ttf
+        - asset: assets/fonts/QsApp-Heavy.ttf
           weight: 900
   assets:
     - assets/quizspace-logo.webp
