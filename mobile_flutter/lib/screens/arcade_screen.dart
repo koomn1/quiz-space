@@ -1,8 +1,7 @@
 // «مركز المكافآت والألعاب» — the web's arcade hub (src/components/rewards/
-// ArcadeHub.tsx) reduced to the stations that work inside the app today: the
-// memory game, the leaderboard and the store. The two stations that pay coins
-// from the server (the daily chest and the spin wheel) are named as missing
-// rather than shown as doors that open onto nothing.
+// ArcadeHub.tsx) with every station that works inside the app today: the two
+// coin stations the server owns (the daily chest and the spin wheel), the word
+// game, the memory game, the leaderboard and the store.
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
@@ -10,6 +9,8 @@ import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 import 'leaderboard_screen.dart';
+import 'lucky_wheel_screen.dart';
+import 'mystery_box_screen.dart';
 import 'memory_game_screen.dart';
 import 'secret_word_screen.dart';
 import 'store_screen.dart';
@@ -22,6 +23,14 @@ class ArcadeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ArcadeView(
+      onOpenMysteryBox: (context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => Scaffold(body: SafeArea(child: MysteryBoxScreen(repository: repository)))),
+      ),
+      onOpenWheel: (context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(body: SafeArea(child: LuckyWheelScreen(spin: repository.claimLuckyWheel))),
+        ),
+      ),
       onOpenSecretWord: (context) => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => Scaffold(body: SafeArea(child: SecretWordScreen(repository: repository)))),
       ),
@@ -41,12 +50,16 @@ class ArcadeScreen extends StatelessWidget {
 class ArcadeView extends StatelessWidget {
   const ArcadeView({
     super.key,
+    required this.onOpenMysteryBox,
+    required this.onOpenWheel,
     required this.onOpenSecretWord,
     required this.onOpenMemory,
     required this.onOpenLeaderboard,
     required this.onOpenStore,
   });
 
+  final void Function(BuildContext context) onOpenMysteryBox;
+  final void Function(BuildContext context) onOpenWheel;
   final void Function(BuildContext context) onOpenSecretWord;
   final void Function(BuildContext context) onOpenMemory;
   final void Function(BuildContext context) onOpenLeaderboard;
@@ -86,6 +99,34 @@ class ArcadeView extends StatelessWidget {
         QsEntrance(
           index: 1,
           child: _Station(
+            title: 'صندوق الغموض اليومي',
+            body: 'صندوق واحد كل يوم، وسلسلة سبعة أيام بتزوّد اللي جواه لحد ١٥٠ عملة.',
+            icon: Icons.card_giftcard_rounded,
+            tone: t.coral,
+            badge: 'هدية اليوم',
+            reward: 'عملات وخبرة',
+            action: 'ادخل غرفة الصندوق',
+            onTap: () => onOpenMysteryBox(context),
+          ),
+        ),
+        const SizedBox(height: QsSpace.sm),
+        QsEntrance(
+          index: 2,
+          child: _Station(
+            title: 'عجلة الحظ',
+            body: 'لفة واحدة كل يوم. السيرفر بيحدد الجايزة، والتطبيق بيلف على اللي رجع.',
+            icon: Icons.casino_rounded,
+            tone: t.primary,
+            badge: 'لفة يومية',
+            reward: '+٢ نجوم للفة',
+            action: 'لف العجلة',
+            onTap: () => onOpenWheel(context),
+          ),
+        ),
+        const SizedBox(height: QsSpace.sm),
+        QsEntrance(
+          index: 3,
+          child: _Station(
             title: 'كلمة السر',
             body: 'شبكة ٧×٧، ١٢ كلمة مخبّية في كل الاتجاهات، والحروف الفاضلة بتكوّن كلمة السر.',
             icon: Icons.key_rounded,
@@ -98,7 +139,7 @@ class ArcadeView extends StatelessWidget {
         ),
         const SizedBox(height: QsSpace.sm),
         QsEntrance(
-          index: 2,
+          index: 4,
           child: _Station(
             title: 'الذاكرة الفضائية',
             body: 'طابق الستة أزواج قبل ما الـ45 ثانية يخلصوا. الكومبو بيزوّد النقاط.',
@@ -112,7 +153,7 @@ class ArcadeView extends StatelessWidget {
         ),
         const SizedBox(height: QsSpace.sm),
         QsEntrance(
-          index: 3,
+          index: 5,
           child: _Station(
             title: 'لوحة المتصدرين',
             body: 'ترتيب اللاعبين بالنقاط والدقة والاختبارات اللي اتحلّت.',
@@ -126,7 +167,7 @@ class ArcadeView extends StatelessWidget {
         ),
         const SizedBox(height: QsSpace.sm),
         QsEntrance(
-          index: 4,
+          index: 6,
           child: _Station(
             title: 'المتجر',
             body: 'حوّل نجومك لعملات، واعرف سعر كل نجمة.',
@@ -140,7 +181,7 @@ class ArcadeView extends StatelessWidget {
         ),
         const SizedBox(height: QsSpace.lg),
         Text(
-          'عجلة الحظ وصندوق الغموض بيدّوا عملات من السيرفر، ولسه محتاجين مسار في التطبيق قبل ما يتفتحوا من هنا.',
+          'الصندوق والعجلة بيدّوا عملات وخبرة من السيرفر: مرة واحدة كل يوم لكل واحد منهم، من نص الليل UTC.',
           style: QsType.micro(t),
         ),
       ],

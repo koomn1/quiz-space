@@ -581,6 +581,8 @@ void main() {
         title: 'المكافآت',
         selected: 9,
         body: ArcadeView(
+          onOpenMysteryBox: (_) {},
+          onOpenWheel: (_) {},
           onOpenSecretWord: (_) {},
           onOpenMemory: (_) {},
           onOpenLeaderboard: (_) {},
