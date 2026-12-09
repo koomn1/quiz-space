@@ -3,18 +3,24 @@ import type { CSSProperties } from 'react';
 /**
  * Backdrop for the arcade surfaces.
  *
- * The gradient is the instant-paint layer: it is already on screen before the
- * art file has loaded, so a game never flashes an empty panel. The designed art
- * sits on top of it, and a scrim keeps the header and the chip rows legible over
- * whatever the art is doing. Changing art is a data change: edit the row in
- * gameLevels.ts, nothing here moves.
+ * CSS paints the first background-image on top, so the order matters: the scrim
+ * goes first, the designed art sits under it, and the gradient is last, as the
+ * instant-paint layer that is already on screen before the art file arrives.
+ * The scrim is deliberately light: these art files carry their detail along the
+ * top and bottom edges, so a heavy edge scrim would black out the only part of
+ * the art worth seeing. The cards and bars carry their own background, which is
+ * what keeps the text readable.
+ *
+ * Changing art is a data change: edit the row in gameLevels.ts.
  */
-export const backdropStyle = (art: string | null, gradient: string): CSSProperties => ({
-  backgroundColor: '#061d1d',
-  backgroundImage: art
-    ? `linear-gradient(to bottom, rgba(6,29,29,0.94) 0%, rgba(6,29,29,0.62) 20%, rgba(6,29,29,0.14) 40%, rgba(6,29,29,0.14) 60%, rgba(6,29,29,0.84) 90%, rgba(6,29,29,0.95) 100%), ${gradient}, url("${art}")`
-    : gradient,
-  backgroundSize: 'cover, cover, cover',
-  backgroundPosition: 'center, center, center',
-  backgroundRepeat: 'no-repeat',
-});
+export const backdropStyle = (art: string | null, gradient: string): CSSProperties => {
+  const scrim =
+    'linear-gradient(to bottom, rgba(6,29,29,0.82) 0%, rgba(6,29,29,0.70) 10%, rgba(6,29,29,0.30) 20%, rgba(6,29,29,0.14) 34%, rgba(6,29,29,0.16) 62%, rgba(6,29,29,0.34) 78%, rgba(6,29,29,0.62) 90%, rgba(6,29,29,0.78) 100%)';
+  return {
+    backgroundColor: '#061d1d',
+    backgroundImage: art ? `${scrim}, url("${art}"), ${gradient}` : gradient,
+    backgroundSize: 'cover, cover, cover',
+    backgroundPosition: 'center, center, center',
+    backgroundRepeat: 'no-repeat, no-repeat, no-repeat',
+  };
+};
