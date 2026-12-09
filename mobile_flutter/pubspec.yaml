@@ -50,6 +50,7 @@ flutter:
     - assets/quizspace-icon.png
     - assets/whiteboard/stickers/
     - assets/badges/
+    - assets/frames/
 
 flutter_launcher_icons:
   android: true

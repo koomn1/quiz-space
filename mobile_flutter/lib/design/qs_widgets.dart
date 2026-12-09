@@ -385,24 +385,58 @@ class QsFilterChips extends StatelessWidget {
 
 /// Avatar with a soft ring, used in the header and card footers.
 class QsAvatar extends StatelessWidget {
-  const QsAvatar({super.key, this.photoUrl, this.radius = 22, this.fallback = Icons.person_rounded});
+  const QsAvatar({super.key, this.photoUrl, this.radius = 22, this.fallback = Icons.person_rounded, this.frameAsset, this.photoProvider});
 
   final String? photoUrl;
+
+  /// Overrides [photoUrl] when the caller already holds the image, e.g. a
+  /// cached file or a capture with local bytes.
+  final ImageProvider? photoProvider;
   final double radius;
   final IconData fallback;
+
+  /// The account's web frame (see [QsFrames]), drawn around the photo the way
+  /// the site layers it. Null means the plain ring.
+  final String? frameAsset;
 
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
     final url = (photoUrl ?? '').trim();
-    return Container(
+    final frame = (frameAsset ?? '').trim();
+    final photo = Container(
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: t.secondary.withValues(alpha: .55), width: 1.4)),
       child: CircleAvatar(
         radius: radius,
         backgroundColor: t.secondary.withValues(alpha: .18),
-        backgroundImage: url.isEmpty ? null : NetworkImage(url),
-        child: url.isEmpty ? Icon(fallback, size: radius, color: t.primary) : null,
+        backgroundImage: photoProvider ?? (url.isEmpty ? null : NetworkImage(url)),
+        child: (photoProvider == null && url.isEmpty) ? Icon(fallback, size: radius, color: t.primary) : null,
+      ),
+    );
+    if (frame.isEmpty) return photo;
+    // The frame art carries its own hole, so it is drawn slightly larger than
+    // the photo and allowed to bleed past the slot instead of resizing it.
+    final base = (radius + 2) * 2;
+    final side = base * 1.22;
+    // The slot is the frame's own size, so the ring can never paint outside the
+    // box the header lays out and the bar's padding stays the clearance.
+    return SizedBox(
+      width: side,
+      height: side,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          photo,
+          IgnorePointer(
+            child: OverflowBox(
+              maxWidth: side,
+              maxHeight: side,
+              child: Image.asset(frame, width: side, height: side, filterQuality: FilterQuality.high),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -869,6 +903,8 @@ class QsHeaderBar extends StatelessWidget {
     super.key,
     required this.title,
     this.photoUrl,
+    this.frameAsset,
+    this.photoProvider,
     this.notifications = 0,
     this.onNotifications,
     this.onProfile,
@@ -878,6 +914,12 @@ class QsHeaderBar extends StatelessWidget {
 
   final String title;
   final String? photoUrl;
+
+  /// The account's web profile frame, drawn around the header photo.
+  final String? frameAsset;
+
+  /// Local image for the header photo, used instead of [photoUrl] when set.
+  final ImageProvider? photoProvider;
   final int notifications;
   final VoidCallback? onNotifications;
   final VoidCallback? onProfile;
@@ -929,7 +971,7 @@ class QsHeaderBar extends StatelessWidget {
           if (trailing != null) trailing!,
           _HeaderIcon(icon: Icons.notifications_none_rounded, badge: notifications, onTap: onNotifications),
           const SizedBox(width: 6),
-          QsPressable(borderRadius: 999, onTap: onProfile, child: QsAvatar(photoUrl: photoUrl, radius: 17)),
+          QsPressable(borderRadius: 999, onTap: onProfile, child: QsAvatar(photoUrl: photoUrl, frameAsset: frameAsset, photoProvider: photoProvider, radius: 17)),
         ],
       ),
     );

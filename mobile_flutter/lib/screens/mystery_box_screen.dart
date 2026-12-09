@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
+import '../design/qs_chest_art.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
@@ -105,7 +106,7 @@ class _MysteryBoxScreenState extends State<MysteryBoxScreen> {
             ),
             child: Column(
               children: [
-                _ChestArt(open: _claimedToday, size: 132),
+                QsChestArt(open: _claimedToday, size: 150),
                 const SizedBox(height: QsSpace.md),
                 Text(
                   _claimedToday ? 'الصندوق اتفتح' : 'صندوق النهاردة جاهز',
@@ -224,72 +225,3 @@ class _CycleStrip extends StatelessWidget {
 }
 
 /// The chest itself, drawn from the tokens so it holds up on both themes.
-class _ChestArt extends StatelessWidget {
-  const _ChestArt({required this.open, required this.size});
-
-  final bool open;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.qs;
-    final body = open ? t.coral.withValues(alpha: .62) : t.coral;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: size,
-            height: size * .78,
-            decoration: BoxDecoration(
-              color: body,
-              borderRadius: BorderRadius.circular(size * .18),
-              boxShadow: [
-                BoxShadow(color: t.coral.withValues(alpha: .25), blurRadius: 26, offset: const Offset(0, 10)),
-              ],
-            ),
-          ),
-          // The lid, lifted when the box is open.
-          Positioned(
-            top: open ? 0 : size * .16,
-            child: Transform.rotate(
-              angle: open ? -.12 : 0,
-              child: Container(
-                width: size * .92,
-                height: size * .26,
-                decoration: BoxDecoration(
-                  color: t.primary,
-                  borderRadius: BorderRadius.circular(size * .12),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: size * .16,
-            child: Container(
-              width: size * .18,
-              height: size * .18,
-              decoration: BoxDecoration(
-                color: t.surface,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Icon(
-                open ? Icons.check_rounded : Icons.key_rounded,
-                size: size * .11,
-                color: t.primary,
-              ),
-            ),
-          ),
-          if (!open)
-            Positioned(
-              top: size * .02,
-              right: size * .12,
-              child: Icon(Icons.auto_awesome_rounded, size: size * .16, color: t.gold),
-            ),
-        ],
-      ),
-    );
-  }
-}

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quizspace_mobile/design/qs_fonts.dart';
+import 'package:quizspace_mobile/design/qs_frames.dart';
 import 'package:quizspace_mobile/design/qs_tokens.dart';
 import 'package:quizspace_mobile/design/qs_widgets.dart';
 import 'package:quizspace_mobile/models/profile_models.dart';
@@ -195,6 +196,11 @@ void main() {
       await precacheImage(const AssetImage('assets/quizspace-logo.webp'), context);
       for (final id in ['ac1', 'ac2', 'ac3', 'ac4', 'ac5']) {
         await precacheImage(AssetImage('assets/badges/badge-$id.webp'), context);
+      }
+      await precacheImage(const AssetImage('assets/frames/frame-ice-dragon-transparent.webp'), context);
+      final avatarFile = File('/tmp/avatar.webp');
+      if (avatarFile.existsSync()) {
+        await precacheImage(MemoryImage(avatarFile.readAsBytesSync()), context);
       }
     });
     await tester.pump();
@@ -674,4 +680,103 @@ void main() {
       ),
     );
   });
+  // Byte-level proof for the font swap: the two strings, the app's own
+  // styles, then the same strings with each bundled file loaded alone under a
+  // probe family. The advance widths (printed by tool/font_probe_test.dart)
+  // say which file each style resolves to.
+  testWidgets('capture font specimen', (tester) async {
+    final semi = FontLoader('ProbeSemi')..addFont(rootBundle.load(QsFont.semiBoldAsset));
+    await semi.load();
+    final heavy = FontLoader('ProbeHeavy')..addFont(rootBundle.load(QsFont.heavyAsset));
+    await heavy.load();
+
+    await capture(
+      tester,
+      'native-24-font-specimen',
+      Builder(builder: (context) {
+        final t = context.qs;
+        const heading = 'صندوق الغموض اليومي';
+        const line = 'صندوق واحد كل يوم، وسلسلة سبعة أيام';
+        TextStyle probe(String family, double size) =>
+            TextStyle(fontFamily: family, fontSize: size, height: 1.45, color: t.text);
+
+        Widget block(String label, String text, TextStyle style) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(label, style: QsType.micro(t).copyWith(fontSize: 9.5)),
+                Text(text, style: style, textDirection: TextDirection.rtl, maxLines: 1),
+                const SizedBox(height: 10),
+              ],
+            );
+
+        return Scaffold(
+          backgroundColor: t.canvas,
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(heading, style: QsType.hero(t), textDirection: TextDirection.rtl),
+                  Text(line, style: QsType.body(t).copyWith(fontSize: 16), textDirection: TextDirection.rtl),
+                  const SizedBox(height: 22),
+                  Text('العنوان: أسلوب التطبيق (QsType.title) ثم كل ملف وحده', style: QsType.micro(t)),
+                  const SizedBox(height: 6),
+                  block('التطبيق — QsType.title', heading, QsType.title(t)),
+                  block('ملف Heavy وحده', heading, probe('ProbeHeavy', 21)),
+                  block('ملف SemiBold وحده', heading, probe('ProbeSemi', 21)),
+                  const SizedBox(height: 6),
+                  Text('السطر: أسلوب التطبيق (QsType.body) ثم كل ملف وحده', style: QsType.micro(t)),
+                  const SizedBox(height: 6),
+                  block('التطبيق — QsType.body', line, QsType.body(t)),
+                  block('ملف SemiBold وحده', line, probe('ProbeSemi', 14)),
+                  block('ملف Heavy وحده', line, probe('ProbeHeavy', 14)),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  });
+
+  // The chest screen with the header fixed: the account's real photo, its
+  // equipped web frame, and the drawn chest instead of the flat box. The photo
+  // is read from /tmp so no personal image is committed to the repo; without it
+  // the capture still shows the frame.
+  testWidgets('capture mystery box dressed', (tester) async {
+    final avatarFile = File('/tmp/avatar.webp');
+    final avatar = avatarFile.existsSync() ? MemoryImage(avatarFile.readAsBytesSync()) : null;
+    await capture(
+      tester,
+      'native-25-mystery-box-dressed',
+      Builder(builder: (context) {
+        final t = context.qs;
+        return Scaffold(
+          backgroundColor: t.canvas,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                QsHeaderBar(
+                  title: 'صندوق الغموض',
+                  photoProvider: avatar,
+                  frameAsset: QsFrames.assetFor('frame_ice_dragon'),
+                  notifications: 0,
+                  onMenu: () {},
+                ),
+                Expanded(
+                  child: MysteryBoxScreen(
+                    repository: QuizSpaceRepository(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key'),
+                    previewDay: 3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  });
+
 }

@@ -75,6 +75,7 @@ class ProfileModel {
     required this.bio,
     required this.location,
     required this.photoUrl,
+    this.activeFrameId = '',
     required this.isPremium,
     required this.isFounder,
     this.isAdmin = false,
@@ -89,6 +90,9 @@ class ProfileModel {
   final String bio;
   final String location;
   final String photoUrl;
+
+  /// `users.active_frame_id`: the web profile frame the account has equipped.
+  final String activeFrameId;
   final bool isPremium;
   final bool isFounder;
   final bool isAdmin;
@@ -120,6 +124,7 @@ class ProfileModel {
       bio: (user['bio'] ?? '').toString(),
       location: (user['location'] ?? '').toString(),
       photoUrl: (user['photo_url'] ?? '').toString(),
+      activeFrameId: (user['active_frame_id'] ?? '').toString(),
       isPremium: user['is_premium'] == true,
       isFounder: user['is_founder'] == true,
       isAdmin: user['is_admin'] == true,

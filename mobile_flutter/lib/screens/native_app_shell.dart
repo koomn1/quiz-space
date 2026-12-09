@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
+import '../design/qs_frames.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 import '../services/deep_link_service.dart';
@@ -80,6 +81,11 @@ class _NativeAppShellState extends State<NativeAppShell> {
   int _selectedIndex = 0;
   StreamSubscription<String>? _deepLinkSubscription;
   String? _lastHandledQuizId;
+
+  /// The account's photo and equipped frame, for the header avatar. The web
+  /// shows both there; the app used to build the header with neither.
+  String? _photoUrl;
+  String? _frameAsset;
 
   late final List<_ShellTab> _tabs = [
     _ShellTab(
@@ -216,6 +222,7 @@ class _NativeAppShellState extends State<NativeAppShell> {
   @override
   void initState() {
     super.initState();
+    _loadHeaderProfile();
     _deepLinkSubscription = DeepLinkService.instance.links.listen(_handleDeepLink);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final pending = DeepLinkService.instance.takePendingLink();
@@ -246,6 +253,20 @@ class _NativeAppShellState extends State<NativeAppShell> {
     final index = _tabs.indexWhere((tab) => tab.id == id);
     if (index < 0 || !mounted) return;
     setState(() => _selectedIndex = index);
+  }
+
+  Future<void> _loadHeaderProfile() async {
+    try {
+      final profile = await widget.repository.loadOwnProfile();
+      if (!mounted) return;
+      setState(() {
+        _photoUrl = profile.photoUrl;
+        _frameAsset = QsFrames.assetFor(profile.activeFrameId);
+      });
+    } catch (_) {
+      // The header keeps the plain silhouette; the account screen reports the
+      // error if the session itself is broken.
+    }
   }
 
   @override
@@ -285,6 +306,8 @@ class _NativeAppShellState extends State<NativeAppShell> {
             children: [
               QsHeaderBar(
                 title: selected.title,
+                photoUrl: _photoUrl,
+                frameAsset: _frameAsset,
                 notifications: 0,
                 onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                 onProfile: () => _select('profile'),
