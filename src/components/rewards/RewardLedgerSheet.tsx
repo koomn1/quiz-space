@@ -215,7 +215,7 @@ export const RewardLedgerSheet: React.FC<RewardLedgerSheetProps> = ({
                       <p className="mt-0.5 truncate text-xs text-[#8BAEAD]">{detail}</p>
                     )}
                     <p className="mt-1 font-mono text-xs text-[#8BAEAD]/70">
-                      {new Date(entry.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US', {
+                      {new Date(entry.createdAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', {
                         dateStyle: 'medium',
                         timeStyle: 'short',
                       })}
@@ -229,12 +229,12 @@ export const RewardLedgerSheet: React.FC<RewardLedgerSheetProps> = ({
                       }`}
                     >
                       {positive ? '+' : ''}
-                      {entry.points.toLocaleString()} {isAr ? 'XP' : 'XP'}
+                      {entry.points.toLocaleString('en-US')} {isAr ? 'XP' : 'XP'}
                     </p>
                     {entry.coins ? (
                       <p className="mt-0.5 flex items-center justify-end gap-1 font-mono text-xs font-black text-[#FBDFC7]">
                         <Coins className="h-3 w-3 text-[#EE8361]" />
-                        +{entry.coins.toLocaleString()}
+                        +{entry.coins.toLocaleString('en-US')}
                       </p>
                     ) : null}
                   </div>

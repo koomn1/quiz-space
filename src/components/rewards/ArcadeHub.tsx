@@ -138,14 +138,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
           {/* Points Pill */}
           <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#2AC3BB]/40 bg-[#2AC3BB]/15 px-2.5 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB] sm:px-3">
             <QuizSpacePointsToken className="h-3.5 w-3.5" />
-            <span className="font-mono tabular-nums">{userPoints.toLocaleString()}</span>
+            <span className="font-mono tabular-nums">{userPoints.toLocaleString('en-US')}</span>
             <span className="text-xs text-[#007472]/80 dark:text-[#2AC3BB]/80">نقطة</span>
           </div>
 
           {/* Coins Pill */}
           <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-700 dark:text-amber-300 sm:px-3">
             <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
-            <span className="font-mono tabular-nums">{userCoins.toLocaleString()}</span>
+            <span className="font-mono tabular-nums">{userCoins.toLocaleString('en-US')}</span>
             <span className="text-xs text-amber-700/80 dark:text-amber-300/80">عملة</span>
           </div>
 
@@ -265,7 +265,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 <div className="mt-5 space-y-1.5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">كلمة السر</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
-                    شبكة ٧×٧، ١٢ كلمة مخبّية في كل الاتجاهات، والحروف الفاضلة بتكوّن كلمة السر.
+                    شبكة 7×7، 12 كلمة مخبّية في كل الاتجاهات، والحروف الفاضلة بتكوّن كلمة السر.
                   </p>
                 </div>
 

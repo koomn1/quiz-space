@@ -144,7 +144,7 @@ export const VipLeaderboardPodium: React.FC<VipLeaderboardPodiumProps> = ({
                   {top2.displayName}
                 </p>
                 <p className="text-xs font-bold text-[#2AC3BB]">
-                  {top2.weeklyPoints.toLocaleString()} XP
+                  {top2.weeklyPoints.toLocaleString('en-US')} XP
                 </p>
                 {/* Pedestal */}
                 <div className="mt-2 h-20 sm:h-24 w-full rounded-t-2xl border border-slate-400/30 bg-gradient-to-t from-[#007472]/40 via-slate-500/20 to-slate-400/30 flex items-center justify-center">
@@ -173,7 +173,7 @@ export const VipLeaderboardPodium: React.FC<VipLeaderboardPodiumProps> = ({
                   {top1.displayName}
                 </p>
                 <p className="text-xs font-bold text-[#EE8361]">
-                  {top1.weeklyPoints.toLocaleString()} XP
+                  {top1.weeklyPoints.toLocaleString('en-US')} XP
                 </p>
                 {/* Pedestal */}
                 <div className="mt-2 h-28 sm:h-32 w-full rounded-t-2xl border border-amber-400/40 bg-gradient-to-t from-[#007472]/60 via-amber-500/20 to-amber-400/30 flex items-center justify-center shadow-[0_0_25px_rgba(255,215,0,0.2)]">
@@ -201,7 +201,7 @@ export const VipLeaderboardPodium: React.FC<VipLeaderboardPodiumProps> = ({
                   {top3.displayName}
                 </p>
                 <p className="text-xs font-bold text-[#2AC3BB]">
-                  {top3.weeklyPoints.toLocaleString()} XP
+                  {top3.weeklyPoints.toLocaleString('en-US')} XP
                 </p>
                 {/* Pedestal */}
                 <div className="mt-2 h-16 sm:h-20 w-full rounded-t-2xl border border-amber-700/30 bg-gradient-to-t from-[#007472]/40 via-amber-800/20 to-amber-700/20 flex items-center justify-center">
@@ -246,7 +246,7 @@ export const VipLeaderboardPodium: React.FC<VipLeaderboardPodiumProps> = ({
                     </div>
                     <div className="text-end">
                       <p className="font-mono text-xs font-black text-[#FBDFC7]">
-                        {entry.weeklyPoints.toLocaleString()}
+                        {entry.weeklyPoints.toLocaleString('en-US')}
                       </p>
                       <p className="text-xs text-[#8BAEAD]">{isAr ? 'نقطة' : 'XP'}</p>
                     </div>
@@ -270,8 +270,8 @@ export const VipLeaderboardPodium: React.FC<VipLeaderboardPodiumProps> = ({
                     </p>
                     <p className="text-xs text-[#FBDFC7]">
                       {isAr
-                        ? `أنت متقدم برصيد ${currentUserEntry.weeklyPoints.toLocaleString()} نقطة`
-                        : `Current score: ${currentUserEntry.weeklyPoints.toLocaleString()} XP`}
+                        ? `أنت متقدم برصيد ${currentUserEntry.weeklyPoints.toLocaleString('en-US')} نقطة`
+                        : `Current score: ${currentUserEntry.weeklyPoints.toLocaleString('en-US')} XP`}
                     </p>
                   </div>
                 </div>

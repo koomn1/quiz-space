@@ -195,7 +195,7 @@ export const BadgesTrophyHall: React.FC<BadgesTrophyHallProps> = ({
                 {isEarned && badge.earnedAt && (
                   <div className="mt-3 border-t border-[#2AC3BB]/10 pt-2 text-xs font-bold text-[#8BAEAD]">
                     {isAr ? 'أُنجزت في: ' : 'Earned: '}
-                    {new Date(badge.earnedAt).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
+                    {new Date(badge.earnedAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', {
                       month: 'short',
                       day: 'numeric',
                     })}

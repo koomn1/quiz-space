@@ -79,7 +79,7 @@ export default function StarsShelf({ userId, onChanged }: StarsShelfProps) {
             <span className="pb-1 text-sm text-white/70">نجمة</span>
           </div>
           <p className="mt-2 text-xs leading-6 text-white/70">
-            كل لعبة في الردهة بيديك نجوم: كلمة السر، الذاكرة، وعجلة الحظ. لحد ٩ نجوم في اليوم من كل لعبة.
+            كل لعبة في الردهة بيديك نجوم: كلمة السر، الذاكرة، وعجلة الحظ. لحد 9 نجوم في اليوم من كل لعبة.
           </p>
         </div>
 

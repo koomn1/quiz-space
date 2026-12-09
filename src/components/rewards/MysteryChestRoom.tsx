@@ -164,11 +164,11 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
             <div className="flex items-center gap-4">
               <div className="flex items-center gap-1.5 rounded-xl bg-[#2AC3BB]/20 px-3 py-1 text-xs font-black text-[#2AC3BB]">
                 <QuizSpacePointsToken className="h-4 w-4" />
-                <span>+{wonReward.points.toLocaleString()} نقطة</span>
+                <span>+{wonReward.points.toLocaleString('en-US')} نقطة</span>
               </div>
               <div className="flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1 text-xs font-black text-amber-300">
                 <QuizSpaceCoinsToken className="h-4 w-4" />
-                <span>+{wonReward.coins.toLocaleString()} عملة</span>
+                <span>+{wonReward.coins.toLocaleString('en-US')} عملة</span>
               </div>
             </div>
           </div>

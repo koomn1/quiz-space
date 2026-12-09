@@ -124,8 +124,8 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
             <p className="text-xs font-semibold text-[#8BAEAD]">
               {nextLevelMinPoints !== null
                 ? isAr
-                  ? `${pointsToNextLevel.toLocaleString()} نقطة XP للمستوى التالي`
-                  : `${pointsToNextLevel.toLocaleString()} XP to next level`
+                  ? `${pointsToNextLevel.toLocaleString('en-US')} نقطة XP للمستوى التالي`
+                  : `${pointsToNextLevel.toLocaleString('en-US')} XP to next level`
                 : isAr
                 ? 'وصلت إلى قمة المستويات!'
                 : 'Max level reached!'}
@@ -160,7 +160,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
             {isAr ? `تقدم المستوى (${levelProgress}%)` : `Level Progress (${levelProgress}%)`}
           </span>
           <span className="font-mono text-[#FCF6EE]">
-            {safePoints.toLocaleString()} / {(nextLevelMinPoints ?? safePoints).toLocaleString()} XP
+            {safePoints.toLocaleString('en-US')} / {(nextLevelMinPoints ?? safePoints).toLocaleString('en-US')} XP
           </span>
         </div>
 
@@ -183,7 +183,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
               : `Next Tier: VIP ${nextVip.name}${nextVipMultiplier === null ? '' : ` (${nextVipMultiplier}x multiplier)`}`}
           </span>
           <span className="font-mono text-[#2AC3BB]">
-            {Math.max(0, toPoints(nextVip.minPoints) - safePoints).toLocaleString()} {isAr ? 'نقطة متبقية' : 'XP needed'}
+            {Math.max(0, toPoints(nextVip.minPoints) - safePoints).toLocaleString('en-US')} {isAr ? 'نقطة متبقية' : 'XP needed'}
           </span>
         </div>
       )}

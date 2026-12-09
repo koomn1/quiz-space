@@ -89,7 +89,7 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
               </span>
             </div>
             <p className="mt-1 font-mono text-2xl font-black text-[#FCF6EE] sm:text-3xl">
-              {animatedPoints.toLocaleString()}
+              {animatedPoints.toLocaleString('en-US')}
             </p>
           </div>
 
@@ -102,7 +102,7 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
               </span>
             </div>
             <p className="mt-1 font-mono text-2xl font-black text-[#FBDFC7] sm:text-3xl">
-              {animatedCoins.toLocaleString()}
+              {animatedCoins.toLocaleString('en-US')}
             </p>
           </div>
         </div>

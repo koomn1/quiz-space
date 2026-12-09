@@ -93,7 +93,7 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
       setNotification({
         type: 'error',
         message: isAr
-          ? `رصيدك (${userCoins.toLocaleString()} عملة) غير كافٍ لشراء هذا الإطار (${frame.priceCoins.toLocaleString()} عملة).`
+          ? `رصيدك (${userCoins.toLocaleString('en-US')} عملة) غير كافٍ لشراء هذا الإطار (${frame.priceCoins.toLocaleString('en-US')} عملة).`
           : `Insufficient Quiz Coins (${userCoins} coins) for this frame (${frame.priceCoins} coins).`,
       });
       return;
@@ -251,7 +251,7 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
                   {isAr ? 'رصيد العملات' : 'Quiz Coins'}
                 </span>
                 <span className="font-mono text-base font-black text-[#FBDFC7]">
-                  {userCoins.toLocaleString()}
+                  {userCoins.toLocaleString('en-US')}
                 </span>
               </div>
             </div>
@@ -386,7 +386,7 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
                     ) : selectedPreviewFrame ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-[#EE8361]/40 bg-[#EE8361]/15 px-3 py-1 text-xs font-black text-[#FBDFC7]">
                         <Coins className="h-3.5 w-3.5 text-[#EE8361]" />
-                        {selectedPreviewFrame.priceCoins.toLocaleString()}{' '}
+                        {selectedPreviewFrame.priceCoins.toLocaleString('en-US')}{' '}
                         {isAr ? 'عملة' : 'Coins'}
                       </span>
                     ) : null}
@@ -435,7 +435,7 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
                             : 'Purchasing...'
                           : userCoins >= selectedPreviewFrame.priceCoins
                           ? isAr
-                            ? `شراء بـ ${selectedPreviewFrame.priceCoins.toLocaleString()} عملة`
+                            ? `شراء بـ ${selectedPreviewFrame.priceCoins.toLocaleString('en-US')} عملة`
                             : `Buy for ${selectedPreviewFrame.priceCoins} Coins`
                           : isAr
                           ? 'عملات غير كافية'
@@ -533,7 +533,7 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
                       {/* Coin Price Indicator */}
                       <div className="flex items-center gap-1.5 text-xs font-mono font-black text-[#FBDFC7]">
                         <Coins className="h-4 w-4 text-[#EE8361]" />
-                        <span>{frame.priceCoins.toLocaleString()}</span>
+                        <span>{frame.priceCoins.toLocaleString('en-US')}</span>
                         <span className="text-xs text-[#8BAEAD]">
                           {isAr ? 'عملة' : 'Coins'}
                         </span>
