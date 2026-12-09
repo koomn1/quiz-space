@@ -36,6 +36,14 @@ const WORD_HUES = [174, 26, 194, 45, 142, 208, 88, 6, 158, 332, 118, 62];
 
 const wordHue = (index: number) => WORD_HUES[index % WORD_HUES.length];
 
+// The marker strokes use their own palette, chosen to sit far from the board and
+// the site's teal and dark green: warm reds, oranges, ambers and yellows, plus a
+// clean azure. No teal, no green, no purple. Ordered so two words found one after
+// the other never land on the same colour.
+const MARKER_HUES = [8, 40, 350, 22, 52, 336, 215, 30, 0, 46, 320, 12];
+
+const markerHue = (index: number) => MARKER_HUES[index % MARKER_HUES.length];
+
 /**
  * Translucent wash for one word: faint at its first letter, strongest at its
  * last, so the grid shows which word was found and which way it runs.
@@ -185,7 +193,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           length: Math.hypot(x2 - x1, y2 - y1) + a.width * 0.94,
           thickness: a.height * 0.74,
           angle: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI,
-          hue: wordHue(level.words.indexOf(word)),
+          hue: markerHue(level.words.indexOf(word)),
         });
       });
       setMarkers(next);
@@ -517,19 +525,11 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           <svg
             className="pointer-events-none absolute inset-0 z-20 h-full w-full"
             viewBox={`0 0 ${Math.max(1, gridBox.w)} ${Math.max(1, gridBox.h)}`}
-            style={{ mixBlendMode: 'screen' }}
+            style={{ mixBlendMode: 'normal' }}
             aria-hidden="true"
             data-testid="sw-marks"
           >
-            <defs>
-              {markers.map((marker, i) => (
-                <linearGradient key={i} id={`sw-mark-${i}`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#FFC24B" stopOpacity="0.16" />
-                  <stop offset="100%" stopColor="#FFB020" stopOpacity="0.48" />
-                </linearGradient>
-              ))}
-            </defs>
-            {markers.map((marker, i) => (
+            {markers.map((marker) => (
               <rect
                 key={marker.word}
                 data-mark={marker.word}
@@ -538,7 +538,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 width={marker.length}
                 height={marker.thickness}
                 rx={marker.thickness / 2}
-                fill={`url(#sw-mark-${i})`}
+                fill={`hsl(${marker.hue}, 92%, 62%)`}
+                fillOpacity={0.5}
                 transform={`translate(${marker.x1} ${marker.y1}) rotate(${marker.angle})`}
               />
             ))}
