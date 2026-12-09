@@ -456,18 +456,19 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       dir="rtl"
       data-testid="secret-word-game"
       data-level={level.level}
-      className={`relative mx-auto w-full max-w-md overflow-hidden rounded-[28px] bg-[#072424] font-['Cairo',sans-serif] text-[#FCF6EE] shadow-[0_24px_70px_rgba(0,0,0,0.55)] ring-1 ring-[#2AC3BB]/25 ${className}`}
+      className={`relative mx-auto w-full max-w-md overflow-hidden rounded-[28px] font-['Cairo',sans-serif] text-[#FCF6EE] shadow-[0_24px_70px_rgba(0,0,0,0.55)] ring-1 ring-[#2AC3BB]/25 ${className}`}
+      style={{ background: `linear-gradient(165deg, ${backdrop.blobs[0]} 0%, #0a2a28 46%, #061d1d 100%)` }}
     >
       {/* Level backdrop: the topic's own light, drifting colour and a dot field */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          backgroundImage: `radial-gradient(130% 80% at 88% -12%, ${backdrop.top}, rgba(7,36,36,0) 62%), radial-gradient(90% 70% at 0% 112%, ${backdrop.bottom}, rgba(7,36,36,0) 62%)`,
+          backgroundImage: `radial-gradient(120% 75% at 85% -10%, ${backdrop.blobs[0]}bb, rgba(6,29,29,0) 60%), radial-gradient(110% 70% at 8% 108%, ${backdrop.blobs[1]}aa, rgba(6,29,29,0) 62%)`,
         }}
       />
       <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="sw-blobs" aria-hidden="true">
-        <span className="sw-blob" style={{ top: '-16%', right: '-18%', width: 320, height: 320, background: `radial-gradient(circle, ${backdrop.blobs[0]}, transparent 66%)` }} />
-        <span className="sw-blob" style={{ bottom: '-30%', left: '-22%', width: 320, height: 320, opacity: 0.34, background: `radial-gradient(circle, ${backdrop.blobs[1]}, transparent 68%)` }} />
+        <span className="sw-blob sw-blob-a" style={{ top: '-18%', right: '-20%', width: 360, height: 360, opacity: 0.75, background: `radial-gradient(circle, ${backdrop.blobs[0]}, transparent 62%)` }} />
+        <span className="sw-blob sw-blob-b" style={{ bottom: '-24%', left: '-18%', width: 330, height: 330, opacity: 0.55, background: `radial-gradient(circle, ${backdrop.blobs[1]}, transparent 64%)` }} />
         <span className="sw-blob" style={{ top: '34%', left: '52%', width: 260, height: 260, background: `radial-gradient(circle, ${backdrop.blobs[2]}, transparent 70%)` }} />
         <span className="sw-blob" style={{ top: '2%', left: '16%', width: 170, height: 170, opacity: 0.3, background: `radial-gradient(circle, ${backdrop.blobs[2]}, transparent 72%)` }} />
       </div>
@@ -575,7 +576,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         <div
           ref={gridRef}
           data-testid="sw-grid"
-          className="relative mt-3 grid gap-1.5 rounded-2xl border border-[#2AC3BB]/20 bg-[#031717] p-2 shadow-[inset_0_3px_16px_rgba(0,0,0,0.5)]"
+          className="relative mt-3 grid gap-1.5 rounded-2xl border border-white/15 bg-white/[0.07] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-[2px]"
           style={{ gridTemplateColumns: `repeat(${level.size}, minmax(0, 1fr))` }}
         >
           {level.grid.map((row, r) =>

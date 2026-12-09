@@ -227,11 +227,16 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
   return (
     <div
       dir="rtl"
-      className={`w-full max-w-2xl mx-auto rounded-3xl bg-[#072424] text-[#FCF6EE] border border-[#2AC3BB]/30 shadow-2xl p-5 md:p-7 relative overflow-hidden select-none ${className}`}
+      className={`w-full max-w-2xl mx-auto rounded-3xl text-[#FCF6EE] border border-[#2AC3BB]/30 shadow-2xl p-5 md:p-7 relative overflow-hidden select-none ${className}`}
+      style={{ background: 'linear-gradient(160deg, #0f5f5b 0%, #0a2f2d 48%, #061d1d 100%)' }}
     >
-      {/* Background ambient luxury glow */}
-      <div className="absolute top-0 right-0 w-64 h-64 bg-[#007472]/20 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#2AC3BB]/15 rounded-full blur-3xl pointer-events-none" />
+      {/* Topic field: a lit gradient wash plus two drifting shapes */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ backgroundImage: 'radial-gradient(120% 78% at 82% -8%, rgba(42,195,187,0.42), rgba(6,29,29,0) 62%), radial-gradient(110% 70% at 6% 106%, rgba(238,131,97,0.30), rgba(6,29,29,0) 64%)' }}
+      />
+      <span className="sw-blob sw-blob-a" style={{ top: '-16%', right: '-14%', width: 300, height: 300, opacity: 0.6, background: 'radial-gradient(circle, #2AC3BB, transparent 62%)' }} />
+      <span className="sw-blob sw-blob-b" style={{ bottom: '-22%', left: '-16%', width: 280, height: 280, opacity: 0.45, background: 'radial-gradient(circle, #EE8361, transparent 64%)' }} />
 
       {/* Header bar */}
       <div className="relative flex items-center justify-between mb-5 pb-4 border-b border-[#2AC3BB]/20">
@@ -315,7 +320,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
 
       {/* 4x3 Card Flip Grid */}
       <div
-        className="grid grid-cols-4 gap-2.5 md:gap-3.5 mb-5"
+        className="relative grid grid-cols-4 gap-2.5 md:gap-3.5 mb-5 rounded-2xl border border-white/15 bg-white/[0.07] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-[2px]"
         style={{ perspective: '1200px' }}
       >
         {cards.map((card, index) => {
