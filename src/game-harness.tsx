@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { SecretWordGame } from './components/games/SecretWordGame';
 import { CosmicMatchGame } from './components/games/CosmicMatchGame';
 import { DailySpinWheel } from './components/games/DailySpinWheel';
-import { ArcadeHubModal } from './components/games/ArcadeHubModal';
+import { ArcadeHub } from './components/rewards/ArcadeHub';
 import { MysteryChestRoom } from './components/rewards/MysteryChestRoom';
 import { buildSecretWordLevel } from './lib/secretWordEngine';
 import './harness.css';
@@ -22,7 +22,7 @@ const Harness = () => {
       {game === 'room' ? (
         <MysteryChestRoom userId="harness-player" isDailyClaimed={false} onBackToLobby={() => {}} onRewardClaimed={() => {}} streakDays={3} />
       ) : game === 'hub' ? (
-        <ArcadeHubModal isOpen onClose={() => {}} userId="harness-player" />
+        <ArcadeHub userId="harness-player" onOpenStore={() => {}} />
       ) : game === 'cosmic' ? (
         <CosmicMatchGame userId="harness-player" onClose={() => {}} onComplete={() => {}} />
       ) : game === 'wheel' ? (

@@ -49,6 +49,7 @@ interface ProfileStatsViewProps {
   isUploadingPhoto: boolean;
   onRefresh?: () => void;
   onOpenBilling?: () => void;
+  onNavigate?: (tab: string) => void;
 }
 
 export function TelegramBadge({ className = "w-5 h-5", colorClass = "text-sky-400" }: { className?: string; colorClass?: string }) {
@@ -277,6 +278,7 @@ export default function ProfileStatsView({
   copiedProfileId,
   activePrimaryColor,
   lang,
+  onNavigate,
   onStartQuiz,
   onShareQuiz,
   handleAvatarClick,
@@ -934,7 +936,11 @@ export default function ProfileStatsView({
       </div>
 
       {isOwnProfile && profileData?.userId && (
-        <RewardsSection userId={profileData.userId} lang={lang} />
+        <RewardsSection
+          userId={profileData.userId}
+          lang={lang}
+          onOpenArcade={() => onNavigate?.('rewards')}
+        />
       )}
 
       {/* 3. Horizontal Scroll Style Tab Navigation Row */}

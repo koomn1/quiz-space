@@ -138,7 +138,6 @@ const LazyWhiteboardPage = lazyWithRetry(() => import('../pages/WhiteboardPage')
 const LazyClassrooms = lazyWithRetry(() => import('../components/Classrooms'), 'classrooms');
 const LazyOffers = lazyWithRetry(() => import('../pages/Offers'), 'offers');
 const LazyStorePage = lazyWithRetry(() => import('../pages/StorePage'), 'store');
-const LazyRewardsSection = lazyWithRetry(() => import('../components/RewardsSection'), 'rewards-section');
 
 export interface AppRoutesProps {
   mainContainerRef: React.RefObject<HTMLElement | null>;

@@ -1406,7 +1406,11 @@ export default function UserProfile({
         {/* Tab: Rewards & Arcade */}
         {activeTab === 'rewards' && isOwnProfile && (
           <div className="pt-2">
-            <RewardsSection userId={profileId || currentUserId} lang={lang} />
+            <RewardsSection
+              userId={profileId || currentUserId}
+              lang={lang}
+              onOpenArcade={() => onNavigate?.('rewards')}
+            />
           </div>
         )}
       </div>

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ArcadeHubModal,
   CosmicMatchGame,
   DailySpinWheel,
   SecretWordGame,
@@ -19,7 +18,4 @@ describe('Games Module Exports Contract', () => {
     expect(typeof DailySpinWheel).toBe('function');
   });
 
-  it('exports ArcadeHubModal component', () => {
-    expect(typeof ArcadeHubModal).toBe('function');
-  });
 });

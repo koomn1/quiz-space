@@ -25,18 +25,21 @@ import { AvatarCustomizerModal } from './AvatarCustomizerModal';
 import { CosmoGuideCanvas } from '../mascot/CosmoGuideCanvas';
 import { CosmoDialogueBubble } from '../mascot/CosmoDialogueBubble';
 import { CosmoTourSpotlight } from '../mascot/CosmoTourSpotlight';
-import { ArcadeHubModal } from '../games/ArcadeHubModal';
 
 export interface RewardsDashboardProps {
   userId?: string;
   lang?: 'ar' | 'en';
   initialSummary?: RewardsSummary;
+  /** Where the arcade button goes. One hub serves the whole app, so this hands
+   *  the visitor to the store's games view instead of opening a second copy. */
+  onOpenArcade?: () => void;
 }
 
 export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
   userId = 'default-user',
   lang = 'ar',
   initialSummary,
+  onOpenArcade,
 }) => {
   const isAr = lang === 'ar';
 
@@ -71,7 +74,6 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
   const [isLedgerOpen, setIsLedgerOpen] = useState(false);
 
   // Modals & Interactive Guides
-  const [isArcadeOpen, setIsArcadeOpen] = useState(false);
   const [isAvatarStoreOpen, setIsAvatarStoreOpen] = useState(false);
   const [showCosmoDialogue, setShowCosmoDialogue] = useState(true);
   const [showSpotlight, setShowSpotlight] = useState(false);
@@ -242,7 +244,7 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
         points={summary.points}
         coins={summary.coins}
         onOpenLedger={() => setIsLedgerOpen(true)}
-        onOpenArcade={() => setIsArcadeOpen(true)}
+        onOpenArcade={() => onOpenArcade?.()}
         onOpenStore={() => setIsAvatarStoreOpen(true)}
         lang={lang}
       />
@@ -315,17 +317,6 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
         lang={lang}
       />
 
-      {/* Arcade Games Modal */}
-      <ArcadeHubModal
-        isOpen={isArcadeOpen}
-        onClose={() => setIsArcadeOpen(false)}
-        userId={userId}
-        onUpdateRewards={() => {
-          void loadSummary();
-          void loadLedger(0);
-        }}
-      />
-
       {/* Avatar Frame Customizer & Store Modal */}
       <AvatarCustomizerModal
         isOpen={isAvatarStoreOpen}
@@ -387,7 +378,7 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
               type="button"
               onClick={() => {
                 setShowSpotlight(false);
-                setIsArcadeOpen(true);
+                onOpenArcade?.();
               }}
               className="rounded-xl bg-gradient-to-r from-[#007472] to-[#2AC3BB] px-4 py-1.5 text-xs font-black text-[#072424] shadow-md hover:scale-105 active:scale-95"
             >
