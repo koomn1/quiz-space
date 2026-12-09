@@ -1555,10 +1555,10 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
               const statusLabel =
                 req.status === 'approved'
                   ? (isAdminActivation
-                      ? (isAr ? 'تم تفعيل الباقة من الإدارة بنجاح ✅' : 'Activated by Admin ✅')
-                      : (isAr ? 'تم القبول والتفعيل ✅' : 'Approved & Active ✅'))
+                      ? (isAr ? 'تم تفعيل الباقة من الإدارة بنجاح' : 'Activated by Admin')
+                      : (isAr ? 'تم القبول والتفعيل' : 'Approved & Active'))
                   : req.status === 'rejected'
-                    ? (isAr ? 'تم الرفض ❌' : 'Rejected ❌')
+                    ? (isAr ? 'تم الرفض' : 'Rejected')
                     : (isAr ? 'قيد المراجعة الفنية...' : 'Pending Review...');
 
               return (
@@ -1623,7 +1623,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                       <span className="block text-xs font-bold text-slate-500">{isAr ? 'طريقة وقناة التفعيل' : 'Activation Method'}</span>
                       <strong className="mt-1 block text-sm font-black text-slate-800 dark:text-slate-100">
                         {isAdminActivation
-                          ? (isAr ? 'تفعيل مباشر من لوحة الإدارة 🛡️' : 'Direct Admin Panel Activation 🛡️')
+                          ? (isAr ? 'تفعيل مباشر من لوحة الإدارة' : 'Direct Admin Panel Activation')
                           : req.paymentMethod === 'instapay'
                             ? 'InstaPay'
                             : req.paymentMethod === 'vodafone' || req.paymentMethod === 'vodafone_cash'

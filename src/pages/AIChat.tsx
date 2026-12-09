@@ -870,8 +870,8 @@ export default function AIChat({
           if (broken) {
             // Never hand over a file we know is broken: drop the card and say so.
             const warn = isAr
-              ? '\n\n⚠️ الملف اللي اتولد فيه صفحة طلعت فاضية من غير محتوى، فمش هسلّمهولك. جرّب تطلب الملف تاني أو قلّل المحتوى شوية.'
-              : '\n\n⚠️ The file came out with an empty page, so I am not handing it over. Ask again, or trim the content a little.';
+              ? '\n\nالملف اللي اتولد فيه صفحة طلعت فاضية من غير محتوى، فمش هسلّمهولك. جرّب تطلب الملف تاني أو قلّل المحتوى شوية.'
+              : '\n\nThe file came out with an empty page, so I am not handing it over. Ask again, or trim the content a little.';
             setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, text: m.text + warn, actions: (m.actions || []).filter(a => a.type !== 'file') } : m));
           } else {
             // Storage is unavailable but the file can still be built in the browser on download: stop saying "building".

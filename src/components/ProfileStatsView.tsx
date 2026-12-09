@@ -72,7 +72,7 @@ const getBadgesForPlan = (planId: string | undefined, isPremium: boolean): { ico
   const silverBadges = [
     { icon: '', nameAr: 'علامة تحقق فضية تليجرام', nameEn: 'Silver Checked Star', color: 'text-sky-400 bg-sky-500/10' },
     { icon: '', nameAr: 'درع الفضاء الفضي', nameEn: 'Silver Cosmic Shield', color: 'bg-[#007472] shadow-[#007472]/20' },
-    { icon: '⭐', nameAr: 'نجمة الطالب الفضي', nameEn: 'Student Star', color: 'bg-cyan-500 shadow-cyan-500/20' },
+    { icon: '', nameAr: 'نجمة الطالب الفضي', nameEn: 'Student Star', color: 'bg-cyan-500 shadow-cyan-500/20' },
     ...freeBadges
   ];
 

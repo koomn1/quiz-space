@@ -65,7 +65,7 @@ const BACKGROUNDS: BackgroundItem[] = [
     category: 'space',
     descriptionEn: 'Infinite dark space with colorful nebulas, twinkling stars, and shooting stars.',
     descriptionAr: 'فضاء عميق لانهائي مع سديم ملون، نجوم متلألئة، وشهب عابرة.',
-    emoji: '⭐',
+    emoji: '',
   },
   {
     id: 'liquid-glass',
@@ -92,7 +92,7 @@ const BACKGROUNDS: BackgroundItem[] = [
     category: 'neon',
     descriptionEn: 'Minimalist curved neon paths undulating gracefully in 3D dark space.',
     descriptionAr: 'مسارات نيون منحنية بلمسة تجريدية راقية تتحرك بأناقة في الفراغ.',
-    emoji: '〽',
+    emoji: '',
   },
   {
     id: 'particles',

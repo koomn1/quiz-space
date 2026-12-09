@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, Coins, Crown, Edit3, Loader2, Lock, Package, Star, Store, WalletCards, X } from 'lucide-react';
+import { Check, Coins, Crown, Edit3, Loader2, Lock, Package, Star, Store, User, WalletCards, X } from 'lucide-react';
 import { showToast } from '../components/Toast';
 import OverlayPortal from '../components/OverlayPortal';
 import { profileAssetUrl, uniqueProfileFrames } from '../constants/profileAssets';
@@ -534,7 +534,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
           {detailsItem.item_type === 'frame' ? (
             <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-[28px] border-4 border-white/80 bg-slate-950/30 shadow-[0_0_0_8px_rgba(255,255,255,.14)]">
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-800/80 text-white/60 text-2xl font-bold shadow-inner">
-                👤
+                <User className="h-10 w-10 text-[#8BAEAD]" aria-hidden="true" />
               </div>
               <img src={getStoreItemImage(detailsItem)} alt="" className="absolute inset-0 h-full w-full object-contain scale-110 drop-shadow-md" onError={(event) => { const img = event.currentTarget; if (img.dataset.fallback) return; img.dataset.fallback = '1'; img.src = fallbackStoreImage(detailsItem); }} />
             </div>
@@ -580,7 +580,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
             </div>
 
             <label className="mt-3 block cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/50 p-4 text-center text-xs font-bold text-slate-700 transition hover:bg-slate-100/60 dark:border-slate-700 dark:bg-slate-950/30 dark:text-slate-300">
-              {receipt ? '✓ تم إرفاق الإيصال' : t.receipt}
+              {receipt ? 'تم إرفاق الإيصال' : t.receipt}
               <input type="file" accept="image/*" className="hidden" onChange={(event) => uploadReceipt(event.target.files?.[0])} />
             </label>
 

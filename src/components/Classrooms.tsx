@@ -775,7 +775,7 @@ export default function Classrooms({
 
       if (error) throw new Error(error.message);
       void sendPushEvent({
-        title: `💬 رسالة جديدة في ${activeClassroomView.name}`,
+        title: `رسالة جديدة في ${activeClassroomView.name}`,
         body: `${currentUserName}: ${text.slice(0, 140)}`,
         url: 'https://www.quiz-space.live/#/classrooms',
         category: 'classroom',
@@ -839,7 +839,7 @@ export default function Classrooms({
       }).select().single();
       if (error) throw new Error(error.message);
       void sendPushEvent({
-        title: `📁 ملف جديد في ${activeClassroomView.name}`,
+        title: `ملف جديد في ${activeClassroomView.name}`,
         body: `${currentUserName} أضاف الملف: ${file.name}`,
         url: 'https://www.quiz-space.live/#/classrooms',
         category: 'classroom',
@@ -887,7 +887,7 @@ export default function Classrooms({
       }).select().single();
       if (error) throw new Error(error.message);
       void sendPushEvent({
-        title: `📝 تكليف جديد في ${activeClassroomView.name}`,
+        title: `تكليف جديد في ${activeClassroomView.name}`,
         body: `${currentUserName}: ${newAssignTitle.slice(0, 140)}`,
         url: 'https://www.quiz-space.live/#/classrooms',
         category: 'classroom',
@@ -1010,7 +1010,7 @@ export default function Classrooms({
       }).select().single();
       if (error) throw new Error(error.message);
       void sendPushEvent({
-        title: `📢 إعلان جديد في ${activeClassroomView.name}`,
+        title: `إعلان جديد في ${activeClassroomView.name}`,
         body: annContent.slice(0, 160),
         url: 'https://www.quiz-space.live/#/classrooms',
         category: 'classroom',

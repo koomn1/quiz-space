@@ -1509,7 +1509,7 @@ export default function QuizResolver({
                         {quiz.questions[currentFlashcardIdx].type === 'mcq'
                           ? (isAr ? ' اختيار من متعدد' : ' Multiple Choice')
                           : quiz.questions[currentFlashcardIdx].type === 'tf'
-                          ? (isAr ? '⭐ صح / خطأ' : '⭐ True / False')
+                          ? (isAr ? 'صح / خطأ' : 'True / False')
                           : (isAr ? ' سؤال مقالي' : ' Essay Question')}
                       </span>
                       <span className="text-xs font-mono font-bold text-slate-400"># {currentFlashcardIdx + 1}</span>

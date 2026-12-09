@@ -60,7 +60,7 @@ const badgeConfig: Record<ReputationType, { icon: string, label: string, color: 
     border: 'border-emerald-200 dark:border-emerald-500/30'
   },
   verified_educator: {
-    icon: '⭐',
+    icon: '',
     label: 'Verified Educator',
     color: 'text-indigo-500',
     bg: 'bg-indigo-500/10 dark:bg-indigo-500/20',

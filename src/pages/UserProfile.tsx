@@ -825,7 +825,6 @@ export default function UserProfile({
                 className="absolute -bottom-1 end-1 z-30 inline-flex items-center gap-1 rounded-full border-2 border-white dark:border-[#031717] bg-[#EE8361] px-2.5 py-0.5 text-xs sm:text-xs font-black text-[#14100c] shadow-md transition hover:scale-105 active:scale-95 cursor-pointer"
               >
                 <span>Lv.{level}</span>
-                {level >= 100 && <span>🏆</span>}
               </button>
             </div>
 
@@ -1134,7 +1133,7 @@ export default function UserProfile({
               <span className="text-xs font-black uppercase text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'معدل الدقة' : 'Accuracy'}</span>
             </div>
             <span className="rounded-md bg-[#2AC3BB]/15 px-1.5 py-0.5 text-xs font-bold text-[#007472] dark:text-[#2AC3BB]">
-              {accuracy >= 90 ? (isAr ? 'قناص 🎯' : 'Sniper') : accuracy >= 75 ? (isAr ? 'متفوق ⭐' : 'High') : (isAr ? 'نشط' : 'Active')}
+              {accuracy >= 90 ? (isAr ? 'قناص' : 'Sniper') : accuracy >= 75 ? (isAr ? 'متفوق' : 'High') : (isAr ? 'نشط' : 'Active')}
             </span>
           </div>
           <p className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{accuracy}%</p>
@@ -1157,7 +1156,7 @@ export default function UserProfile({
               <span className="text-xs font-black uppercase text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'المستوى و نقاط الـ XP' : 'Level & XP'}</span>
             </div>
             <span className="rounded-md bg-[#EE8361]/15 px-1.5 py-0.5 text-xs font-black text-[#EE8361]">
-              Lv.{level}/100 {level >= 100 && '🏆'}
+              Lv.{level}/100
             </span>
           </div>
           <div className="mt-2 flex items-baseline justify-between">

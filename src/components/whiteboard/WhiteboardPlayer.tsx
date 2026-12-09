@@ -1061,7 +1061,7 @@ export function WhiteboardPlayer({ lesson: initialLesson, onAsk }: WhiteboardPla
           <select value={voiceId} onChange={e => setVoiceId(e.target.value)} aria-label={isAr ? 'اختيار صوت محدد' : 'Pick a specific voice'}
             className="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-2 max-w-[220px]">
             <option value="">{isAr ? 'تلقائي' : 'Automatic'}</option>
-            {voiceList.map(v => <option key={v.id} value={v.id}>{v.name}{v.gender !== 'unknown' ? (v.gender === 'female' ? ' ♀' : ' ♂') : ''}</option>)}
+            {voiceList.map(v => <option key={v.id} value={v.id}>{v.name}{v.gender !== 'unknown' ? ('') : ''}</option>)}
           </select>
         )}
       </div>
