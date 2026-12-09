@@ -233,7 +233,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 <div className="mt-5 space-y-1.5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">عجلة الحظ الكونية</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
-                    دوّر العجلة واربح عملات ذهبية، دروع حماية الستريك، ومضاعفات نقاط.
+                    دوّر العجلة مرة كل يوم واربح عملات ونقاط خبرة.
                   </p>
                 </div>
 
