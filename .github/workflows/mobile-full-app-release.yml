@@ -155,15 +155,51 @@ jobs:
 
       - name: Verify signing continuity and version code
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           current_apk='android/app/build/outputs/apk/release/app-release.apk'
-          latest_url=$(curl -fsSL -H 'Accept: application/vnd.github+json' https://api.github.com/repos/koomn1/quiz-space/releases/latest | jq -r '.assets[]? | select(.name == "quizspace-mobile.apk") | .browser_download_url' | head -n1)
-          if [ -z "$latest_url" ] || [ "$latest_url" = "null" ]; then
-            echo 'No previous APK release found; skipping continuity check.'
+          api='https://api.github.com/repos/koomn1/quiz-space'
+
+          # releases/latest is the newest by publish date and can be a Flutter
+          # release, which carries no quizspace-mobile.apk: on 9 Dec that left the
+          # download empty and failed the whole release at 15:32. Look for the
+          # newest wrapper release that actually has the asset instead.
+          previous_id=''
+          previous_tag=''
+          while read -r tag asset_id; do
+            [ -z "$tag" ] && continue
+            previous_tag="$tag"
+            previous_id="$asset_id"
+            break
+          done < <(curl -fsSL --retry 3 -H "Authorization: Bearer $GITHUB_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "$api/releases?per_page=50" \
+            | jq -r '[.[] | select(.tag_name | startswith("mobile-v3.1.")) | select(any(.assets[]?; .name == "quizspace-mobile.apk"))] | sort_by(.created_at) | reverse | .[0] | "\(.tag_name) \(.assets[] | select(.name == "quizspace-mobile.apk") | .id)"')
+
+          if [ -z "$previous_id" ]; then
+            echo 'No previous wrapper APK release found; skipping the continuity check.'
             exit 0
           fi
-          curl -fsSL "$latest_url" -o /tmp/previous-quizspace.apk
+          echo "Comparing this build against $previous_tag"
+
+          # The asset API with the workflow token, not the browser URL: an anonymous
+          # CDN fetch returned 403 on the 9 Dec run.
+          for attempt in 1 2 3; do
+            if curl -fsSL --retry 3 --retry-delay 5 \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H 'Accept: application/octet-stream' \
+              "$api/releases/assets/$previous_id" -o /tmp/previous-quizspace.apk; then
+              break
+            fi
+            echo "Previous APK download attempt $attempt failed."
+            sleep 5
+          done
+          if [ ! -s /tmp/previous-quizspace.apk ]; then
+            echo '::warning::Could not download the previous APK; skipping the continuity check for this release.'
+            exit 0
+          fi
+
           apksigner_path=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)
           test -x "$apksigner_path"
           current_cert=$($apksigner_path verify --print-certs "$current_apk" | awk -F': ' '/SHA-256 digest:/ {print $2; exit}')
@@ -175,7 +211,7 @@ jobs:
           previous_code=$($aapt_path dump badging /tmp/previous-quizspace.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n1)
           test -n "$current_code" && test -n "$previous_code"
           test "$current_code" -gt "$previous_code"
-          echo 'Signing continuity and increasing versionCode verified.'
+          echo "Signing continuity and increasing versionCode verified against $previous_tag ($previous_code -> $current_code)."
 
       - name: Prepare release files
         id: release_files

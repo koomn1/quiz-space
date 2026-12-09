@@ -1,5 +1,7 @@
 /**
- * Speed scoring, the same in every arcade game.
+ * Speed scoring, the same in every arcade game. The Flutter app mirrors these
+ * bands line for line in mobile_flutter/lib/arcade/speed_score.dart, so a round
+ * pays the same stars on the phone and on the site.
  *
  * A game is played against a clock. Finish in the first half of the clock and
  * the points are multiplied up; the middle band pays a little less; the last
