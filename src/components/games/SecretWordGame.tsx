@@ -360,7 +360,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     const result = await convertStars(starBank);
     setExchanging(false);
     if (!result) {
-      setExchangeNote('الحوالة مش متاحة دلوقتي');
+      setExchangeNote('المحاولة مش متاحة دلوقتي');
       return;
     }
     setStarBank(result.starsLeft);
