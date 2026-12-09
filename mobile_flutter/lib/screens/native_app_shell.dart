@@ -19,6 +19,7 @@ import 'quiz_creator_screen.dart';
 import 'quiz_library_screen.dart';
 import 'quiz_solve_screen.dart';
 import 'settings_screen.dart';
+import 'store_screen.dart';
 import 'support_screen.dart';
 import 'whiteboard_screen.dart';
 
@@ -150,6 +151,14 @@ class _NativeAppShellState extends State<NativeAppShell> {
       icon: Icons.workspace_premium_outlined,
       selectedIcon: Icons.workspace_premium_rounded,
       page: AchievementsScreen(repository: widget.repository),
+    ),
+    _ShellTab(
+      id: 'store',
+      label: 'المتجر',
+      title: 'المتجر',
+      icon: Icons.storefront_outlined,
+      selectedIcon: Icons.storefront_rounded,
+      page: StoreScreen(repository: widget.repository),
     ),
     _ShellTab(
       id: 'aichat',

@@ -21,6 +21,8 @@ import 'package:quizspace_mobile/screens/categories_screen.dart';
 import 'package:quizspace_mobile/screens/achievements_screen.dart';
 import 'package:quizspace_mobile/screens/leaderboard_screen.dart';
 import 'package:quizspace_mobile/screens/support_screen.dart';
+import 'package:quizspace_mobile/screens/store_screen.dart';
+import 'package:quizspace_mobile/models/reward_models.dart';
 import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
 /// Renders the converted screens at a 390x844 phone viewport and writes PNGs
@@ -542,6 +544,26 @@ void main() {
       'native-15b-support-bottom',
       shell(title: 'الدعم الفني', selected: 11, body: const SupportScreen()),
       scrollBy: 700,
+    );
+  });
+
+  testWidgets('capture store shelf', (tester) async {
+    await capture(
+      tester,
+      'native-16-store',
+      shell(
+        title: 'المتجر',
+        selected: 9,
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+          children: [
+            StarsShelfView(
+              balance: const RewardBalance(stars: 12, coins: 1040),
+              onExchange: (_) {},
+            ),
+          ],
+        ),
+      ),
     );
   });
 }

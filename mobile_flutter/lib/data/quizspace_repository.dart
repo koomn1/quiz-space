@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../models/reward_models.dart';
 import '../models/profile_models.dart';
 import '../models/quiz_models.dart';
 
@@ -86,6 +87,23 @@ class QuizSpaceRepository {
     final payload = await _invokeMobileSession(action: 'notification_preferences');
     final preferences = _asMap(payload['preferences']);
     return NotificationPreferences.fromMap(preferences ?? const {});
+  }
+
+  /// The one star bank, as the app's session function reports it for the
+  /// signed-in account. The same row the web plays into.
+  Future<RewardBalance> loadRewardBalance() async {
+    final payload = await _invokeMobileSession(action: 'reward_balance');
+    final balance = _asMap(payload['balance']);
+    if (balance == null) throw const MobileSessionException('تعذر تحميل رصيد النجوم دلوقتي.');
+    return RewardBalance.fromMap(balance);
+  }
+
+  /// Trades [stars] for coins at the store's fixed rate.
+  Future<StarExchangeResult> exchangeStarsForCoins(int stars) async {
+    final payload = await _invokeMobileSession(action: 'exchange_stars_for_coins', extra: {'stars': stars});
+    final exchange = _asMap(payload['exchange']);
+    if (exchange == null) throw const MobileSessionException('التحويل مش متاح دلوقتي، جرّب تاني بعد شوية.');
+    return StarExchangeResult.fromMap(exchange);
   }
 
   Future<NotificationPreferences> saveNotificationPreferences(NotificationPreferences preferences) async {

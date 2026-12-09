@@ -1,0 +1,47 @@
+// The star bank's numbers, mirroring src/lib/secretWordStars.ts on the web: one
+// star is worth twenty coins, and the store trades whole stars.
+
+/// Coins one star buys.
+const int starCoinRate = 20;
+
+/// Coins a star balance is worth.
+int starsToCoins(int stars) => (stars < 0 ? 0 : stars) * starCoinRate;
+
+/// The amounts the shelf offers, exactly like the web's StarsShelf: one star,
+/// five stars, and the whole balance, without duplicates and never more than
+/// the player holds.
+List<int> starExchangeOptions(int totalStars) {
+  final whole = totalStars < 0 ? 0 : totalStars;
+  if (whole < 1) return const [];
+  final options = <int>{1, 5, whole}.where((value) => value > 0 && value <= whole).toList()..sort();
+  return options;
+}
+
+class RewardBalance {
+  const RewardBalance({required this.stars, required this.coins});
+
+  final int stars;
+  final int coins;
+
+  factory RewardBalance.fromMap(Map<String, dynamic> map) => RewardBalance(
+        stars: (map['stars'] as num?)?.toInt() ?? 0,
+        coins: (map['coins'] as num?)?.toInt() ?? 0,
+      );
+
+  RewardBalance copyWith({int? stars, int? coins}) =>
+      RewardBalance(stars: stars ?? this.stars, coins: coins ?? this.coins);
+}
+
+class StarExchangeResult {
+  const StarExchangeResult({required this.coinsAwarded, required this.totalCoins, required this.starsLeft});
+
+  final int coinsAwarded;
+  final int totalCoins;
+  final int starsLeft;
+
+  factory StarExchangeResult.fromMap(Map<String, dynamic> map) => StarExchangeResult(
+        coinsAwarded: (map['coins_awarded'] as num?)?.toInt() ?? 0,
+        totalCoins: (map['total_coins'] as num?)?.toInt() ?? 0,
+        starsLeft: (map['stars_left'] as num?)?.toInt() ?? 0,
+      );
+}
