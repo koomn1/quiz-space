@@ -134,8 +134,8 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
         setNotification({
           type: 'success',
           message: isAr
-            ? `🎉 مبروك! تم شراء إطار "${frame.nameAr}" بنجاح وتجهيزه لملفك الشخصي.`
-            : `🎉 Congratulations! "${frame.name}" unlocked and equipped successfully.`,
+            ? `مبروك! تم شراء إطار "${frame.nameAr}" بنجاح وتجهيزه لملفك الشخصي.`
+            : `Congratulations! "${frame.name}" unlocked and equipped successfully.`,
         });
       } else {
         setNotification({
@@ -171,8 +171,8 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
     setNotification({
       type: 'success',
       message: isAr
-        ? `✓ تم تجهيز إطار "${frameObj?.nameAr || frameId}" بنجاح!`
-        : `✓ "${frameObj?.name || frameId}" equipped successfully!`,
+        ? `تم تجهيز إطار "${frameObj?.nameAr || frameId}" بنجاح!`
+        : `"${frameObj?.name || frameId}" equipped successfully!`,
     });
   };
 
@@ -287,8 +287,9 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
                 type="button"
                 onClick={() => setNotification(null)}
                 className="text-[#8BAEAD] hover:text-white"
+                aria-label="إغلاق"
               >
-                ✕
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
           )}

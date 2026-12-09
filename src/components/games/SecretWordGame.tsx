@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { ChevronLeft, Clock, KeyRound, Lightbulb, Star, Trophy, X, Zap } from 'lucide-react';
+import { Check, ChevronLeft, Clock, KeyRound, Lightbulb, Star, Trophy, X, Zap } from 'lucide-react';
 import { getDailyGameAllowance, recordGamePlay } from '../../lib/miniGamesEngine';
 import { SECRET_WORD_THEMES, themeById, type LevelPalette } from '../../data/gameLevels';
 import {
@@ -755,7 +755,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                     : 'bg-[#0C3232]/95 text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/35'
                 }`}
               >
-                {isFound && <span className="text-[10px]">✓</span>}
+                {isFound && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
                 {word}
               </span>
             );

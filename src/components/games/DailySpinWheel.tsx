@@ -381,7 +381,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
           </span>
         ) : (
           <span>
-            لقد استخدمت محاولة التدوير اليومية. موعدنا غداً مع محاولة جديدة! 🌟
+            لقد استخدمت محاولة التدوير اليومية. موعدنا غداً مع محاولة جديدة!
           </span>
         )}
       </div>
@@ -404,7 +404,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
               )}
             </div>
 
-            <h3 className="text-2xl font-black mb-1">مبروك الجائزة! 🎁</h3>
+            <h3 className="text-2xl font-black mb-1">مبروك الجائزة!</h3>
             <p className="text-xs text-[#FBDFC7] mb-4">
               وقفت العجلة على جائزتك اليومية الرائعة:
             </p>
@@ -422,7 +422,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
               onClick={handleClaimPrize}
               className="w-full py-3.5 rounded-2xl bg-[#EE8361] text-[#FCF6EE] font-bold text-base hover:brightness-110 active:scale-95 transition shadow-lg"
             >
-              استلام الجائزة 🎉
+              استلام الجائزة
             </button>
           </div>
         </div>

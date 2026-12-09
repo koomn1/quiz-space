@@ -147,8 +147,8 @@ interface Cosmo3DGuideProps {
 export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
   onNavigateToTarget,
   targetRoom = 'chest',
-  suggestedActionTitleAr = 'افتح صندوق المفاجآت اليومي 🎁',
-  suggestedActionTitleEn = 'Open Daily Mystery Chest 🎁',
+  suggestedActionTitleAr = 'افتح صندوق المفاجآت اليومي',
+  suggestedActionTitleEn = 'Open Daily Mystery Chest',
   isDailyClaimed = false,
 }) => {
   const reducedMotion = usePrefersReducedMotion();
@@ -159,7 +159,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
 
   // Auto-adapt prompt based on state
   const target = isDailyClaimed ? 'secret' : targetRoom;
-  const actionText = isDailyClaimed ? 'العب مصفوفة الكلمات الذكية 🧩' : suggestedActionTitleAr;
+  const actionText = isDailyClaimed ? 'العب مصفوفة الكلمات الذكية' : suggestedActionTitleAr;
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -244,8 +244,8 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
 
         <p className="text-sm font-bold leading-snug text-[#FCF6EE]">
           {isDailyClaimed
-            ? 'أحسنت يا بطل! فتحت هدية اليوم، يلا نلعب مصفوفة الكلمات ونجمع نقاط أكثر؟ 🚀'
-            : 'فيه حاجة جديدة النهاردة، نروح نشوفها مع بعض؟ 🎁'}
+            ? 'أحسنت يا بطل! فتحت هدية اليوم، يلا نلعب مصفوفة الكلمات ونجمع نقاط أكثر؟'
+            : 'فيه حاجة جديدة النهاردة، نروح نشوفها مع بعض؟'}
         </p>
 
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">

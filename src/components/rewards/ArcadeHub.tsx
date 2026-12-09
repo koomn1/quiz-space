@@ -189,7 +189,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                           : 'bg-[#2AC3BB]/20 text-[#2AC3BB] animate-pulse'
                     }`}
                   >
-                    {isDailyClaimed === null ? 'جارٍ التحقق…' : isDailyClaimed ? 'تم الفتح اليوم' : 'متاح الآن! 🎁'}
+                    {isDailyClaimed === null ? 'جارٍ التحقق…' : isDailyClaimed ? 'تم الفتح اليوم' : 'متاح الآن!'}
                   </span>
                 </div>
 
@@ -202,7 +202,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
                   <span className="text-xs font-bold text-[#2AC3BB] group-hover:translate-x-1 transition-transform">
-                    ادخل غرفة الصندوق 🚀
+                    ادخل غرفة الصندوق
                   </span>
                   <div className="flex items-center gap-1 text-xs text-amber-300 font-mono">
                     <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
@@ -221,7 +221,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                     <RotateCw className="h-7 w-7 text-[#EE8361]" />
                   </div>
                   <span className="rounded-full bg-[#EE8361]/20 px-3 py-1 text-xs font-black text-[#EE8361]">
-                    عجلة الحظ 🎡
+                    عجلة الحظ
                   </span>
                 </div>
 
@@ -234,7 +234,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
                   <span className="text-xs font-bold text-[#EE8361] group-hover:translate-x-1 transition-transform">
-                    ابدأ التدوير الآن 🎡
+                    ابدأ التدوير الآن
                   </span>
                   <div className="flex items-center gap-1 text-xs text-[#2AC3BB] font-mono">
                     <QuizSpaceXpToken className="h-3.5 w-3.5" />
@@ -285,7 +285,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                     <Brain className="h-7 w-7 text-amber-300" />
                   </div>
                   <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-black text-amber-300">
-                    تحدي الذاكرة 🧠
+                    تحدي الذاكرة
                   </span>
                 </div>
 
@@ -298,7 +298,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
                   <span className="text-xs font-bold text-amber-300 group-hover:translate-x-1 transition-transform">
-                    العب الذاكرة 🧠
+                    العب الذاكرة
                   </span>
                   <div className="flex items-center gap-1 text-xs text-amber-300 font-mono">
                     <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
@@ -317,7 +317,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                     <Trophy className="h-7 w-7 text-[#007472] dark:text-[#2AC3BB]" />
                   </div>
                   <span className="rounded-full bg-[#007472]/20 px-3 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB]">
-                    رتب VIP ومسار 100 ليفل 🏆
+                    رتب VIP ومسار 100 ليفل
                   </span>
                 </div>
 
@@ -330,7 +330,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
                   <span className="text-xs font-bold text-[#007472] dark:text-[#2AC3BB] group-hover:translate-x-1 transition-transform">
-                    عرض لوحة الصدارة والمسار 🏆
+                    عرض لوحة الصدارة والمسار
                   </span>
                   <span className="text-xs font-bold text-slate-400">تحديث أسبوعي تلقائي</span>
                 </div>
@@ -358,7 +358,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               className="self-start mb-6 inline-flex items-center gap-2 rounded-2xl border border-[#2AC3BB]/30 bg-[#072424]/80 px-4 py-2.5 text-xs font-black text-[#FCF6EE] hover:bg-[#007472] transition shadow-md cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>العودة لردهة الألعاب ↩️</span>
+              <span>العودة لردهة الألعاب</span>
             </button>
             <DailySpinWheel
               userId={userId}
@@ -376,7 +376,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               className="self-start mb-6 inline-flex items-center gap-2 rounded-2xl border border-[#2AC3BB]/30 bg-[#072424]/80 px-4 py-2.5 text-xs font-black text-[#FCF6EE] hover:bg-[#007472] transition shadow-md cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>العودة لردهة الألعاب ↩️</span>
+              <span>العودة لردهة الألعاب</span>
             </button>
             <SecretWordGame
               userId={userId}
@@ -397,7 +397,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               className="self-start mb-6 inline-flex items-center gap-2 rounded-2xl border border-[#2AC3BB]/30 bg-[#072424]/80 px-4 py-2.5 text-xs font-black text-[#FCF6EE] hover:bg-[#007472] transition shadow-md cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>العودة لردهة الألعاب ↩️</span>
+              <span>العودة لردهة الألعاب</span>
             </button>
             <CosmicMatchGame
               userId={userId}
@@ -418,7 +418,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               className="inline-flex items-center gap-2 rounded-2xl border border-[#2AC3BB]/30 bg-[#072424]/80 px-4 py-2.5 text-xs font-black text-[#FCF6EE] hover:bg-[#007472] transition shadow-md cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>العودة لردهة الألعاب ↩️</span>
+              <span>العودة لردهة الألعاب</span>
             </button>
 
             {summary && (

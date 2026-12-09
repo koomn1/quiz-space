@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { X } from 'lucide-react';
 import ArtClip from '../ArtClip';
 import { artBg, themePosterUrl, themeVideoUrl } from '../../lib/levelArt';
 import {
@@ -229,8 +230,9 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
             type="button"
             onClick={() => setActionMessage(null)}
             className="text-[#8BAEAD] hover:text-white"
+            aria-label="إغلاق"
           >
-            ✕
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}

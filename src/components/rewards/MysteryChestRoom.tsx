@@ -25,7 +25,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
   const [isOpening, setIsOpening] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
   const [wonReward, setWonReward] = useState<{ points: number; coins: number; itemTitle: string } | null>(
-    initialClaimed ? { points: 150, coins: 50, itemTitle: 'مكافأة الحضور اليومي المستمر 🌟' } : null
+    initialClaimed ? { points: 150, coins: 50, itemTitle: 'مكافأة الحضور اليومي المستمر' } : null
   );
   const [timeRemaining, setTimeRemaining] = useState<string>('');
 
@@ -63,7 +63,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
 
     const points = 150 + streakDays * 25;
     const coins = 50 + streakDays * 10;
-    const itemTitle = `حزمة مكافأة اليوم (${streakDays} أيام متواصلة) 🏆`;
+    const itemTitle = `حزمة مكافأة اليوم (${streakDays} أيام متواصلة)`;
 
     // 1. Chest shake anticipation
     if (chestRef.current) {
@@ -119,12 +119,12 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
           className="inline-flex items-center gap-2 rounded-2xl border border-[#2AC3BB]/30 bg-[#072424]/80 px-4 py-2.5 text-xs font-black text-[#FCF6EE] hover:bg-[#007472] transition shadow-md cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>العودة لردهة الألعاب ↩️</span>
+          <span>العودة لردهة الألعاب</span>
         </button>
 
         <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-1.5 text-xs font-black text-amber-300">
           <Clock className="h-4 w-4 text-amber-400" />
-          <span>سلسلة الحضور: {streakDays} أيام 🔥</span>
+          <span>سلسلة الحضور: {streakDays} أيام</span>
         </div>
       </div>
 
@@ -135,7 +135,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
           <span>صندوق الغموض والمفاجآت اليومي</span>
         </div>
         <h2 className="text-2xl sm:text-4xl font-black text-[#FCF6EE]">
-          {isOpen ? 'تم فتح الصندوق بنجاح! 🎉' : 'افتح صندوق اليوم واكتشف جائزتك!'}
+          {isOpen ? 'تم فتح الصندوق بنجاح!' : 'افتح صندوق اليوم واكتشف جائزتك!'}
         </h2>
         <p className="text-xs sm:text-sm font-semibold text-slate-300 max-w-md mx-auto">
           {isOpen
@@ -250,7 +250,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
             className="inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#2AC3BB] via-[#007472] to-[#EE8361] px-8 py-3.5 text-base font-black text-[#FCF6EE] shadow-xl shadow-[#2AC3BB]/30 transition hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             <Gift className="h-5 w-5" />
-            <span>{isOpening ? 'جاري الفتح...' : 'افتح الصندوق الآن! 🎁'}</span>
+            <span>{isOpening ? 'جاري الفتح...' : 'افتح الصندوق الآن!'}</span>
           </button>
         ) : (
           <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#072424]/80 px-6 py-4 backdrop-blur-md">

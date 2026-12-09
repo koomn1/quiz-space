@@ -11,7 +11,8 @@ import Notifications from '../pages/settings/Notifications';
 import {
   Compass, Layers, Users, Bookmark, Trophy, Award, Gem, Search, MessageSquare,
   Send, ThumbsUp, Trash2, PlusCircle, CheckCircle, Flame, Clock, Heart, Shield, Settings, Pencil,
-  Volume2, VolumeX, Eye, BookOpen, Star, HelpCircle, User, Zap, Info, X, Bell, Globe, LockKeyhole, SlidersHorizontal
+  Volume2, VolumeX, Eye, BookOpen, Star, HelpCircle, User, Zap, Info, X, Bell, Globe, LockKeyhole, SlidersHorizontal,
+  Crown
 } from 'lucide-react';
 import { Quiz, QuizCompletion, GlobalLeaderboardUser } from '../types';
 import TitleAvatarBadge from './TitleAvatarBadge';
@@ -2479,7 +2480,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            {isAr ? '⚡ الأعلى نقاطاً' : '⚡ Top XP'}
+            {isAr ? 'الأعلى نقاطاً' : 'Top XP'}
           </button>
           <button
             type="button"
@@ -2490,7 +2491,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            {isAr ? '🎯 الأكثر دقة' : '🎯 Top Accuracy'}
+            {isAr ? 'الأكثر دقة' : 'Top Accuracy'}
           </button>
           <button
             type="button"
@@ -2501,7 +2502,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
                 : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
           >
-            {isAr ? '📚 الأكثر حلاً' : '📚 Most Solved'}
+            {isAr ? 'الأكثر حلاً' : 'Most Solved'}
           </button>
         </div>
       </div>
@@ -2527,7 +2528,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
                   >
                     {/* Rank identifier crown/badge */}
                     <div className="absolute top-3 end-3 flex items-center gap-1">
-                      {winner.rank === 1 && <span className="text-xl">👑</span>}
+                      {winner.rank === 1 && <Crown className="h-4 w-4 text-amber-400" aria-hidden="true" />}
                       <span className={`px-2.5 py-0.5 rounded-full text-xs font-black shadow-md ${style.badgeBg}`}>
                         #{winner.rank}
                       </span>

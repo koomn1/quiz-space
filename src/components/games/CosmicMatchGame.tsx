@@ -320,7 +320,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
           <div>
             <div className="text-xs text-white/60">مضاعف الكومبو</div>
             <div className="text-sm md:text-base font-bold font-mono text-[#EE8361]">
-              x{combo} {combo > 1 ? '🔥' : ''}
+              x{combo}{combo > 1 && <Flame className="ms-1 inline h-3.5 w-3.5 text-[#EE8361]" aria-hidden="true" />}
             </div>
           </div>
         </div>
@@ -421,7 +421,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
               <Trophy className="w-9 h-9 fill-amber-400" />
             </div>
 
-            <h3 className="text-2xl font-black mb-1">نصر باهر! 🎉</h3>
+            <h3 className="text-2xl font-black mb-1">نصر باهر!</h3>
             <p className="text-xs text-[#FBDFC7] mb-2">
               أتممت مطابقة جميع البطاقات في {45 - timeLeft} ثانية فقط!
             </p>

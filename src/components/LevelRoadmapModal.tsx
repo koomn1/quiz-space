@@ -137,7 +137,7 @@ export default function LevelRoadmapModal({
                       Lv.{levelInfo.level}
                     </span>
                     <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                      / 100 {levelInfo.isMaxLevel && '🏆 (MAX)'}
+                      / 100 {levelInfo.isMaxLevel && '(MAX)'}
                     </span>
                   </div>
                   <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
@@ -191,7 +191,7 @@ export default function LevelRoadmapModal({
                 }`}
               >
                 <Compass className="h-3.5 w-3.5" />
-                <span>{isAr ? 'خريطة المغامرة 🗺️' : 'Quest Map 🗺️'}</span>
+                <span>{isAr ? 'خريطة المغامرة' : 'Quest Map'}</span>
               </button>
               <button
                 type="button"
@@ -203,7 +203,7 @@ export default function LevelRoadmapModal({
                 }`}
               >
                 <Layers className="h-3.5 w-3.5" />
-                <span>{isAr ? 'قائمة المكافآت (1-100) 📋' : 'Reward List (1-100) 📋'}</span>
+                <span>{isAr ? 'قائمة المكافآت (1-100)' : 'Reward List (1-100)'}</span>
               </button>
             </div>
           </div>
