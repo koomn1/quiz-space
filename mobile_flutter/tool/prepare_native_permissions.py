@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import java.security.MessageDigest
 import androidx.annotation.NonNull
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -26,8 +27,10 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private val permissionChannelName = "io.quizspace.mobile/permissions"
     private val updateChannelName = "io.quizspace.mobile/update"
+    private val integrityChannelName = "io.quizspace.mobile/integrity"
     private val deepLinkChannelName = "io.quizspace.mobile/deep-links"
     private val permissionRequestCode = 8172
+    private val HEX_DIGITS = "0123456789abcdef".toCharArray()
     private val updatePreferencesName = "quizspace_update_download"
     private var pendingPermissionResult: MethodChannel.Result? = null
     private var deepLinkEvents: EventChannel.EventSink? = null
@@ -74,6 +77,104 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, integrityChannelName).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "signingIdentity" -> result.success(signingIdentity())
+                "deviceSignals" -> result.success(deviceSignals())
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /**
+     * The certificate this APK is actually signed with, read from the package
+     * manager rather than from anything the app carries, so a repackaged APK
+     * reports the repackager's certificate and not ours.
+     */
+    private fun signingIdentity(): Map<String, Any?> {
+        val digests = mutableListOf<String>()
+        var subject = ""
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                val signers = info.signingInfo?.apkContentsSigners ?: emptyArray()
+                for (signer in signers) {
+                    digests.add(sha256Hex(signer.toByteArray()))
+                    if (subject.isEmpty()) subject = signer.subjectDN?.name ?: ""
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val info = packageManager.getPackageInfo(packageName, PackageManager.GET_SIGNATURES)
+                @Suppress("DEPRECATION")
+                val signers = info.signatures ?: emptyArray()
+                for (signer in signers) {
+                    digests.add(sha256Hex(signer.toByteArray()))
+                    if (subject.isEmpty()) subject = signer.subjectDN?.name ?: ""
+                }
+            }
+        } catch (_: Exception) {
+            // An empty list goes up as "unknown". The Dart side never treats a
+            // missing answer as proof of tampering, so a device whose package
+            // manager refuses is not locked out.
+        }
+        return mapOf(
+            "packageName" to packageName,
+            "sha256" to digests,
+            "subject" to subject,
+        )
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        val builder = StringBuilder(digest.size * 2)
+        for (byte in digest) {
+            val value = byte.toInt() and 0xff
+            builder.append(HEX_DIGITS[value ushr 4]).append(HEX_DIGITS[value and 0x0f])
+        }
+        return builder.toString()
+    }
+
+    /**
+     * Root, emulator and hook evidence. Evidence only: nothing in the app
+     * blocks a person because of these, because a rooted phone is a normal
+     * phone for a lot of people and an emulator is where we test.
+     */
+    private fun deviceSignals(): Map<String, Any?> {
+        val fingerprint = Build.FINGERPRINT ?: ""
+        val model = Build.MODEL ?: ""
+        val product = Build.PRODUCT ?: ""
+        val tags = Build.TAGS ?: ""
+        val emulator = fingerprint.startsWith("generic") ||
+            fingerprint.contains("emulator") ||
+            model.contains("google_sdk") ||
+            model.contains("Emulator") ||
+            model.contains("Android SDK built for") ||
+            product.contains("sdk_gphone") ||
+            product.contains("vbox86p") ||
+            product.contains("emulator")
+        val rootPaths = arrayOf(
+            "/system/bin/su",
+            "/system/xbin/su",
+            "/sbin/su",
+            "/system/sd/xbin/su",
+            "/data/local/xbin/su",
+            "/data/local/bin/su",
+            "/system/app/Superuser.apk",
+            "/system/app/SuperSU.apk",
+        )
+        val hookPaths = arrayOf(
+            "/data/local/tmp/frida-server",
+            "/data/local/tmp/re.frida.server",
+            "/system/lib/libfrida-gadget.so",
+            "/system/lib64/libfrida-gadget.so",
+        )
+        return mapOf(
+            "emulator" to emulator,
+            "testKeys" to tags.contains("test-keys"),
+            "rooted" to rootPaths.any { File(it).exists() },
+            "hooks" to hookPaths.any { File(it).exists() },
+        )
     }
 
     override fun onNewIntent(intent: Intent) {

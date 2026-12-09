@@ -1,0 +1,137 @@
+# Native app security
+
+What the Flutter app does to resist tampering, what it does not do, and how to
+change it without locking people out. The web app is a separate surface and is
+not covered here.
+
+## What the app checks at launch
+
+The APK's signing certificate is read from Android's package manager, not from
+anything bundled in the app, and compared with the release certificate pinned in
+`lib/security/app_integrity.dart`:
+
+- `CN=QuizSpace, O=QuizSpace, C=EG`
+- SHA-256 `46cbd900618d6e387630bcf26d95229b9322e87d19e960b49138925c36995200`
+
+A release build whose certificate does not match, or that runs as a different
+package, shows a screen saying the copy was modified and offers the official
+releases page. It never reaches Firebase, Supabase or the worker, and it does not
+crash or exit silently.
+
+Two deliberate choices:
+
+- **Debug and profile builds skip the check.** They are signed with the debug
+  key; enforcing it there would break development and device testing.
+- **A missing answer is not a failure.** If the platform reports no certificate,
+  the app carries on. Locking out a phone whose package manager answers oddly is
+  the failure we refuse to cause.
+
+## What this stops, and what it does not
+
+It stops the common case: someone unpacks the APK, changes something, rebuilds
+and signs with their own key, then hands it out as Quiz Space. That build cannot
+talk to the backend.
+
+It does **not** stop someone who patches the Dart or native check out of the
+binary. There is no Play Integrity here (the app ships as an APK from GitHub
+releases, not through Play), so the app cannot prove to the server that it is
+genuine. The real protection for accounts remains server-side: Firebase ID token
+verification, RLS, the session function's own checks and rate limits. Treat the
+client check as a raised bar, not a wall.
+
+## Transport pinning
+
+Every HTTPS call the app makes goes through a client built from
+`lib/security/pinned_roots.dart`, which holds only the certificate authorities
+that serve the app's hosts:
+
+| Host | Serves |
+| --- | --- |
+| `quiz-space.live` | Cloudflare, Google Trust Services |
+| `<project>.supabase.co` | Supabase, Google Trust Services |
+| `api.github.com` | Sectigo |
+| `objects.githubusercontent.com` | Let's Encrypt (ISRG) |
+
+A certificate from any other authority is refused, including a proxy CA
+installed on the phone (Charles, mitmproxy, Burp, a school or corporate
+interception profile), so API traffic and tokens cannot be read or rewritten
+that way.
+
+`tool/generate_pinned_roots.py` rebuilds the bundle: it fetches each host's
+chain, verifies it against the bundle it would write, and only writes when every
+host validates. Run it with `--check` to test whether the bundle is stale.
+
+### Rotating a pin
+
+A pinned app with a stale bundle cannot connect, so rotation is a release, not a
+server change.
+
+1. Run `python3 tool/generate_pinned_roots.py`. It keeps existing anchors and
+   adds the new one, so old and new builds both validate.
+2. Review the diff. A new certificate that is not a CA the hosts should use is a
+   reason to stop and look, not to commit.
+3. Ship a release. The old anchor stays in the bundle until no supported build
+   needs it; removing it is a separate, later change.
+
+If a host is added (a new API domain), add it to `HOSTS` in that script and
+regenerate. A host the bundle does not cover fails its handshake, which the app
+reports as a stopped secure connection rather than "no internet".
+
+## Signing
+
+The release APK is signed with v1, v2 and v3 schemes from the same keystore
+(`tool/prepare_android_signing.py` sets all three explicitly). The certificate
+never changes, so updates install over the previous APK.
+
+CI refuses to publish when the keystore certificate, the built APK certificate
+and `releaseSigningCertificateSha256` do not all agree
+(`tool/verify_pinned_certificate.py`), and refuses an APK that is not both v2 and
+v3 signed. A certificate change would lock every installed app out, so it must
+ship as a new package or not at all.
+
+## Storage and logs
+
+- The Supabase session is kept in the Android keystore through
+  `flutter_secure_storage` (`lib/security/secure_session_storage.dart`), not in
+  plain SharedPreferences. If the keystore is unavailable the session is kept in
+  memory for the run instead of the app failing to start.
+- Firebase's own token storage is managed by the Firebase SDK.
+- No credentials are compiled into the app. The Supabase URL and publishable key
+  arrive through `--dart-define`; the publishable key is public by design. The
+  worker URL is a build-time define too.
+- Release builds write no app logs: the push service's `debugPrint` calls are
+  behind `kDebugMode` and the Supabase SDK's debug logging is turned off.
+
+## Shrinking
+
+R8 minification and resource shrinking are on for release, with keep rules
+written by `tool/prepare_android_proguard.py` for everything reached
+reflectively or from native code (Flutter engine and plugins, the app's Android
+classes, JNI methods, `@JavascriptInterface`, `Parcelable.Creator`, enums).
+
+**Dart obfuscation is deliberately not enabled yet.** `--obfuscate` without
+working symbol upload turns every Dart stack trace in crash reports into
+unreadable frames, which is worse than the current state. When the Crashlytics
+symbol upload is live, add to both `mobile-native-ci.yml` and
+`mobile-release.yml` on the release build step:
+
+```yaml
+        run: >-
+          flutter build apk --release
+          --obfuscate
+          --split-debug-info=build/symbols
+          --build-name=... --build-number=...
+          --dart-define=...
+```
+
+and upload `build/symbols` as an artifact in the same job, then upload those
+symbols to Crashlytics. Keep the symbols for the life of the release: without
+them a trace cannot be read back.
+
+## Root, emulator and hook signals
+
+`MainActivity` reports emulator fingerprints, `test-keys`, common `su` paths and
+Frida gadget paths. They are **evidence only**: nothing blocks a person because
+of them, because a rooted phone is a normal phone for many people and an
+emulator is where we test. If a stronger response is ever wanted, it belongs in a
+server-side decision with a real signal behind it, not in a client check.

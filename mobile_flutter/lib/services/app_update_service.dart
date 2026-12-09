@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../security/pinned_http.dart';
 import 'background_download_service.dart';
 import 'native_release_policy.dart';
 import 'permissions_service.dart';
@@ -292,7 +293,7 @@ class AppUpdateService {
   }
 
   Future<String> _fetchExpectedChecksum(String url) async {
-    final httpClient = HttpClient()..userAgent = 'QuizSpace-Mobile-Updater';
+    final httpClient = createPinnedHttpClient(userAgent: 'QuizSpace-Mobile-Updater');
     try {
       final request = await httpClient.getUrl(Uri.parse(url));
       request.headers.set(HttpHeaders.acceptHeader, 'text/plain');
@@ -319,7 +320,7 @@ class AppUpdateService {
   }
 
   Future<Map<String, dynamic>?> _getJsonObject(String url) async {
-    final httpClient = HttpClient()..userAgent = 'QuizSpace-Mobile-Updater';
+    final httpClient = createPinnedHttpClient(userAgent: 'QuizSpace-Mobile-Updater');
     try {
       final request = await httpClient.getUrl(Uri.parse(url));
       request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');
@@ -333,7 +334,7 @@ class AppUpdateService {
   }
 
   Future<List<dynamic>?> _getJsonList(String url) async {
-    final httpClient = HttpClient()..userAgent = 'QuizSpace-Mobile-Updater';
+    final httpClient = createPinnedHttpClient(userAgent: 'QuizSpace-Mobile-Updater');
     try {
       final request = await httpClient.getUrl(Uri.parse(url));
       request.headers.set(HttpHeaders.acceptHeader, 'application/vnd.github+json');

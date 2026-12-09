@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
 
 import '../data/quizspace_repository.dart';
+import '../security/app_integrity.dart';
+import '../security/pinned_http.dart';
 import 'cosmo_attachments.dart';
 
 class MobileAiService {
@@ -18,6 +20,7 @@ class MobileAiService {
     List<Map<String, String>> history = const [],
     List<CosmoAttachment> attachments = const [],
   }) async {
+    AppIntegrityGuard.ensureGenuine();
     final normalizedPrompt = prompt.trim();
     if (normalizedPrompt.isEmpty && attachments.isEmpty) {
       throw const MobileSessionException('اكتب سؤالًا واضحًا وقصيرًا لـCosmo.');
@@ -33,7 +36,7 @@ class MobileAiService {
     final token = await user.getIdToken(true);
     if (token == null || token.isEmpty) throw const MobileSessionException('تعذر تأمين جلسة Cosmo. سجّل الدخول مرة أخرى.');
 
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    final client = createPinnedHttpClient(connectionTimeout: const Duration(seconds: 8));
     try {
       final endpoint = Uri.parse('${workerUrl.replaceFirst(RegExp(r'/+$'), '')}/api/ai/chat');
       final request = await client.postUrl(endpoint).timeout(const Duration(seconds: 10));
@@ -69,6 +72,10 @@ class MobileAiService {
       return text;
     } on MobileSessionException {
       rethrow;
+    } on TamperedBuildException {
+      throw const MobileSessionException(tamperedBuildMessage);
+    } on HandshakeException {
+      throw const MobileSessionException(pinnedTransportMessage);
     } on SocketException {
       throw const MobileSessionException('تعذر الاتصال بـCosmo. تحقق من الإنترنت وحاول مرة أخرى.');
     } on TimeoutException {

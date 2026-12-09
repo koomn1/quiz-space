@@ -42,7 +42,7 @@ class PushService {
       _refreshSubscription = messaging.onTokenRefresh.listen(_register);
     } catch (error, stack) {
       // Push is an addition to the app, never a reason for it to fail to start.
-      debugPrint('push start failed: $error\n$stack');
+      if (kDebugMode) debugPrint('push start failed: $error\n$stack');
       _started = false;
     }
   }
@@ -59,7 +59,7 @@ class PushService {
     try {
       await repository.unregisterDeviceToken(token);
     } catch (error) {
-      debugPrint('push unregister failed: $error');
+      if (kDebugMode) debugPrint('push unregister failed: $error');
     }
   }
 
@@ -69,7 +69,7 @@ class PushService {
     try {
       await repository.registerDeviceToken(token, platform: Platform.isIOS ? 'ios' : 'android');
     } catch (error) {
-      debugPrint('push register failed: $error');
+      if (kDebugMode) debugPrint('push register failed: $error');
     }
   }
 

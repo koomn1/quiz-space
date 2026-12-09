@@ -151,6 +151,20 @@ jobs:
           EOF
           python3 tool/prepare_android_signing.py
 
+      - name: Write R8 keep rules
+        run: python3 tool/prepare_android_proguard.py
+
+      - name: Verify the pinned release certificate matches the keystore
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          keytool -list -v -keystore android/upload-keystore.jks \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" \
+            | awk -F': ' '/^SHA256:/ {print $2; exit}' > /tmp/keystore-cert.txt
+          python3 tool/verify_pinned_certificate.py --digest-file /tmp/keystore-cert.txt --source keystore
+
       - name: Verify Android release hardening
         shell: bash
         run: |
@@ -178,6 +192,21 @@ jobs:
           --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
           --dart-define=AI_WORKER_URL=$AI_WORKER_URL
           --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID
+
+      - name: Verify the APK signature, schemes, and pinned certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          apksigner_path=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n1)
+          test -x "$apksigner_path"
+          "$apksigner_path" verify --verbose "$apk" | tee /tmp/apksigner.txt
+          grep -Eq 'Verified using v2 scheme .*: true' /tmp/apksigner.txt || { echo 'The APK is not v2-signed.'; exit 1; }
+          grep -Eq 'Verified using v3 scheme .*: true' /tmp/apksigner.txt || { echo 'The APK is not v3-signed.'; exit 1; }
+          "$apksigner_path" verify --print-certs "$apk" | awk -F': ' '/SHA-256 digest:/ {print $2; exit}' > /tmp/apk-cert.txt
+          python3 tool/verify_pinned_certificate.py --digest-file /tmp/apk-cert.txt --source APK
+          echo "apk bytes: $(stat -c%s "$apk")"
+          sha256sum "$apk"
 
       - name: Upload Native signed UAT APK
         uses: actions/upload-artifact@v4

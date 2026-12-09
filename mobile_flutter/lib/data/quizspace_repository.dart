@@ -8,6 +8,8 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../models/reward_models.dart';
 import '../models/profile_models.dart';
 import '../models/quiz_models.dart';
+import '../security/app_integrity.dart';
+import '../security/pinned_http.dart';
 
 class AdminOverview {
   const AdminOverview({required this.users, required this.quizzes, required this.completions});
@@ -345,11 +347,12 @@ class QuizSpaceRepository {
   /// The web's global leaderboard read. get_public_profiles is granted to anon
   /// and authenticated in the migrations, so the app's anon key is enough.
   Future<List<LeaderboardUser>> loadGlobalLeaderboard({int limit = 35}) async {
+    AppIntegrityGuard.ensureGenuine();
     if (supabaseUrl.trim().isEmpty || supabaseAnonKey.trim().isEmpty) {
       throw const MobileSessionException('إعداد التطبيق غير مكتمل.');
     }
     final endpoint = Uri.parse('${supabaseUrl.replaceFirst(RegExp(r'/+$'), '')}/rest/v1/rpc/get_public_profiles');
-    final httpClient = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    final httpClient = createPinnedHttpClient(connectionTimeout: const Duration(seconds: 8));
     try {
       final request = await httpClient.postUrl(endpoint).timeout(const Duration(seconds: 12));
       request.headers
@@ -373,6 +376,10 @@ class QuizSpaceRepository {
       return users.take(limit).toList(growable: false);
     } on MobileSessionException {
       rethrow;
+    } on TamperedBuildException {
+      throw const MobileSessionException(tamperedBuildMessage);
+    } on HandshakeException {
+      throw const MobileSessionException(pinnedTransportMessage);
     } on SocketException {
       throw const MobileSessionException('تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.');
     } on TimeoutException {
@@ -399,6 +406,7 @@ class QuizSpaceRepository {
   }
 
   Future<Map<String, dynamic>> _invokeMobileSession({String action = 'bootstrap', String? quizId, Map<String, dynamic>? extra}) async {
+    AppIntegrityGuard.ensureGenuine();
     final user = currentUser;
     if (user == null) {
       throw const MobileSessionException('يجب تسجيل الدخول أولًا.');
@@ -413,7 +421,7 @@ class QuizSpaceRepository {
     }
 
     final endpoint = Uri.parse('${supabaseUrl.replaceFirst(RegExp(r'/+$'), '')}/functions/v1/mobile-firebase-session-v2');
-    final httpClient = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    final httpClient = createPinnedHttpClient(connectionTimeout: const Duration(seconds: 8));
     try {
       final request = await httpClient.postUrl(endpoint).timeout(const Duration(seconds: 12));
       request.headers
@@ -444,6 +452,10 @@ class QuizSpaceRepository {
       return body;
     } on MobileSessionException {
       rethrow;
+    } on TamperedBuildException {
+      throw const MobileSessionException(tamperedBuildMessage);
+    } on HandshakeException {
+      throw const MobileSessionException(pinnedTransportMessage);
     } on SocketException {
       throw const MobileSessionException('تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.');
     } on TimeoutException {

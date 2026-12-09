@@ -1,0 +1,178 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import 'pinned_http.dart';
+
+/// The Android package the released app is built as.
+const String expectedPackageName = 'com.quizspace.badawy';
+
+/// SHA-256 of the certificate the released APK is signed with, lowercase hex
+/// with the colons stripped. The same fingerprint CI checks against the
+/// keystore and the built APK before anything is published.
+const String releaseSigningCertificateSha256 =
+    '46cbd900618d6e387630bcf26d95229b9322e87d19e960b49138925c36995200';
+
+/// The certificate subject, for the report and for a clearer mismatch message.
+const String releaseSigningCertificateSubject = 'CN=QuizSpace, O=QuizSpace, C=EG';
+
+/// Returned to callers that would otherwise reach the backend from a build
+/// that is not ours.
+const String tamperedBuildMessage =
+    'النسخة دي من التطبيق اتعدّلت، ومش هنوصل حسابك بالخادم منها. نزّل النسخة الرسمية من صفحة الإصدارات.';
+
+/// Where a fresh APK can always be fetched, whatever state the app is in.
+const String officialReleasesUrl = 'https://github.com/koomn1/quiz-space/releases';
+
+enum IntegrityVerdict {
+  /// The running APK carries the release certificate.
+  genuine,
+
+  /// The running APK is signed with something else, or is another package.
+  modified,
+
+  /// A debug or profile build: the certificate check does not apply.
+  debugBuild,
+
+  /// The platform side could not report the certificate.
+  unverifiable,
+}
+
+class IntegrityReport {
+  const IntegrityReport({
+    required this.verdict,
+    this.signatureSha256 = const <String>[],
+    this.certificateSubject = '',
+    this.packageName = '',
+    this.pinningDegraded = false,
+    this.deviceSignals = const <String, bool>{},
+  });
+
+  final IntegrityVerdict verdict;
+  final List<String> signatureSha256;
+  final String certificateSubject;
+  final String packageName;
+  final bool pinningDegraded;
+
+  /// Root, emulator and hook evidence. Never a reason to block anyone on its
+  /// own: a rooted phone is a normal phone for a lot of people.
+  final Map<String, bool> deviceSignals;
+
+  /// Only a wrong signature stops the app from reaching the backend.
+  bool get blocksApp => verdict == IntegrityVerdict.modified;
+
+  String get reason {
+    switch (verdict) {
+      case IntegrityVerdict.genuine:
+        return 'release certificate verified';
+      case IntegrityVerdict.modified:
+        return 'signing certificate does not match the release certificate';
+      case IntegrityVerdict.debugBuild:
+        return 'debug build: certificate check skipped';
+      case IntegrityVerdict.unverifiable:
+        return 'the platform did not report a signing certificate';
+    }
+  }
+}
+
+const MethodChannel _integrityChannel = MethodChannel('io.quizspace.mobile/integrity');
+
+/// Reads the APK's signing certificate and compares it with the release one.
+///
+/// Release builds only: a debug or profile build is signed by the debug key and
+/// must keep working for development and UAT.
+Future<IntegrityReport> inspectAppIntegrity() async {
+  if (kDebugMode || !kReleaseMode) {
+    return const IntegrityReport(verdict: IntegrityVerdict.debugBuild);
+  }
+  Map<Object?, Object?>? identity;
+  try {
+    identity = await _integrityChannel
+        .invokeMethod<Map<Object?, Object?>>('signingIdentity')
+        .timeout(const Duration(seconds: 4));
+  } catch (_) {
+    return const IntegrityReport(verdict: IntegrityVerdict.unverifiable);
+  }
+  if (identity == null) {
+    return const IntegrityReport(verdict: IntegrityVerdict.unverifiable);
+  }
+
+  final digests = <String>[
+    for (final value in (identity['sha256'] as List<Object?>? ?? const <Object?>[]))
+      if (value is String) value.toLowerCase(),
+  ];
+  final packageName = (identity['packageName'] as String? ?? '').trim();
+  final subject = (identity['subject'] as String? ?? '').trim();
+
+  Map<String, bool> signals = const <String, bool>{};
+  try {
+    final raw = await _integrityChannel
+        .invokeMethod<Map<Object?, Object?>>('deviceSignals')
+        .timeout(const Duration(seconds: 2));
+    if (raw != null) {
+      signals = {
+        for (final entry in raw.entries)
+          if (entry.key is String && entry.value is bool) entry.key as String: entry.value as bool,
+      };
+    }
+  } catch (_) {
+    signals = const <String, bool>{};
+  }
+
+  final verdict = decideIntegrityVerdict(packageName: packageName, signatureSha256: digests);
+  return IntegrityReport(
+    verdict: verdict,
+    signatureSha256: digests,
+    certificateSubject: subject,
+    packageName: packageName,
+    pinningDegraded: pinningDegraded,
+    deviceSignals: signals,
+  );
+}
+
+/// The whole rule, with no platform calls, so it can be tested.
+///
+/// Genuine means: the app is the expected package and every signer carries the
+/// release certificate. An APK with no reported signature is not treated as
+/// modified, because that would lock out a phone whose package manager answers
+/// oddly, which is the failure mode we refuse to cause.
+IntegrityVerdict decideIntegrityVerdict({
+  required String packageName,
+  required List<String> signatureSha256,
+}) {
+  if (signatureSha256.isEmpty) return IntegrityVerdict.unverifiable;
+  final normalizedPackage = packageName.trim();
+  if (normalizedPackage.isNotEmpty && normalizedPackage != expectedPackageName) {
+    return IntegrityVerdict.modified;
+  }
+  final matches = signatureSha256.every((digest) => digest.toLowerCase() == releaseSigningCertificateSha256);
+  return matches ? IntegrityVerdict.genuine : IntegrityVerdict.modified;
+}
+
+/// Thrown by the API layer when the app was started from a modified build.
+class TamperedBuildException implements Exception {
+  const TamperedBuildException();
+
+  @override
+  String toString() => 'The running app is not the released build.';
+}
+
+/// Holds the startup verdict for the rest of the app.
+class AppIntegrityGuard {
+  AppIntegrityGuard._();
+
+  static IntegrityReport? _report;
+
+  static IntegrityReport? get report => _report;
+
+  static bool get isBlocked => _report?.blocksApp ?? false;
+
+  static void record(IntegrityReport report) => _report = report;
+
+  /// Called before any request that carries the user's identity or writes
+  /// through the backend.
+  static void ensureGenuine() {
+    if (isBlocked) throw const TamperedBuildException();
+  }
+}

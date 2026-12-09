@@ -34,6 +34,13 @@ if (keystorePropertiesFile.exists()) {
             keyPassword = keystoreProperties.getProperty("keyPassword")
             storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
             storePassword = keystoreProperties.getProperty("storePassword")
+            // All three schemes, explicitly. v2 and v3 are what current Android
+            // verifies; v1 keeps the APK installable by older tooling. The
+            // certificate is the same one, so updates still install over the
+            // previous APK.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 '''
@@ -69,6 +76,10 @@ if (keystorePropertiesFile.exists()) {
             keyPassword keystoreProperties['keyPassword']
             storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
             storePassword keystoreProperties['storePassword']
+            // All three schemes, explicitly, on the same certificate.
+            v1SigningEnabled true
+            v2SigningEnabled true
+            v3SigningEnabled true
         }
     }
 '''
@@ -86,10 +97,6 @@ if (keystorePropertiesFile.exists()) {
             hardening = f'\n{indent}minifyEnabled true\n{indent}shrinkResources true\n{indent}proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"'
             absolute_end = build_types_start + release_match.end()
             text = text[:absolute_end] + hardening + text[absolute_end:]
-
-proguard_rules = android / 'app' / 'proguard-rules.pro'
-if not proguard_rules.exists():
-    proguard_rules.write_text('# QuizSpace keeps release rules minimal; do not add secrets here.\n', encoding='utf-8')
 
 app_gradle.write_text(text, encoding='utf-8')
 print(f'Configured release signing and R8 hardening in {app_gradle}')
