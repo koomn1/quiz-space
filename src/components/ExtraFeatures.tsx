@@ -1410,7 +1410,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       id: 'ac2',
       titleAr: 'الدرجة الكاملة ',
       titleEn: 'Master of Truth ',
-      descAr: 'سجل درجة كاملة بنسبة 100٪ في أي اختبار تفاعلي متاح بالكتالوج.',
+      descAr: 'سجل درجة كاملة بنسبة 100% في أي اختبار تفاعلي متاح بالكتالوج.',
       descEn: 'Score a perfect 100% correct answer strike on any active quiz.',
       unlocked: maxScore >= 100,
       rewardText: '150 XP',

@@ -1307,7 +1307,7 @@ export default function UserProfile({
                       <div>
                         <h4 className="text-xs font-black text-slate-900 dark:text-white">{comp.quizTitle || (isAr ? 'اختبار تعليمي' : 'Educational Quiz')}</h4>
                         <p className="mt-1 text-xs text-slate-400">
-                          {comp.completedAt ? new Date(comp.completedAt).toLocaleString(undefined, { numberingSystem: 'latn' }) : ''}
+                          {comp.completedAt ? new Date(comp.completedAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : undefined, { numberingSystem: 'latn' }) : ''}
                         </p>
                       </div>
                       <div className="text-end">
@@ -1348,7 +1348,7 @@ export default function UserProfile({
                 {profileData?.renewalDate && (
                   <div className="flex justify-between">
                     <span className="text-slate-500 dark:text-[#8BAEAD]">{isAr ? 'تاريخ التجديد:' : 'Renewal Date:'}</span>
-                    <span className="font-bold text-slate-900 dark:text-[#FCF6EE]">{new Date(profileData.renewalDate).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</span>
+                    <span className="font-bold text-slate-900 dark:text-[#FCF6EE]">{new Date(profileData.renewalDate).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : undefined, { numberingSystem: 'latn' })}</span>
                   </div>
                 )}
                 <div className="flex justify-between">

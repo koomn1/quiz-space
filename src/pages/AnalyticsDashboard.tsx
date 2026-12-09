@@ -213,7 +213,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                   bg: 'bg-emerald-500/5 border-emerald-500/10'
                 },
                 {
-                  label: isAr ? 'الدرجات الكاملة (100٪)' : 'Perfect Matches',
+                  label: isAr ? 'الدرجات الكاملة (100%)' : 'Perfect Matches',
                   val: perfectCompletions,
                   icon: <Award className="w-5 h-5 text-amber-500" />,
                   bg: 'bg-amber-500/5 border-amber-500/10'

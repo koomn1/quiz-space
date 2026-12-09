@@ -1629,7 +1629,7 @@ export default function Classrooms({
                               }`}>
                                 {isAr ? (ann.priority === 'urgent' ? 'عاجل جداً' : ann.priority === 'important' ? 'هام' : 'إعلان عام') : ann.priority}
                               </span>
-                              <span className="text-xs text-slate-500">{new Date(ann.postedAt).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</span>
+                              <span className="text-xs text-slate-500">{new Date(ann.postedAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : undefined, { numberingSystem: 'latn' })}</span>
                             </div>
                             <p className="text-xs text-slate-200 leading-relaxed">{ann.content}</p>
                             <div className="flex items-center gap-4 pt-2 border-t border-slate-800/60">
@@ -2219,10 +2219,10 @@ export default function Classrooms({
                                     {presence.label}
                                   </span>
                                 </td>
-                                <td className="p-4 text-center font-mono text-slate-400 text-xs">{new Date(s.joinedAt).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</td>
+                                <td className="p-4 text-center font-mono text-slate-400 text-xs">{new Date(s.joinedAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : undefined, { numberingSystem: 'latn' })}</td>
                                 <td className="p-4 text-center font-mono text-[#2AC3BB] font-bold">{s.completedQuizzes}</td>
                                 <td className="p-4 text-center font-mono text-emerald-400 font-bold">{s.avgScore}%</td>
-                                <td className="p-4 text-center text-xs text-slate-500">{new Date(s.lastActive).toLocaleTimeString(undefined, { numberingSystem: 'latn' })}</td>
+                                <td className="p-4 text-center text-xs text-slate-500">{new Date(s.lastActive).toLocaleTimeString(isAr ? 'ar-EG-u-nu-latn' : undefined, { numberingSystem: 'latn' })}</td>
                               </tr>
                             );
                           })
@@ -2420,7 +2420,7 @@ export default function Classrooms({
                           <span className={`text-xs font-mono font-bold uppercase px-2.5 py-0.5 border rounded-full ${
                             ann.priority === 'urgent' ? 'bg-red-500/10 border-red-500/20 text-red-400 animate-pulse' : 'bg-slate-800 border-slate-700 text-slate-400'
                           }`}>{ann.priority}</span>
-                          <span className="text-xs text-slate-500 font-mono">{new Date(ann.postedAt).toLocaleDateString(undefined, { numberingSystem: 'latn' })}</span>
+                          <span className="text-xs text-slate-500 font-mono">{new Date(ann.postedAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : undefined, { numberingSystem: 'latn' })}</span>
                         </div>
                         <p className="text-xs text-slate-200 leading-relaxed">{ann.content}</p>
                         <div className="flex gap-2 pt-2 border-t border-slate-800/60">
