@@ -126,9 +126,11 @@ switch is the way out if that ever happens in the field.
 
 ## Signing
 
-The release APK is signed with v1, v2 and v3 schemes from the same keystore
-(`tool/prepare_android_signing.py` sets all three explicitly). The certificate
-never changes, so updates install over the previous APK.
+The release APK is signed with the v2 and v3 schemes from the same keystore
+(`tool/prepare_android_signing.py` asks for v1, v2 and v3 explicitly, and the
+build that CI produced on 9 Dec reports v2 true, v3 true, v1 false: at minSdk 24
+v1 is not needed, and the build drops it). The certificate never changes, so
+updates install over the previous APK.
 
 CI refuses to publish when the keystore certificate, the built APK certificate
 and `releaseSigningCertificateSha256` do not all agree

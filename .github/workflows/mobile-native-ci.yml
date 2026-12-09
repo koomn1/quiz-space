@@ -203,7 +203,7 @@ jobs:
           "$apksigner_path" verify --verbose "$apk" | tee /tmp/apksigner.txt
           grep -Eq 'Verified using v2 scheme .*: true' /tmp/apksigner.txt || { echo 'The APK is not v2-signed.'; exit 1; }
           grep -Eq 'Verified using v3 scheme .*: true' /tmp/apksigner.txt || { echo 'The APK is not v3-signed.'; exit 1; }
-          "$apksigner_path" verify --print-certs "$apk" | awk -F': ' '/SHA-256 digest:/ {print $2; exit}' > /tmp/apk-cert.txt
+          "$apksigner_path" verify --print-certs "$apk" | grep -oE 'SHA-256 digest: [0-9A-Fa-f:]{95}' | head -n1 | cut -d' ' -f3 > /tmp/apk-cert.txt
           python3 tool/verify_pinned_certificate.py --digest-file /tmp/apk-cert.txt --source APK
           echo "apk bytes: $(stat -c%s "$apk")"
           sha256sum "$apk"
