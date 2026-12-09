@@ -1352,6 +1352,38 @@ export async function claimDailyChallenge(challengeId: string): Promise<{ claime
   return { claimed: Boolean(data?.claimed), points: Number(data?.points || 0), coins: Number(data?.coins || 0), totalPoints: Number(data?.total_points || 0) };
 }
 
+// ---------------- SECRET WORD STARS ----------------
+
+/**
+ * Stars for a cleared كلمة السر level. Returns null when the stars function is
+ * not on the database yet, so the game can show the stars it computed and skip
+ * the exchange instead of offering something that cannot work.
+ */
+export async function awardSecretWordStars(
+  level: number,
+  stars: number,
+): Promise<{ starsAwarded: number; totalStars: number } | null> {
+  const { data, error } = await supabase.rpc('award_secret_word_stars', {
+    p_level: level,
+    p_stars: stars,
+  });
+  if (error) return null;
+  return { starsAwarded: Number(data?.stars_awarded || 0), totalStars: Number(data?.total_stars || 0) };
+}
+
+/** Spends stars on coins at the store's fixed rate. Null when unavailable. */
+export async function exchangeStarsForCoins(
+  stars: number,
+): Promise<{ coinsAwarded: number; totalCoins: number; starsLeft: number } | null> {
+  const { data, error } = await supabase.rpc('exchange_stars_for_coins', { p_stars: stars });
+  if (error) return null;
+  return {
+    coinsAwarded: Number(data?.coins_awarded || 0),
+    totalCoins: Number(data?.total_coins || 0),
+    starsLeft: Number(data?.stars_left || 0),
+  };
+}
+
 // ---------------- PROFILE STATS & MANAGEMENT HANDLERS ----------------
 
 // The profile screen (and the shell around it) asks for the same profile row from several

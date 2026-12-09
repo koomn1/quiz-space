@@ -62,3 +62,17 @@ faint to strong so the direction stays readable. The strokes are measured off
 the live cells, so they follow the word across the board, work in all eight
 directions, and survive a resize. They sit over the letters with a screen
 blend, which tints the cells without hiding the letters.
+
+## Stars
+
+A cleared level is worth one to three stars: three for a clean run, two with one
+hint, one with two or more, none for a level left unfinished. Stars are shown on
+the done screen and on the level's reward line.
+
+Stars live on the database (see `supabase/migrations/20261209130000_secret_word_stars.sql`):
+`award_secret_word_stars(level, stars)` caps at three a level and nine a day and
+is idempotent per player, day and level, and `exchange_stars_for_coins(stars)`
+trades a star for twenty coins through the existing coin grant. The game calls
+both on demand: if the functions are not on the database yet the stars still
+show and the exchange panel stays hidden, so nothing offers a tap that cannot
+work.

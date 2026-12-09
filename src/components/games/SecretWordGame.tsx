@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { ChevronLeft, Clock, KeyRound, Lightbulb, Trophy, X } from 'lucide-react';
+import { ChevronLeft, Clock, KeyRound, Lightbulb, Star, Trophy, X } from 'lucide-react';
 import { getDailyGameAllowance, recordGamePlay } from '../../lib/miniGamesEngine';
 import {
   buildSecretWordLevel,
@@ -14,6 +14,7 @@ import {
   wordPoints,
 } from '../../lib/secretWordEngine';
 import { playNotificationSound } from '../../lib/sound';
+import { STAR_COIN_RATE, starsForLevel, starsToCoins } from '../../lib/secretWordStars';
 
 export interface SecretWordGameProps {
   onClose?: () => void;
@@ -59,6 +60,28 @@ const backdropFor = (categoryId: string) =>
 
 const cellKey = (r: number, c: number) => `${r}-${c}`;
 
+/**
+ * The stars calls load on demand: the game does not need the database client to
+ * draw a level, and a build without the stars functions still plays.
+ */
+async function awardStars(level: number, stars: number) {
+  try {
+    const { awardSecretWordStars } = await import('../../lib/db');
+    return await awardSecretWordStars(level, stars);
+  } catch {
+    return null;
+  }
+}
+
+async function convertStars(stars: number) {
+  try {
+    const { exchangeStarsForCoins } = await import('../../lib/db');
+    return await exchangeStarsForCoins(stars);
+  } catch {
+    return null;
+  }
+}
+
 interface Marker {
   word: string;
   x1: number;
@@ -102,6 +125,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [rewards, setRewards] = useState<{ coins: number; xp: number } | null>(null);
   const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'secret_word'));
   const [markers, setMarkers] = useState<Marker[]>([]);
+  const [levelStars, setLevelStars] = useState(0);
+  const [starBank, setStarBank] = useState<number | null>(null);
+  const [exchangeNote, setExchangeNote] = useState<string | null>(null);
+  const [exchanging, setExchanging] = useState(false);
   const [gridBox, setGridBox] = useState({ w: 0, h: 0 });
 
   const gridRef = useRef<HTMLDivElement | null>(null);
@@ -208,6 +235,19 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
       const summary = summarizeSecretWordRun(total, 1);
       setRewards({ coins: summary.coins, xp: summary.xp });
+
+      const earnedStars = starsForLevel({
+        score: total,
+        hintsUsed: hints,
+        wordsFound,
+        totalWords: level.words.length,
+      });
+      setLevelStars(earnedStars);
+      // The stars function is not on the database until its migration runs, so a
+      // null answer means the exchange stays hidden rather than failing on tap.
+      awardStars(level.level, earnedStars)
+        .then((bank) => setStarBank(bank ? bank.totalStars : null))
+        .catch(() => setStarBank(null));
       // A run of levels is one play: only the first level of the run spends one
       // of the day's attempts.
       if (runScore === 0) {
@@ -229,7 +269,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         );
       } catch {}
     },
-    [gatherLeftovers, level.secret.length, runScore, userId],
+    [gatherLeftovers, level.level, level.secret.length, level.words.length, runScore, userId],
   );
 
   const startLevel = (next: number) => {
@@ -243,7 +283,25 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     setScore(0);
     setWrongAttempt(false);
     setRewards(null);
+    setLevelStars(0);
+    setExchangeNote(null);
     setPhase('play');
+  };
+
+  const handleExchange = async () => {
+    if (starBank === null || starBank < 1 || exchanging) return;
+    setExchanging(true);
+    const result = await convertStars(starBank);
+    setExchanging(false);
+    if (!result) {
+      setExchangeNote('الحوالة مش متاحة دلوقتي');
+      return;
+    }
+    setStarBank(result.starsLeft);
+    setExchangeNote(`اتحوّلت لـ${result.coinsAwarded} عملة`);
+    try {
+      playNotificationSound('chime');
+    } catch {}
   };
 
   const handleCell = (r: number, c: number) => {
@@ -564,6 +622,21 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             {found.length} من {totalWords} · مجموع الرحلة {runScore} نقطة
           </div>
 
+          <div className="mt-3 flex items-center justify-center gap-1" data-testid="sw-stars">
+            {[0, 1, 2].map((index) => (
+              <Star
+                key={index}
+                className={`h-6 w-6 ${index < levelStars ? 'text-[#FBDFC7]' : 'text-[#FBDFC7]/20'}`}
+                fill={index < levelStars ? '#FBDFC7' : 'transparent'}
+                strokeWidth={2}
+              />
+            ))}
+          </div>
+
+          <div className="mt-1 text-[11px] font-bold text-[#8BAEAD]">
+            {levelStars > 0 ? `+${levelStars} نجمة` : 'من غير نجوم المرة دي'}
+          </div>
+
           <div className="mt-4 flex w-full max-w-[280px] gap-2">
             <div className="flex-1 rounded-xl bg-[#0C3232] py-2.5 ring-1 ring-inset ring-[#2AC3BB]/25">
               <div className="text-[10px] font-bold text-[#8BAEAD]">عملات</div>
@@ -578,6 +651,29 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               </div>
             </div>
           </div>
+
+          {starBank !== null && (
+            <div className="mt-3 w-full max-w-[280px] rounded-xl bg-[#0C3232] p-2 ring-1 ring-inset ring-[#2AC3BB]/25">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#8BAEAD]">
+                <span>نجومك: {starBank}</span>
+                <span>النجمة = {STAR_COIN_RATE} عملة</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleExchange}
+                disabled={starBank < 1 || exchanging}
+                data-testid="sw-exchange"
+                className="mt-1.5 w-full rounded-lg bg-[#007472] py-2 text-[12px] font-black text-[#FCF6EE] disabled:bg-[#0C3232] disabled:text-[#8BAEAD]"
+              >
+                {starBank < 1
+                  ? 'مفيش نجوم تحوّلها'
+                  : `حوّل ${starBank} نجمة لـ${starsToCoins(starBank)} عملة`}
+              </button>
+              {exchangeNote && (
+                <div className="mt-1 text-center text-[10px] font-bold text-[#2AC3BB]">{exchangeNote}</div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
