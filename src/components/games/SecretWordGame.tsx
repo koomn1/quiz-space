@@ -90,16 +90,20 @@ async function convertStars(stars: number) {
   }
 }
 
+interface MarkerSegment {
+  /** Centre of the cell this segment sits on, in grid coordinates. */
+  cx: number;
+  cy: number;
+  /** Length of the segment along the word, already inset at both ends. */
+  len: number;
+}
+
 interface Marker {
   word: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  length: number;
   thickness: number;
   angle: number;
   hue: number;
+  segments: MarkerSegment[];
 }
 
 /**
@@ -171,30 +175,46 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       const box = grid.getBoundingClientRect();
       setGridBox({ w: box.width, h: box.height });
       const next: Marker[] = [];
+      // A cell carries one stroke only: a letter two words share keeps the
+      // first stroke and the second passes through the gap around it.
+      const claimed = new Set<string>();
       found.forEach((word) => {
         const cells = wordCells(level, word);
         if (cells.length < 2) return;
-        const first = grid.querySelector<HTMLElement>(`[data-cell="${cellKey(cells[0][0], cells[0][1])}"]`);
-        const lastCell = cells[cells.length - 1];
-        const last = grid.querySelector<HTMLElement>(`[data-cell="${cellKey(lastCell[0], lastCell[1])}"]`);
-        if (!first || !last) return;
-        const a = first.getBoundingClientRect();
-        const b = last.getBoundingClientRect();
-        const x1 = a.left - box.left + a.width / 2;
-        const y1 = a.top - box.top + a.height / 2;
-        const x2 = b.left - box.left + b.width / 2;
-        const y2 = b.top - box.top + b.height / 2;
-        next.push({
-          word,
-          x1,
-          y1,
-          x2,
-          y2,
-          length: Math.hypot(x2 - x1, y2 - y1) + a.width * 0.94,
-          thickness: a.height * 0.74,
-          angle: (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI,
-          hue: markerHue(level.words.indexOf(word)),
+        const points = cells.map(([r, c]) => {
+          const el = grid.querySelector<HTMLElement>(`[data-cell="${cellKey(r, c)}"]`);
+          if (!el) return null;
+          const rect = el.getBoundingClientRect();
+          return {
+            key: cellKey(r, c),
+            cx: rect.left - box.left + rect.width / 2,
+            cy: rect.top - box.top + rect.height / 2,
+            w: rect.width,
+            h: rect.height,
+          };
         });
+        if (points.some((point) => point === null)) return;
+        const line = points as { key: string; cx: number; cy: number; w: number; h: number }[];
+        const firstPoint = line[0];
+        const lastPoint = line[line.length - 1];
+        const angle = (Math.atan2(lastPoint.cy - firstPoint.cy, lastPoint.cx - firstPoint.cx) * 180) / Math.PI;
+        const thickness = firstPoint.h * 0.66;
+        // The gap at each joint: wide enough to see two strokes pass each other.
+        const gap = Math.max(2.5, firstPoint.w * 0.1);
+        const segments: MarkerSegment[] = [];
+        line.forEach((point, i) => {
+          if (claimed.has(point.key)) return;
+          const prev = line[i - 1] ?? point;
+          const nextPoint = line[i + 1] ?? point;
+          const pitch = i === 0
+            ? Math.hypot(nextPoint.cx - point.cx, nextPoint.cy - point.cy)
+            : Math.hypot(point.cx - prev.cx, point.cy - prev.cy);
+          const len = Math.max(point.w * 0.34, pitch - gap);
+          segments.push({ cx: point.cx, cy: point.cy, len });
+          claimed.add(point.key);
+        });
+        if (!segments.length) return;
+        next.push({ word, thickness, angle, hue: markerHue(level.words.indexOf(word)), segments });
       });
       setMarkers(next);
     };
@@ -529,20 +549,23 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             aria-hidden="true"
             data-testid="sw-marks"
           >
-            {markers.map((marker) => (
-              <rect
-                key={marker.word}
-                data-mark={marker.word}
-                x={0}
-                y={-marker.thickness / 2}
-                width={marker.length}
-                height={marker.thickness}
-                rx={marker.thickness / 2}
-                fill={`hsl(${marker.hue}, 92%, 62%)`}
-                fillOpacity={0.5}
-                transform={`translate(${marker.x1} ${marker.y1}) rotate(${marker.angle})`}
-              />
-            ))}
+            {markers.map((marker) =>
+              marker.segments.map((segment, i) => (
+                <rect
+                  key={`${marker.word}-${i}`}
+                  data-mark={marker.word}
+                  data-mark-cell={i}
+                  x={0}
+                  y={0}
+                  width={segment.len}
+                  height={marker.thickness}
+                  rx={marker.thickness * 0.3}
+                  fill={`hsl(${marker.hue}, 92%, 62%)`}
+                  fillOpacity={0.5}
+                  transform={`translate(${segment.cx} ${segment.cy}) rotate(${marker.angle}) translate(${-segment.len / 2} ${-marker.thickness / 2})`}
+                />
+              )),
+            )}
           </svg>
         </div>
 
