@@ -221,7 +221,19 @@ jobs:
           "$apksigner_path" verify --verbose "$apk" | tee /tmp/apksigner.txt
           grep -Eq 'Verified using v2 scheme .*: true' /tmp/apksigner.txt || { echo 'The APK is not v2-signed.'; exit 1; }
           grep -Eq 'Verified using v3 scheme .*: true' /tmp/apksigner.txt || { echo 'The APK is not v3-signed.'; exit 1; }
-          "$apksigner_path" verify --print-certs "$apk" | grep -oE 'SHA-256 digest: [0-9A-Fa-f:]{95}' | head -n1 | cut -d' ' -f3 > /tmp/apk-cert.txt
+          "$apksigner_path" verify --print-certs "$apk" > /tmp/apk-certs.txt
+          # apksigner prints the digest as plain hex while keytool prints it
+          # colon-separated, and the exact spacing has moved between build-tools.
+          # Take whatever follows the label and let the checker normalise both
+          # sides, so a formatting difference can never fail a release again.
+          found=$(grep -oE 'SHA-256 digest: *[0-9A-Fa-f:]+' /tmp/apk-certs.txt | head -n1 | sed 's/^SHA-256 digest: *//' || true)
+          if [ -z "$found" ]; then
+            echo 'apksigner printed no SHA-256 digest for the APK certificate:'
+            cat /tmp/apk-certs.txt
+            exit 1
+          fi
+          echo "APK certificate SHA-256 as apksigner printed it: $found"
+          printf '%s' "$found" > /tmp/apk-cert.txt
           python3 tool/verify_pinned_certificate.py --digest-file /tmp/apk-cert.txt --source APK
           echo "apk bytes: $(stat -c%s "$apk")"
           sha256sum "$apk"
