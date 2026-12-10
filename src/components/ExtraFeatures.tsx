@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import { getApiUrl } from '../lib/origin';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { NeumorphismToggle } from './NeumorphismToggle';
 import { LiquidGlassSwitch } from './LiquidGlassSwitch';
 import Security from '../pages/settings/Security';
@@ -280,6 +281,17 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
   });
   const orderedQuizzes = feedMode === 'forYou' ? rankForYou(filtered, signals).map(r => r.quiz) : filtered;
   const hasActiveFilters = Boolean(search.trim() || selectedTag || selectedSubject);
+
+  // Each card animates in from a scroll trigger that records its position when it mounts.
+  // Changing the filters moves every card below it, so a card that was below the fold can end
+  // up on screen still holding its starting state, invisible, until the person scrolls.
+  // Recalculate the trigger positions whenever the visible list changes.
+  const visibleQuizIds = orderedQuizzes.map(q => q.id).join(',');
+  useEffect(() => {
+    if (!visibleQuizIds) return;
+    const timer = window.setTimeout(() => ScrollTrigger.refresh(), 150);
+    return () => window.clearTimeout(timer);
+  }, [visibleQuizIds]);
 
   return (
     <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>

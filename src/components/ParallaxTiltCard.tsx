@@ -63,25 +63,34 @@ export default function ParallaxTiltCard({
   });
 
   useGSAP(() => {
-    if (cardRef.current) {
-      const sideOffset = idx !== undefined ? (idx % 2 === 0 ? -50 : 50) : 0;
-      gsap.fromTo(cardRef.current, 
-        { opacity: 0, x: sideOffset, filter: 'blur(3px)' }, 
-        { 
-          opacity: 1, 
-          x: 0, 
-          filter: 'blur(0px)',
-          duration: 0.8, 
-          delay: Math.min((idx % 3) * 0.05, 0.15), 
-          ease: 'power3.out',
-          scrollTrigger: {
-            trigger: cardRef.current,
-            start: 'top 85%',
-            toggleActions: 'play none none reverse'
-          }
-        }
-      );
+    const card = cardRef.current;
+    if (!card) return;
+    const sideOffset = idx !== undefined ? (idx % 2 === 0 ? -50 : 50) : 0;
+    const from = { opacity: 0, x: sideOffset, filter: 'blur(3px)' };
+    const to = {
+      opacity: 1,
+      x: 0,
+      filter: 'blur(0px)',
+      duration: 0.8,
+      delay: Math.min((idx % 3) * 0.05, 0.15),
+      ease: 'power3.out',
+    };
+    // A card that is already on screen when it mounts has nothing to reveal. Handing it to a
+    // scroll trigger leaves it at the starting state, invisible, until something scrolls.
+    const rect = card.getBoundingClientRect();
+    const startsOnScreen = rect.top < window.innerHeight && rect.bottom > 0;
+    if (startsOnScreen) {
+      gsap.fromTo(card, from, to);
+      return;
     }
+    gsap.fromTo(card, from, {
+      ...to,
+      scrollTrigger: {
+        trigger: card,
+        start: 'top 85%',
+        toggleActions: 'play none none reverse',
+      },
+    });
   });
 
   return (
