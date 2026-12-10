@@ -332,7 +332,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
               className={`uipro-pill-badge min-h-8 py-1.5 px-3.5 text-xs font-black cursor-pointer ${!selectedSubject ? 'bg-primary text-white' : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400'}`}>
               {isAr ? 'كل المواد' : 'All subjects'}
             </button>
-            {(showAllFilters ? subjectChips : subjectChips.slice(0, 3)).map(sub => (
+            {subjectChips.slice(0, 3).map(sub => (
               <button key={sub} type="button" onClick={() => setSelectedSubject(selectedSubject === sub ? null : sub)}
                 className={`uipro-pill-badge min-h-8 py-1.5 px-3.5 text-xs font-black cursor-pointer ${selectedSubject === sub ? 'bg-primary text-white' : 'bg-white dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-600 dark:text-slate-400'}`}>
                 {sub}
