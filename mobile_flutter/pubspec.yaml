@@ -64,8 +64,13 @@ flutter:
     - assets/login-bg.jpg
     - assets/login-bg-light.jpg
 
+# The launcher icon is the app's first frame on Android 12+, which draws the
+# app icon as the launch screen before Flutter starts. It uses the same mark the
+# splash and the sign-in screen draw (assets/quizspace-mark.png is that mark,
+# rasterised), so the first thing anyone sees is not an older logo than the one
+# on the screen behind it.
 flutter_launcher_icons:
   android: true
-  image_path: assets/quizspace-icon.png
+  image_path: assets/quizspace-mark.png
   adaptive_icon_background: '#0B1020'
-  adaptive_icon_foreground: assets/quizspace-icon.png
+  adaptive_icon_foreground: assets/quizspace-mark.png
