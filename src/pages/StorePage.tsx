@@ -107,8 +107,8 @@ export default function StorePage({
             <span
               className={`ms-auto shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black sm:ms-0 sm:text-xs ${
                 viewMode === 'games'
-                  ? 'bg-[#031717]/25 text-[#031717]'
-                  : 'bg-[#EE8361]/20 text-[#EE8361]'
+                  ? 'bg-[#FCF6EE]/90 text-[#031717]'
+                  : 'bg-[#EE8361]/20 text-[#031717]'
               }`}
             >
               {isAr ? 'جديد' : 'NEW'}

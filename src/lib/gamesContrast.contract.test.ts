@@ -117,3 +117,52 @@ describe('the memory card back carries its label', () => {
     expect(match).toContain('text-[#FCF6EE] font-medium mt-1">كويز سبيس</span>');
   });
 });
+
+const lum = (hex: string): number => {
+  const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const linear = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+};
+
+const contrast = (a: string, b: string): number => {
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/**
+ * A slice label is printed on the slice itself, so its ink has to clear 4.5:1
+ * against that slice's own fill. The two coral slices carried ivory at 2.43:1
+ * while the teal and sand slices already used the canvas ink.
+ */
+describe('the spin wheel prints every label on its own slice', () => {
+  const slices = Array.from(
+    spin.matchAll(/\{ bg: '(#[0-9a-fA-F]{6})', text: '(#[0-9a-fA-F]{6})', subtext: '/g),
+  ).map((match) => ({ bg: match[1], text: match[2] }));
+
+  it('finds all eight slices', () => {
+    expect(slices.length).toBe(8);
+  });
+
+  it('clears 4.5:1 on every slice', () => {
+    for (const { bg, text } of slices) {
+      expect(contrast(text, bg), `${text} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+/**
+ * The "new" badge sits on the tab pill, which is coral when active and a 20%
+ * coral wash when not. It carried canvas ink at 4.33:1 on the active pill and
+ * coral ink at 2.0:1 on the washed one, so it now prints dark on a light badge
+ * in both states.
+ */
+describe('the new badge inks dark on a light badge', () => {
+  const store = read('../pages/StorePage.tsx');
+
+  it('uses the canvas ink in both tab states', () => {
+    expect(store).toContain("'bg-[#FCF6EE]/90 text-[#031717]'");
+    expect(store).toContain("'bg-[#EE8361]/20 text-[#031717]'");
+    expect(store).not.toContain("'bg-[#031717]/25 text-[#031717]'");
+    expect(store).not.toContain("'bg-[#EE8361]/20 text-[#EE8361]'");
+  });
+});

@@ -33,11 +33,11 @@ export interface DailySpinWheelProps {
 const SLICE_COLORS = [
   { bg: '#007472', text: '#FCF6EE', subtext: '#FBDFC7' }, // Slice 0: Petrol (+10 عملات)
   { bg: '#2AC3BB', text: '#072424', subtext: '#004847' }, // Slice 1: Bright Teal (+25 XP)
-  { bg: '#EE8361', text: '#FCF6EE', subtext: '#FCF6EE' }, // Slice 2: Coral (+50 عملة)
+  { bg: '#EE8361', text: '#031717', subtext: '#072424' }, // Slice 2: Coral (+50 عملة)
   { bg: '#FBDFC7', text: '#072424', subtext: '#004847' }, // Slice 3: Sand (+40 XP)
   { bg: '#007472', text: '#FCF6EE', subtext: '#FBDFC7' }, // Slice 4: Petrol (+100 XP)
   { bg: '#2AC3BB', text: '#072424', subtext: '#004847' }, // Slice 5: Bright Teal (+75 عملة)
-  { bg: '#EE8361', text: '#FCF6EE', subtext: '#FCF6EE' }, // Slice 6: Coral (+15 عملة)
+  { bg: '#EE8361', text: '#031717', subtext: '#072424' }, // Slice 6: Coral (+15 عملة)
   { bg: '#FBDFC7', text: '#072424', subtext: '#004847' }, // Slice 7: Sand (+60 XP)
 ];
 
