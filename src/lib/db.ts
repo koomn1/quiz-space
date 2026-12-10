@@ -276,6 +276,27 @@ export async function setActiveVerificationBadge(badgeId: string | null): Promis
 }
 
 /**
+ * Admin support path: set or clear the verification badge on any account, subscriber or not.
+ * Subscribers use setActiveVerificationBadge; this one is refused for anyone who is not an admin,
+ * and every call is written to the admin audit log with the acting admin, the target and both values.
+ */
+export async function adminSetUserVerificationBadge(
+  targetUid: string,
+  badgeId: string | null,
+): Promise<{ ok: boolean; previousBadgeId: string | null }> {
+  const target = (targetUid || '').trim();
+  if (!UUID_RE.test(target)) throw new Error('Enter the account id (a UUID) of the user who needs the badge.');
+  if (badgeId && !UUID_RE.test(badgeId)) throw new Error('Verification mark is not available right now.');
+  const { data, error } = await supabase.rpc('admin_set_user_verification_badge', {
+    p_target_uid: target,
+    p_badge_id: badgeId || null,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return { ok: row?.ok === true, previousBadgeId: row?.previous_badge_id ?? null };
+}
+
+/**
  * Telegram-style single mark: a user shows either the purple check (badge_tier
  * 'premium') OR one image badge from the catalog, never both. Only the parts
  * that actually change are written.
