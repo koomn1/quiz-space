@@ -51,18 +51,18 @@ export default function StorePage({
   }, [refresh]);
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 pb-14 pt-5 sm:px-6 lg:px-10" dir={isAr ? 'rtl' : 'ltr'}>
+    <main className="mx-auto w-full max-w-7xl px-4 pb-14 pt-3 sm:px-6 sm:pt-5 lg:px-10" dir={isAr ? 'rtl' : 'ltr'}>
       {/* Header Hub */}
-      <div className="qs-bleed-glow mb-6">
-      <header className="dark qs-bleed-hero overflow-hidden rounded-[2rem] border border-[#2AC3BB]/30 p-6 text-white sm:p-8">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="qs-bleed-glow mb-4 sm:mb-6">
+      <header className="dark qs-bleed-hero overflow-hidden rounded-3xl border border-[#2AC3BB]/30 p-4 text-white sm:rounded-[2rem] sm:p-8">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div data-guide="store-head">
-            <h1 className="text-3xl font-black tracking-tight sm:text-4xl text-white">
+            <h1 className="text-2xl font-black tracking-tight sm:text-4xl text-white">
               {viewMode === 'games'
                 ? (isAr ? 'مركز المكافآت والألعاب' : 'Rewards & Arcade')
                 : (isAr ? 'متجر الإطارات والباقات' : 'Store & Frames')}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-7 text-teal-50/90">
+            <p className="mt-1.5 max-w-2xl text-sm leading-6 text-teal-50/90 sm:mt-2 sm:leading-7">
               {viewMode === 'games'
                 ? (isAr
                     ? `العب واجمع النقاط والعملات، دور عجلة الحظ، حل الألغاز واكسب الشارات — أهلاً ${userName || ''}`
@@ -92,19 +92,25 @@ export default function StorePage({
         </div>
 
         {/* Interactive Mode Switcher Tabs */}
-        <div className="mt-6 flex flex-wrap gap-2.5 pt-4 border-t border-white/15">
+        <div className="mt-3 grid grid-cols-1 gap-2 border-t border-white/15 pt-2 sm:mt-6 sm:flex sm:flex-wrap sm:gap-2.5 sm:pt-4">
           <button
             type="button"
             onClick={() => setViewMode('games')}
-            className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-black transition-all cursor-pointer ${
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2 text-xs font-black transition-all cursor-pointer sm:w-auto sm:py-2.5 sm:justify-start sm:px-5 ${
               viewMode === 'games'
                 ? 'bg-[#2AC3BB] text-[#04211f] shadow-lg shadow-[#2AC3BB]/25 scale-102 ring-2 ring-[#2AC3BB]/50'
                 : 'bg-black/25 text-white/90 hover:bg-black/35 hover:text-white'
             }`}
           >
-            <Gamepad2 className="h-4 w-4 text-[#EE8361]" />
-            <span>{isAr ? 'مركز المكافآت والألعاب المصغرة' : 'Rewards & Arcade Games'}</span>
-            <span className="rounded-full bg-[#EE8361]/20 text-[#EE8361] px-2 py-0.5 text-xs font-black">
+            <Gamepad2 className="h-4 w-4 shrink-0 text-[#EE8361]" />
+            <span className="min-w-0 truncate">{isAr ? 'مركز المكافآت والألعاب المصغرة' : 'Rewards & Arcade Games'}</span>
+            <span
+              className={`ms-auto shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black sm:ms-0 sm:text-xs ${
+                viewMode === 'games'
+                  ? 'bg-[#031717]/25 text-[#031717]'
+                  : 'bg-[#EE8361]/20 text-[#EE8361]'
+              }`}
+            >
               {isAr ? 'جديد' : 'NEW'}
             </span>
           </button>
@@ -112,14 +118,14 @@ export default function StorePage({
           <button
             type="button"
             onClick={() => setViewMode('store')}
-            className={`inline-flex items-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-black transition-all cursor-pointer ${
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-2 text-xs font-black transition-all cursor-pointer sm:w-auto sm:py-2.5 sm:justify-start sm:px-5 ${
               viewMode === 'store'
                 ? 'bg-[#2AC3BB] text-[#04211f] shadow-lg shadow-[#2AC3BB]/25 scale-102 ring-2 ring-[#2AC3BB]/50'
                 : 'bg-black/25 text-white/90 hover:bg-black/35 hover:text-white'
             }`}
           >
-            <Store className="h-4 w-4 text-[#2AC3BB]" />
-            <span>{isAr ? 'متجر الإطارات والباقات' : 'Frames & Store Catalog'}</span>
+            <Store className="h-4 w-4 shrink-0 text-[#2AC3BB]" />
+            <span className="min-w-0 truncate">{isAr ? 'متجر الإطارات والباقات' : 'Frames & Store Catalog'}</span>
           </button>
         </div>
       </header>

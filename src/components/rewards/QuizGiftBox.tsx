@@ -18,8 +18,10 @@ import { loadChunkWithRecovery } from '../../lib/lazyChunk';
  *  from these two inside the component, so the scene itself is not edited. */
 export const GIFT_BOX_PALETTE = { box: '#007472', ribbon: '#EE8361' } as const;
 
-/** Long edge the box is drawn at, in px: the size the drawn chest used to take in this room. */
-export const GIFT_BOX_SIZE = 224;
+/** Long edge the box is drawn at, in px. The room sizes the box as a share of its own width (45%,
+ *  clamped to 15rem-28rem), so the canvas is drawn at that ceiling and scaled down by CSS: it stays
+ *  sharp at the widest size instead of being stretched from a phone-sized buffer. */
+export const GIFT_BOX_SIZE = 448;
 
 /**
  * How long the room waits for the box's own reveal before it shows the reward anyway.

@@ -66,20 +66,24 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
   return (
     <div
       ref={containerRef}
-      className="qs-dark-surface relative z-20 flex flex-col sm:flex-row items-center gap-4 rounded-3xl border border-[#2AC3BB]/40 bg-gradient-to-r from-[#031717]/95 via-[#072424]/95 to-[#007472]/80 p-4 sm:p-5 shadow-2xl backdrop-blur-xl transition-all"
+      className="qs-dark-surface relative z-20 flex flex-col gap-2.5 rounded-3xl border border-[#2AC3BB]/40 bg-gradient-to-r from-[#031717]/95 via-[#072424]/95 to-[#007472]/80 p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:p-5 shadow-2xl backdrop-blur-xl transition-all"
     >
-      {/* 3D Canvas Container */}
-      <div className="relative h-32 w-32 sm:h-36 sm:w-36 shrink-0 overflow-visible cursor-grab active:cursor-grabbing">
-        <RobotModel
-          pose={isCelebrating ? 'dance' : 'wave'}
-          className="h-full w-full"
-          fallback={<span className="text-5xl" aria-hidden="true">🤖</span>}
-        />
-        <div className="absolute -bottom-1 inset-x-0 mx-auto w-14 h-2 rounded-full bg-black/40 blur-xs" />
-      </div>
+      {/* On a phone the robot and what it says sit side by side, and the actions get their own
+          row underneath; from sm up the wrapper dissolves and the card is the usual
+          robot | speech | actions row. */}
+      <div className="flex w-full items-center gap-3 sm:contents">
+        {/* 3D Canvas Container */}
+        <div className="relative h-20 w-20 shrink-0 overflow-visible cursor-grab active:cursor-grabbing sm:h-36 sm:w-36">
+          <RobotModel
+            pose={isCelebrating ? 'dance' : 'wave'}
+            className="h-full w-full"
+            fallback={<span className="text-5xl" aria-hidden="true">🤖</span>}
+          />
+          <div className="absolute -bottom-1 inset-x-0 mx-auto w-14 h-2 rounded-full bg-black/40 blur-xs" />
+        </div>
 
-      {/* Guide Speech & Action Message */}
-      <div className="flex-1 text-center sm:text-start space-y-2">
+        {/* Guide Speech */}
+        <div className="min-w-0 flex-1 text-start space-y-1.5 sm:space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#2AC3BB]/20 px-2.5 py-0.5 text-xs font-black text-[#2AC3BB]">
             <span className="h-2 w-2 rounded-full bg-[#2AC3BB] animate-ping" />
@@ -100,8 +104,11 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
             ? 'أحسنت يا بطل! فتحت هدية اليوم، يلا نلعب كلمة السر ونجمع نقاط أكثر؟'
             : 'فيه حاجة جديدة النهاردة، نروح نشوفها مع بعض؟'}
         </p>
+        </div>
+      </div>
 
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+      {/* Actions */}
+      <div className="flex w-full items-center justify-start gap-2 sm:w-auto sm:pt-0">
           <button
             onClick={handleActionClick}
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#2AC3BB] to-[#007472] px-4 py-2 text-xs font-black text-[#031717] shadow-lg shadow-[#2AC3BB]/25 transition hover:brightness-110 active:scale-95 cursor-pointer"
@@ -116,7 +123,6 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
             لاحقاً
           </button>
         </div>
-      </div>
     </div>
   );
 };

@@ -199,12 +199,16 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
         </p>
       </div>
 
-      {/* Interactive Gift Box Stage */}
-      <div className="relative my-6 flex flex-col items-center justify-center h-64 sm:h-72 w-full max-w-md">
+      {/* Interactive Gift Box Stage.
+          The box is a share of the room, not a fixed size: 45% of the room's content width, with a
+          floor for phones (where 45% of 358px would be smaller than the box used to be) and a
+          ceiling so it stops growing on a very wide screen. It was a flat 224px before, which is
+          26% of this room at desktop width. */}
+      <div className="relative my-6 flex flex-col items-center justify-center w-full">
         {/* Glow halo in background */}
         <div
           ref={lightRayRef}
-          className={`absolute inset-0 m-auto h-48 w-48 rounded-full blur-2xl transition-all duration-700 ${
+          className={`absolute inset-0 m-auto h-[82%] w-[82%] rounded-full blur-2xl transition-all duration-700 ${
             isOpen ? 'bg-[#2AC3BB]/40 scale-150' : 'bg-[#007472]/30 scale-100'
           }`}
         />
@@ -214,7 +218,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
         <div
           ref={chestRef}
           onClick={!isOpen ? handleOpenChest : undefined}
-          className={`relative z-20 h-48 w-48 sm:h-56 sm:w-56 transition-transform duration-300 ${
+          className={`relative z-20 aspect-square w-[clamp(15rem,45%,28rem)] transition-transform duration-300 ${
             !isOpen ? 'cursor-pointer hover:scale-105 active:scale-95' : ''
           }`}
         >

@@ -131,21 +131,22 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
   const arcadeArt = narrow ? GAME_ART.arcade.artNarrow ?? GAME_ART.arcade.art : GAME_ART.arcade.art;
 
   return (
-    <div className="qs-dark-surface w-full min-h-[700px] select-none text-[#FCF6EE]" style={backdropStyle(arcadeArt, GAME_ART.arcade.gradient)}>
+    <div className="qs-dark-surface w-full min-h-[700px] select-none text-[#FCF6EE] overflow-clip rounded-3xl" style={backdropStyle(arcadeArt, GAME_ART.arcade.gradient)}>
       {/* Top Arcade Player HUD Bar */}
-      <div className="sticky top-0 z-30 mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2AC3BB]/30 qs-light-card bg-[#031717]/90 px-3 py-3 backdrop-blur-xl shadow-[0_16px_40px_-28px_rgba(42,195,187,0.5)] sm:gap-3 sm:px-4">
+      <div className="sticky top-0 z-30 mb-4 flex flex-wrap items-center justify-between gap-1.5 rounded-2xl border border-[#2AC3BB]/30 qs-light-card bg-[#031717]/90 px-2.5 py-2 backdrop-blur-xl shadow-[0_16px_40px_-28px_rgba(42,195,187,0.5)] sm:mb-6 sm:gap-3 sm:px-4 sm:py-3">
         {/* Back / Title */}
         <div className="flex min-w-0 items-center gap-3">
           {currentRoom !== 'lobby' ? (
             <button
               onClick={() => navigateToRoom('lobby')}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#2AC3BB]/20 px-3 py-1.5 text-xs font-black text-[#2AC3BB] hover:bg-[#2AC3BB]/30 transition active:scale-95 cursor-pointer"
+              aria-label="الردهة الرئيسية"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#2AC3BB]/20 px-2 py-1.5 text-xs font-black text-[#2AC3BB] hover:bg-[#2AC3BB]/30 transition active:scale-95 cursor-pointer sm:px-3"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>الردهة الرئيسية</span>
+              <span className="hidden sm:inline">الردهة الرئيسية</span>
             </button>
           ) : (
-            <div data-guide="games-hub-head" className="flex items-center gap-2 text-xs sm:text-sm font-black text-[#2AC3BB]">
+            <div data-guide="games-hub-head" className="hidden items-center gap-2 text-xs font-black text-[#2AC3BB] sm:flex sm:text-sm">
               <Gamepad2 className="h-5 w-5 text-[#EE8361]" />
               <span>ردهة ألعاب ومكافآت QuizSpace</span>
             </div>
@@ -153,25 +154,25 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
         </div>
 
         {/* Live Player Tokens & Currency */}
-        <div data-guide="games-stats" className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-3">
+        <div data-guide="games-stats" className="flex min-w-0 flex-nowrap items-center gap-1 sm:gap-3">
           {/* Level Pill */}
-          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#007472]/60 bg-[#007472]/30 px-2.5 py-1 text-xs font-black text-[#FCF6EE] sm:px-3">
+          <div className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-[#007472] bg-[#007472] px-2 py-1 text-[11px] font-black text-[#FCF6EE] sm:gap-1.5 sm:px-3 sm:text-xs">
             <QuizSpaceXpToken className="h-3.5 w-3.5" />
             <span>Lv.{userLevel === null ? '—' : userLevel}</span>
           </div>
 
           {/* Points Pill */}
-          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#2AC3BB]/40 bg-[#2AC3BB]/15 px-2.5 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB] sm:px-3">
+          <div className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-[#2AC3BB]/40 bg-[#2AC3BB]/15 px-2 py-1 text-[11px] font-black text-[#007472] dark:text-[#2AC3BB] sm:gap-1.5 sm:px-3 sm:text-xs">
             <QuizSpacePointsToken className="h-3.5 w-3.5" />
             <span className="font-mono tabular-nums">{userPoints === null ? '—' : userPoints.toLocaleString('en-US')}</span>
-            <span className="text-xs text-[#007472]/80 dark:text-[#2AC3BB]/80">نقطة</span>
+            <span className="hidden text-xs text-[#007472]/80 dark:text-[#2AC3BB]/80 sm:inline">نقطة</span>
           </div>
 
           {/* Coins Pill */}
-          <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-700 dark:text-amber-300 sm:px-3">
+          <div className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl border border-amber-500/40 bg-amber-500/15 px-2 py-1 text-[11px] font-black text-amber-700 dark:text-amber-300 sm:gap-1.5 sm:px-3 sm:text-xs">
             <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
             <span className="font-mono tabular-nums">{userCoins === null ? '—' : userCoins.toLocaleString('en-US')}</span>
-            <span className="text-xs text-amber-700/80 dark:text-amber-300/80">عملة</span>
+            <span className="hidden text-xs text-amber-700/80 dark:text-amber-300/80 sm:inline">عملة</span>
           </div>
 
           {/* The read failed: say so and offer the retry, rather than leave three dashes with no
@@ -193,10 +194,11 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
           {onOpenStore && (
             <button
               onClick={onOpenStore}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#EE8361] to-[#f49d82] px-2.5 py-1.5 text-xs font-black text-[#031717] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer sm:px-3"
+              aria-label="المتجر"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#EE8361] to-[#f49d82] px-2 py-1.5 text-xs font-black text-[#031717] hover:brightness-110 active:scale-95 transition shadow-sm cursor-pointer sm:px-3"
             >
-              <ShoppingBag className="h-3.5 w-3.5" />
-              <span>المتجر</span>
+              <ShoppingBag className="h-4 w-4" />
+              <span className="hidden sm:inline">المتجر</span>
             </button>
           )}
         </div>
@@ -206,7 +208,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
       <div ref={roomContainerRef} className="w-full transition-all">
         {/* ROOM 1: ARCADE LOBBY */}
         {currentRoom === 'lobby' && (
-          <div className="space-y-6">
+          <div className="space-y-4 sm:space-y-6">
             {/* 3D Cosmo Character Guide */}
             <Cosmo3DGuide
               onNavigateToTarget={(target) => navigateToRoom(target)}
@@ -215,12 +217,12 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
             />
 
             {/* Game Station Portals (Arcade Machines) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 gap-5 pt-5 sm:grid-cols-2 sm:pt-0 lg:grid-cols-3">
               {/* Station 1: Daily Mystery Chest */}
               <div
                 onClick={() => navigateToRoom('chest')}
                 data-guide="games-chest"
-                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-4 sm:p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#2AC3BB] group-hover:scale-110 transition-transform">
@@ -239,14 +241,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                 </div>
 
-                <div className="mt-5 space-y-1.5">
+                <div className="mt-3 space-y-1.5 sm:mt-5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">صندوق الغموض اليومي</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
                     افتح صندوق اليوم لكسب نقاط وعملات إضافية بضربات متتالية.
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
+                <div className="mt-3 flex items-center justify-between pt-2 border-t border-white/10 sm:mt-6 sm:pt-3">
                   <button
                     type="button"
                     onClick={(event) => {
@@ -268,7 +270,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               <div
                 onClick={() => navigateToRoom('spin')}
                 data-guide="games-wheel"
-                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#EE8361]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(238,131,97,0.5)] transition-all hover:scale-[1.02] hover:border-[#EE8361] hover:shadow-[0_26px_60px_-30px_rgba(238,131,97,0.65)] cursor-pointer"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#EE8361]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-4 sm:p-6 shadow-[0_20px_45px_-30px_rgba(238,131,97,0.5)] transition-all hover:scale-[1.02] hover:border-[#EE8361] hover:shadow-[0_26px_60px_-30px_rgba(238,131,97,0.65)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#EE8361]/30 to-[#007472]/40 text-[#EE8361] group-hover:rotate-45 transition-transform duration-500">
@@ -279,14 +281,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                 </div>
 
-                <div className="mt-5 space-y-1.5">
+                <div className="mt-3 space-y-1.5 sm:mt-5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">عجلة الحظ الكونية</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
                     دوّر العجلة مرة كل يوم واربح عملات ونقاط خبرة.
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
+                <div className="mt-3 flex items-center justify-between pt-2 border-t border-white/10 sm:mt-6 sm:pt-3">
                   <button
                     type="button"
                     onClick={(event) => {
@@ -308,7 +310,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               <div
                 onClick={() => navigateToRoom('secret')}
                 data-guide="games-secret"
-                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-4 sm:p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#2AC3BB] group-hover:scale-110 transition-transform">
@@ -319,14 +321,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                 </div>
 
-                <div className="mt-5 space-y-1.5">
+                <div className="mt-3 space-y-1.5 sm:mt-5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">كلمة السر</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
                     مربّع فيه حروف متلخبطة، ودليل يقولك معنى الكلمة، ووقت بيجري. ركّب الكلمة من الحروف واكسب نقاط.
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
+                <div className="mt-3 flex items-center justify-between pt-2 border-t border-white/10 sm:mt-6 sm:pt-3">
                   <button
                     type="button"
                     onClick={(event) => {
@@ -348,7 +350,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               <div
                 onClick={() => navigateToRoom('memory')}
                 data-guide="games-memory"
-                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-amber-500/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(245,158,11,0.5)] transition-all hover:scale-[1.02] hover:border-amber-400 hover:shadow-[0_26px_60px_-30px_rgba(245,158,11,0.65)] cursor-pointer"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-amber-500/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-4 sm:p-6 shadow-[0_20px_45px_-30px_rgba(245,158,11,0.5)] transition-all hover:scale-[1.02] hover:border-amber-400 hover:shadow-[0_26px_60px_-30px_rgba(245,158,11,0.65)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500/30 to-[#007472]/40 text-amber-300 group-hover:scale-110 transition-transform">
@@ -359,14 +361,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                 </div>
 
-                <div className="mt-5 space-y-1.5">
+                <div className="mt-3 space-y-1.5 sm:mt-5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">الذاكرة الفضائية</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
                     طابق البطاقات في أسرع وقت مع الحفاظ على الكومبو لمضاعفة المكافأة.
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
+                <div className="mt-3 flex items-center justify-between pt-2 border-t border-white/10 sm:mt-6 sm:pt-3">
                   <button
                     type="button"
                     onClick={(event) => {
@@ -388,7 +390,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               <div
                 onClick={() => navigateToRoom('leaderboard')}
                 data-guide="games-leaderboard"
-                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#007472]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(0,116,114,0.5)] transition-all hover:scale-[1.02] hover:border-[#007472] hover:shadow-[0_26px_60px_-30px_rgba(0,116,114,0.65)] cursor-pointer sm:col-span-2"
+                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#007472]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-4 sm:p-6 shadow-[0_20px_45px_-30px_rgba(0,116,114,0.5)] transition-all hover:scale-[1.02] hover:border-[#007472] hover:shadow-[0_26px_60px_-30px_rgba(0,116,114,0.65)] cursor-pointer sm:col-span-2"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#007472] dark:text-[#2AC3BB] group-hover:scale-110 transition-transform">
@@ -399,14 +401,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                 </div>
 
-                <div className="mt-5 space-y-1.5">
+                <div className="mt-3 space-y-1.5 sm:mt-5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">لوحة المتصدرين ومسار المستويات</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
                     استعرض ترتيبك بين أبطال المنصة، افتح رتب النخبة VIP ومكافآت كل ليفل حتى 100.
                   </p>
                 </div>
 
-                <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
+                <div className="mt-3 flex items-center justify-between pt-2 border-t border-white/10 sm:mt-6 sm:pt-3">
                   <button
                     type="button"
                     onClick={(event) => {
