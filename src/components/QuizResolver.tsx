@@ -150,6 +150,12 @@ export default function QuizResolver({
   // or wrong. A failed check still shows the pick, with an honest state, rather
   // than freezing the question.
   const [answerVerdicts, setAnswerVerdicts] = React.useState<Record<number, { correct: boolean; correctIndex: number | null; pending: boolean; failed: boolean }>>({});
+  const [isAnswersFrozen, setIsAnswersFrozen] = React.useState(false);
+  // The verdict for a tap comes from the server, not from a key in the payload:
+  // the answer key stays in the private table and check_quiz_answer says right
+  // or wrong. A failed check still shows the pick, with an honest state, rather
+  // than freezing the question.
+  const [answerVerdicts, setAnswerVerdicts] = React.useState<Record<number, { correct: boolean; correctIndex: number | null; pending: boolean; failed: boolean }>>({});
   // The right answers for the review, released by the server only once an
   // attempt is stored. Keyed by question id, so a payload without the key still
   // renders a truthful report.
@@ -533,30 +539,6 @@ export default function QuizResolver({
     const index = correctIndexForQuestion(question);
     return question.options?.[index] || String(index + 1);
   }, [correctIndexForQuestion]);
-
-  const loadReviewAnswerKey = React.useCallback(async () => {
-    if (!quizId) return;
-    try {
-      const { data, error } = await supabase.rpc('get_quiz_review', {
-        p_quiz_id: quizId,
-        p_attempt_id: isGuest ? (savedCompletionId ?? null) : null,
-      });
-      if (error || !data) return;
-      const rows = (data as { questions?: Array<{ question_id?: string; correct_index?: number | null }> }).questions ?? [];
-      const next: Record<string, number> = {};
-      for (const row of rows) {
-        if (row.question_id && typeof row.correct_index === 'number') next[row.question_id] = row.correct_index;
-      }
-      setReviewAnswerKey(next);
-    } catch {
-      // The review still shows the pick and the score; the key stays unknown
-      // rather than being invented from a payload that no longer carries it.
-    }
-  }, [quizId, isGuest, savedCompletionId]);
-
-  React.useEffect(() => {
-    if (savedCompletionId) void loadReviewAnswerKey();
-  }, [savedCompletionId, loadReviewAnswerKey]);
 
   const persistIncorrectAnswers = React.useCallback(async () => {
     if (!userId || isGuest || isDailyQuiz || !quiz) return;
@@ -947,9 +929,24 @@ export default function QuizResolver({
   const currentQuestion = quiz.questions[currentIdx];
   const currentVerdict = answerVerdicts[currentIdx];
   const verdictFailed = currentVerdict?.failed === true;
-  const revealedCorrectIndex = currentVerdict && currentVerdict.correctIndex !== null
-    ? currentVerdict.correctIndex
-    : currentQuestion.correctIndex;
+  // The verdict carries a boolean, not the key: during feedback only the picked
+  // option is coloured. The right answer appears after the attempt is stored,
+  // when the review payload rehydrates correctIndex from the private table.
+  const revealedCorrectIndex = currentQuestion.correctIndex;
+
+  // After an attempt is stored, revealPrivateAnswerReview rehydrates the quiz's
+  // questions from the server's own review payload (get_quiz_answer_review /
+  // get_guest_quiz_answer_review), so this map is the server's answer, not the
+  // one the quiz payload used to carry.
+  const reviewAnswerKey = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const question of quiz.questions) {
+      if (question.id && Number.isInteger(question.correctIndex) && question.correctIndex >= 0) {
+        map[question.id] = question.correctIndex;
+      }
+    }
+    return map;
+  }, [quiz.questions]);
   const displayedScore = authoritativeScore ?? score;
   const isDisplayedScoreReady = isDailyQuiz ? isDailyResultVerified : authoritativeScore !== null;
   const answeredQuestionCount = currentIdx + (isAnswersFrozen ? 1 : 0);

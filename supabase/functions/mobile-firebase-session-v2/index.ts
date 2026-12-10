@@ -87,7 +87,7 @@ function boundedString(value: unknown, maxLength: number): string {
 }
 
 function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, "\\function readBearer(request: Request): string | null {");
+  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
 function readBearer(request: Request): string | null {
@@ -285,10 +285,22 @@ async function loadQuizDetails(context: ServiceContext, appUid: string, quizId: 
     quiz = ownerResult.data?.[0] as Record<string, unknown> | undefined;
   }
   if (!quiz) throw new Error("quiz_not_found");
-  return {
-    ...quiz,
-    questions: Array.isArray(quiz.questions) ? quiz.questions.slice(0, MAX_QUESTIONS) : [],
-  };
+  const questions = Array.isArray(quiz.questions) ? quiz.questions.slice(0, MAX_QUESTIONS) : [];
+  // The key stays on the server. This path reads with the service role, so RLS
+  // cannot protect the row: the app must never receive correctIndex or
+  // correctAnswer before an attempt is stored. Instant feedback comes from
+  // check_answer, and the answer itself from the review payload afterwards.
+  const stripped = questions.map((question) => {
+    if (!question || typeof question !== "object" || Array.isArray(question)) return question;
+    const clean = { ...(question as Record<string, unknown>) };
+    delete clean.correctIndex;
+    delete clean.correct_index;
+    delete clean.correctAnswer;
+    delete clean.correct_answer;
+    delete clean.explanation;
+    return clean;
+  });
+  return { ...quiz, questions: stripped };
 }
 
 async function loadPublicQuizzes(context: ServiceContext, body: Record<string, unknown>): Promise<Record<string, unknown>[]> {
@@ -785,7 +797,11 @@ Deno.serve(async (request: Request) => {
       if (check.error) {
         return response({ error: "check_failed", reason: check.error.message ?? "unknown" }, 409);
       }
-      return response({ check: check.data });
+      // A boolean only. The right option is not the client's business until the
+      // attempt is stored, and the budget would otherwise let a caller walk the
+      // key out one question at a time.
+      const verdict = check.data as { correct?: unknown } | null;
+      return response({ check: { correct: verdict?.correct === true } });
     }
 
     if (action === "extraction_upload_url") {
