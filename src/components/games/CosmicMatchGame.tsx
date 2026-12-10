@@ -297,7 +297,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
       {/* Stats and status bar */}
       {/* Two rows of two on a phone: four tiles across at 390px crushed each label into a
           letter-per-line column, so the count only goes to four across once there is room. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:gap-3 mb-5">
+      <div className="relative grid grid-cols-2 gap-2 sm:grid-cols-4 md:gap-3 mb-5">
         {/* Timer */}
         <div
           className={`flex items-center gap-2 p-2.5 rounded-2xl border transition-all ${
