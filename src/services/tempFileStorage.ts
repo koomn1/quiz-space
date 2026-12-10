@@ -138,6 +138,38 @@ export async function getTempAttachment(id: string): Promise<TempAttachment | nu
 }
 
 /**
+ * Give a stored file the conversation it belongs to.
+ *
+ * A file is picked before its chat exists, so it is saved with no conversation and the reload lookup can never find
+ * it again. The send path claims it here once the conversation id is known.
+ */
+export async function assignTempAttachmentToConversation(id: string, conversationId: string): Promise<boolean> {
+  if (!id || !conversationId) return false;
+  try {
+    const db = await getDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.get(id);
+      req.onsuccess = () => {
+        const record = req.result as TempFileRecord | undefined;
+        if (!record || record.conversationId === conversationId) {
+          resolve(Boolean(record));
+          return;
+        }
+        record.conversationId = conversationId;
+        const put = store.put(record);
+        put.onsuccess = () => resolve(true);
+        put.onerror = () => resolve(false);
+      };
+      req.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Retrieve the latest active temporary attachment for a conversation.
  */
 export async function getLatestTempAttachmentForConversation(conversationId: string): Promise<TempAttachment | null> {

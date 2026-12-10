@@ -44,6 +44,7 @@ import { type OrbState } from 'thinking-orbs';
 import {
   saveTempAttachment,
   getLatestTempAttachmentForConversation,
+  assignTempAttachmentToConversation,
   cleanExpiredTempFiles,
   getTempStorageStats,
   clearAllTempFiles,
@@ -136,6 +137,12 @@ export function parseQuizRequest(text: string): { topic: string; amount: number;
     .replace(/\s+/g, ' ').trim() || 'المحتوى التعليمي';
   return { topic, amount, difficulty, mode: isLiteral ? 'extract' : 'generate' };
 }
+
+/** The size to show for a chat file: the recorded one, or what its base64 payload actually holds. */
+const attachmentBytes = (attachment: { sizeBytes?: number; data?: string }): number =>
+  attachment.sizeBytes && attachment.sizeBytes > 0
+    ? attachment.sizeBytes
+    : Math.round(((attachment.data || '').length * 3) / 4);
 
 interface ChatAttachment {
   id?: string;
@@ -690,6 +697,18 @@ export default function AIChat({
       localData.conversations = [fallbackConv, ...localData.conversations.filter(c => c.id !== fallbackConv.id)];
     }
 
+    // The file was picked before this chat existed, so it is stored with no conversation. Claim it now, while the id is
+    // known, or a later turn (and a reload) cannot find the bytes and the model answers about an empty attachment.
+    for (const picked of [attachmentForRequest, extraAttachmentForRequest]) {
+      if (picked?.id && picked.data) {
+        try {
+          await assignTempAttachmentToConversation(picked.id, currentConvId);
+        } catch (claimError) {
+          console.warn('Could not attach the stored file to this conversation:', claimError);
+        }
+      }
+    }
+
     const effectiveMode: CosmoMode = autoMode ? detectCosmoMode(trimmed) : selectedMode;
     const modeConfig = getModeConfig(effectiveMode);
     const wantsWebSearch = webSearchEnabled || effectiveMode === 'search' || effectiveMode === 'deep_research' || /(?:ابحث|بحث|على الإنترنت|علي الانترنت|آخر الأخبار|اخر الاخبار|مصادر|search|research|latest news|on the web)/i.test(trimmed);
@@ -763,7 +782,20 @@ export default function AIChat({
       streamAbortRef.current = abortController;
       const modePrompt = buildModeInstruction(effectiveMode, isAr);
       const systemInstruction = COSMO_PERSONALITY + modePrompt;
-      const attachmentForAI = activeAttachment || activeFileAttachment || activeFileAttachmentRef.current;
+      let attachmentForAI = activeAttachment || activeFileAttachment || activeFileAttachmentRef.current;
+      // A follow-up keeps the file's name but the state can lose its bytes; read them back from the conversation's
+      // stored copy before the request, so the second turn reads the same file the first one did.
+      if (attachmentForAI && !attachmentForAI.data && currentConvId) {
+        try {
+          const stored = await getLatestTempAttachmentForConversation(currentConvId);
+          if (stored?.data) {
+            attachmentForAI = { ...attachmentForAI, data: stored.data, sizeBytes: attachmentForAI.sizeBytes || stored.sizeBytes };
+            activeFileAttachmentRef.current = attachmentForAI;
+          }
+        } catch (reloadError) {
+          console.warn('Could not reload the stored file for this conversation:', reloadError);
+        }
+      }
       updateAgentStep('file', attachmentForAI ? 'done' : 'done', attachmentForAI ? `تم ربط وقراءة ${attachmentForAI.name}.` : 'لا يوجد ملف مرفق.', attachmentForAI ? `Active file ${attachmentForAI.name} ready.` : 'No attachment provided.');
       // A photographed page or a scan has no text of its own: transcribe it first, on screen, so the answer is built on
       // the real words. The transcription replaces the second reading of the same pages further down the chain.
@@ -1672,9 +1704,9 @@ export default function AIChat({
                     <span dir="ltr" title={activeFileAttachment.name} className="min-w-0 flex-1 truncate text-start text-xs font-bold" style={{ color: theme.FG }}>
                       {activeFileAttachment.name}
                     </span>
-                    {activeFileAttachment.sizeBytes && (
+                    {attachmentBytes(activeFileAttachment) > 0 && (
                       <span dir="ltr" className="shrink-0 text-xs opacity-70">
-                        ({formatBytes(activeFileAttachment.sizeBytes)})
+                        ({formatBytes(attachmentBytes(activeFileAttachment))})
                       </span>
                     )}
                   </div>
