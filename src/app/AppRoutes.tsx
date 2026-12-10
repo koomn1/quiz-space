@@ -457,6 +457,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                   currentUserId={userId}
                   currentUserName={userName}
                   currentUserEmail={userEmail}
+                  currentUserPhoto={userPhoto}
                   onUpdateName={(name) => {
                     setUserName(name);
                     localStorage.setItem('quiz_userName', name);

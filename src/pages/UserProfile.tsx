@@ -108,11 +108,19 @@ import RewardsSection from '../components/RewardsSection';
 import { getUserLevelInfo } from '../lib/levelingSystem';
 import type { UserStats, Quiz, QuizCompletion } from '../types';
 
+/**
+ * How long the page waits for the profile row before it draws with what the shell already holds.
+ * One slow query must not hold a blank screen when the name and photo are already in memory.
+ */
+const PROFILE_DRAW_BUDGET_MS = 1_200;
+
 export interface UserProfileProps {
   profileId: string;
   currentUserId: string;
   currentUserName: string;
   currentUserEmail?: string | null;
+  /** The signed-in user's photo, already in memory in the shell: the page draws with it while the profile row loads. */
+  currentUserPhoto?: string | null;
   onUpdateName?: (name: string) => void;
   onUpdatePhoto?: (photo: string | null) => void;
   onUpdateCustomId?: (cid: string | null) => void;
@@ -133,6 +141,7 @@ export default function UserProfile({
   currentUserId,
   currentUserName,
   currentUserEmail,
+  currentUserPhoto,
   onUpdateName,
   onUpdatePhoto,
   onUpdateCustomId,
@@ -275,13 +284,18 @@ export default function UserProfile({
     // Only show the spinner when there is nothing to show yet.
     const alreadyShown = profileDataRef.current?.userId === targetId;
     if (!alreadyShown) setIsLoading(true);
+    // Draw after a short budget instead of waiting for the slowest of four queries. The name and
+    // photo are already in memory for the signed-in user, so the page can be read while the rest
+    // arrives; every real value replaces the placeholder the moment it lands.
+    let drawn = alreadyShown;
+    const draw = () => {
+      if (drawn) return;
+      drawn = true;
+      setIsLoading(false);
+    };
+    const budget = window.setTimeout(draw, PROFILE_DRAW_BUDGET_MS);
     try {
-      const [stats, rewardsSummary, inventory, catalog] = await Promise.all([
-        getUserProfileStats(targetId),
-        getRewardsSummary(targetId).catch(() => null),
-        getRewardInventory(targetId).catch(() => []),
-        getRewardStoreItems().catch(() => []),
-      ]);
+      const stats = await getUserProfileStats(targetId);
       setProfileData(stats);
       profileDataRef.current = stats;
       setFollowersCount(stats?.followersCount || 0);
@@ -294,6 +308,13 @@ export default function UserProfile({
       } else {
         setShowSocialStats(true);
       }
+      // The profile row is the page; these three only decorate it, so they load after it draws.
+      draw();
+      const [rewardsSummary, inventory, catalog] = await Promise.all([
+        getRewardsSummary(targetId).catch(() => null),
+        getRewardInventory(targetId).catch(() => []),
+        getRewardStoreItems().catch(() => []),
+      ]);
       if (rewardsSummary && (Number(rewardsSummary.coins) > 0 || Number(rewardsSummary.points) > 0)) {
         setUserCoins(rewardsSummary.coins || 0);
         setUserPoints(rewardsSummary.points || 0);
@@ -339,6 +360,7 @@ export default function UserProfile({
       console.error('[UserProfile] Failed to load profile stats:', err);
       showToast('error', isAr ? 'تعذر تحميل بيانات الملف الشخصي.' : 'Failed to load profile data.');
     } finally {
+      window.clearTimeout(budget);
       setIsLoading(false);
     }
   }, [profileId, currentUserId, isAr]);
@@ -720,8 +742,8 @@ export default function UserProfile({
       {isLanyardOpen && hasActivePaidPlan && (
         <React.Suspense fallback={null}>
           <ProfileLanyardCard
-            photoUrl={profileData?.photoURL ? resolveProfileImageUrl(profileData.photoURL) : ''}
-            name={profileData?.name || (isAr ? 'طالب متميز' : 'Star Student')}
+            photoUrl={(profileData?.photoURL || (isOwnProfile ? currentUserPhoto : '')) ? resolveProfileImageUrl((profileData?.photoURL || currentUserPhoto) as string) : ''}
+            name={profileData?.name || currentUserName || (isAr ? 'طالب متميز' : 'Star Student')}
             role={profileData?.planName || (isAr ? 'عضو Quiz Space' : 'Quiz Space Member')}
             level={isAr ? `المستوى ${level}` : `Level ${level}`}
             profileUrl={`https://www.quiz-space.live/#/profile/${profileData?.userId || ''}`}
@@ -796,9 +818,9 @@ export default function UserProfile({
                 </div>
               )}
               <div className="relative h-24 w-24 sm:h-32 sm:w-32 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl dark:border-[#031717] dark:bg-[#072424]">
-                {profileData?.photoURL ? (
+                {(profileData?.photoURL || (isOwnProfile ? currentUserPhoto : '')) ? (
                   <img
-                    src={resolveProfileImageUrl(profileData.photoURL)}
+                    src={resolveProfileImageUrl((profileData?.photoURL || currentUserPhoto) as string)}
                     alt={profileData.name}
                     onError={handleProfileImageError}
                     className="h-full w-full object-cover"
