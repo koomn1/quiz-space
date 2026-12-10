@@ -84,7 +84,7 @@ export default function GuestShowcaseStack({ items, displayFont, kicker }: Guest
       snap={false}
       itemDistance={40}
       itemStackDistance={24}
-      stackPosition="14%"
+      stackPosition={110}
       itemScale={0.05}
       baseScale={0.92}
       dimAmount={0.16}

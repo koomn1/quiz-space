@@ -3301,12 +3301,20 @@ html.dark .qs-coupon-toggle {
    field into that surface at the top and the bottom, so the field has no edge to see and no seam
    where the footer starts. */
 .guest-landing.theme-page {
-  background: transparent;
-  /* The page owns its own stacking context so the fixed field cannot paint over anything that comes
-     after the page in the document, such as the app's footer. */
+  /* The field lives inside the hero block now, so the page keeps its own surface and needs no
+     stacking context of its own. */
   position: relative;
-  z-index: 0;
-  isolation: isolate;
+}
+
+/* The React Bits stack pins its cards with position: sticky, and the app shell wraps every page in
+   scroll containers (overflow-x: hidden computes to overflow-y: auto). A scroll container that never
+   scrolls leaves sticky descendants nothing to pin against, so the stack never formed here. Scoped to
+   the guest landing only, those wrappers stop being scroll containers and the window keeps doing the
+   scrolling, which is what the stack is written for. */
+body:has(.guest-landing) [data-app-scroll-root],
+body:has(.guest-landing) [data-app-scroll-shell],
+body:has(.guest-landing) .guest-landing {
+  overflow: visible;
 }
 
 .guest-landing > :not(.gl3-field) {
@@ -3314,14 +3322,37 @@ html.dark .qs-coupon-toggle {
   z-index: 1;
 }
 
+/* The field belongs to the hero: it fills the hero block and dissolves into the page surface before
+   the marquee starts, so its end is a fog rather than a cut line. The wrap isolates it, which lets
+   the field sit behind the hero's own content without a page-wide stacking context. */
+.gl3-field-wrap {
+  position: relative;
+  isolation: isolate;
+}
+
 .gl3-field {
-  position: fixed;
-  inset: 0;
-  /* Behind the page's own content but inside the page's stacking context, so anything after the page
-     in the document (the app's footer) still paints over the field. */
+  position: absolute;
+  inset: 0 0 -6rem 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  /* The dissolve: full strength through the hero, gone by the bottom edge. */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 44%,
+    rgba(0, 0, 0, 0.6) 66%,
+    rgba(0, 0, 0, 0.22) 85%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 44%,
+    rgba(0, 0, 0, 0.6) 66%,
+    rgba(0, 0, 0, 0.22) 85%,
+    transparent 100%
+  );
 }
 
 /* A soft nebula wash behind the stars, light theme only. On a cream page the shader's stars are dark
@@ -3341,24 +3372,6 @@ html.dark .qs-coupon-toggle {
 .gl3-field__canvas {
   position: absolute;
   inset: 0;
-  /* The field is faint where the page opens and full strength where it ends, so the hero keeps a
-     calm surface to read on while the footer sits in the deep end of the same field. */
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.16) 0%,
-    rgba(0, 0, 0, 0.34) 34%,
-    rgba(0, 0, 0, 0.62) 62%,
-    #000 88%,
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.16) 0%,
-    rgba(0, 0, 0, 0.34) 34%,
-    rgba(0, 0, 0, 0.62) 62%,
-    #000 88%,
-    #000 100%
-  );
 }
 
 .gl3-field__fog {
@@ -3379,16 +3392,6 @@ html.dark .qs-coupon-toggle {
   );
 }
 
-.gl3-field__fog--bottom {
-  bottom: 0;
-  height: 14vh;
-  background: linear-gradient(
-    to top,
-    var(--app-page-bg) 0%,
-    color-mix(in srgb, var(--app-page-bg) 74%, transparent) 46%,
-    transparent 100%
-  );
-}
 
 .gl3-footer {
   isolation: isolate;
@@ -3409,6 +3412,9 @@ body:has(.guest-landing) footer.theme-surface {
 
 .gl3-hero__actions {
   margin-top: 1.9rem;
+  /* Centred on the page in both directions: the block is narrower than the hero, and without an
+     auto inline margin RTL pushes it to the right edge. */
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
   align-items: stretch;

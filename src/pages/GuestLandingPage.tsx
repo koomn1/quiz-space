@@ -208,7 +208,8 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       className="guest-landing gl2 theme-page min-h-screen w-full max-w-[100vw] pb-20 select-none overflow-x-clip"
       dir={isAr ? 'rtl' : 'ltr'}
     >
-      {/* ============ The field: one starfield behind the whole page ============ */}
+      {/* ============ The field: the hero's own starfield, dissolving before the marquee ============ */}
+      <div className="gl3-field-wrap">
       <div className="gl3-field" aria-hidden="true">
         {!isDark && <div className="gl3-field__wash" aria-hidden="true" />}
         {fieldReady && (
@@ -236,7 +237,6 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
           </React.Suspense>
         )}
         <div className="gl3-field__fog gl3-field__fog--top" />
-        <div className="gl3-field__fog gl3-field__fog--bottom" />
       </div>
 
       {/* ============ HERO: sticker orbit system, on the page's own surface ============ */}
@@ -300,6 +300,7 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
           </button>
         </div>
       </section>
+      </div>
 
       {/* ============ React Bits LogoLoop: seamless sticker marquee ============ */}
       <section data-reveal dir="ltr" className="gl2-loop-band" aria-hidden="true">
