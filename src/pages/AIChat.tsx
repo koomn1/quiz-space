@@ -845,6 +845,10 @@ export default function AIChat({
           systemInstruction,
           currentPage,
           siteStatus,
+          // The worker stores the text it reads on this message, so a later turn in the same conversation still has
+          // the file after this tab is closed.
+          conversationId: currentConvId || undefined,
+          clientMessageId: userMsg.id,
           attachment: requestFiles[0] ? filePayload(requestFiles[0]) : undefined,
           attachments: requestFiles.length > 1 ? requestFiles.map(filePayload) : undefined,
           ocrText: ocrText || undefined,

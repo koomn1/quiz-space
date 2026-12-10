@@ -468,7 +468,7 @@ export type CosmoStreamEvent =
 
 export async function askAIStream(
   prompt: string,
-  options: { systemInstruction?: string; history?: AiChatMessage[]; image?: { data: string; mimeType: string }; attachment?: AiChatAttachment; attachments?: AiChatAttachment[]; ocrText?: string; currentPage?: string; siteStatus?: string; effort?: string; signal?: AbortSignal },
+  options: { systemInstruction?: string; history?: AiChatMessage[]; image?: { data: string; mimeType: string }; attachment?: AiChatAttachment; attachments?: AiChatAttachment[]; ocrText?: string; currentPage?: string; siteStatus?: string; effort?: string; signal?: AbortSignal; conversationId?: string; clientMessageId?: string },
   onChunk: (deltaText: string, fullTextSoFar: string) => void,
   onCosmoEvent?: (event: CosmoStreamEvent) => void,
 ): Promise<{ text: string }> {

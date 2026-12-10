@@ -6,6 +6,7 @@ import { extractExcelText } from '../extractionJobs';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
 import type { Env } from '../platform';
 import { extractAttachmentText, formatSourceForModel } from '../attachmentPipeline';
+import { loadCosmoAttachmentText, rememberCosmoAttachmentText } from '../cosmoAttachmentMemory';
 import { generateWithProviderChain, INCEPTION_MODEL, XKIRO_VISION_MODEL, streamProviderText } from '../providerChain';
 import { buildEssayGradingPrompt, normalizeEssayGradeResult } from '../essayGrading';
 import { extractJson, providerContentToText } from '../services/aiJsonParser';
@@ -228,7 +229,7 @@ export async function lessonAttachmentSource(env: Env, attachment: { data: strin
   }
 }
 
-async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
+async function buildCosmoPrimaryContent(body: any, env: Env, sink?: ExtractedTextSink): Promise<any> {
   const prompt = typeof body.prompt === 'string' ? body.prompt : '';
   const attachment = body.attachment;
   const data = attachment && typeof attachment.data === 'string' ? attachment.data : '';
@@ -238,6 +239,7 @@ async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
   // same pages a second time: one reading of the page, and it is the one the user watched happen.
   const ocrText = typeof body.ocrText === 'string' ? body.ocrText.trim() : '';
   if (data && ocrText) {
+    sink?.push({ fileName: name, text: ocrText });
     return `${prompt}\n\n${formatSourceForModel({
       fileName: name,
       mimeType,
@@ -250,31 +252,43 @@ async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
   if (body.image && typeof body.image.data === 'string' && typeof body.image.mimeType === 'string') {
     try {
       const source = await extractAttachmentText(body.image.data, body.image.mimeType, 'image-attachment');
-      if (source.text.trim()) return `${prompt}\n\n${formatSourceForModel(source)}`;
+      if (source.text.trim()) {
+        sink?.push({ fileName: name, text: source.text });
+        return `${prompt}\n\n${formatSourceForModel(source)}`;
+      }
     } catch (error) {
       console.warn('Cosmo local image extraction failed:', error);
     }
     const analysis = await analyzeVisualAttachment(env, body.image.data, body.image.mimeType, 'image-attachment', prompt);
+    sink?.push({ fileName: name, text: analysis });
     return `${prompt}\n\nتحليل بصري مستخرج من المرفق:\n${analysis}`;
   }
   if (data && mimeType.startsWith('image/')) {
     try {
       const source = await extractAttachmentText(data, mimeType, name);
-      if (source.text.trim()) return `${prompt}\n\n${formatSourceForModel(source)}`;
+      if (source.text.trim()) {
+        sink?.push({ fileName: name, text: source.text });
+        return `${prompt}\n\n${formatSourceForModel(source)}`;
+      }
     } catch (error) {
       console.warn('Cosmo local image extraction failed:', error);
     }
     const analysis = await analyzeVisualAttachment(env, data, mimeType, name, prompt);
+    sink?.push({ fileName: name, text: analysis });
     return `${prompt}\n\nتحليل بصري مستخرج من المرفق:\n${analysis}`;
   }
   if (data && mimeType === 'application/pdf') {
     try {
       const source = await extractAttachmentText(data, mimeType, name);
-      if (source.text.trim()) return `${prompt}\n\n${formatSourceForModel(source)}`;
+      if (source.text.trim()) {
+        sink?.push({ fileName: name, text: source.text });
+        return `${prompt}\n\n${formatSourceForModel(source)}`;
+      }
     } catch (error) {
       console.warn('Cosmo PDF text extraction failed; preserving provider PDF fallback:', error);
     }
     const analysis = await analyzeVisualAttachment(env, data, mimeType, name, prompt);
+    sink?.push({ fileName: name, text: analysis });
     return `${prompt}\n\nتحليل بصري مستخرج من ملف PDF:\n${analysis}`;
   }
   if (data && (mimeType.includes('wordprocessingml') || mimeType === 'application/msword')) {
@@ -282,6 +296,7 @@ async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
       const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
       const extracted = await mammoth.extractRawText({ arrayBuffer: bytes.buffer });
       if (extracted.value.trim()) {
+        sink?.push({ fileName: name, text: extracted.value });
         return `${prompt}\n\n${formatSourceForModel({
           fileName: name,
           mimeType,
@@ -300,6 +315,7 @@ async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
       const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
       const extracted = await extractExcelText(bytes);
       if (extracted.trim()) {
+        sink?.push({ fileName: name, text: extracted });
         return `${prompt}\n\n${formatSourceForModel({
           fileName: name,
           mimeType,
@@ -318,6 +334,7 @@ async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
       const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
       const extracted = await extractPowerPointText(bytes);
       if (extracted.trim()) {
+        sink?.push({ fileName: name, text: extracted });
         return `${prompt}\n\n${formatSourceForModel({
           fileName: name,
           mimeType,
@@ -333,6 +350,7 @@ async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
   }
   if (data && (mimeType === 'text/plain' || mimeType === 'text/markdown' || /\.(md|txt)$/i.test(name))) {
     const decoded = decodeBase64Utf8(data).slice(0, 500_000);
+    sink?.push({ fileName: name, text: decoded });
     return `${prompt}\n\n${formatSourceForModel({
       fileName: name,
       mimeType,
@@ -349,8 +367,39 @@ async function buildCosmoPrimaryContent(body: any, env: Env): Promise<any> {
  * The prompt plus the readable text of every attached file. The second file is labelled as the second file, because a
  * merge or a comparison is only possible if the model can tell which text came from which upload.
  */
-export async function buildCosmoUserContent(body: any, env: Env): Promise<any> {
-  const base = await buildCosmoPrimaryContent(body, env);
+/** Text read out of one attached file, kept so it can be stored with the message that carried it. */
+export type ExtractedTextSink = Array<{ fileName: string; text: string }>;
+
+/**
+ * The user turn, with the file text that belongs to this conversation.
+ *
+ * On the turn that carries a file, the text that was read is stored on the message, so it survives the tab closing and
+ * the device copy expiring. On a later turn with no file attached, the stored text is put back in front of the model:
+ * the conversation is the same conversation, and the assistant should still be holding the file.
+ */
+export async function prepareCosmoUserContent(body: any, env: Env, userId: string): Promise<any> {
+  const extracted: ExtractedTextSink = [];
+  const content = await buildCosmoUserContent(body, env, extracted);
+  const conversationId = typeof body?.conversationId === 'string' ? body.conversationId : '';
+  if (extracted.length) {
+    if (conversationId) {
+      const clientMessageId = typeof body?.clientMessageId === 'string' ? body.clientMessageId : undefined;
+      await Promise.all(
+        extracted.map((item) =>
+          rememberCosmoAttachmentText(env, { userId, conversationId, clientMessageId, fileName: item.fileName, text: item.text }),
+        ),
+      );
+    }
+    return content;
+  }
+  if (!conversationId) return content;
+  const stored = await loadCosmoAttachmentText(env, userId, conversationId);
+  if (!stored) return content;
+  return `${content}\n\nالملف المرفق في المحادثة دي كان «${stored.fileName}»، وده النص اللي اتقرا منه قبل كده. استخدمه زي ما هو، ولو اللي مطلوب مش موجود فيه قول كده صريح بدل ما تخمّن:\n${stored.text}`;
+}
+
+export async function buildCosmoUserContent(body: any, env: Env, sink?: ExtractedTextSink): Promise<any> {
+  const base = await buildCosmoPrimaryContent(body, env, sink);
   const list = cosmoAttachmentList(body);
   if (list.length < 2) return base;
   const blocks: string[] = [];
@@ -358,7 +407,10 @@ export async function buildCosmoUserContent(body: any, env: Env): Promise<any> {
     let text = '';
     try {
       const source = await extractAttachmentText(attachment.data, attachment.mimeType, attachment.name);
-      if (source.text.trim()) text = formatSourceForModel(source);
+      if (source.text.trim()) {
+        text = formatSourceForModel(source);
+        sink?.push({ fileName: attachment.name, text: source.text });
+      }
     } catch (error) {
       console.warn('Cosmo second attachment extraction failed:', error);
     }
@@ -1193,7 +1245,7 @@ ${extraInstruction}`;
       const quota = await checkCosmoQuota(env, userId, 'request');
       if (!quota.ok) return json({ error: quota.message, code: quota.code }, quota.status, headers);
     }
-    messages.push({ role: 'user', content: await buildCosmoUserContent(body, env) });
+    messages.push({ role: 'user', content: await prepareCosmoUserContent(body, env, userId) });
 
     {
       let att = attachmentInputs[0] ?? null;
@@ -1365,7 +1417,7 @@ ${extraInstruction}`;
     const messages: any[] = [
       { role: 'system', content: buildCosmoSystemInstruction(body.systemInstruction, accountContext, body) + COSMO_TOOL_INSTRUCTION },
       ...history,
-      { role: 'user', content: await buildCosmoUserContent(body, env) },
+      { role: 'user', content: await prepareCosmoUserContent(body, env, userId) },
     ];
     meta.setAiOperation('cosmo_chat');
     const isGuest = userId === 'guest' || userId === 'placeholder-user';
