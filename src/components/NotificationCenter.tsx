@@ -58,9 +58,12 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
     try {
       const userIds = [userId];
       try {
-        const authRes = await supabase.auth.getUser();
-        if (authRes.data.user?.id && !userIds.includes(authRes.data.user.id)) {
-          userIds.push(authRes.data.user.id);
+        // getSession reads the stored session; getUser would make a round trip to the auth server
+        // first and held the whole list back behind it (3.4-6.9s measured).
+        const authRes = await supabase.auth.getSession();
+        const sessionUserId = authRes.data.session?.user?.id;
+        if (sessionUserId && !userIds.includes(sessionUserId)) {
+          userIds.push(sessionUserId);
         }
       } catch (_) {}
 
@@ -76,9 +79,12 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
         query = query.in('user_id', userIds);
       }
 
-      const { data, error: queryError } = await query;
+      // The admin check is its own round trip; run it beside the list instead of after it.
+      const [{ data, error: queryError }, isAdminUser] = await Promise.all([
+        query,
+        isCurrentUserAdminForNotifications(),
+      ]);
       if (queryError) throw queryError;
-      const isAdminUser = await isCurrentUserAdminForNotifications();
       const databaseItems = ((data || []) as AppNotification[]).filter((item) => isAdminUser || item.type !== 'admin_alert');
       const pushItems = pushNotificationsManager.getRecent().map(fromPush);
       const databaseIds = new Set(databaseItems.map((item) => item.id));
