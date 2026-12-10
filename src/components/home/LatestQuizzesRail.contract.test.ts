@@ -20,6 +20,10 @@ describe('home newest-quizzes rail contract', () => {
     expect(rail).toContain('railDirectionSign(rtl, direction)');
   });
 
+  it('lets each title set its own direction, so an English title clamps at its end', () => {
+    expect(rail).toContain('<span dir="auto" className="line-clamp-2');
+  });
+
   it('keeps the card tap on one handler, so all-cards-to-explore stays a one-line change', () => {
     expect(rail).toContain('onClick={() => onOpenQuiz(quiz.id)}');
     expect(landing).toContain('onOpenQuiz={onStartQuiz}');

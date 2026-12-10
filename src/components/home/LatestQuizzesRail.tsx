@@ -167,7 +167,7 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
               </span>
 
               <span className="relative mt-auto block w-full">
-                <span className="line-clamp-2 text-[12px] font-black leading-[1.35] text-white sm:text-[13px] md:text-sm">{quiz.title}</span>
+                <span dir="auto" className="line-clamp-2 text-[12px] font-black leading-[1.35] text-white sm:text-[13px] md:text-sm">{quiz.title}</span>
                 <span className="mt-1.5 flex items-center gap-2 text-[10px] font-black text-white/85 sm:text-[11px]">
                   {questions > 0 && (
                     <span className="inline-flex items-center gap-0.5">
