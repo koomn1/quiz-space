@@ -1331,6 +1331,7 @@ export async function submitQuizAttempt(
     }
     // The daily RPC writes the private completion, ledger, balance, and slot
     // atomically because daily quiz IDs do not exist in public.quizzes.
+    invalidateProfileStats();
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
     return dailyResult;
   }
@@ -1355,6 +1356,7 @@ export async function submitQuizAttempt(
     }
     // The v2 scoring RPC records the completion and reward ledger atomically.
     if (completionRow?.id && typeof window !== 'undefined') {
+      invalidateProfileStats();
       window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
 
       // Asynchronously notify the quiz creator about the completion
@@ -1526,6 +1528,8 @@ export async function getCurrentWeeklyTasks(): Promise<WeeklyTask[]> {
 export async function claimWeeklyTask(taskId: string): Promise<{ claimed: boolean; reason?: string; points?: number; coins?: number; totalPoints?: number }> {
   const { data, error } = await supabase.rpc('claim_weekly_task', { p_task_id: taskId });
   if (error) throw error;
+  // A task that paid moved points or coins; every cached copy of the profile is now wrong.
+  if (data?.claimed) invalidateProfileStats();
   if (typeof window !== 'undefined' && data?.claimed) {
     window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
   }
@@ -1603,6 +1607,8 @@ export async function awardGameStars(
     p_stars: stars,
   });
   if (error) return null;
+  // Stars live on the same balance row the profile read caches.
+  invalidateProfileStats();
   return { starsAwarded: Number(data?.stars_awarded || 0), totalStars: Number(data?.total_stars || 0) };
 }
 
@@ -1641,6 +1647,8 @@ export async function claimLuckyWheel(): Promise<LuckyWheelClaim> {
   }
   const row = data as Record<string, unknown> | null;
   if (!row || row.claimed !== true) return { ok: false, reason: 'unavailable' };
+  // The wheel paid coins or points, so the cached profile read is out of date by definition.
+  invalidateProfileStats();
   const prize = (row.prize || {}) as Record<string, unknown>;
   return {
     ok: true,
@@ -1689,6 +1697,8 @@ export async function awardSecretWordStars(
     p_stars: stars,
   });
   if (error) return null;
+  // Stars live on the same balance row the profile read caches.
+  invalidateProfileStats();
   return { starsAwarded: Number(data?.stars_awarded || 0), totalStars: Number(data?.total_stars || 0) };
 }
 
@@ -1698,6 +1708,8 @@ export async function exchangeStarsForCoins(
 ): Promise<{ coinsAwarded: number; totalCoins: number; starsLeft: number } | null> {
   const { data, error } = await supabase.rpc('exchange_stars_for_coins', { p_stars: stars });
   if (error) return null;
+  // Stars live on the same balance row the profile read caches.
+  invalidateProfileStats();
   return {
     coinsAwarded: Number(data?.coins_awarded || 0),
     totalCoins: Number(data?.total_coins || 0),
@@ -2808,6 +2820,8 @@ export async function claimUserDailyQuizRefresh(userId: string, tier: DailyQuizT
   const effectiveUserId = authData.user?.id || userId;
   const { data, error } = await supabase.rpc('claim_user_daily_quiz_refresh', { p_user_id: effectiveUserId, p_tier: tier });
   if (error) { console.error('Error claiming user daily quiz refresh:', error.message); return false; }
+  // A refresh can be paid for out of the balance, so the cached profile read may be wrong now.
+  if (data) invalidateProfileStats();
   return !!data;
 }
 
@@ -4336,6 +4350,7 @@ export async function redeemCouponForUser(
     throw error;
   }
   if (!data) throw new Error('Coupon redemption was not persisted');
+  invalidateProfileStats();
   return String(data);
 }
 
@@ -4954,6 +4969,7 @@ export async function claimLuckySpin() {
 export async function claimMysteryBox() {
   const { data, error } = await supabase.rpc('claim_mystery_box');
   if (error) return { success: false, message: error.message };
+  invalidateProfileStats();
   return data;
 }
 
@@ -4961,6 +4977,7 @@ export async function submitBrainChallenge(answer: string) {
   const { data, error } = await supabase.rpc('submit_brain_challenge', { p_answer: answer });
   if (error) return { success: false, message: error.message };
   if (typeof window !== 'undefined' && data?.success && Number(data?.points || 0) > 0) {
+    invalidateProfileStats();
     window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
   }
   return data;
@@ -5010,7 +5027,10 @@ export async function createLearningClassChallenge(classId: string, title: strin
 export async function claimLearningClassChallenge(challengeId: string) {
   const { data, error } = await supabase.rpc('claim_learning_class_challenge', { p_challenge_id: challengeId });
   if (error) return { claimed: false, message: error.message };
-  if (typeof window !== 'undefined' && data?.claimed) window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
+  if (typeof window !== 'undefined' && data?.claimed) {
+    invalidateProfileStats();
+    window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
+  }
   return data;
 }
 
@@ -5023,7 +5043,10 @@ export async function getActiveLearningSeason() {
 export async function claimLearningSeasonReward(seasonId: string, choiceKey: string) {
   const { data, error } = await supabase.rpc('claim_learning_season_reward', { p_season_id: seasonId, p_choice_key: choiceKey });
   if (error) return { claimed: false, message: error.message };
-  if (typeof window !== 'undefined' && data?.claimed) window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
+  if (typeof window !== 'undefined' && data?.claimed) {
+    invalidateProfileStats();
+    window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
+  }
   return data;
 }
 
@@ -5075,6 +5098,7 @@ export async function claimDailyEngagementReward(activity: 'notifications_opened
   const { data, error } = await supabase.rpc('claim_daily_engagement_reward', { p_activity: activity });
   if (error) return { points_awarded: 0, message: error.message };
   if (typeof window !== 'undefined' && Number(data?.points_awarded || 0) > 0) {
+    invalidateProfileStats();
     window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
   }
   return data || { points_awarded: 0 };
@@ -5230,6 +5254,8 @@ export async function deactivateRewardQuizFrame() {
 export async function purchaseRewardItem(itemId: string) {
   const { data, error } = await supabase.rpc('purchase_reward_item', { p_item_id: itemId });
   if (error) return { success: false, message: error.message };
+  // The purchase spent coins, so the cached profile read is stale before it is even read again.
+  invalidateProfileStats();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('quizspace-rewards-updated'));
   }

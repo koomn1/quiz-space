@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import { invalidateProfileStats } from './db';
 import type { MiniGameId } from '../types';
 
 /**
@@ -98,6 +99,9 @@ export async function claimGamePlay(gameId: MiniGameId, score: number): Promise<
         allowance: readAllowance(row.allowance),
       };
     }
+    // The server has already paid the coins and the XP into the balance. Every cached copy of the
+    // profile is older than that payment, so drop it before anything paints the old chips.
+    invalidateProfileStats();
     return {
       ok: true,
       reason: null,
