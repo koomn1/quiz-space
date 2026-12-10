@@ -8,6 +8,7 @@ const state = (overrides: Partial<Parameters<typeof decideRouteLoadRecovery>[0]>
   importAttempts: 1,
   newBuildDeployed: false,
   reloadAvailable: true,
+  quizAttemptOpen: false,
   ...overrides,
 });
 
@@ -48,6 +49,17 @@ describe('decideRouteLoadRecovery', () => {
     expect(decideRouteLoadRecovery(state({ ...spent, newBuildDeployed: true }))).toBe('give-up');
     // While a reload is still available, a deploy always wins over the error card.
     expect(decideRouteLoadRecovery(state({ importAttempts: MAX_IMPORT_ATTEMPTS, newBuildDeployed: true, reloadAvailable: true }))).toBe('reload-new-build');
+  });
+});
+
+describe('an open quiz attempt', () => {
+  it('is never reloaded over, whatever the page could otherwise do', () => {
+    // A deploy is the strongest reason to reload, and it still loses to an attempt in progress.
+    expect(decideRouteLoadRecovery(state({ quizAttemptOpen: true, newBuildDeployed: true }))).toBe('give-up');
+    expect(decideRouteLoadRecovery(state({ quizAttemptOpen: true, importAttempts: MAX_IMPORT_ATTEMPTS }))).toBe('give-up');
+    expect(decideRouteLoadRecovery(state({ quizAttemptOpen: true, isChunkError: false, newBuildDeployed: true }))).toBe('give-up');
+    // The same page with nothing in progress takes the reload, so the guard is the attempt alone.
+    expect(decideRouteLoadRecovery(state({ newBuildDeployed: true }))).toBe('reload-new-build');
   });
 });
 

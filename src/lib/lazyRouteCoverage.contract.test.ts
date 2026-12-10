@@ -54,4 +54,12 @@ describe('every lazy import goes through the recovery', () => {
       expect(source).toContain(label);
     }
   });
+
+  it('keeps an open quiz attempt out of the automatic reload', () => {
+    // The reload lands back on the same route, but it still throws away an answer sheet. The decision
+    // has to keep asking the live page whether an attempt is open, not only whether a reload is spare.
+    const source = readFileSync(join(SRC, 'lib', 'routeLoadRecovery.ts'), 'utf8');
+    expect(source).toContain('quizAttemptOpen: isQuizAttemptOpen()');
+    expect(source).toContain("if (state.quizAttemptOpen) return 'give-up';");
+  });
 });

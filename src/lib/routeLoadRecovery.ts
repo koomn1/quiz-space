@@ -14,6 +14,7 @@ import {
   APP_BUILD_ID,
   canSpendSessionReload,
   fetchDeployedBuildId,
+  isQuizAttemptOpen,
 } from './buildVersion';
 
 export type RouteLoadRecovery = 'retry-import' | 'reload-new-build' | 'hard-reload' | 'give-up';
@@ -30,9 +31,15 @@ export interface RouteLoadState {
   newBuildDeployed: boolean;
   /** Whether this tab may still reload itself to reach the deployed build. */
   reloadAvailable: boolean;
+  /** Whether a quiz attempt is open on this page, which an automatic reload would eat. */
+  quizAttemptOpen: boolean;
 }
 
 export function decideRouteLoadRecovery(state: RouteLoadState): RouteLoadRecovery {
+  // An open attempt outranks every other answer, including a deploy: the one thing worse than a page
+  // that needs a refresh is a reload over a member's answers. The card is shown instead, and its own
+  // reload button is there for whoever decides the attempt is already lost.
+  if (state.quizAttemptOpen) return 'give-up';
   // A route that threw while rendering is not, on its own, a stale build: reloading cannot fix a
   // real bug, and calling one a platform update would be a lie the user can never act on.
   //
@@ -68,6 +75,7 @@ export async function recoverRouteLoad(
     importAttempts,
     newBuildDeployed,
     reloadAvailable: canSpendSessionReload(deployed),
+    quizAttemptOpen: isQuizAttemptOpen(),
   });
   if (decision === 'reload-new-build' || decision === 'hard-reload') {
     const started = await recoverFromChunkFailure(deployed);
