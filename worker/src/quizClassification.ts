@@ -120,7 +120,8 @@ async function postChat(url: string, key: string, model: string, messages: unkno
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ model, messages, max_tokens: 400, temperature: 0 }),
+      // JSON mode: a model that answers in prose costs a second call and a retry.
+      body: JSON.stringify({ model, messages, max_tokens: 400, temperature: 0, response_format: { type: 'json_object' } }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error(`${model} answered ${response.status}`);
@@ -165,8 +166,14 @@ async function callClassifier(env: Env, messages: unknown[]): Promise<string> {
 }
 
 async function classifyOne(env: Env, row: CandidateRow): Promise<{ category: string | null; tags: string[]; raw: string }> {
-  const text = await callClassifier(env, classificationMessages(row));
-  return parseClassification(text);
+  const messages = classificationMessages(row);
+  const parsed = parseClassification(await callClassifier(env, messages));
+  if (parsed.raw) return parsed;
+  // Nothing usable came back (empty body or prose). One stricter retry, then give up on this row.
+  return parseClassification(await callClassifier(env, [
+    ...messages,
+    { role: 'user', content: 'أعد JSON فقط بالشكل {"category":"التصنيف","tags":["وسم"]} ولا تكتب أي نص آخر.' },
+  ]));
 }
 
 async function markAttempt(env: Env, id: string, attempts: number, error: string) {
@@ -226,7 +233,7 @@ export async function classifyPendingQuizzes(
   const result: ClassificationResult = { ...empty };
   // A cron invocation has a wall-clock budget shared with the other sweeps; stop cleanly and let
   // the next run continue rather than being cut off mid-row.
-  const deadline = Date.now() + 25_000;
+  const deadline = Date.now() + 100_000;
   for (const row of rows) {
     if (!row?.id) continue;
     if (Date.now() > deadline) break;
