@@ -1,5 +1,5 @@
 import type { Env } from './platform';
-import { generateWithProviderChain } from './providerChain';
+import { GROQ_TEXT_MODEL, ZAI_TEXT_MODEL, generateWithProviderChain } from './providerChain';
 import {
   GENERAL_CATEGORY,
   normalizeCategory,
@@ -22,7 +22,7 @@ import {
  */
 
 const MAX_ATTEMPTS = 3;
-const DEFAULT_BATCH = 20;
+const DEFAULT_BATCH = 15;
 const QUESTION_SAMPLE = 8;
 const QUESTION_CHARS = 220;
 
@@ -110,16 +110,63 @@ export function parseClassification(text: string): { category: string | null; ta
   return { category, tags: sanitizeTags(parsed?.tags, category), raw: answer };
 }
 
+const ZAI_URL = 'https://api.z.ai/api/paas/v4/chat/completions';
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+async function postChat(url: string, key: string, model: string, messages: unknown[]): Promise<string> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ model, messages, max_tokens: 400, temperature: 0 }),
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`${model} answered ${response.status}`);
+    const payload: any = await response.json();
+    const text = payload?.choices?.[0]?.message?.content;
+    if (typeof text !== 'string' || !text.trim()) throw new Error(`${model} returned an empty response`);
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * One classifier call, deliberately not through the provider chain.
+ *
+ * The sweep shares the cron invocation's subrequest budget with the notification
+ * emails, and the chain spends several subrequests per call (telemetry, provider
+ * health, then the model). Measured on the live sweep: eight quizzes, then the
+ * invocation ran out. A direct call is one subrequest, so a run files many more.
+ */
+async function callClassifier(env: Env, messages: unknown[]): Promise<string> {
+  let lastError: unknown = null;
+  if (env.ZAI_API_KEY) {
+    try { return await postChat(ZAI_URL, env.ZAI_API_KEY, ZAI_TEXT_MODEL, messages); } catch (error) { lastError = error; }
+  }
+  if (env.GROQ_API_KEY) {
+    try { return await postChat(GROQ_URL, env.GROQ_API_KEY, GROQ_TEXT_MODEL, messages); } catch (error) { lastError = error; }
+  }
+  try {
+    const result = await generateWithProviderChain(env, messages as any, {
+      max_tokens: 400,
+      temperature: 0,
+      timeoutMs: 25_000,
+      noReasoning: true,
+      preferFree: true,
+      response_format: { type: 'json_object' },
+    });
+    return result.text;
+  } catch (error) {
+    throw lastError || error;
+  }
+}
+
 async function classifyOne(env: Env, row: CandidateRow): Promise<{ category: string | null; tags: string[]; raw: string }> {
-  const result = await generateWithProviderChain(env, classificationMessages(row) as any, {
-    max_tokens: 160,
-    temperature: 0,
-    timeoutMs: 25_000,
-    noReasoning: true,
-    preferFree: true,
-    response_format: { type: 'json_object' },
-  });
-  return parseClassification(result.text);
+  const text = await callClassifier(env, classificationMessages(row));
+  return parseClassification(text);
 }
 
 async function markAttempt(env: Env, id: string, attempts: number, error: string) {
@@ -177,8 +224,12 @@ export async function classifyPendingQuizzes(
   if (!Array.isArray(rows) || rows.length === 0) return empty;
 
   const result: ClassificationResult = { ...empty };
+  // A cron invocation has a wall-clock budget shared with the other sweeps; stop cleanly and let
+  // the next run continue rather than being cut off mid-row.
+  const deadline = Date.now() + 25_000;
   for (const row of rows) {
     if (!row?.id) continue;
+    if (Date.now() > deadline) break;
     const attempts = Number(row.classification_attempts ?? 0) + 1;
     try {
       const { category, tags, raw } = await classifyOne(env, row);
