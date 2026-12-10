@@ -49,22 +49,35 @@ export async function getUserId(request: Request, env: Env): Promise<string | nu
   return typeof mobile?.app_user_uid === 'string' ? mobile.app_user_uid : null;
 }
 
-export async function getAccountProfile(request: Request, env: Env, userId: string | null): Promise<Record<string, unknown> | null> {
-  if (!userId || userId === 'guest' || userId === 'placeholder-user') return null;
+/**
+ * Reads the caller's own membership row. `ok: false` means the read itself failed, which is a
+ * different thing from "this account is not paid" and must not be reported as one.
+ */
+export async function readAccountProfile(
+  request: Request,
+  env: Env,
+  userId: string | null,
+): Promise<{ ok: boolean; profile: Record<string, unknown> | null }> {
+  if (!userId || userId === 'guest' || userId === 'placeholder-user') return { ok: true, profile: null };
   const authorization = request.headers.get('Authorization') || '';
   try {
     const url = `${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/users?uid=eq.${encodeURIComponent(userId)}&select=is_premium,is_lifetime,is_founder,renewal_date,plan_id,plan_name&limit=1`;
     const response = await fetch(url, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization } });
     if (response.ok) {
       const rows = await response.json() as Array<Record<string, unknown>>;
-      if (rows[0]) return rows[0];
+      return { ok: true, profile: rows[0] ?? null };
     }
   } catch {
     // Firebase tokens are not Supabase Auth JWTs; use the verified mobile bridge.
   }
   const mobile = await getMobileBootstrap(request, env);
   const profile = mobile?.profile?.user;
-  return profile && typeof profile === 'object' ? profile : null;
+  if (profile && typeof profile === 'object') return { ok: true, profile };
+  return { ok: false, profile: null };
+}
+
+export async function getAccountProfile(request: Request, env: Env, userId: string | null): Promise<Record<string, unknown> | null> {
+  return (await readAccountProfile(request, env, userId)).profile;
 }
 
 export function isEffectivePaidMembership(profile: Record<string, unknown> | null, now = Date.now()): boolean {
@@ -129,9 +142,26 @@ export async function getAccountReasoningEffort(request: Request, env: Env, user
   return resolveAccountReasoningEffort(await getAccountProfile(request, env, userId), Date.now(), requested);
 }
 
+export type PaidMembershipVerdict = 'paid' | 'not_paid' | 'unverified';
+
+/**
+ * The one membership decision in the worker. `unverified` is its own answer because a paying
+ * customer whose plan row cannot be read must be told to try again, not to pay again.
+ */
+export async function getPaidMembershipVerdict(
+  request: Request,
+  env: Env,
+  userId: string | null,
+): Promise<PaidMembershipVerdict> {
+  if (!userId || userId === 'guest' || userId === 'placeholder-user') return 'not_paid';
+  const read = await readAccountProfile(request, env, userId);
+  if (!read.ok) return 'unverified';
+  return isEffectivePaidMembership(read.profile) ? 'paid' : 'not_paid';
+}
+
+/** Kept for the existing explain guard, and defined by the verdict above so the two cannot disagree. */
 export async function hasPaidCosmoAccess(request: Request, env: Env, userId: string | null): Promise<boolean> {
-  const profile = await getAccountProfile(request, env, userId);
-  return isEffectivePaidMembership(profile);
+  return (await getPaidMembershipVerdict(request, env, userId)) === 'paid';
 }
 
 export async function getCosmoAccountContext(request: Request, env: Env, userId: string | null): Promise<string> {

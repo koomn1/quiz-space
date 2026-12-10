@@ -37,6 +37,7 @@ import { handleAuthRoutes } from './authRoutes';
 import { handleCosmoRoutes } from './cosmoRoutes';
 import { handleExtractionRoutes } from './extractionRoutes';
 import { deleteStaleExtractionUploads } from './extraction/storage';
+import { requirePaidAssistant } from './paidGate';
 import { handleQuizClassifyRoutes } from './routes/quizClassifyRoutes';
 import { classifyPendingQuizzes, recordSweepRun } from './quizClassification';
 
@@ -265,6 +266,14 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
         401,
         headers,
       );
+    }
+
+    // The paid boundary, for a caller who does have a session. Until this existed, a Free account
+    // could use the paid assistant by copying its own token out of devtools: the membership check
+    // lived only in the client's tab guard.
+    if (!isGuest) {
+      const paidRefusal = await requirePaidAssistant(request, env, headers, userId);
+      if (paidRefusal) return paidRefusal;
     }
   }
 

@@ -97,7 +97,17 @@ export async function logAiPerformance(env: Env, authHeader: string, data: {
  * because there is no session to write as, and written at all so a later look can tell whether real
  * visitors were hitting the gate or only abusers. The path and the IP are the whole record.
  */
-export async function logGuestAiRefusal(env: Env, path: string, ip: string): Promise<void> {
+export type AiRefusalKind = 'account_required' | 'plan_required' | 'plan_unverified';
+
+/**
+ * Records a refused AI request. The kind is the column that matters: a burst of plan_unverified is
+ * an outage on our side, a burst of plan_required is people hitting the paywall, and they need to
+ * look different in the logs.
+ */
+export async function logAiRefusal(
+  env: Env,
+  refusal: { kind: AiRefusalKind; path: string; userId?: string | null; ip?: string },
+): Promise<void> {
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key || env.SUPABASE_URL.includes('placeholder')) return;
   try {
@@ -105,21 +115,25 @@ export async function logGuestAiRefusal(env: Env, path: string, ip: string): Pro
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
       body: JSON.stringify({
-        user_id: 'guest',
-        operation: 'ai_guest_refused',
+        user_id: refusal.userId || 'guest',
+        operation: `ai_${refusal.kind}_refused`,
         provider: 'none',
-        model: path.slice(0, 100),
+        model: refusal.path.slice(0, 100),
         status: 'refused',
         latency_ms: 0,
-        error_message: `ip=${ip}`.slice(0, 200),
-        error_category: 'account_required',
+        error_message: (refusal.ip ? `ip=${refusal.ip}` : 'no-ip').slice(0, 200),
+        error_category: refusal.kind,
       }),
     });
     if (!response.ok) {
       const details = (await response.text()).slice(0, 200);
-      console.error('Guest refusal logging rejected', response.status, details);
+      console.error('AI refusal logging rejected', response.status, details);
     }
   } catch (e) {
-    console.error('Guest refusal logging failed', e);
+    console.error('AI refusal logging failed', e);
   }
+}
+
+export async function logGuestAiRefusal(env: Env, path: string, ip: string): Promise<void> {
+  await logAiRefusal(env, { kind: 'account_required', path, ip });
 }
