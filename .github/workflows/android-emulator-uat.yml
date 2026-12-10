@@ -173,9 +173,12 @@ jobs:
           # Two lines, two `sh -c` calls, one emulator: the UAT session first,
           # then the parity frames (admin overview, solve verdict, PDF
           # extraction). Each line carries its own `cd`.
-          script: |
-            bash mobile_flutter/tool/emulator_uat.sh
-            cd mobile_flutter && flutter drive --driver=integration_test/integration_test_driver.dart --target=integration_test/parity_uat_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=AI_WORKER_URL=$AI_WORKER_URL --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID --dart-define=UAT_EMAIL=$UAT_EMAIL --dart-define=UAT_PASSWORD=$UAT_PASSWORD --dart-define=UAT_ADMIN_EMAIL=$UAT_ADMIN_EMAIL --dart-define=UAT_ADMIN_PASSWORD=$UAT_ADMIN_PASSWORD
+          # One line, because the action runs each line of this script in its own
+          # `sh -c` and a failure in the first would skip the second. Both runs
+          # are executed whatever the other one does, their exit codes are kept,
+          # and the step still fails if either failed: a UAT hiccup must not cost
+          # the parity frames, and a parity failure must not hide behind them.
+          script: bash mobile_flutter/tool/emulator_uat.sh; uat=$?; cd mobile_flutter && flutter drive --driver=integration_test/integration_test_driver.dart --target=integration_test/parity_uat_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=AI_WORKER_URL=$AI_WORKER_URL --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID --dart-define=UAT_EMAIL=$UAT_EMAIL --dart-define=UAT_PASSWORD=$UAT_PASSWORD --dart-define=UAT_ADMIN_EMAIL=$UAT_ADMIN_EMAIL --dart-define=UAT_ADMIN_PASSWORD=$UAT_ADMIN_PASSWORD; parity=$?; echo "emulator_uat=$uat parity_uat=$parity"; [ "$uat" = 0 ] && [ "$parity" = 0 ]
 
       - name: Upload screenshots and logs
         if: always()
