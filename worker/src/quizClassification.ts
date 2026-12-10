@@ -177,7 +177,7 @@ async function callClassifier(
   }
 }
 
-const ROW_BUDGET_MS = 8_000;
+const ROW_BUDGET_MS = 6_000;
 
 /** Give one quiz at most twelve seconds, then abandon it and let a later run try again. */
 function withRowBudget<T>(work: Promise<T>): Promise<T> {
@@ -266,11 +266,12 @@ async function startSweepRun(env: Env, startedAt: string, candidates: number): P
   }
 }
 
-async function finishSweepRun(env: Env, id: number | null, run: Omit<SweepRunRecord, 'startedAt'>): Promise<void> {
-  if (id == null) {
-    await recordSweepRun(env, { startedAt: new Date().toISOString(), ...run });
-    return;
-  }
+async function finishSweepRun(env: Env, id: number | null, run: Omit<SweepRunRecord, 'startedAt'> & { startedAt: string }): Promise<void> {
+  // Written as its own row because an insert is the one write this worker has never failed
+  // to land. The row opened at the start still shows 'running' if this line is never reached,
+  // which is how a killed run is told apart from a finished one.
+  await recordSweepRun(env, { ...run });
+  if (id == null) return;
   if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return;
   try {
     await rest(env, `classification_sweep_runs?id=eq.${id}`, {
@@ -356,16 +357,25 @@ export async function classifyPendingQuizzes(
     if (Date.now() > deadline) { stoppedReason = 'deadline'; break; }
     const attempts = Number(row.classification_attempts ?? 0) + 1;
     try {
-      const { category, tags, raw } = await withRowBudget(classifyOne(env, row, providerState));
-      if (!category) {
-        // "Could not tell" is an answer: keep the quiz unclassified rather than guessing.
-        await markAttempt(env, row.id, attempts, raw ? `no_confident_category:${raw}` : 'no_confident_category');
+      // The whole row - the model call and the write that records its answer - sits inside
+      // one budget. Capping only the model call let a slow write run the loop past the point
+      // where the invocation is killed, which is why runs died with no closing row.
+      const outcome = await withRowBudget((async () => {
+        const parsed = await classifyOne(env, row, providerState);
+        if (!parsed.category) {
+          // "Could not tell" is an answer: keep the quiz unclassified rather than guessing.
+          await markAttempt(env, row.id, attempts, parsed.raw ? `no_confident_category:${parsed.raw}` : 'no_confident_category');
+          return { kind: 'general' as const, parsed };
+        }
+        await saveClassification(env, row.id, parsed.category, parsed.tags, attempts);
+        return { kind: 'classified' as const, parsed };
+      })());
+      if (outcome.kind === 'general') {
         result.general += 1;
         continue;
       }
-      await saveClassification(env, row.id, category, tags, attempts);
       result.classified += 1;
-      if (result.sample.length < 5) result.sample.push({ id: row.id, category, tags });
+      if (result.sample.length < 5) result.sample.push({ id: row.id, category: outcome.parsed.category, tags: outcome.parsed.tags });
     } catch (error) {
       result.failed += 1;
       const message = error instanceof Error ? error.message : String(error);
@@ -379,6 +389,7 @@ export async function classifyPendingQuizzes(
     result.remaining = Array.isArray(left) ? left.length : 0;
   }
   await finishSweepRun(env, runId, {
+    startedAt,
     candidates: rows.length,
     filed: result.classified,
     general: result.general,
