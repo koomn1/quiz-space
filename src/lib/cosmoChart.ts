@@ -163,12 +163,15 @@ export async function buildChartPdf(spec: CosmoChartSpec, title: string): Promis
 
     const count = spec.labels.length;
     const slot = (plotRight - plotLeft) / count;
+    // Arabic reads right to left, so the first category sits at the right edge: category i takes slot count-1-i.
+    // Every mark that belongs to a category uses this same slot, so a bar never leaves its own label.
+    const slotOf = (i: number) => count - 1 - i;
     const labelSize = count > 10 ? 7 : 9;
     pdf.setFontSize(labelSize);
     spec.labels.forEach((label, i) => {
       const text = label.length > 14 ? `${label.slice(0, 13)}…` : label;
       pdf.setTextColor(...INK);
-      pdf.text(text, plotLeft + slot * (i + 0.5), plotBottom + 14, { align: 'center' });
+      pdf.text(text, plotLeft + slot * (slotOf(i) + 0.5), plotBottom + 14, { align: 'center' });
       drawn += 1;
     });
 
@@ -177,7 +180,7 @@ export async function buildChartPdf(spec: CosmoChartSpec, title: string): Promis
       spec.series.forEach((series, s) => {
         series.values.forEach((value, i) => {
           const height = Math.max(0, plotBottom - yOf(value));
-          const x = plotLeft + slot * i + slot * 0.15 + barWidth * s;
+          const x = plotLeft + slot * slotOf(i) + slot * 0.15 + barWidth * s;
           pdf.setFillColor(...PALETTE[s % PALETTE.length]);
           if (height > 0) { pdf.rect(x, yOf(value), barWidth, height, 'F'); drawn += 1; }
           if (value !== 0 && spec.series.length === 1) {
@@ -193,7 +196,7 @@ export async function buildChartPdf(spec: CosmoChartSpec, title: string): Promis
         pdf.setDrawColor(...color);
         pdf.setFillColor(...color);
         pdf.setLineWidth(1.8);
-        const points = series.values.map((value, i) => [plotLeft + slot * (i + 0.5), yOf(value)] as [number, number]);
+        const points = series.values.map((value, i) => [plotLeft + slot * (slotOf(i) + 0.5), yOf(value)] as [number, number]);
         for (let p = 1; p < points.length; p += 1) {
           pdf.line(points[p - 1][0], points[p - 1][1], points[p][0], points[p][1]);
           drawn += 1;

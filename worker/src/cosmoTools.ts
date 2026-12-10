@@ -341,9 +341,14 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
         const verified = result.flattened
           ? `عبّيت ${result.filled.length} حقل واتأكدت إن القيم دي ظاهرة على الصفحة: ${result.filled.map((field) => `${field.name} = ${field.value}`).join('، ')}`
           : `عبّيت ${result.filled.length} حقل واتأكدت من القيم دي في الملف: ${result.filled.map((field) => `${field.name} = ${field.value}`).join('، ')}`;
-        summary = result.skipped.length
-          ? `${verified}. و${result.skipped.map((name) => `«${name}»`).join('، ')} اتعلم في الملف، لكن علامته مش نص فمش قادر أتأكد إنها ظاهرة على الصفحة`
-          : verified;
+        // A field the file has and that never got a value is named here: a tick the user asked for must never go
+        // missing in silence, so the reply is built from this sentence and cannot leave it out.
+        const filledNames = new Set(result.filled.map((field) => field.name));
+        const unfilled = info.fields.map((field) => field.name).filter((name) => !filledNames.has(name));
+        const sentences = [verified];
+        if (result.skipped.length) sentences.push(`و${result.skipped.map((name) => `«${name}»`).join('، ')} اتعلم في الملف، لكن علامته مش نص فمش قادر أتأكد إنها ظاهرة على الصفحة`);
+        if (unfilled.length) sentences.push(`والحقول دي مااتعبتتش في الملف: ${unfilled.map((name) => `«${name}»`).join('، ')} — لازم تقول للمستخدم كده صريح`);
+        summary = sentences.join('. ');
       } else {
         const op = String(args.op ?? 'extract').trim().toLowerCase();
         if (op === 'merge') {
