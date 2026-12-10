@@ -15,6 +15,7 @@ import {
 } from '../../lib/appGuide';
 import { RobotModel, type RobotPose } from './RobotModel';
 import { setGuideOverlayOpen } from './guideBus';
+import { waitForAnyElement, type WaitHandle } from './waitForTarget';
 import { loadServerGuideState, recordGuideShown } from '../../lib/appGuideServer';
 
 interface RobotGuideProps {
@@ -26,6 +27,10 @@ interface RobotGuideProps {
 }
 
 const SHOW_DELAY_MS = 900;
+// A tab that is still mounting is waited for rather than skipped, but only up to this long.
+const MOUNT_CEILING_MS = 20000;
+// A single step whose element is not on the page yet gets this long before the step is skipped.
+const STEP_CEILING_MS = 6000;
 const MARGIN = 12;
 const GAP = 14;
 const PAD = 6;
@@ -108,8 +113,24 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ tab, userId, lang, suppr
     setBox(null);
     if (suppressed) return;
     let cancelled = false;
-    let tries = 0;
     let timer = 0;
+    let wait: WaitHandle | null = null;
+    // A step that points at something not on this page (a feature that is off for this plan) is skipped.
+    const usableOnPage = (all: Card[]) => all.filter((c) => !(c as GuideStep).target || findTarget(c));
+    const show = (all: Card[], next: GuideMode, base: GuideState) => {
+      setCards(all);
+      setMode(next);
+      // Recorded on show, so a reload mid-card never repeats it. The server copy makes it hold on
+      // any device; the browser copy keeps guests and an offline moment working.
+      const shown = markGuideShown(tab, next, base);
+      stateRef.current = shown;
+      writeGuideState(window.localStorage, userId, shown);
+      const fresh = shown.updates.filter((id) => !base.updates.includes(id));
+      if (serverRef.current?.userId === userId) {
+        serverRef.current.state = mergeGuideStates(serverRef.current.state, { intro: next.kind === 'intro' ? [tab] : [], updates: fresh });
+      }
+      void recordGuideShown(next.kind === 'intro' ? tab : null, fresh);
+    };
     const attempt = () => {
       if (cancelled) return;
       void (async () => {
@@ -119,30 +140,27 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ tab, userId, lang, suppr
         const next = decideGuide(tab, base);
         if (!next) return;
         const all: Card[] = next.kind === 'intro' ? next.steps : next.updates;
-        // A step that points at something not on this page (a feature that is off for this plan) is skipped.
-        const usable = all.filter((c) => !(c as GuideStep).target || findTarget(c));
-        if (usable.length === 0) {
-          // A lazy tab can still be mounting its controls; keep looking for a moment before giving up.
-          tries += 1;
-          if (tries < 40) timer = window.setTimeout(attempt, 250);
-          return;
-        }
-        setCards(usable);
-        setMode(next);
-        // Recorded on show, so a reload mid-card never repeats it. The server copy makes it hold on
-        // any device; the browser copy keeps guests and an offline moment working.
-        const shown = markGuideShown(tab, next, base);
-        stateRef.current = shown;
-        writeGuideState(window.localStorage, userId, shown);
-        const fresh = shown.updates.filter((id) => !base.updates.includes(id));
-        if (serverRef.current?.userId === userId) {
-          serverRef.current.state = mergeGuideStates(serverRef.current.state, { intro: next.kind === 'intro' ? [tab] : [], updates: fresh });
-        }
-        void recordGuideShown(next.kind === 'intro' ? tab : null, fresh);
+        const usable = usableOnPage(all);
+        if (usable.length > 0) { show(usable, next, base); return; }
+        // Nothing on this page yet. A lazy tab mounts its controls a moment later, so watch the page
+        // for them instead of giving up on a clock. A tab that never mounts is skipped and nothing is
+        // recorded, so the guide is there the next time this tab is opened.
+        const selectors = all
+          .map((c) => (c as GuideStep).target)
+          .filter((t): t is string => Boolean(t))
+          .map((t) => guideSelector(t));
+        wait = waitForAnyElement(selectors, {
+          timeoutMs: MOUNT_CEILING_MS,
+          onFound: () => {
+            if (cancelled) return;
+            const ready = usableOnPage(all);
+            if (ready.length > 0) show(ready, next, base);
+          },
+        });
       })();
     };
     timer = window.setTimeout(attempt, SHOW_DELAY_MS);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+    return () => { cancelled = true; window.clearTimeout(timer); wait?.cancel(); };
   }, [tab, userId, suppressed, loadServerOnce]);
 
   useEffect(() => {
@@ -171,27 +189,21 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ tab, userId, lang, suppr
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [missing, setMissing] = useState(false);
 
-  // Find the element this step is about. A tab can still be mounting, so keep looking for a moment
-  // instead of giving up and pointing at nothing.
+  // Find the element this step is about. A tab can still be mounting, so watch for it instead of
+  // giving up after a fixed number of looks; a step whose element never arrives is skipped.
   useEffect(() => {
     if (!mode || !card) { setEl(null); setMissing(false); return; }
     const target = (card as GuideStep).target;
     if (!target) { setEl(null); setMissing(false); return; }
     let cancelled = false;
-    let tries = 0;
-    let timer = 0;
     setEl(null);
     setMissing(false);
-    const look = () => {
-      if (cancelled) return;
-      const found = document.querySelector<HTMLElement>(guideSelector(target));
-      if (found) { setEl(found); return; }
-      tries += 1;
-      if (tries >= 12) { setMissing(true); return; }
-      timer = window.setTimeout(look, 200);
-    };
-    look();
-    return () => { cancelled = true; window.clearTimeout(timer); };
+    const wait = waitForAnyElement([guideSelector(target)], {
+      timeoutMs: STEP_CEILING_MS,
+      onFound: (found) => { if (!cancelled) setEl(found); },
+      onTimeout: () => { if (!cancelled) setMissing(true); },
+    });
+    return () => { cancelled = true; wait.cancel(); };
   }, [mode, card]);
 
   // Next lands on the next step's element: a step whose element is not on this page is skipped.
