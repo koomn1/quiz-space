@@ -11,6 +11,10 @@ export interface LevelProgressRailProps {
   currentVip?: VipTier;
   nextVip?: VipTier;
   lang?: 'ar' | 'en';
+  /** True while the summary is still in flight: the rail shows placeholders, not a level. */
+  loading?: boolean;
+  /** True when the summary read failed: the rail shows a dash and says it could not read it. */
+  failed?: boolean;
 }
 
 const tierConfig: Record<string, { labelAr: string; labelEn: string; color: string; border: string; bg: string }> = {
@@ -59,8 +63,22 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
   currentVip,
   nextVip,
   lang = 'ar',
+  loading = false,
+  failed = false,
 }) => {
   const isAr = lang === 'ar';
+
+  // A level and a points total the database has not answered yet are not a level 1 and a 0 of 0.
+  // The rail used to print «المستوى 1», «وصلت إلى قمة المستويات!» and «0 / 0 نقطة (100%)» while the
+  // read was in flight and then jump to the real level, which told a player they had topped out.
+  const unknown = loading || failed;
+  const skeleton = (className: string) => (
+    <span
+      className={`inline-block animate-pulse rounded-md bg-[#FCF6EE]/15 ${className}`}
+      aria-hidden="true"
+      data-testid="level-rail-loading"
+    />
+  );
 
   // This rail was the screen that showed an error card instead of itself: a caller passed
   // `currentPoints` where the rail reads `points`, so a formatter received undefined. Missing or
@@ -109,7 +127,9 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
         {/* Current Level Info */}
         <div className="flex items-center gap-3.5">
           <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#007472] to-[#2AC3BB] text-xl font-black text-[#FCF6EE] shadow-[0_6px_20px_rgba(42,195,187,0.35)]">
-            <span className="font-mono text-2xl">{safeLevel}</span>
+            <span className="font-mono text-2xl">
+              {loading ? skeleton('h-6 w-7') : failed ? '—' : safeLevel}
+            </span>
             <div className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#EE8361] text-[#072424]">
               <Star className="h-3 w-3" />
             </div>
@@ -120,15 +140,29 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
                 {isAr ? 'مسار المكافآت' : 'Rewards ladder'}
               </span>
             </div>
-            <h3 className="text-lg font-black text-[#FCF6EE] sm:text-xl">{levelName}</h3>
+            <h3 className="text-lg font-black text-[#FCF6EE] sm:text-xl">
+              {loading
+                ? skeleton('h-5 w-28')
+                : failed
+                  ? isAr
+                    ? 'تعذر قراءة المستوى'
+                    : 'Level unavailable'
+                  : levelName}
+            </h3>
             <p className="text-xs font-semibold text-[#8BAEAD]">
-              {nextLevelMinPoints !== null
-                ? isAr
+              {loading ? (
+                skeleton('h-3 w-36')
+              ) : failed ? (
+                isAr ? 'تعذر قراءة الرصيد' : 'Balance could not be read'
+              ) : nextLevelMinPoints !== null ? (
+                isAr
                   ? `${pointsToNextLevel.toLocaleString('en-US')} نقطة للمستوى التالي`
                   : `${pointsToNextLevel.toLocaleString('en-US')} points to next level`
-                : isAr
-                ? 'وصلت إلى قمة المستويات!'
-                : 'Max level reached!'}
+              ) : isAr ? (
+                'وصلت إلى قمة المستويات!'
+              ) : (
+                'Max level reached!'
+              )}
             </p>
           </div>
         </div>
@@ -141,13 +175,15 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
           <div>
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-black uppercase tracking-widest text-[#FBDFC7]">VIP TIER</span>
-              {currentVip?.pointsMultiplier ? (
+              {!unknown && currentVip?.pointsMultiplier ? (
                 <span className="rounded-md bg-[#2AC3BB]/20 px-1.5 py-0.5 text-xs font-black text-[#2AC3BB]">
                   {currentVip.pointsMultiplier.toFixed(1)}x
                 </span>
               ) : null}
             </div>
-            <p className="text-sm font-black text-[#FCF6EE]">{tierName}</p>
+            <p className="text-sm font-black text-[#FCF6EE]">
+              {loading ? skeleton('h-4 w-14') : failed ? '—' : tierName}
+            </p>
           </div>
         </div>
       </div>
@@ -157,10 +193,29 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
         <div className="flex items-center justify-between text-xs font-bold text-[#8BAEAD] mb-2">
           <span className="flex items-center gap-1">
             <TrendingUp className="h-3.5 w-3.5 text-[#2AC3BB]" />
-            {isAr ? `تقدم المستوى (${levelProgress}%)` : `Level Progress (${levelProgress}%)`}
+            {loading
+              ? skeleton('h-3 w-28')
+              : failed
+                ? isAr
+                  ? 'تقدم المستوى (—)'
+                  : 'Level Progress (—)'
+                : isAr
+                  ? `تقدم المستوى (${levelProgress}%)`
+                  : `Level Progress (${levelProgress}%)`}
           </span>
           <span className="font-mono text-[#FCF6EE]">
-            <span dir="ltr">{safePoints.toLocaleString('en-US')} / {(nextLevelMinPoints ?? safePoints).toLocaleString('en-US')}</span> {isAr ? 'نقطة' : 'pts'}
+            {loading ? (
+              skeleton('h-4 w-24')
+            ) : failed ? (
+              <span dir="ltr">— / —</span>
+            ) : (
+              <>
+                <span dir="ltr">
+                  {safePoints.toLocaleString('en-US')} / {(nextLevelMinPoints ?? safePoints).toLocaleString('en-US')}
+                </span>{' '}
+                {isAr ? 'نقطة' : 'pts'}
+              </>
+            )}
           </span>
         </div>
 
@@ -168,13 +223,13 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
         <div className="relative h-3 w-full overflow-hidden rounded-full bg-[#031717]/80 p-0.5 ring-1 ring-[#2AC3BB]/30">
           <div
             className="h-full rounded-full bg-[#EE8361] shadow-[0_0_12px_rgba(42,195,187,0.6)] transition-all duration-700 ease-out"
-            style={{ width: `${levelProgress}%` }}
+            style={{ width: `${unknown ? 0 : levelProgress}%` }}
           />
         </div>
       </div>
 
       {/* VIP Perks Bar if next VIP exists */}
-      {nextVip && (
+      {nextVip && !unknown && (
         <div className="mt-3 flex items-center justify-between text-xs font-bold text-[#8BAEAD] border-t border-[#2AC3BB]/10 pt-2.5">
           <span className="flex items-center gap-1.5 text-[#FBDFC7]">
             <Zap className="h-3.5 w-3.5 text-[#EE8361]" />

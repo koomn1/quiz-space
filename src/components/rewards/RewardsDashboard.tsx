@@ -260,6 +260,8 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
         vipTier={summary.vipTier}
         currentVip={summary.currentVip}
         nextVip={summary.nextVip}
+        loading={loading}
+        failed={summary.loadFailed === true}
         lang={lang}
       />
 
