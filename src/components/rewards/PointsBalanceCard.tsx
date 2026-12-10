@@ -4,6 +4,14 @@ import { Coins, History, Star, Gamepad2, ShoppingBag } from 'lucide-react';
 export interface PointsBalanceCardProps {
   points: number;
   coins: number;
+  /**
+   * True while the summary is still being read. The numbers are unknown, not zero, so the card
+   * shows a placeholder in the same shape instead of printing 0 next to a header that already
+   * knows the real balance.
+   */
+  loading?: boolean;
+  /** True when the read failed: the balance is unknown and says so instead of printing 0. */
+  failed?: boolean;
   onOpenLedger: () => void;
   onOpenArcade: () => void;
   onOpenStore?: () => void;
@@ -42,6 +50,8 @@ function useAnimatedCounter(targetValue: number, duration = 800): number {
 export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
   points,
   coins,
+  loading = false,
+  failed = false,
   onOpenLedger,
   onOpenArcade,
   onOpenStore,
@@ -50,6 +60,26 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
   const isAr = lang === 'ar';
   const animatedPoints = useAnimatedCounter(points);
   const animatedCoins = useAnimatedCounter(coins);
+  const unknown = loading || failed;
+  // A number the database has not answered yet is not a zero. While the read is in flight the
+  // card holds its shape with a placeholder, and a failed read prints a dash plus a line saying
+  // so, because a 0 here reads as "this account is empty" next to a header showing the real balance.
+  const valueSlot = (value: number, className: string) => {
+    if (loading) {
+      return (
+        <span
+          className={`mt-1 block h-7 w-16 animate-pulse rounded-md bg-[#FCF6EE]/15 sm:h-8 ${className}`}
+          aria-hidden="true"
+          data-testid="points-balance-loading"
+        />
+      );
+    }
+    return (
+      <p className={`mt-1 font-mono text-2xl font-black sm:text-3xl ${className}`}>
+        {failed ? '—' : value.toLocaleString('en-US')}
+      </p>
+    );
+  };
 
   return (
     <div
@@ -88,9 +118,7 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
                 {isAr ? 'نقاط المكافآت' : 'Reward points'}
               </span>
             </div>
-            <p className="mt-1 font-mono text-2xl font-black text-[#FCF6EE] sm:text-3xl">
-              {animatedPoints.toLocaleString('en-US')}
-            </p>
+            {valueSlot(animatedPoints, 'text-[#FCF6EE]')}
           </div>
 
           {/* Quiz Coins Card */}
@@ -101,12 +129,15 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
                 {isAr ? 'عملات كويز (Coins)' : 'Quiz Coins'}
               </span>
             </div>
-            <p className="mt-1 font-mono text-2xl font-black text-[#FBDFC7] sm:text-3xl">
-              {animatedCoins.toLocaleString('en-US')}
-            </p>
+            {valueSlot(animatedCoins, 'text-[#FBDFC7]')}
           </div>
         </div>
       </div>
+      {failed && (
+        <p className="relative z-10 mt-2 text-[11px] font-bold text-[#EE8361]" role="status">
+          {isAr ? 'تعذر قراءة الرصيد الآن، جرّب تحديث الصفحة' : 'Balance unavailable right now, try reloading'}
+        </p>
+      )}
 
       {/* Action Buttons Bar */}
       <div className="relative z-10 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#2AC3BB]/15 pt-4">

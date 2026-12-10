@@ -243,6 +243,8 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
       <PointsBalanceCard
         points={summary.points}
         coins={summary.coins}
+        loading={loading}
+        failed={summary.loadFailed === true}
         onOpenLedger={() => setIsLedgerOpen(true)}
         onOpenArcade={() => onOpenArcade?.()}
         onOpenStore={() => setIsAvatarStoreOpen(true)}
