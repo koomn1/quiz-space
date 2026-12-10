@@ -162,7 +162,9 @@ export async function mergePdfDocs(docs: Uint8Array[]): Promise<Uint8Array> {
   return await out.save();
 }
 
-const TRUTHY = /^(1|true|yes|on|نعم|صح|محدد|✓|√|x)$/i;
+// A tick is what a filled box means, so only a clear no leaves it empty: a model that answers «موافق» or «agreed»
+// must set the box, and one that answers «لا» must clear it.
+const FALSY = /^(0|false|no|off|none|لا|مش موافق|غير موافق|بدون|من غير)$/i;
 
 function matchOption(options: string[], value: string): string | null {
   const wanted = value.trim();
@@ -206,7 +208,7 @@ export async function fillPdfForm(
     if (field instanceof PDFTextField) {
       field.setText(value);
     } else if (field instanceof PDFCheckBox) {
-      if (TRUTHY.test(value)) field.check(); else field.uncheck();
+      if (FALSY.test(value)) field.uncheck(); else field.check();
     } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
       const options = optionsOf(field) ?? [];
       const option = matchOption(options, value);
