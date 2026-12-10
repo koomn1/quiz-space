@@ -7,16 +7,28 @@ import { calculateUserLevel } from './levelingSystem';
  * reward points that are never allowed to stand in for XP.
  */
 describe('playerStats', () => {
-  it('counts every attempt and weights accuracy by questions, the way get_leaderboard does', () => {
+  it('counts every attempt and averages each quiz best, the way get_leaderboard does', () => {
     const summary = summarizeCompletions([
-      { score: 2, totalQuestions: 2 },
-      { score: 1, totalQuestions: 100 },
+      { quizId: 'q1', score: 2, totalQuestions: 2 },
+      { quizId: 'q2', score: 1, totalQuestions: 100 },
     ]);
     expect(summary.solved).toBe(2);
-    // (2 + 1) / (2 + 100) = 2.94% -> 3. A mean of percentages would say 51%.
-    expect(summary.accuracy).toBe(3);
+    // Best per quiz is 100% and 1%; the board prints the plain mean of those, 51%.
+    // A score/total ratio would say 3%.
+    expect(summary.accuracy).toBe(51);
     expect(summary.perfect).toBe(1);
     expect(summary.best).toBe(100);
+  });
+
+  it('keeps only the best attempt per quiz, so a retake cannot lower accuracy', () => {
+    const summary = summarizeCompletions([
+      { quizId: 'q1', score: 1, totalQuestions: 4 },
+      { quizId: 'q1', score: 4, totalQuestions: 4 },
+      { quizId: 'q2', score: 1, totalQuestions: 4 },
+    ]);
+    expect(summary.solved).toBe(3);
+    // q1 best 100, q2 25 -> 62.5 -> 63. Averaging all three attempts would say 50.
+    expect(summary.accuracy).toBe(63);
   });
 
   it('reports accuracy as null, not zero, when nothing was solved', () => {

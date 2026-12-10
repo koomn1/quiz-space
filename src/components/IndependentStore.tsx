@@ -15,7 +15,13 @@ import {
 import { getStoreBundleBenefitLabel, getStorePaymentMode, isStoreItemActionAvailable } from '../lib/storePricing';
 import { CountUp, MagneticButton, ShinyText } from './reactbits';
 
-export type StoreRewards = { points: number; coins: number; dailyStreak: number };
+export type StoreRewards = {
+  points: number;
+  coins: number;
+  dailyStreak: number;
+  /** True when the balance could not be read: the numbers are unknown, so the pill shows a dash. */
+  failed?: boolean;
+};
 
 type StoreItem = {
   id: string;
@@ -106,6 +112,18 @@ const labels = {
 } as const;
 function RewardPill({ rewards, lang }: { rewards: StoreRewards; lang: 'ar' | 'en' }) {
   const t = labels[lang];
+  // A balance that could not be read is not a zero balance. Showing 0 here next to a real
+  // number on the games header is how one person ended up with two different wallets.
+  if (rewards.failed) {
+    return (
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex min-h-10 items-center gap-2 rounded-2xl border border-amber-300/80 bg-amber-50/90 dark:border-amber-900/60 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-black text-amber-900 dark:text-amber-200 shadow-xs">
+          <Coins className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <span>— {t.points}</span>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <div className="flex min-h-10 items-center gap-2 rounded-2xl border border-amber-300/80 bg-amber-50/90 dark:border-amber-900/60 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-black text-amber-900 dark:text-amber-200 shadow-xs">

@@ -346,6 +346,11 @@ export interface WeeklyVipLeaderboardEntry {
 }
 
 export interface RewardsSummary {
+  /**
+   * True when the read failed. The numbers below are then unknown, not zero, and a
+   * screen must show a dash (or nothing) rather than paint a 0 the database never said.
+   */
+  loadFailed?: boolean;
   points: number;
   coins: number;
   level: number;
@@ -461,8 +466,26 @@ export interface MotivationUsageSummary {
   daily: MotivationUsageDailyMetric[];
 }
 
+/** Whole-history counters read from public.get_player_stats, when that function exists. */
+export interface PlayerCounters {
+  xp: number;
+  attempts: number;
+  quizzesSolved: number;
+  quizzesCreated: number;
+  accuracy: number | null;
+  perfect: number;
+  best: number;
+}
+
 export interface UserStats {
   userId: string;
+  /** Server-computed counters over every attempt; preferred over recomputing from a page. */
+  counters?: PlayerCounters;
+  /**
+   * True when the row could not be read. Every counter on the object is then unknown
+   * rather than zero; screens show a dash and offer a retry instead of printing 0.
+   */
+  loadFailed?: boolean;
   name: string;
   photoURL?: string;
   isPremium?: boolean;

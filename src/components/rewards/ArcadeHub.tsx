@@ -13,6 +13,7 @@ import {
   Zap,
   Flame,
   Award,
+  RefreshCw,
 } from 'lucide-react';
 import { QuizSpacePointsToken, QuizSpaceCoinsToken, QuizSpaceXpToken } from '../brand/QuizSpaceTokens';
 import { Cosmo3DGuide } from '../cosmo/Cosmo3DGuide';
@@ -25,7 +26,7 @@ import { CosmicMatchGame } from '../games/CosmicMatchGame';
 import { VipLeaderboardPodium } from './VipLeaderboardPodium';
 import { LevelProgressRail } from './LevelProgressRail';
 import { getRewardsSummary, getUserProfileStats } from '../../lib/db';
-import { getUserLevelInfo } from '../../lib/levelingSystem';
+import { playerStatsFromUserStats, PLAYER_STATS_UPDATED } from '../../lib/playerStats';
 import { RewardsSummary } from '../../types';
 
 export type ArcadeRoom = 'lobby' | 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard';
@@ -43,43 +44,58 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
 }) => {
   const [currentRoom, setCurrentRoom] = useState<ArcadeRoom>(initialRoom);
   const [summary, setSummary] = useState<RewardsSummary | null>(null);
-  const [userCoins, setUserCoins] = useState<number>(0);
-  const [userPoints, setUserPoints] = useState<number>(0);
-  const [userXp, setUserXp] = useState<number>(0);
-  const [userLevel, setUserLevel] = useState<number>(1);
+  // null means "not known yet". It is never 0: a read that failed has to look different from a
+  // balance that really is zero, or the HUD prints a number nobody measured.
+  const [userCoins, setUserCoins] = useState<number | null>(null);
+  const [userPoints, setUserPoints] = useState<number | null>(null);
+  const [userLevel, setUserLevel] = useState<number | null>(null);
+  const [statsFailed, setStatsFailed] = useState(false);
+  const [statsAttempt, setStatsAttempt] = useState(0);
   // null = still checking; the lobby must never advertise the gift as available
   // before the reward summary says so.
   const [isDailyClaimed, setIsDailyClaimed] = useState<boolean | null>(null);
   const roomContainerRef = useRef<HTMLDivElement>(null);
 
-  // Load user reward stats. Every number on this HUD is read from the database:
-  // a game or a chest writes the balance, and this asks it again.
+  // The three pills come from one read: the same profile row the profile page and the board use.
+  // The reward summary is still fetched, but only for the chest and the challenge panels, so a
+  // failure there can no longer zero the HUD. When the read fails the pills show a dash and a
+  // retry instead of Lv.1 / 0 / 0, which is what a signed-in visitor saw for a whole session
+  // after one request came back empty.
   const refreshBalances = useCallback(() => {
     if (!userId) return;
-    Promise.all([
-      getRewardsSummary(userId).catch(() => null),
-      getUserProfileStats(userId).catch(() => null),
-    ]).then(([sum, stats]) => {
-      if (sum) {
+    let cancelled = false;
+    void Promise.allSettled([getUserProfileStats(userId), getRewardsSummary(userId)]).then(([profileResult, summaryResult]) => {
+      if (cancelled) return;
+      const stats = profileResult.status === 'fulfilled' ? profileResult.value : null;
+      const sum = summaryResult.status === 'fulfilled' ? summaryResult.value : null;
+      const known = Boolean(stats) && !stats?.loadFailed;
+      if (known && stats) {
+        const canonical = playerStatsFromUserStats(stats);
+        if (canonical) {
+          setUserPoints(canonical.points);
+          setUserCoins(canonical.coins);
+          setUserLevel(canonical.level);
+        }
+      }
+      setStatsFailed(!known);
+      if (sum && !sum.loadFailed) {
         setSummary(sum);
         setIsDailyClaimed(Boolean(sum.dailyGift?.claimed));
       }
-      const effectivePts = Number(sum?.points || stats?.points || 0);
-      const effectiveCoins = Number(sum?.coins || stats?.coins || 0);
-      const effectiveXp = Number(stats?.xp || 0);
-      // The pill is the XP level, the same 1-100 ladder as the profile and the board. The rewards
-      // ladder is a different scale and is shown by its own name on the rewards rail.
-      const effectiveLvl = getUserLevelInfo(effectiveXp).level;
-
-      setUserPoints(effectivePts);
-      setUserCoins(effectiveCoins);
-      setUserXp(effectiveXp);
-      setUserLevel(effectiveLvl);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
+  useEffect(() => refreshBalances(), [refreshBalances, statsAttempt]);
+
+  // A game, the chest or the store changed the balance: read it again instead of keeping a
+  // number this HUD can no longer vouch for.
   useEffect(() => {
-    refreshBalances();
+    const onUpdated = () => refreshBalances();
+    window.addEventListener(PLAYER_STATS_UPDATED, onUpdated);
+    return () => window.removeEventListener(PLAYER_STATS_UPDATED, onUpdated);
   }, [refreshBalances]);
 
   // Smooth GSAP Room Transition
@@ -141,22 +157,37 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
           {/* Level Pill */}
           <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#007472]/60 bg-[#007472]/30 px-2.5 py-1 text-xs font-black text-[#FCF6EE] sm:px-3">
             <QuizSpaceXpToken className="h-3.5 w-3.5" />
-            <span>Lv.{userLevel}</span>
+            <span>Lv.{userLevel === null ? '—' : userLevel}</span>
           </div>
 
           {/* Points Pill */}
           <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#2AC3BB]/40 bg-[#2AC3BB]/15 px-2.5 py-1 text-xs font-black text-[#007472] dark:text-[#2AC3BB] sm:px-3">
             <QuizSpacePointsToken className="h-3.5 w-3.5" />
-            <span className="font-mono tabular-nums">{userPoints.toLocaleString('en-US')}</span>
+            <span className="font-mono tabular-nums">{userPoints === null ? '—' : userPoints.toLocaleString('en-US')}</span>
             <span className="text-xs text-[#007472]/80 dark:text-[#2AC3BB]/80">نقطة</span>
           </div>
 
           {/* Coins Pill */}
           <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 text-xs font-black text-amber-700 dark:text-amber-300 sm:px-3">
             <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
-            <span className="font-mono tabular-nums">{userCoins.toLocaleString('en-US')}</span>
+            <span className="font-mono tabular-nums">{userCoins === null ? '—' : userCoins.toLocaleString('en-US')}</span>
             <span className="text-xs text-amber-700/80 dark:text-amber-300/80">عملة</span>
           </div>
+
+          {/* The read failed: say so and offer the retry, rather than leave three dashes with no
+              way forward. */}
+          {statsFailed && (
+            <button
+              type="button"
+              onClick={() => setStatsAttempt((n) => n + 1)}
+              data-testid="games-stats-retry"
+              title="تعذّر قراءة رصيدك الآن"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-amber-400/60 bg-amber-400/15 px-2.5 py-1 text-xs font-black text-amber-800 dark:text-amber-200 hover:bg-amber-400/25 transition active:scale-95 cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>إعادة المحاولة</span>
+            </button>
+          )}
 
           {/* Store button */}
           {onOpenStore && (
@@ -480,8 +511,8 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
             {summary && (
               <div className="space-y-8">
                 <LevelProgressRail
-                  level={summary.level || userLevel}
-                  points={summary.points ?? userPoints}
+                  level={summary.level}
+                  points={summary.points}
                   currentLevel={summary.currentLevel}
                   nextLevel={summary.nextLevel}
                   vipTier={summary.vipTier}

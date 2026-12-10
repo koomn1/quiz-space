@@ -122,7 +122,9 @@ export function playRefusalNote(reason: PlayRefusal | null): string | null {
     case 'unauthenticated':
       return 'سجّل الدخول عشان المكافأة تتحفظ في حسابك.';
     case 'unavailable':
-      return 'تعذّر تسجيل الجولة الآن، ولم يُضف شيء لحسابك.';
+      // The page did not hear back. It cannot claim the play was not recorded or paid: the
+      // row and the payout can both have committed before the response was lost.
+      return 'تعذّر تأكيد الجولة من السيرفر. راجع رصيدك قبل ما تلعب تاني.';
     default:
       return null;
   }

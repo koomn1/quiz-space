@@ -37,7 +37,13 @@ export default function StorePage({
   const refresh = React.useCallback(async () => {
     if (!userId || userId.startsWith('user-')) return;
     const summary = await getRewardsSummary(userId);
-    setRewards({ points: summary?.points || 0, coins: summary?.coins || 0, dailyStreak: summary?.dailyStreak || 0 });
+    // getRewardsSummary reports a failed read instead of pretending the wallet is empty.
+    setRewards({
+      points: summary?.points || 0,
+      coins: summary?.coins || 0,
+      dailyStreak: summary?.dailyStreak || 0,
+      failed: Boolean(summary?.loadFailed),
+    });
   }, [userId]);
 
   React.useEffect(() => {

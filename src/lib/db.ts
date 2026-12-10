@@ -5,8 +5,9 @@
 
 import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { isFirstAttemptNumber } from './attemptNumber';
-import { Quiz, QuizCompletion, UserStats, Question, QuestionRating, Promotion, Coupon, SubscriptionPlan, AccountCategory, CouponUsage, Season, SeasonMember, RewardsSummary, RewardLevel, RewardBadge, RewardLedgerEntry, RewardLedgerPage, PdfExportRecord, VipTier, RewardChallenge, DailyGiftStatus, WeeklyTask, WeeklyVipLeaderboardEntry, MotivationUsageSummary, MotivationUsageTab, PendingEssayReview, GlobalLeaderboardUser } from '../types';
+import { Quiz, QuizCompletion, UserStats, Question, QuestionRating, Promotion, Coupon, SubscriptionPlan, AccountCategory, CouponUsage, Season, SeasonMember, RewardsSummary, RewardLevel, RewardBadge, RewardLedgerEntry, RewardLedgerPage, PdfExportRecord, VipTier, RewardChallenge, DailyGiftStatus, WeeklyTask, WeeklyVipLeaderboardEntry, MotivationUsageSummary, MotivationUsageTab, PendingEssayReview, GlobalLeaderboardUser, PlayerCounters } from '../types';
 import { calculateUserLevel } from './levelingSystem';
+import { summarizeCompletions, PLAYER_STATS_UPDATED } from './playerStats';
 import { availableBadgeTiers, availableBadgeColors, availableNameColors, normalizeBadgeColor, normalizeBadgeTier, normalizeNameColor, BadgeTier, NameColorKey, BadgeColorKey } from '../components/PremiumNameTag';
 import { normalizeKnowledgeDuelPayload, normalizeLearningSeasonPayload, normalizeMotivationUsageSummary, normalizePersonalLearningImprovement, normalizeSmartReviewPayload } from './motivationData';
 import { resolveProfileImageUrl } from '../constants/profileAssets';
@@ -1434,7 +1435,9 @@ export async function getRewardsSummary(userId: string): Promise<RewardsSummary>
     return { points, coins: Number(balanceRes.data?.coins || 0), level, dailyStreak: Number(balanceRes.data?.daily_streak || 0), lastDailyClaim: balanceRes.data?.last_daily_claim, vipTier: currentVip?.id || 'none', currentLevel: levels.find((l) => l.level === level), nextLevel: levels.find((l) => l.minPoints > points), currentVip, nextVip: vipTiers.find((v) => v.minPoints > points), badges, recentEntries, dailyGift, dailyChallenges };
   } catch (error) {
     console.warn('Rewards are not available yet:', error);
-    return empty;
+    // A failed read is not a zero balance. The caller has to be able to tell the two
+    // apart, or it prints 0 next to a real number on another screen.
+    return { ...empty, loadFailed: true };
   }
 }
 
@@ -1979,7 +1982,7 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
       // safe fallback if follows query fails
     }
 
-    return {
+    const profile = {
       userId: resolvedUserId,
       customId: userRow?.custom_id || '',
       name: userRow?.name || '',
@@ -2016,9 +2019,15 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
       createdQuizzes: (createdQuizzes || []).map((quiz: any) => ({ ...mapQuizRow(quiz), creatorQuizFrameId: userRow?.active_quiz_frame_id || '', creatorIsPremium: userRow?.is_premium === true })),
       completions: completions || [],
     } as UserStats;
+    // Whole-history counters from the database, when public.get_player_stats is deployed. The
+    // list above can be one page of a longer history (a visitor gets one page), and the profile
+    // must not count a different population from the board.
+    const serverCounters = await fetchPlayerCounters(resolvedUserId);
+    if (serverCounters) profile.counters = serverCounters;
+    return profile;
   } catch (e) {
     console.error('Error loading user profile stats:', e);
-    return empty;
+    return { ...empty, loadFailed: true };
   }
 }
 
@@ -2029,23 +2038,43 @@ const LEADERBOARD_CACHE_KEY = 'quiz_space_leaderboard_v2';
 // Short: one cheap call, so the board can be fresh instead of ten minutes stale.
 const LEADERBOARD_CACHE_TTL = 60 * 1000;
 
-function summarizeCompletions(rows: any[]): { solved: number | null; accuracy: number | null } {
-  if (!rows.length) return { solved: null, accuracy: null };
-  const quizIds = new Set<string>();
-  const bestByQuiz = new Map<string, number>();
-  rows.forEach((row) => {
-    const key = String(row?.quiz_id || row?.id || '');
-    if (key) quizIds.add(key);
-    const total = Number(row?.total_questions) || 0;
-    if (!total) return;
-    const pct = Math.min(100, Math.max(0, ((Number(row?.score) || 0) / total) * 100));
-    const prev = bestByQuiz.get(key);
-    if (prev === undefined || pct > prev) bestByQuiz.set(key, pct);
+// A balance, an XP award or a finished attempt invalidates the cached board. Otherwise the board
+// can keep serving an accuracy from before the change while the profile shows the new one, which
+// is the same two-numbers-one-person problem the board exists to avoid.
+if (typeof window !== 'undefined') {
+  window.addEventListener(PLAYER_STATS_UPDATED, () => {
+    try { sessionStorage.removeItem(LEADERBOARD_CACHE_KEY); } catch { /* cache is best effort */ }
   });
-  const values = Array.from(bestByQuiz.values());
-  const accuracy = values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null;
-  const solved = quizIds.size || values.length || null;
-  return { solved, accuracy };
+}
+
+/**
+ * Whole-history counters for one player, from public.get_player_stats.
+ *
+ * The profile used to compute solved and accuracy from the attempt rows it had loaded, which for
+ * anyone but the owner is one page of a longer history, so it counted a different population
+ * from the board. This asks the database for the same aggregate the board uses. Returns null
+ * when the function is not deployed yet, so the caller keeps its local computation as a fallback.
+ */
+export async function fetchPlayerCounters(userId: string): Promise<PlayerCounters | null> {
+  if (!userId || !isSupabaseConfigured) return null;
+  try {
+    const { data, error } = await supabase.rpc('get_player_stats', { p_user_id: userId });
+    if (error || !data) return null;
+    const row: any = Array.isArray(data) ? data[0] : data;
+    if (!row) return null;
+    const num = (value: unknown) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+    return {
+      xp: num(row.xp),
+      attempts: num(row.attempts),
+      quizzesSolved: num(row.quizzes_solved),
+      quizzesCreated: num(row.quizzes_created),
+      accuracy: row.accuracy === null || row.accuracy === undefined ? null : Number(row.accuracy),
+      perfect: num(row.perfect_attempts),
+      best: num(row.best_accuracy),
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function getGlobalLeaderboard(limitCount = 25): Promise<GlobalLeaderboardUser[]> {

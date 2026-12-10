@@ -101,6 +101,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [levelStars, setLevelStars] = useState(0);
   /** What the database paid for the last finished word, or why it paid nothing. */
   const [paid, setPaid] = useState<PlayOutcome | null>(null);
+  // True from the moment the run is sent until the server answers. The card shows "confirming"
+  // while this is true, so a slow or lost response never reads as "nothing was paid".
+  const [claimPending, setClaimPending] = useState(false);
   const [refusalNote, setRefusalNote] = useState<string | null>(null);
   const [starBank, setStarBank] = useState<number | null>(null);
   const [exchangeNote, setExchangeNote] = useState<string | null>(null);
@@ -127,6 +130,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     setSolved(false);
     setWrongAttempt(false);
     setPaid(null);
+    setClaimPending(false);
     setRefusalNote(null);
     setLevelStars(0);
     setStarBank(null);
@@ -229,7 +233,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       // hands back what it left behind. Nothing is added or counted here.
       setPaid(null);
       setRefusalNote(null);
+      setClaimPending(true);
       void claimGamePlay('secret_word', total).then((outcome) => {
+        setClaimPending(false);
         setPaid(outcome);
         if (outcome.allowance) setAllowance(outcome.allowance);
         if (!outcome.ok) {
@@ -715,6 +721,12 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {claimPending && (
+            <p className="mt-3 max-w-[280px] text-center text-[11px] font-bold leading-snug text-[#8BAEAD]" data-testid="sw-claim-pending">
+              جارٍ تأكيد المكافأة من السيرفر…
+            </p>
           )}
 
           {refusalNote && (
