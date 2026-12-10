@@ -463,7 +463,9 @@ export default {
     ctx.waitUntil(deleteStaleExtractionUploads(env).catch(error => console.error('Extraction upload sweep failed', error)));
     ctx.waitUntil(expireLapsedSubscriptions(env).catch(error => console.error('Subscription expiry sweep failed', error)));
     // Every quiz that is still filed as عام gets a real subject here, whichever path created it.
-    ctx.waitUntil(classifyPendingQuizzes(env).catch(error => console.error('Quiz classification sweep failed', error)));
+    ctx.waitUntil(classifyPendingQuizzes(env)
+      .then(result => console.log('Quiz classification sweep', JSON.stringify(result)))
+      .catch(error => console.error('Quiz classification sweep failed', error)));
   },
   async queue(
     batch: {

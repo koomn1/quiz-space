@@ -142,13 +142,19 @@ async function postChat(url: string, key: string, model: string, messages: unkno
  * health, then the model). Measured on the live sweep: eight quizzes, then the
  * invocation ran out. A direct call is one subrequest, so a run files many more.
  */
-async function callClassifier(env: Env, messages: unknown[]): Promise<string> {
+async function callClassifier(
+  env: Env,
+  messages: unknown[],
+  state: { zaiDown: boolean; groqDown: boolean },
+): Promise<string> {
   let lastError: unknown = null;
-  if (env.ZAI_API_KEY) {
-    try { return await postChat(ZAI_URL, env.ZAI_API_KEY, ZAI_TEXT_MODEL, messages); } catch (error) { lastError = error; }
+  // One dead provider must not cost every quiz in the run its own timeout: the first
+  // failure parks that provider for the rest of the sweep and the next one takes over.
+  if (env.ZAI_API_KEY && !state.zaiDown) {
+    try { return await postChat(ZAI_URL, env.ZAI_API_KEY, ZAI_TEXT_MODEL, messages); } catch (error) { lastError = error; state.zaiDown = true; }
   }
-  if (env.GROQ_API_KEY) {
-    try { return await postChat(GROQ_URL, env.GROQ_API_KEY, GROQ_TEXT_MODEL, messages); } catch (error) { lastError = error; }
+  if (env.GROQ_API_KEY && !state.groqDown) {
+    try { return await postChat(GROQ_URL, env.GROQ_API_KEY, GROQ_TEXT_MODEL, messages); } catch (error) { lastError = error; state.groqDown = true; }
   }
   try {
     const result = await generateWithProviderChain(env, messages as any, {
@@ -165,15 +171,19 @@ async function callClassifier(env: Env, messages: unknown[]): Promise<string> {
   }
 }
 
-async function classifyOne(env: Env, row: CandidateRow): Promise<{ category: string | null; tags: string[]; raw: string }> {
+async function classifyOne(
+  env: Env,
+  row: CandidateRow,
+  state: { zaiDown: boolean; groqDown: boolean },
+): Promise<{ category: string | null; tags: string[]; raw: string }> {
   const messages = classificationMessages(row);
-  const parsed = parseClassification(await callClassifier(env, messages));
+  const parsed = parseClassification(await callClassifier(env, messages, state));
   if (parsed.raw) return parsed;
   // Nothing usable came back (empty body or prose). One stricter retry, then give up on this row.
   return parseClassification(await callClassifier(env, [
     ...messages,
     { role: 'user', content: 'أعد JSON فقط بالشكل {"category":"التصنيف","tags":["وسم"]} ولا تكتب أي نص آخر.' },
-  ]));
+  ], state));
 }
 
 async function markAttempt(env: Env, id: string, attempts: number, error: string) {
@@ -234,12 +244,13 @@ export async function classifyPendingQuizzes(
   // A cron invocation has a wall-clock budget shared with the other sweeps; stop cleanly and let
   // the next run continue rather than being cut off mid-row.
   const deadline = Date.now() + 100_000;
+  const providerState = { zaiDown: false, groqDown: false };
   for (const row of rows) {
     if (!row?.id) continue;
     if (Date.now() > deadline) break;
     const attempts = Number(row.classification_attempts ?? 0) + 1;
     try {
-      const { category, tags, raw } = await classifyOne(env, row);
+      const { category, tags, raw } = await classifyOne(env, row, providerState);
       if (!category) {
         // "Could not tell" is an answer: keep the quiz unclassified rather than guessing.
         await markAttempt(env, row.id, attempts, raw ? `no_confident_category:${raw}` : 'no_confident_category');
@@ -295,7 +306,7 @@ export async function classifyQuizById(
   if (row.category_source) return { status: 'skipped' };
   const attempts = Number(row.classification_attempts ?? 0) + 1;
   try {
-    const { category, tags, raw } = await classifyOne(env, row);
+    const { category, tags, raw } = await classifyOne(env, row, { zaiDown: false, groqDown: false });
     if (!category) {
       await markAttempt(env, row.id, attempts, raw ? `no_confident_category:${raw}` : 'no_confident_category');
       return { status: 'general' };
