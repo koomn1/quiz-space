@@ -48,7 +48,7 @@ function rest(env: Env, path: string, init: RequestInit = {}) {
   // point where the invocation is killed, so the run filed nothing, wrote nothing, and
   // left the same quizzes first in the queue for the next run to hang on again.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6_000);
+  const timer = setTimeout(() => controller.abort(), 4_000);
   return fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${path}`, {
     ...init,
     signal: controller.signal,
@@ -177,7 +177,7 @@ async function callClassifier(
   }
 }
 
-const ROW_BUDGET_MS = 12_000;
+const ROW_BUDGET_MS = 8_000;
 
 /** Give one quiz at most twelve seconds, then abandon it and let a later run try again. */
 function withRowBudget<T>(work: Promise<T>): Promise<T> {
@@ -249,6 +249,48 @@ export type SweepRunRecord = {
  * One row per sweep, so a stall names its own cause instead of being guessed from
  * quiz timestamps. Bookkeeping failure is swallowed: it must never break the sweep.
  */
+/** Opens the run row before any work happens, so a run that is killed still leaves a trace. */
+async function startSweepRun(env: Env, startedAt: string, candidates: number): Promise<number | null> {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return null;
+  try {
+    const response = await rest(env, 'classification_sweep_runs', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ started_at: startedAt, candidates_seen: candidates, stopped_reason: 'running' }),
+    });
+    if (!response.ok) return null;
+    const rows = (await response.json()) as Array<{ id: number }>;
+    return rows?.[0]?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function finishSweepRun(env: Env, id: number | null, run: Omit<SweepRunRecord, 'startedAt'>): Promise<void> {
+  if (id == null) {
+    await recordSweepRun(env, { startedAt: new Date().toISOString(), ...run });
+    return;
+  }
+  if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return;
+  try {
+    await rest(env, `classification_sweep_runs?id=eq.${id}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        finished_at: new Date().toISOString(),
+        filed: run.filed,
+        general: run.general,
+        failed: run.failed,
+        remaining: run.remaining,
+        stopped_reason: run.stoppedReason,
+        error: run.error ? run.error.slice(0, 300) : null,
+      }),
+    });
+  } catch {
+    // Nothing to do: the run row still shows that it started.
+  }
+}
+
 export async function recordSweepRun(env: Env, run: SweepRunRecord): Promise<void> {
   if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return;
   try {
@@ -293,6 +335,7 @@ export async function classifyPendingQuizzes(
   const response = await rest(env, `quizzes?${query}`);
   if (!response.ok) throw new Error(`supabase ${response.status}`);
   const rows = (await response.json()) as CandidateRow[];
+  const runId = await startSweepRun(env, new Date().toISOString(), Array.isArray(rows) ? rows.length : 0);
   if (!Array.isArray(rows) || rows.length === 0) {
     await recordSweepRun(env, { startedAt: new Date().toISOString(), candidates: 0, filed: 0, general: 0, failed: 0, remaining: 0, stoppedReason: 'no_candidates' });
     return empty;
@@ -305,7 +348,7 @@ export async function classifyPendingQuizzes(
   // own first: one hanging quiz used to eat a whole run, and every later run hit the same
   // quiz first and filed nothing.
   const startedAt = new Date().toISOString();
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + 12_000;
   const providerState = { zaiDown: false, groqDown: false };
   let stoppedReason = 'exhausted';
   for (const row of rows) {
@@ -335,8 +378,7 @@ export async function classifyPendingQuizzes(
     const left = (await remaining.json()) as unknown[];
     result.remaining = Array.isArray(left) ? left.length : 0;
   }
-  await recordSweepRun(env, {
-    startedAt,
+  await finishSweepRun(env, runId, {
     candidates: rows.length,
     filed: result.classified,
     general: result.general,
