@@ -150,16 +150,19 @@ export default function QuizResolver({
   // or wrong. A failed check still shows the pick, with an honest state, rather
   // than freezing the question.
   const [answerVerdicts, setAnswerVerdicts] = React.useState<Record<number, { correct: boolean; correctIndex: number | null; pending: boolean; failed: boolean }>>({});
-  const [isAnswersFrozen, setIsAnswersFrozen] = React.useState(false);
-  // The verdict for a tap comes from the server, not from a key in the payload:
-  // the answer key stays in the private table and check_quiz_answer says right
-  // or wrong. A failed check still shows the pick, with an honest state, rather
-  // than freezing the question.
-  const [answerVerdicts, setAnswerVerdicts] = React.useState<Record<number, { correct: boolean; correctIndex: number | null; pending: boolean; failed: boolean }>>({});
-  // The right answers for the review, released by the server only once an
-  // attempt is stored. Keyed by question id, so a payload without the key still
-  // renders a truthful report.
-  const [reviewAnswerKey, setReviewAnswerKey] = React.useState<Record<string, number>>({});
+  // After an attempt is stored, revealPrivateAnswerReview rehydrates the quiz's
+  // questions from the server's own review payload (get_quiz_answer_review /
+  // get_guest_quiz_answer_review), so this map is the server's answer, not the
+  // one the quiz payload used to carry.
+  const reviewAnswerKey = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const question of quiz.questions) {
+      if (question.id && Number.isInteger(question.correctIndex) && question.correctIndex >= 0) {
+        map[question.id] = question.correctIndex;
+      }
+    }
+    return map;
+  }, [quiz.questions]);
   const [userAnswers, setUserAnswers] = React.useState<number[]>([]);
   const [essayAnswers, setEssayAnswers] = React.useState<string[]>([]);
   const [essayAnswerText, setEssayAnswerText] = React.useState('');
@@ -934,19 +937,6 @@ export default function QuizResolver({
   // when the review payload rehydrates correctIndex from the private table.
   const revealedCorrectIndex = currentQuestion.correctIndex;
 
-  // After an attempt is stored, revealPrivateAnswerReview rehydrates the quiz's
-  // questions from the server's own review payload (get_quiz_answer_review /
-  // get_guest_quiz_answer_review), so this map is the server's answer, not the
-  // one the quiz payload used to carry.
-  const reviewAnswerKey = React.useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const question of quiz.questions) {
-      if (question.id && Number.isInteger(question.correctIndex) && question.correctIndex >= 0) {
-        map[question.id] = question.correctIndex;
-      }
-    }
-    return map;
-  }, [quiz.questions]);
   const displayedScore = authoritativeScore ?? score;
   const isDisplayedScoreReady = isDailyQuiz ? isDailyResultVerified : authoritativeScore !== null;
   const answeredQuestionCount = currentIdx + (isAnswersFrozen ? 1 : 0);
