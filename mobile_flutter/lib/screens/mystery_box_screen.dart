@@ -34,6 +34,11 @@ class _MysteryBoxScreenState extends State<MysteryBoxScreen> {
   bool _claiming = false;
   String? _note;
 
+  /// Set when the server pays something the local seven-day table does not
+  /// predict. The table below is a copy, so a mismatch is the only warning
+  /// anyone gets that the copy has gone stale — it must never stay silent.
+  String? _drift;
+
   int get _day {
     if (_result != null && _result!.dayNumber > 0) return _result!.dayNumber;
     if (widget.previewDay != null) return widget.previewDay!;
@@ -47,6 +52,7 @@ class _MysteryBoxScreenState extends State<MysteryBoxScreen> {
     setState(() {
       _claiming = true;
       _note = null;
+      _drift = null;
     });
     try {
       final result = await widget.repository.claimDailyGift();
@@ -56,6 +62,16 @@ class _MysteryBoxScreenState extends State<MysteryBoxScreen> {
         _note = result.claimed
             ? 'فتحت صندوق النهاردة: ${result.coins} عملة و${result.points} خبرة.'
             : 'صندوق النهاردة اتفتح قبل كده. ارجع بكرة للصندوق اللي بعده.';
+        if (result.claimed && result.dayNumber >= 1 && result.dayNumber <= 7) {
+          final day = result.dayNumber - 1;
+          // Coins may legitimately be higher than the table because a VIP tier
+          // adds its bonus on top. Paying less than the table, or a different
+          // XP figure, means the copy is wrong.
+          if (mysteryBoxPoints[day] != result.points || result.coins < mysteryBoxCoins[day]) {
+            _drift = 'أرقام السلسلة في التطبيق مش مطابقة للسيرفر '
+                '(السيرفر دفع ${result.coins} عملة و${result.points} خبرة في اليوم ${result.dayNumber}).';
+          }
+        }
       });
     } catch (error) {
       if (!mounted) return;
@@ -73,8 +89,13 @@ class _MysteryBoxScreenState extends State<MysteryBoxScreen> {
   Widget build(BuildContext context) {
     final t = context.qs;
     final day = _day;
-    final points = mysteryBoxPoints[(day - 1).clamp(0, 6)];
-    final coins = mysteryBoxCoins[(day - 1).clamp(0, 6)];
+    final paid = _result;
+    final points = (paid != null && paid.claimed && paid.dayNumber == day)
+        ? paid.points
+        : mysteryBoxPoints[(day - 1).clamp(0, 6)];
+    final coins = (paid != null && paid.claimed && paid.dayNumber == day)
+        ? paid.coins
+        : mysteryBoxCoins[(day - 1).clamp(0, 6)];
     return ListView(
       padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl),
       children: [
@@ -153,6 +174,10 @@ class _MysteryBoxScreenState extends State<MysteryBoxScreen> {
           busy: _claiming,
           onPressed: _claimedToday ? null : _claim,
         ),
+        if (_drift != null) ...[
+          const SizedBox(height: QsSpace.sm),
+          Text(_drift!, style: QsType.small(t).copyWith(color: t.coral), textAlign: TextAlign.center),
+        ],
         if (_note != null) ...[
           const SizedBox(height: QsSpace.sm),
           Text(_note!, style: QsType.small(t), textAlign: TextAlign.center),
