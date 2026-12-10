@@ -301,6 +301,24 @@ void main() {
     );
   });
 
+  testWidgets('capture quiz answered wrong', (tester) async {
+    await capture(
+      tester,
+      'native-03b-quiz-answered-wrong',
+      QuizSolveView(
+        quiz: detail,
+        page: 0,
+        answers: const ['جون ماكارتي', null, null],
+        remainingSeconds: 171,
+        onSelect: (_) {},
+        onNext: () async {},
+        onPrevious: () {},
+        onExit: () {},
+      ),
+      brightness: Brightness.dark,
+    );
+  });
+
   testWidgets('capture result', (tester) async {
     await capture(
       tester,

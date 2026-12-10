@@ -3,6 +3,7 @@ class QuizQuestionModel {
     required this.text,
     required this.options,
     required this.correctAnswer,
+    this.correctIndex,
     this.explanation = '',
     this.imageUrl = '',
   });
@@ -10,6 +11,11 @@ class QuizQuestionModel {
   final String text;
   final List<String> options;
   final String correctAnswer;
+
+  /// The answer key as an option position, when the quiz carries one. The site
+  /// reads the same field, so preferring it keeps the app's feedback on the
+  /// same option the web marks.
+  final int? correctIndex;
   final String explanation;
   final String imageUrl;
 
@@ -18,13 +24,26 @@ class QuizQuestionModel {
     final options = rawOptions is List
         ? rawOptions.map((item) => item.toString().trim()).where((item) => item.isNotEmpty).take(8).toList(growable: false)
         : const <String>[];
+    final rawIndex = map['correctIndex'] ?? map['correct_index'];
+    final parsedIndex = rawIndex is int ? rawIndex : int.tryParse('${rawIndex ?? ''}');
     return QuizQuestionModel(
       text: (map['question'] ?? map['questionText'] ?? map['text'] ?? '').toString().trim(),
       options: options,
       correctAnswer: (map['correctAnswer'] ?? map['correct_answer'] ?? '').toString().trim(),
+      correctIndex: parsedIndex != null && parsedIndex >= 0 && parsedIndex < options.length ? parsedIndex : null,
       explanation: (map['explanation'] ?? '').toString().trim(),
       imageUrl: (map['imageUrl'] ?? map['image_url'] ?? '').toString().trim(),
     );
+  }
+
+  /// Whether [index] is the correct option. The index wins when the quiz has
+  /// one; otherwise the stored answer text is compared, which is what the app
+  /// created before this field existed.
+  bool isCorrectOption(int index) {
+    final key = correctIndex;
+    if (key != null && key >= 0 && key < options.length) return index == key;
+    if (correctAnswer.isEmpty) return false;
+    return options[index] == correctAnswer;
   }
 
   Map<String, dynamic> toMap() => {

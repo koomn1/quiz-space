@@ -88,6 +88,11 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
   }
 
   void _selectAnswer(String answer) {
+    // One tap commits the answer and freezes that question, the way the site
+    // behaves: the choice is fixed, the feedback is fixed with it, and a later
+    // tap cannot change either. Daily quizzes are the exception on the site and
+    // are handled where the option colours are drawn.
+    if (_answers[_page] != null) return;
     setState(() => _answers[_page] = answer);
   }
 
@@ -236,6 +241,14 @@ class QuizSolveView extends StatelessWidget {
     final total = quiz.questions.length;
     final progress = (page + 1) / total;
     final selected = answers.length > page ? answers[page] : null;
+    final selectedIndex = selected == null ? -1 : question.options.indexOf(selected);
+    // The site shows right or wrong the moment an answer is committed, in every
+    // mode except the daily quiz: there the key stays private until the server
+    // has verified the submission, so the pick is highlighted and nothing is
+    // revealed. Essays are graded after submit and never reach this path.
+    final isDaily = quiz.id.trim().toLowerCase().startsWith('daily-');
+    final revealed = selectedIndex >= 0 && !isDaily;
+    final pickedRight = revealed && question.isCorrectOption(selectedIndex);
 
     return Scaffold(
       backgroundColor: t.canvas,
@@ -344,8 +357,18 @@ class QuizSolveView extends StatelessWidget {
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
                           child: Text(
-                            selected == null ? 'بانتظار إجابتك' : 'تم اختيار إجابة',
-                            style: QsType.micro(t).copyWith(color: t.primary, fontSize: 12.5),
+                            selected == null
+                                ? 'بانتظار إجابتك'
+                                : !revealed
+                                    ? 'تم تسجيل إجابتك'
+                                    : pickedRight
+                                        ? 'الإجابة صحيحة'
+                                        : 'الإجابة خاطئة',
+                            style: QsType.micro(t).copyWith(
+                              color: revealed ? (pickedRight ? const Color(0xFF059669) : const Color(0xFFE11D48)) : t.primary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                         const SizedBox(height: QsSpace.sm),
@@ -361,7 +384,10 @@ class QuizSolveView extends StatelessWidget {
                             child: _OptionTile(
                               letter: i < _letters.length ? _letters[i] : '${i + 1}',
                               label: question.options[i],
-                              selected: question.options[i] == selected,
+                              selected: i == selectedIndex,
+                              correct: revealed && question.isCorrectOption(i),
+                              wrong: revealed && i == selectedIndex && !question.isCorrectOption(i),
+                              dimmed: revealed && i != selectedIndex && !question.isCorrectOption(i),
                               onTap: () => onSelect(question.options[i]),
                             ),
                           ),
@@ -523,16 +549,31 @@ class _TimerBox extends StatelessWidget {
 }
 
 class _OptionTile extends StatelessWidget {
-  const _OptionTile({required this.letter, required this.label, required this.selected, required this.onTap});
+  const _OptionTile({
+    required this.letter,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.correct = false,
+    this.wrong = false,
+    this.dimmed = false,
+  });
 
   final String letter;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final bool correct;
+  final bool wrong;
+  final bool dimmed;
 
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    const right = Color(0xFF059669);
+    const miss = Color(0xFFE11D48);
+    final accent = correct ? right : (wrong ? miss : t.primary);
+    final marked = correct || wrong || selected;
     return QsPressable(
       borderRadius: QsRadius.tile,
       onTap: onTap,
@@ -541,39 +582,53 @@ class _OptionTile extends StatelessWidget {
         curve: QsMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: QsSpace.md, vertical: 13),
         decoration: BoxDecoration(
-          color: selected ? t.primary.withValues(alpha: .08) : t.surface,
+          color: correct
+              ? right.withValues(alpha: .1)
+              : wrong
+                  ? miss.withValues(alpha: .1)
+                  : selected
+                      ? t.primary.withValues(alpha: .08)
+                      : t.surface,
           borderRadius: BorderRadius.circular(QsRadius.tile),
-          border: Border.all(color: selected ? t.primary : t.border, width: selected ? 1.5 : 1),
+          border: Border.all(color: marked ? accent : t.border, width: marked ? 1.5 : 1),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 26,
-              height: 26,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected ? t.primary : t.surfaceStrong,
-                shape: BoxShape.circle,
-                border: Border.all(color: selected ? t.primary : t.border),
-              ),
-              child: Text(
-                letter,
-                style: QsType.micro(t).copyWith(
-                  color: selected ? t.ivory : t.muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
+        child: Opacity(
+          opacity: dimmed ? .45 : 1,
+          child: Row(
+            children: [
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: marked ? accent : t.surfaceStrong,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: marked ? accent : t.border),
+                ),
+                child: Text(
+                  letter,
+                  style: QsType.micro(t).copyWith(
+                    color: marked ? t.ivory : t.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: QsSpace.md),
-            Expanded(
-              child: Text(
-                label,
-                style: QsType.body(t).copyWith(fontWeight: selected ? FontWeight.w800 : FontWeight.w600, fontSize: 14.5),
+              const SizedBox(width: QsSpace.md),
+              Expanded(
+                child: Text(
+                  label,
+                  style: QsType.body(t).copyWith(fontWeight: marked ? FontWeight.w800 : FontWeight.w600, fontSize: 14.5),
+                ),
               ),
-            ),
-            if (selected) Icon(Icons.check_circle_rounded, size: 19, color: t.primary),
-          ],
+              if (correct)
+                const Icon(Icons.check_circle_rounded, size: 19, color: right)
+              else if (wrong)
+                const Icon(Icons.cancel_rounded, size: 19, color: miss)
+              else if (selected)
+                Icon(Icons.check_circle_rounded, size: 19, color: t.primary),
+            ],
+          ),
         ),
       ),
     );
@@ -703,7 +758,9 @@ class _ReviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
-    final correct = answer != null && answer == question.correctAnswer;
+    final chosen = answer;
+    final correctIndex = chosen == null ? -1 : question.options.indexOf(chosen);
+    final correct = correctIndex >= 0 && question.isCorrectOption(correctIndex);
     return QsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -724,31 +781,31 @@ class _ReviewCard extends StatelessWidget {
           const SizedBox(height: QsSpace.sm),
           Text(question.text, style: QsType.cardTitle(t).copyWith(fontSize: 15.5)),
           const SizedBox(height: QsSpace.sm),
-          for (final option in question.options)
+          for (var i = 0; i < question.options.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 5),
               child: Row(
                 children: [
                   Icon(
-                    option == question.correctAnswer
+                    question.isCorrectOption(i)
                         ? Icons.check_rounded
-                        : option == answer
+                        : question.options[i] == answer
                             ? Icons.close_rounded
                             : Icons.remove_rounded,
                     size: 15,
-                    color: option == question.correctAnswer
+                    color: question.isCorrectOption(i)
                         ? t.success
-                        : option == answer
+                        : question.options[i] == answer
                             ? t.danger
                             : t.muted.withValues(alpha: .5),
                   ),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
-                      option,
+                      question.options[i],
                       style: QsType.small(t).copyWith(
-                        color: option == question.correctAnswer ? t.text : t.muted,
-                        fontWeight: option == question.correctAnswer ? FontWeight.w800 : FontWeight.w600,
+                        color: question.isCorrectOption(i) ? t.text : t.muted,
+                        fontWeight: question.isCorrectOption(i) ? FontWeight.w800 : FontWeight.w600,
                       ),
                     ),
                   ),
