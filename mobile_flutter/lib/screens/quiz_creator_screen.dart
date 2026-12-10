@@ -1,9 +1,11 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
+import '../services/extraction_service.dart';
 
 /// One question being edited in the creator.
 class QuizQuestionDraft {
@@ -48,6 +50,9 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
   final List<QuizQuestionDraft> _questions = [QuizQuestionDraft()];
   bool _saving = false;
   String? _error;
+  bool _extracting = false;
+  double _uploadProgress = 0;
+  String? _extractionNote;
 
   @override
   void dispose() {
@@ -114,6 +119,106 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
     });
   }
 
+  /// Attaches a document and lets the server read it, the same way the web
+  /// create flow does: signed upload, worker job, questions land in the draft
+  /// for the creator to review before publishing.
+  Future<void> _attachAndExtract() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await FilePicker.pickFiles(
+      withData: true,
+      type: FileType.custom,
+      allowedExtensions: ExtractionService.allowedExtensions,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    final file = picked.files.first;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      setState(() => _error = 'تعذر قراءة الملف من الجهاز. جرّب ملفًا آخر.');
+      return;
+    }
+    setState(() {
+      _extracting = true;
+      _uploadProgress = 0;
+      _extractionNote = 'بيتم رفع الملف...';
+      _error = null;
+    });
+    try {
+      final job = await ExtractionService(repository: widget.repository).run(
+        fileName: file.name,
+        bytes: bytes,
+        onUploadProgress: (fraction) {
+          if (!mounted) return;
+          setState(() {
+            _uploadProgress = fraction;
+            if (fraction >= 1) _extractionNote = 'اترفع الملف. بيتم قراءة الأسئلة...';
+          });
+        },
+        onJob: (job) {
+          if (!mounted) return;
+          setState(() {
+            if (job.progress > 0 && job.progress <= 100) _uploadProgress = job.progress / 100;
+            final message = (job.message ?? '').trim();
+            if (message.isNotEmpty) _extractionNote = message;
+          });
+        },
+      );
+      if (!mounted) return;
+      final drafts = <QuizQuestionDraft>[];
+      var needsReview = 0;
+      for (final raw in job.questions.take(200)) {
+        final text = (raw['text'] ?? raw['question'] ?? '').toString().trim();
+        final rawOptions = raw['options'];
+        final options = rawOptions is List
+            ? rawOptions.map((item) => item.toString().trim()).where((item) => item.isNotEmpty).toList(growable: false)
+            : const <String>[];
+        if (text.isEmpty || options.length < 2) continue;
+        final draft = QuizQuestionDraft();
+        draft.question.text = text;
+        for (var index = 0; index < draft.options.length; index++) {
+          draft.options[index].text = index < options.length ? options[index] : '';
+        }
+        final key = raw['correctIndex'] is num ? (raw['correctIndex'] as num).round() : -1;
+        final resolved = key >= 0 && key < options.length && key < draft.options.length;
+        // Never invent a key: an unresolved one stays at the form's own default
+        // and is counted, so the creator sees what to check before publishing.
+        draft.correctIndex = resolved ? key : 0;
+        if (!resolved) needsReview++;
+        drafts.add(draft);
+      }
+      if (drafts.isEmpty) {
+        setState(() {
+          _extracting = false;
+          _uploadProgress = 0;
+          _extractionNote = null;
+          _error = 'مفيش أسئلة صالحة اتقرأت من الملف ده. جرّب ملفًا أوضح.';
+        });
+        return;
+      }
+      for (final item in _questions) {
+        item.dispose();
+      }
+      setState(() {
+        if (_titleController.text.trim().isEmpty) _titleController.text = (job.title ?? '').trim();
+        _questions
+          ..clear()
+          ..addAll(drafts);
+        _extracting = false;
+        _uploadProgress = 0;
+        _extractionNote = 'اتقرأ ${drafts.length} سؤال من «${file.name}»'
+            '${needsReview > 0 ? '، و$needsReview سؤال محتاج مراجعة الإجابة الصح' : ''}. راجعهم قبل النشر.';
+        _error = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _extracting = false;
+        _uploadProgress = 0;
+        _extractionNote = null;
+        _error = error is MobileSessionException ? error.message : 'تعذر استخراج الأسئلة من الملف. حاول مرة أخرى.';
+      });
+    }
+  }
+
   void _addQuestion() {
     if (_questions.length >= 200) return;
     setState(() => _questions.add(QuizQuestionDraft()));
@@ -137,6 +242,10 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
         questions: _questions,
         saving: _saving,
         error: _error,
+        extracting: _extracting,
+        uploadProgress: _uploadProgress,
+        extractionNote: _extractionNote,
+        onAttach: _extracting ? null : _attachAndExtract,
         onAddQuestion: _addQuestion,
         onRemoveQuestion: _removeQuestion,
         onSave: _save,
@@ -156,6 +265,10 @@ class QuizCreatorForm extends StatelessWidget {
     required this.questions,
     required this.saving,
     required this.error,
+    this.extracting = false,
+    this.uploadProgress = 0,
+    this.extractionNote,
+    this.onAttach,
     required this.onAddQuestion,
     required this.onRemoveQuestion,
     required this.onSave,
@@ -168,6 +281,10 @@ class QuizCreatorForm extends StatelessWidget {
   final List<QuizQuestionDraft> questions;
   final bool saving;
   final String? error;
+  final bool extracting;
+  final double uploadProgress;
+  final String? extractionNote;
+  final Future<void> Function()? onAttach;
   final VoidCallback onAddQuestion;
   final ValueChanged<int> onRemoveQuestion;
   final Future<void> Function() onSave;
@@ -211,6 +328,45 @@ class QuizCreatorForm extends StatelessWidget {
                       maxLength: 80,
                       decoration: const InputDecoration(labelText: 'التصنيف', prefixIcon: Icon(Icons.category_outlined)),
                     ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: QsSpace.lg),
+            QsEntrance(
+              index: 3,
+              child: QsCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('استخراج الأسئلة من ملف', style: QsType.section(t)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'PDF أو Word أو نص، لحد 12 ميجابايت. السيرفر بيقرأ الملف ويرجّع الأسئلة في نفس الصفحة، وتراجعها قبل النشر.',
+                      style: QsType.small(t),
+                    ),
+                    const SizedBox(height: QsSpace.md),
+                    QsGhostButton(
+                      label: extracting ? 'بيتم الاستخراج...' : 'إرفاق ملف واستخراج الأسئلة',
+                      icon: extracting ? null : Icons.upload_file_rounded,
+                      onPressed: onAttach == null ? null : () => onAttach!(),
+                    ),
+                    if (extracting) ...[
+                      const SizedBox(height: QsSpace.md),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          value: uploadProgress > 0 && uploadProgress < 1 ? uploadProgress : null,
+                          minHeight: 6,
+                          backgroundColor: t.border,
+                          valueColor: AlwaysStoppedAnimation<Color>(t.primary),
+                        ),
+                      ),
+                    ],
+                    if (extractionNote != null) ...[
+                      const SizedBox(height: 8),
+                      Text(extractionNote!, style: QsType.small(t)),
+                    ],
                   ],
                 ),
               ),

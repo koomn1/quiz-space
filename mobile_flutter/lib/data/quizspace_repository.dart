@@ -309,6 +309,30 @@ class QuizSpaceRepository {
     return QuizDetailModel.fromMap(quiz);
   }
 
+  /// Hands the phone a signed URL for its own folder in the extraction bucket.
+  ///
+  /// The app has no Supabase session, so it cannot write to storage directly.
+  /// The server checks the type and the 12 MB cap the web flow uses and signs
+  /// one path under this user's uid; the bytes then go straight from the phone
+  /// to storage.
+  Future<Map<String, dynamic>> requestExtractionUpload({
+    required String fileName,
+    required String mimeType,
+    required int byteSize,
+  }) async {
+    final payload = await _invokeMobileSession(
+      action: 'extraction_upload_url',
+      extra: {
+        'file_name': fileName,
+        'mime_type': mimeType,
+        'byte_size': byteSize,
+      },
+    );
+    final upload = _asMap(payload['upload']);
+    if (upload == null) throw const MobileSessionException('تعذر تجهيز رفع الملف. حاول مرة أخرى.');
+    return upload;
+  }
+
   Future<Map<String, dynamic>> updateOwnProfile({
     required String name,
     required String bio,
