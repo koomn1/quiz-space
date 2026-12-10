@@ -583,9 +583,12 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 data-testid={`sw-tile-${i}`}
                 onClick={() => placeTile(i)}
                 disabled={used || phase !== 'play'}
+                aria-label={used ? `الحرف ${letter} اتحط في الكلمة` : `الحرف ${letter}`}
                 className={`flex aspect-square items-center justify-center rounded-xl text-[26px] font-black transition-all ${
                   used
-                    ? 'scale-95 bg-[#08201F] text-[#8BAEAD] line-through decoration-[#8BAEAD]/50 ring-1 ring-inset ring-white/10'
+                    ? // A spent letter: the tile goes hollow and the letter drops to
+                      // the card's muted tone, so it reads as used and still legible.
+                      'scale-[0.94] bg-transparent text-[#8BAEAD] ring-1 ring-inset ring-[#2AC3BB]/25'
                     : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/25 hover:bg-[#0F3C3C] active:scale-95'
                 }`}
               >
