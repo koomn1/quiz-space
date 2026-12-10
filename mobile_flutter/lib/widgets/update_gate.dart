@@ -326,7 +326,13 @@ class _UpdateRequiredView extends StatelessWidget {
                     // The card below is painted #151B31 whatever the theme is.
                     const QsLogo(size: 86, onDark: true),
                     const SizedBox(height: 18),
-                    Text(onDismiss == null ? 'تحديث مهم متاح' : 'تحديث جديد متاح', key: const ValueKey('update-title'), style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                    Text(
+                      onDismiss == null ? 'تحديث مهم متاح' : 'تحديث جديد متاح',
+                      key: const ValueKey('update-title'),
+                      // The card is #151B31 in both themes, so the headline has to
+                      // carry its own colour or it lands dark-on-dark in the light one.
+                      style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Colors.white),
+                    ),
                     const SizedBox(height: 10),
                     Text(onDismiss == null ? 'لازم تحدّث QuizSpace قبل ما تكمل استخدام التطبيق.' : 'في نسخة أحدث من QuizSpace. تحديثها اختياري.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), height: 1.5)),
                     const SizedBox(height: 16),

@@ -19,7 +19,10 @@ import 'package:quizspace_mobile/screens/quiz_library_screen.dart';
 import 'package:quizspace_mobile/screens/quiz_solve_screen.dart';
 import 'package:quizspace_mobile/screens/quiz_creator_screen.dart';
 import 'package:quizspace_mobile/screens/cosmo_screen.dart';
+import 'package:quizspace_mobile/services/app_update_service.dart';
+import 'package:quizspace_mobile/services/background_download_service.dart';
 import 'package:quizspace_mobile/services/cosmo_attachments.dart';
+import 'package:quizspace_mobile/widgets/update_gate.dart';
 import 'package:quizspace_mobile/screens/profile_screen.dart';
 import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
@@ -1092,6 +1095,23 @@ void main() {
     );
   });
 
+  testWidgets('capture forced update light', (tester) async {
+    await capture(
+      tester,
+      'native-52-forced-update-light',
+      UpdateGate(service: _ForcedUpdateService(), child: const Scaffold(body: Center(child: Text('APP-CONTENT')))),
+    );
+  });
+
+  testWidgets('capture forced update dark', (tester) async {
+    await capture(
+      tester,
+      'native-53-forced-update-dark',
+      UpdateGate(service: _ForcedUpdateService(), child: const Scaffold(body: Center(child: Text('APP-CONTENT')))),
+      brightness: Brightness.dark,
+    );
+  });
+
   testWidgets('capture discover light', (tester) async {
     await capture(
       tester,
@@ -1259,4 +1279,23 @@ class _ParityFakeRepository extends QuizSpaceRepository {
 
   @override
   Future<NotificationPreferences> saveNotificationPreferences(NotificationPreferences preferences) async => preferences;
+}
+
+/// The forced-update state the live release table produces for this build: seven
+/// native releases ahead of it, the newest marked as the one to install.
+class _ForcedUpdateService extends AppUpdateService {
+  @override
+  Future<AppUpdateInfo?> checkForUpdate() async => const AppUpdateInfo(
+        version: '156',
+        tagName: 'native-uat-156',
+        apkUrl: 'https://github.com/koomn1/quiz-space/releases/download/native-uat-156/quizspace-native-uat-156.apk',
+        checksumUrl: 'https://github.com/koomn1/quiz-space/releases/download/native-uat-156/quizspace-native-uat-156.apk.sha256',
+        releaseUrl: 'https://github.com/koomn1/quiz-space/releases/tag/native-uat-156',
+        notes: '',
+        buildNumber: 156,
+        mandatory: true,
+      );
+
+  @override
+  Future<CachedUpdateDownload?> cachedDownload(AppUpdateInfo update) async => null;
 }
