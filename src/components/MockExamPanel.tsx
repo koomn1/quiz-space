@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardCheck, Clock, Play, Printer, RotateCcw, CheckCircle, XCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Quiz } from '../types';
+import { getQuizzesWithQuestions } from '../lib/db';
 import {
   ALL_SUBJECTS, UNCATEGORIZED, MockAnswers, MockExamQuestion, buildMockExam, buildPrintableExamHtml,
   clampCount, collectPool, defaultMinutes, formatClock, listSubjects, scoreMockExam,
@@ -12,6 +13,16 @@ const COUNT_CHOICES = [5, 10, 20, 30];
 
 export function MockExamPanel({ quizzes, lang }: { quizzes: Quiz[]; lang: 'ar' | 'en' }) {
   const isAr = lang === 'ar';
+  // The catalog list a page holds no longer carries questions, so the exam
+  // builds its pool from its own full read instead of inheriting that list.
+  const [pool, setPool] = useState<Quiz[]>(quizzes);
+  useEffect(() => {
+    let alive = true;
+    getQuizzesWithQuestions()
+      .then((list) => { if (alive && list.length > 0) setPool(list); })
+      .catch((error) => { console.warn('Mock exam could not load its question pool:', error); });
+    return () => { alive = false; };
+  }, []);
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('setup');
   const [subject, setSubject] = useState<string>(ALL_SUBJECTS);
@@ -24,8 +35,8 @@ export function MockExamPanel({ quizzes, lang }: { quizzes: Quiz[]; lang: 'ar' |
   const [secondsLeft, setSecondsLeft] = useState(0);
   const finishedRef = useRef(false);
 
-  const subjects = useMemo(() => listSubjects(quizzes), [quizzes]);
-  const available = useMemo(() => collectPool(quizzes, subject).length, [quizzes, subject]);
+  const subjects = useMemo(() => listSubjects(pool), [pool]);
+  const available = useMemo(() => collectPool(pool, subject).length, [pool, subject]);
   const effectiveCount = clampCount(count, available);
   const subjectLabel = (s: string) => (s === ALL_SUBJECTS ? (isAr ? 'كل المواد' : 'All subjects') : s === UNCATEGORIZED ? (isAr ? 'عام' : 'General') : s);
 
@@ -55,7 +66,7 @@ export function MockExamPanel({ quizzes, lang }: { quizzes: Quiz[]; lang: 'ar' |
   }, [phase]);
 
   const start = () => {
-    const built = buildMockExam(quizzes, { subject, count: effectiveCount, minutes });
+    const built = buildMockExam(pool, { subject, count: effectiveCount, minutes });
     if (built.length === 0) return;
     finishedRef.current = false;
     setExam(built);
@@ -104,7 +115,7 @@ export function MockExamPanel({ quizzes, lang }: { quizzes: Quiz[]; lang: 'ar' |
           ) : (
             <>
               <div className="flex flex-wrap gap-2" role="group" aria-label={isAr ? 'المادة' : 'Subject'}>
-                {[{ subject: ALL_SUBJECTS, questionCount: collectPool(quizzes, ALL_SUBJECTS).length }, ...subjects].map(s => (
+                {[{ subject: ALL_SUBJECTS, questionCount: collectPool(pool, ALL_SUBJECTS).length }, ...subjects].map(s => (
                   <button key={s.subject} type="button" onClick={() => setSubject(s.subject)}
                     className={`uipro-pill-badge py-2 px-4 text-xs font-black cursor-pointer ${subject === s.subject ? 'bg-primary text-white shadow-md shadow-primary/25' : 'bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}>
                     {subjectLabel(s.subject)} <span className="opacity-70">({s.questionCount})</span>

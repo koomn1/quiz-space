@@ -619,20 +619,20 @@ export async function getFollowingList(userId: string): Promise<Array<{ id: stri
 // the RLS policies in supabase/migrations/0001_init.sql (e.g. "only owner or admin can update"),
 // not by a manual getAuthenticatedUser() check like the Express version had.
 
-function mapQuizRow(row: any): Quiz {
-  const rawQuestions = Array.isArray(row.questions)
-    ? row.questions
-    : typeof row.questions === 'string'
+function mapQuizQuestions(raw: any): Question[] {
+  const rawQuestions = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
       ? (() => {
           try {
-            const parsed = JSON.parse(row.questions);
+            const parsed = JSON.parse(raw);
             return Array.isArray(parsed) ? parsed : [];
           } catch {
             return [];
           }
         })()
       : [];
-  const questions = rawQuestions.map((question: any, index: number) => ({
+  return rawQuestions.map((question: any, index: number) => ({
     ...question,
     id: question?.id || `q-${index + 1}`,
     type: question?.type === 'essay' || question?.type === 'tf' ? question.type : 'mcq',
@@ -642,6 +642,10 @@ function mapQuizRow(row: any): Quiz {
     correctAnswer: question?.correctAnswer == null ? '' : normalizeArabicText(question.correctAnswer),
     explanation: question?.explanation == null ? '' : normalizeArabicText(question.explanation),
   }));
+}
+
+function mapQuizRow(row: any): Quiz {
+  const questions = mapQuizQuestions(row.questions);
   return {
     id: row.id,
     title: row.title,
@@ -655,6 +659,9 @@ function mapQuizRow(row: any): Quiz {
     creatorQuizFrameId: row.creator_quiz_frame_id || '',
     creatorIsPremium: row.creator_is_premium === true,
     questions,
+    // The list query asks for the stored generated column instead of the whole
+    // questions array; detail reads still carry the array itself.
+    questionCount: row.question_count == null ? undefined : Number(row.question_count),
     totalPlays: row.total_plays,
     avgRating: row.avg_rating,
     ratingsCount: row.ratings_count,
@@ -760,11 +767,38 @@ async function getPublicProfileRoster(): Promise<any[]> {
   return rows;
 }
 
-export async function getQuizzes(): Promise<Quiz[]> {
+// Every column a card draws, and nothing it does not. The questions array is the
+// whole payload (348 KB compressed for 87 quizzes) while a card only prints a
+// count, so the list asks for the stored generated count instead; a card that
+// really needs the questions fetches them with getQuizQuestions when it opens.
+const QUIZ_LIST_COLUMNS = [
+  'id',
+  'title',
+  'description',
+  'creator_id',
+  'creator_name',
+  'creator_photo_url',
+  'creator_badge_tier',
+  'creator_badge_color',
+  'creator_name_color',
+  'creator_quiz_frame_id',
+  'creator_is_premium',
+  'question_count',
+  'total_plays',
+  'avg_rating',
+  'ratings_count',
+  'time_limit',
+  'created_at',
+  'category',
+  'classroom_id',
+  'essay_grading_mode',
+].join(',');
+
+async function fetchQuizCatalog(columns: string): Promise<Quiz[]> {
   let dbQuizzes: Quiz[] = [];
 
   if (isSupabaseConfigured) {
-    const { data, error } = await supabase.from('quizzes').select('*').order('created_at', { ascending: false });
+    const { data, error } = await supabase.from('quizzes').select(columns).order('created_at', { ascending: false });
     if (error) {
       console.error('Error fetching quizzes:', error);
     } else {
@@ -794,6 +828,27 @@ export async function getQuizzes(): Promise<Quiz[]> {
   dbQuizzes.forEach(q => map.set(q.id, q));
 
   return Array.from(map.values());
+}
+
+export async function getQuizzes(): Promise<Quiz[]> {
+  return fetchQuizCatalog(QUIZ_LIST_COLUMNS);
+}
+
+/**
+ * Full rows with their questions. The mock exam builds its pool from these, so
+ * it never inherits the questions the catalog list no longer sends.
+ */
+export async function getQuizzesWithQuestions(): Promise<Quiz[]> {
+  return fetchQuizCatalog('*');
+}
+
+/** One quiz's questions, for a card panel that needs them (preview, PDF, attempts). */
+export async function getQuizQuestions(quizId: string): Promise<Question[]> {
+  if (!quizId) return [];
+  if (!isSupabaseConfigured) return SAMPLE_QUIZZES.find(q => q.id === quizId)?.questions || [];
+  const { data, error } = await supabase.from('quizzes').select('questions').eq('id', quizId).maybeSingle();
+  if (error) throw error;
+  return mapQuizQuestions((data as any)?.questions);
 }
 
 export async function getQuizById(id: string): Promise<Quiz | null> {

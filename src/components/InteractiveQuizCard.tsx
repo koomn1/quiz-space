@@ -2,12 +2,12 @@ import { showAppMessage } from './Toast';
 import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { Quiz } from '../types';
+import { Quiz, Question } from '../types';
 import { Star, Play, Share2, Trash2, Tag, Gem, Users, X, Loader2, Download, FileSpreadsheet, Printer, ChevronDown, Eye, CheckCircle2, Settings2, PenTool, Bookmark } from 'lucide-react';
 import { UserBadge } from './UserBadge';
 import { PremiumNameTag } from './PremiumNameTag';
 import ParallaxTiltCard from './ParallaxTiltCard';
-import { getQuizTakersUnique, getCompletionsByQuizId, getBookmarkedQuizIds, addBookmark, removeBookmark } from '../lib/db';
+import { getQuizTakersUnique, getCompletionsByQuizId, getBookmarkedQuizIds, addBookmark, removeBookmark, getQuizQuestions } from '../lib/db';
 import { QuizCompletion } from '../types';
 import { createPortal } from 'react-dom';
 import { downloadQuizPdfBytes } from '../lib/quizPdf';
@@ -124,8 +124,27 @@ export function InteractiveQuizCard({
     } catch (error) { console.debug('Handled non-fatal exception:', error); }
   };
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [pdfSettingsOpen, setPdfSettingsOpen] = useState(false);
+
+  // The catalog list no longer ships the questions array (it is the whole
+  // payload), so a card loads its own questions the moment a panel needs them:
+  // the attempts list, the PDF export and print. One request per card, shared.
+  const [questions, setQuestions] = useState<Question[]>(quiz.questions || []);
+  const questionsRequest = useRef<Promise<Question[]> | null>(null);
+  const ensureQuestions = React.useCallback(async (): Promise<Question[]> => {
+    if (quiz.questions && quiz.questions.length > 0) return quiz.questions;
+    if (questions.length > 0) return questions;
+    if (!questionsRequest.current) {
+      questionsRequest.current = getQuizQuestions(quiz.id)
+        .then((loaded) => { setQuestions(loaded); return loaded; })
+        .catch((error) => {
+          console.debug('Handled non-fatal quiz question load error:', error);
+          questionsRequest.current = null;
+          return [] as Question[];
+        });
+    }
+    return questionsRequest.current;
+  }, [quiz.id, quiz.questions, questions]);
   const [essayAnswerHeight, setEssayAnswerHeight] = useState(120);
   const [pdfTitle, setPdfTitle] = useState(quiz.title);
   const [pdfDescription, setPdfDescription] = useState(quiz.description || '');
@@ -141,6 +160,7 @@ export function InteractiveQuizCard({
   }, { dependencies: [exportMenuOpen, isAr], scope: exportMenuRef });
 
   const openPdfSettings = () => {
+    void ensureQuestions();
     setExportMenuOpen(false);
     setPdfTitle(quiz.title);
     setPdfDescription(quiz.description || '');
@@ -163,8 +183,10 @@ export function InteractiveQuizCard({
         score: Number.isFinite(parsedScore) ? parsedScore : null,
         essayAnswerHeight,
       };
-      const bytes = await createQuizPdfPro(quiz, { variant, branding });
-      downloadQuizPdfBytes(bytes, getQuizPdfProFileName(quiz, variant));
+      const fullQuestions = await ensureQuestions();
+      const quizForPdf = { ...quiz, questions: fullQuestions };
+      const bytes = await createQuizPdfPro(quizForPdf, { variant, branding });
+      downloadQuizPdfBytes(bytes, getQuizPdfProFileName(quizForPdf, variant));
     } catch (error) {
       console.error('Quiz PDF export failed:', error);
       showAppMessage(isAr ? 'تعذر إنشاء ملف PDF حالياً. حاول مرة أخرى.' : 'Could not create the PDF right now. Please try again.');
@@ -174,6 +196,7 @@ export function InteractiveQuizCard({
   const openAttempts = async (event: React.MouseEvent) => {
     event.stopPropagation();
     if (!canViewAttempts) return;
+    void ensureQuestions();
     setAttemptsOpen(true);
     setAttemptsLoading(true);
     try {
@@ -223,7 +246,8 @@ export function InteractiveQuizCard({
   const printQuiz = async () => {
     setPdfSettingsOpen(false);
     try {
-      const result = await printQuizPdfPro(quiz, {
+      const fullQuestions = await ensureQuestions();
+      const result = await printQuizPdfPro({ ...quiz, questions: fullQuestions }, {
         branding: {
           institutionName: quiz.creatorName || '',
           pdfTitle,
@@ -303,7 +327,7 @@ export function InteractiveQuizCard({
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-bold truncate max-w-xs">{quiz.title}</p>
           </div>
           <div className="flex items-center gap-2">
-            {quiz.questions.some(q => q.type === 'essay') && (
+            {questions.some(q => q.type === 'essay') && (
               <button
                 type="button"
                 onClick={() => setEssayReviewOpen(true)}
@@ -399,7 +423,7 @@ export function InteractiveQuizCard({
               <div><label className="mb-1 block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'اسم الطالب' : 'Student name'}</label><input value={pdfStudentName} onChange={(event) => setPdfStudentName(event.target.value)} placeholder={isAr ? 'يُترك فارغًا للكتابة اليدوية' : 'Leave blank for handwriting'} className="w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-[#007472] dark:focus:border-[#2AC3BB] focus:ring-2 focus:ring-[#007472]/20 dark:border-slate-700 dark:bg-slate-900/80 dark:text-white" /></div>
               <div><label className="mb-1 block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'التاريخ' : 'Date'}</label><input value={pdfExamDate} onChange={(event) => setPdfExamDate(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-[#007472] dark:focus:border-[#2AC3BB] focus:ring-2 focus:ring-[#007472]/20 dark:border-slate-700 dark:bg-slate-900/80 dark:text-white" /></div>
             </div>
-            <div><label className="mb-1 block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'الدرجة (اختياري)' : 'Score (optional)'}</label><input type="number" min={0} max={quiz.questions.length} value={pdfScore} onChange={(event) => setPdfScore(event.target.value)} placeholder={`____ / ${quiz.questions.length}`} className="w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-[#007472] dark:focus:border-[#2AC3BB] focus:ring-2 focus:ring-[#007472]/20 dark:border-slate-700 dark:bg-slate-900/80 dark:text-white" /></div>
+            <div><label className="mb-1 block text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'الدرجة (اختياري)' : 'Score (optional)'}</label><input type="number" min={0} max={questions.length} value={pdfScore} onChange={(event) => setPdfScore(event.target.value)} placeholder={`____ / ${questions.length}`} className="w-full rounded-xl border border-slate-200 bg-white/80 px-3 py-2.5 text-sm font-bold text-slate-900 outline-none focus:border-[#007472] dark:focus:border-[#2AC3BB] focus:ring-2 focus:ring-[#007472]/20 dark:border-slate-700 dark:bg-slate-900/80 dark:text-white" /></div>
             <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs font-bold leading-5 text-slate-500 dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-400">{isAr ? 'التصميم الجديد بمقاس A4 رأسي. الإجابات تُختار من زر التصدير بالأسفل.' : 'The new layout is fixed to A4 portrait. Answers are chosen with the export buttons below.'}</div>
           </div>
           <aside className="rounded-2xl border border-[#007472]/20/70 bg-[#007472]/70 p-4 dark:border-[#2AC3BB]/20 dark:bg-[#007472]/20">
@@ -415,24 +439,6 @@ export function InteractiveQuizCard({
           <button type="button" onClick={printQuiz} className="flex-1 rounded-2xl border border-[#007472]/20 bg-[#007472]/5 px-4 py-3 text-xs font-black text-[#007472] hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]"><Printer className="me-1 inline h-4 w-4" />{isAr ? 'طباعة' : 'Print'}</button>
           <button type="button" onClick={() => downloadPdf('paper')} className="flex-1 rounded-2xl bg-gradient-to-r from-primary to-[#2AC3BB] px-4 py-3 text-xs font-black text-white shadow-lg shadow-primary/20"><Download className="me-1 inline h-4 w-4" />{isAr ? 'ورقة أسئلة' : 'Question paper'}</button>
           <button type="button" onClick={() => downloadPdf('answers')} className="flex-1 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-500 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-600/20"><CheckCircle2 className="me-1 inline h-4 w-4" />{isAr ? 'نسخة بالإجابات' : 'Answer copy'}</button>
-        </div>
-      </div>
-    </div>,
-    document.body,
-  ) : null;
-  const previewPanel = previewOpen && typeof document !== 'undefined' ? createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setPreviewOpen(false)} role="dialog" aria-modal="true" aria-labelledby={`quiz-preview-title-${quiz.id}`}>
-      <div className="uipro-glass-surface max-h-[min(760px,92vh)] w-full max-w-2xl overflow-hidden rounded-[28px] border border-[#007472]/20 dark:border-[#2AC3BB]/20 shadow-2xl" onClick={(event) => event.stopPropagation()} dir={isAr ? 'rtl' : 'ltr'}>
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200 bg-gradient-to-r from-[#007472]/5 to-[#2AC3BB]/5 px-5 py-4 dark:border-slate-800 dark:from-[#007472]/20 dark:to-[#007472]/10">
-          <div><p className="text-xs font-black uppercase tracking-[0.2em] text-[#007472] dark:text-[#2AC3BB]">{isAr ? 'معاينة الاختبار' : 'Quiz preview'}</p><h3 id={`quiz-preview-title-${quiz.id}`} className="mt-1 text-lg font-black text-slate-900 dark:text-white">{quiz.title}</h3></div>
-          <button type="button" onClick={() => setPreviewOpen(false)} className="rounded-xl p-2 text-slate-500 hover:bg-white/70 dark:hover:bg-slate-800" aria-label={isAr ? 'إغلاق المعاينة' : 'Close preview'}><X className="h-5 w-5" /></button>
-        </div>
-        <div className="max-h-[calc(min(760px,92vh)-80px)] overflow-y-auto p-5">
-          <div className="mb-5 grid grid-cols-3 gap-2 text-center"><div className="rounded-2xl bg-[#007472]/10 dark:bg-[#2AC3BB]/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'الأسئلة' : 'Questions'}</p><p className="mt-1 text-lg font-black text-[#007472] dark:text-[#2AC3BB]">{quizQuestionCount(quiz)}</p></div><div className="rounded-2xl bg-amber-500/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'التقييم' : 'Rating'}</p><p className="mt-1 text-lg font-black text-amber-600">{quiz.ratingsCount ? `${quiz.avgRating} ` : '—'}</p></div><div className="rounded-2xl bg-emerald-500/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'المحاولات' : 'Plays'}</p><p className="mt-1 text-lg font-black text-emerald-600">{quiz.totalPlays || 0}</p></div></div>
-          {quiz.description && <BidiText as="p" className="mb-5 rounded-2xl bg-slate-50 p-4 text-sm leading-7 text-slate-600 dark:bg-slate-900 dark:text-slate-300">{quiz.description}</BidiText>}
-          <div className="space-y-3">{quiz.questions.slice(0, 3).map((question, index) => <div key={question.id || index} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><div className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#007472] text-xs font-black text-white">{index + 1}</span><div className="min-w-0 flex-1"><p className="font-bold leading-7 text-slate-800 dark:text-slate-100">{question.text}</p>{Array.isArray(question.options) && question.options.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">{question.options.slice(0, 4).map((option, optionIndex) => <span key={`${option}-${optionIndex}`} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300"><span className="font-black text-[#007472] dark:text-[#2AC3BB]">{String.fromCharCode(65 + optionIndex)}</span>{option}</span>)}</div>}{question.type === 'essay' && <span className="mt-3 inline-flex items-center gap-1 rounded-lg bg-amber-500/10 px-2 py-1 text-xs font-black text-amber-600"><CheckCircle2 className="h-3 w-3" />{isAr ? 'سؤال مقالي' : 'Essay question'}</span>}</div></div></div>)}</div>
-          {quiz.questions.length > 3 && <p className="mt-4 text-center text-xs font-bold text-slate-500">{isAr ? `تظهر أول 3 أسئلة فقط في المعاينة — إجمالي ${quizQuestionCount(quiz)} سؤالاً.` : `Showing the first 3 questions — ${quizQuestionCount(quiz)} questions total.`}</p>}
-          <button type="button" onClick={() => { setPreviewOpen(false); onStartQuiz(quiz.id); }} className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] to-[#2AC3BB] py-3.5 text-sm font-black text-white shadow-lg shadow-primary/20"><Play className="h-4 w-4 fill-white" />{isAr ? 'ابدأ الاختبار الآن' : 'Start quiz now'}</button>
         </div>
       </div>
     </div>,
@@ -572,7 +578,6 @@ export function InteractiveQuizCard({
       </ParallaxTiltCard>
       {attemptsPanel}
     {pdfSettingsPanel}
-    {previewPanel}
       </>
     );
   }
@@ -647,7 +652,7 @@ export function InteractiveQuizCard({
             {canManageQuizAttempts ? quizAttemptsButton : (
               <span className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 font-bold" aria-label={isAr ? `لُعب ${quiz.totalPlays || 0} مرة` : `Played ${quiz.totalPlays || 0} times`}><Users className="h-3.5 w-3.5" /><span>{t?.playedTimes?.replace('{count}', String(quiz.totalPlays || 0)) || (isAr ? `لُعب ${quiz.totalPlays || 0} مرة` : `Played ${quiz.totalPlays || 0} times`)}</span></span>
             )}
-            {canManageQuizAttempts && quiz.questions.some(q => q.type === 'essay') && (
+            {canManageQuizAttempts && questions.some(q => q.type === 'essay') && (
               <button
                 type="button"
                 data-card-action="grade-essays"
@@ -767,7 +772,6 @@ export function InteractiveQuizCard({
     </ParallaxTiltCard>
     {attemptsPanel}
     {pdfSettingsPanel}
-    {previewPanel}
     <EssayReviewModal
       isOpen={essayReviewOpen}
       onClose={() => setEssayReviewOpen(false)}
