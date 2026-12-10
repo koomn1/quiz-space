@@ -794,6 +794,18 @@ export default function AIChat({
       }
       updateAgentStep('solve', 'active');
 
+      // One file, one entry. The primary slot and the second slot can hold the same upload: the same name twice, one
+      // copy with no bytes while the browser is still reading it. Sending both made the server read the empty copy
+      // and answer about a file it never received, which is the "Cosmo does not read my files" report.
+      const requestFiles = [attachmentForAI, extraAttachmentForRequest]
+        .filter((file): file is NonNullable<typeof attachmentForAI> => Boolean(file))
+        .reduce<NonNullable<typeof attachmentForAI>[]>((kept, file) => {
+          const twin = kept.findIndex(existing => existing.name === file.name && existing.mimeType === file.mimeType);
+          if (twin < 0) kept.push(file);
+          else if (!kept[twin].data && file.data) kept[twin] = file;
+          return kept;
+        }, []);
+      const filePayload = (file: NonNullable<typeof attachmentForAI>) => ({ data: file.data, mimeType: file.mimeType, name: file.name, kind: file.kind });
       const { text: fullText } = await askAIStream(
         promptForCosmo,
         {
@@ -801,11 +813,8 @@ export default function AIChat({
           systemInstruction,
           currentPage,
           siteStatus,
-          attachment: attachmentForAI ? { data: attachmentForAI.data, mimeType: attachmentForAI.mimeType, name: attachmentForAI.name, kind: attachmentForAI.kind } : undefined,
-          attachments: extraAttachmentForRequest ? [
-            ...(attachmentForAI ? [{ data: attachmentForAI.data, mimeType: attachmentForAI.mimeType, name: attachmentForAI.name, kind: attachmentForAI.kind }] : []),
-            { data: extraAttachmentForRequest.data, mimeType: extraAttachmentForRequest.mimeType, name: extraAttachmentForRequest.name, kind: extraAttachmentForRequest.kind },
-          ] : undefined,
+          attachment: requestFiles[0] ? filePayload(requestFiles[0]) : undefined,
+          attachments: requestFiles.length > 1 ? requestFiles.map(filePayload) : undefined,
           ocrText: ocrText || undefined,
           effort: effectiveEffort,
           signal: abortController.signal,
