@@ -7,7 +7,7 @@ const state = (overrides: Partial<Parameters<typeof decideRouteLoadRecovery>[0]>
   isChunkError: true,
   importAttempts: 1,
   newBuildDeployed: false,
-  hardReloadDone: false,
+  reloadedForChunkFailure: false,
   ...overrides,
 });
 
@@ -31,7 +31,14 @@ describe('decideRouteLoadRecovery', () => {
   });
 
   it('stops after the cache-clearing reload instead of looping', () => {
-    expect(decideRouteLoadRecovery(state({ importAttempts: MAX_IMPORT_ATTEMPTS, hardReloadDone: true }))).toBe('give-up');
+    expect(decideRouteLoadRecovery(state({ importAttempts: MAX_IMPORT_ATTEMPTS, reloadedForChunkFailure: true }))).toBe('give-up');
+  });
+
+  it('never reloads twice for the same chunk failure, so a broken build cannot loop the page', () => {
+    const spent = { importAttempts: MAX_IMPORT_ATTEMPTS, reloadedForChunkFailure: true };
+    expect(decideRouteLoadRecovery(state(spent))).toBe('give-up');
+    // Even when a deploy is reported: the reload for that build has already happened.
+    expect(decideRouteLoadRecovery(state({ ...spent, newBuildDeployed: false }))).toBe('give-up');
   });
 });
 

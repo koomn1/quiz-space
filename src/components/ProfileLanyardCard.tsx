@@ -2,9 +2,10 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { buildLanyardArtwork, type LanyardArtwork } from '../lib/lanyardArtwork';
+import { lazyWithChunkRecovery } from '../lib/lazyChunk';
 
 // Three.js stays out of the main bundle: it downloads only when a card opens.
-const Lanyard = React.lazy(() => import('./react-bits/Lanyard.jsx'));
+const Lanyard = lazyWithChunkRecovery(() => import('./react-bits/Lanyard.jsx'), 'lanyard');
 
 function hasWebGL(): boolean {
   try {

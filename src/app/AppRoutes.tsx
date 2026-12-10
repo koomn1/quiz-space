@@ -10,43 +10,28 @@ import PageSkeleton from '../components/PageSkeleton';
 import { KNOWN_TABS } from '../lib/appRoute';
 import { hardReload, isChunkLoadError } from '../lib/chunkReload';
 import { MAX_IMPORT_ATTEMPTS, isRouteLoadFailure, recoverRouteLoad } from '../lib/routeLoadRecovery';
+import { lazyWithChunkRecovery } from '../lib/lazyChunk';
 
-
+// Routes and component-level lazy loads share one recovery path: a chunk that will not load moves
+// the page to the deployed build once, and only a failure that survives that shows the screen.
 function lazyWithRetry<T extends React.ComponentType<any>>(loader: () => Promise<{ default: T }>, routeKey: string) {
-  return React.lazy(async () => {
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= MAX_IMPORT_ATTEMPTS; attempt += 1) {
-      try {
-        return await loader();
-      } catch (error) {
-        lastError = error;
-        // An error thrown while the module renders is not a loading problem: the boundary reports it.
-        if (!isChunkLoadError(error)) throw error;
-        const recovery = await recoverRouteLoad(attempt);
-        if (recovery === 'retry-import') {
-          // A dropped connection is the usual cause on a phone; one more try often just works.
-          await new Promise(resolve => window.setTimeout(resolve, 400 * attempt));
-          continue;
-        }
-        // The page is on its way to a usable build; hold the skeleton until it leaves.
-        if (recovery === 'reload-new-build' || recovery === 'hard-reload') {
-          return new Promise<never>(() => undefined);
-        }
-        break;
-      }
-    }
-    const failure = new Error(`ROUTE_LOAD_FAILED:${routeKey}`) as Error & { routeLoadFailed?: boolean; cause?: unknown };
-    failure.routeLoadFailed = true;
-    failure.cause = lastError;
-    throw failure;
-  });
+  return lazyWithChunkRecovery(loader, routeKey);
 }
 
-type RouteBoundaryState = { hasError: boolean; kind: 'build' | 'unexpected'; code: string; attempt: number };
+type RouteBoundaryState = { hasError: boolean; kind: 'build' | 'unexpected'; code: string; attempt: number; reloading: boolean };
 type RouteBoundaryProps = React.PropsWithChildren<{ lang: 'ar' | 'en'; resetKey?: string; onGoHome?: () => void }>;
 
 class LazyRouteErrorBoundary extends React.Component<RouteBoundaryProps, RouteBoundaryState> {
-  state: RouteBoundaryState = { hasError: false, kind: 'unexpected', code: '', attempt: 0 };
+  state: RouteBoundaryState = { hasError: false, kind: 'unexpected', code: '', attempt: 0, reloading: false };
+  private mounted = false;
+
+  componentDidMount() {
+    this.mounted = true;
+  }
+
+  componentWillUnmount() {
+    this.mounted = false;
+  }
 
   static getDerivedStateFromError(error: unknown): Partial<RouteBoundaryState> {
     const raw = typeof error === 'string' ? error : (error as { message?: string } | null)?.message || '';
@@ -54,22 +39,33 @@ class LazyRouteErrorBoundary extends React.Component<RouteBoundaryProps, RouteBo
       hasError: true,
       kind: isRouteLoadFailure(error) ? 'build' : 'unexpected',
       code: raw.replace(/\s+/g, ' ').slice(0, 120) || 'UNKNOWN_ERROR',
+      // A chunk that would not load is not a fault in the page: it is a tab that is one deploy
+      // behind. The page is on its way to the deployed build, so hold a loading state instead of
+      // showing the error card while that happens.
+      reloading: isChunkLoadError(error),
     };
   }
 
   componentDidCatch(error: unknown, info: React.ErrorInfo) {
     console.error('[QuizSpace] route render failed', error, info.componentStack);
+    // Covers the lazy loads this boundary did not wrap itself, such as a component-level import.
+    // When the reload cannot start (this page already spent it for this build) the screen is the
+    // honest answer, so stop the loading state and let it show.
+    if (!isChunkLoadError(error)) return;
+    void recoverRouteLoad(MAX_IMPORT_ATTEMPTS).then(recovery => {
+      if (this.mounted && recovery === 'give-up') this.setState({ reloading: false });
+    });
   }
 
   componentDidUpdate(prevProps: Readonly<RouteBoundaryProps>) {
     // Moving to another screen is itself a retry: never keep an error card over the new screen.
     if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
-      this.setState(state => ({ hasError: false, code: '', attempt: state.attempt + 1 }));
+      this.setState(state => ({ hasError: false, code: '', reloading: false, attempt: state.attempt + 1 }));
     }
   }
 
   private retry = () => {
-    this.setState(state => ({ hasError: false, code: '', attempt: state.attempt + 1 }));
+    this.setState(state => ({ hasError: false, code: '', reloading: false, attempt: state.attempt + 1 }));
   };
 
   render() {
@@ -79,6 +75,17 @@ class LazyRouteErrorBoundary extends React.Component<RouteBoundaryProps, RouteBo
     }
 
     const isAr = this.props.lang === 'ar';
+
+    // The code for this screen is being fetched from the build the server serves now. Saying
+    // "something went wrong" over a reload that is already happening is what confused people.
+    if (this.state.reloading) {
+      return (
+        <section className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 text-center" role="status" aria-live="polite">
+          <CosmicLoader />
+          <p className="mt-4 text-sm font-bold text-slate-600 dark:text-slate-300">{isAr ? 'بنحمّل أحدث إصدار…' : 'Loading the latest version…'}</p>
+        </section>
+      );
+    }
 
     // The code for this screen could not be fetched at all: the tab is on a build the server no longer
     // serves, or the connection dropped mid-download. A reload is the real answer here.

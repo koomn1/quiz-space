@@ -87,6 +87,17 @@ export function isUserTyping(): boolean {
 }
 
 /** True once this page has already tried the cache-clearing reload for this build. */
+const CHUNK_RELOAD_KEY = 'quizspace-chunk-reload-for';
+
+/** True when this page already spent its one reload on a chunk that would not load for this build. */
+export function hasReloadedForChunkFailure(buildId: string | null): boolean {
+  return readMarker(CHUNK_RELOAD_KEY) === (buildId || 'unknown');
+}
+
+export function markReloadedForChunkFailure(buildId: string | null): void {
+  writeMarker(CHUNK_RELOAD_KEY, buildId || 'unknown');
+}
+
 export function hasHardReloaded(): boolean {
   return readMarker(HARD_RELOAD_KEY) === APP_BUILD_ID;
 }

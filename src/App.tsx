@@ -17,7 +17,7 @@ import Sidebar from './components/Sidebar';
 import { playChimeSound } from './lib/chime';
 import ShareModal from './components/ShareModal';
 import OnboardingTour from './components/OnboardingTour';
-const RobotGuide = React.lazy(() => import('./components/guide/RobotGuide'));
+const RobotGuide = lazyWithChunkRecovery(() => import('./components/guide/RobotGuide'), 'robot-guide');
 import { OfferPopup } from './components/OfferPopup';
 import { PublicOffer, getPublishedOffers, getSeenOfferIds, markOfferSeen, pickUnseenOffer } from './lib/offers';
 import { AuthModal } from './components/AuthModal';
@@ -37,6 +37,7 @@ import { removeCurrentDevicePushSubscription, resetAdminNotificationCache, saveU
 import { playNotificationSound } from './lib/sound';
 import { translations } from './lib/i18n';
 import { getApiUrl } from './lib/origin';
+import { lazyWithChunkRecovery } from './lib/lazyChunk';
 import { generateCoolStudentName } from './lib/nameGenerator';
 import { getOrCreateGuestIdentity } from './lib/guestIdentity';
 import { startWebVitalsReporting } from './lib/performanceTelemetry';

@@ -2,12 +2,13 @@ import React, { useRef, Suspense } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import lanyardStrapImage from '../components/lanyard/lanyard.png';
+import { lazyWithChunkRecovery } from '../lib/lazyChunk';
 import { Shield, Zap, Star, Headphones, Gem, MessageSquare, ExternalLink, Mail, Phone } from 'lucide-react';
 
 // The face of support: the owner's own profile photo, shown to every visitor.
 const OWNER_PHOTO_URL = 'https://eqfrxrsstatryaetgerw.supabase.co/storage/v1/object/public/avatars/avatars/ec7d1f35-cbd2-42cd-bebd-6a0813554822/profile.webp';
 
-const LazyLanyard = React.lazy(() => import('../components/lanyard/Lanyard'));
+const LazyLanyard = lazyWithChunkRecovery(() => import('../components/lanyard/Lanyard'), 'support-lanyard');
 
 interface SupportProps {
   lang: 'ar' | 'en';

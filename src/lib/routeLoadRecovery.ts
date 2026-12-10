@@ -9,13 +9,11 @@
 // chunk just could not be fetched (try the import again), or the page's copy of the app is unusable
 // (clear the worker and caches once, then give up honestly).
 
-import { hardReload, isChunkLoadError } from './chunkReload';
+import { isChunkLoadError, recoverFromChunkFailure } from './chunkReload';
 import {
   APP_BUILD_ID,
   fetchDeployedBuildId,
-  hasHardReloaded,
-  markHardReloaded,
-  reloadToDeployedBuild,
+  hasReloadedForChunkFailure,
 } from './buildVersion';
 
 export type RouteLoadRecovery = 'retry-import' | 'reload-new-build' | 'hard-reload' | 'give-up';
@@ -30,8 +28,8 @@ export interface RouteLoadState {
   importAttempts: number;
   /** Whether the server serves a build other than the one this page runs. */
   newBuildDeployed: boolean;
-  /** Whether this page already cleared the service worker and caches and reloaded. */
-  hardReloadDone: boolean;
+  /** Whether this page already spent its one reload on a chunk that would not load. */
+  reloadedForChunkFailure: boolean;
 }
 
 export function decideRouteLoadRecovery(state: RouteLoadState): RouteLoadRecovery {
@@ -40,11 +38,16 @@ export function decideRouteLoadRecovery(state: RouteLoadState): RouteLoadRecover
   if (!state.isChunkError) return 'give-up';
   if (state.newBuildDeployed) return 'reload-new-build';
   if (state.importAttempts < MAX_IMPORT_ATTEMPTS) return 'retry-import';
-  if (!state.hardReloadDone) return 'hard-reload';
+  if (!state.reloadedForChunkFailure) return 'hard-reload';
   return 'give-up';
 }
 
-/** Decides and performs the recovery for one failed route import. */
+/**
+ * Decides and performs the recovery for one failed route import. The result is what actually
+ * happened, not only what was decided: when the reload cannot start (this page already spent it for
+ * this build) the answer is 'give-up', so the caller shows the screen instead of waiting on a reload
+ * that will never come.
+ */
 export async function recoverRouteLoad(importAttempts: number): Promise<RouteLoadRecovery> {
   const deployed = await fetchDeployedBuildId();
   const newBuildDeployed = Boolean(deployed && APP_BUILD_ID !== 'dev' && deployed !== APP_BUILD_ID);
@@ -52,12 +55,11 @@ export async function recoverRouteLoad(importAttempts: number): Promise<RouteLoa
     isChunkError: true,
     importAttempts,
     newBuildDeployed,
-    hardReloadDone: hasHardReloaded(),
+    reloadedForChunkFailure: hasReloadedForChunkFailure(deployed),
   });
-  if (decision === 'reload-new-build') reloadToDeployedBuild(deployed);
-  if (decision === 'hard-reload') {
-    markHardReloaded();
-    void hardReload();
+  if (decision === 'reload-new-build' || decision === 'hard-reload') {
+    const started = await recoverFromChunkFailure(deployed);
+    if (!started) return 'give-up';
   }
   return decision;
 }

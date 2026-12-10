@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-const ProfileLanyardCard = React.lazy(() => import('../components/ProfileLanyardCard'));
+import { lazyWithChunkRecovery } from '../lib/lazyChunk';
+const ProfileLanyardCard = lazyWithChunkRecovery(() => import('../components/ProfileLanyardCard'), 'profile-lanyard-card');
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import {
