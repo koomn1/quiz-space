@@ -124,7 +124,12 @@ export async function adoptDeployedBuildIfAny(): Promise<boolean> {
   return reloadToDeployedBuild(deployed);
 }
 
-/** Checks for a newer build when the tab becomes visible, regains focus, and every few minutes. */
+/**
+ * Records the running build id on <html>. It no longer moves the tab to a newer build by itself:
+ * a deploy must not pull the page out from under someone. The update prompt asks first, and the
+ * route-load recovery still reloads into the deployed build when a chunk this tab needs has
+ * actually gone missing.
+ */
 export function startBuildWatcher(): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return () => undefined;
   // Support can read which build a phone is actually running instead of guessing from a screenshot.
@@ -133,23 +138,5 @@ export function startBuildWatcher(): () => void {
   } catch {
     /* diagnostics only */
   }
-  let stopped = false;
-  const check = () => {
-    if (stopped) return;
-    void adoptDeployedBuildIfAny();
-  };
-  const onVisibility = () => {
-    if (document.visibilityState === 'visible') check();
-  };
-  document.addEventListener('visibilitychange', onVisibility);
-  window.addEventListener('focus', check);
-  const interval = window.setInterval(check, BUILD_WATCH_INTERVAL_MS);
-  // A tab restored from the background is the exact case this exists for, so check once on load.
-  window.setTimeout(check, 1_500);
-  return () => {
-    stopped = true;
-    document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('focus', check);
-    window.clearInterval(interval);
-  };
+  return () => undefined;
 }
