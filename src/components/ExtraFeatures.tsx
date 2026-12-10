@@ -4,11 +4,12 @@ import { supabase } from '../lib/supabaseClient';
 import { getApiUrl } from '../lib/origin';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { NeumorphismToggle } from './NeumorphismToggle';
 import { LiquidGlassSwitch } from './LiquidGlassSwitch';
-import Security from '../pages/settings/Security';
-import Notifications from '../pages/settings/Notifications';
+// Only the Settings tab renders these two, and they are whole screens of account management. Imported
+// on demand so Explore, Categories and the rest never download them.
+const Security = React.lazy(() => import('../pages/settings/Security'));
+const Notifications = React.lazy(() => import('../pages/settings/Notifications'));
 import {
   Compass, Layers, Users, Bookmark, Trophy, Award, Gem, Search, MessageSquare,
   Send, ThumbsUp, Trash2, PlusCircle, CheckCircle, Flame, Clock, Heart, Shield, Settings, Pencil,
@@ -296,7 +297,13 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
   const visibleQuizIds = orderedQuizzes.map(q => q.id).join(',');
   useEffect(() => {
     if (!visibleQuizIds) return;
-    const timer = window.setTimeout(() => ScrollTrigger.refresh(), 150);
+    // ScrollTrigger is a 19 KB plugin and this refresh is the only thing Explore needs from it, so
+    // it is fetched when it is actually time to refresh rather than with the first paint.
+    const timer = window.setTimeout(() => {
+      void import('gsap/ScrollTrigger')
+        .then(({ ScrollTrigger }) => ScrollTrigger.refresh())
+        .catch(() => undefined);
+    }, 150);
     return () => window.clearTimeout(timer);
   }, [visibleQuizIds]);
 
@@ -2455,7 +2462,9 @@ export function SettingsSection({
 
             {/* Seamless injection of the Security subsystem */}
             <div className="pt-2">
-              <Security lang={lang} />
+              <React.Suspense fallback={null}>
+                <Security lang={lang} />
+              </React.Suspense>
             </div>
           </div>
         )}
@@ -2701,7 +2710,9 @@ export function SettingsSection({
                 {isAr ? 'اختر التنبيهات التي تود استقبالها ثم احفظ تفضيلاتك.' : 'Choose the alerts you want to receive, then save your preferences.'}
               </p>
             </div>
-            <Notifications lang={lang} />
+            <React.Suspense fallback={null}>
+              <Notifications lang={lang} />
+            </React.Suspense>
           </div>
         )}
 
