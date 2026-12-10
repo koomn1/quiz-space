@@ -13,12 +13,32 @@ import BlurText from '../components/reactbits/BlurText';
 import DecryptedText from '../components/reactbits/DecryptedText';
 import GradientText from '../components/reactbits/GradientText';
 import LogoLoop from '../components/reactbits/LogoLoop';
-import SpotlightCard from '../components/reactbits/SpotlightCard';
 import MagneticButton from '../components/reactbits/MagneticButton';
 import CircularText from '../components/reactbits/CircularText';
 import LevelsJourneyShowcase from '../components/LevelsJourneyShowcase';
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { lazyWithChunkRecovery } from '../lib/lazyChunk';
 
 gsap.registerPlugin(ScrollTrigger);
+
+// The signup landing page is what a logged-out visitor gets first, so its own weight is the first
+// thing anyone pays for. The three React Bits pieces it needs are separate chunks:
+//
+//   Galaxy      the starfield behind the hero. Mounted after the first paint is on screen (idle
+//               callback), so the statement and the button are readable before any shader work.
+//   ScrollStack the feature cards, only fetched once the showcase is within 700px of the viewport.
+//   PixelCard   lives inside that same showcase chunk.
+//
+// Nothing here is in the entry bundle, and a visitor who bounces from the hero never downloads the
+// showcase code at all.
+// Both loads go through lazyWithChunkRecovery like every other component-level lazy load in the app:
+// a deploy replaces the hashed asset set, and a tab left open across one would otherwise ask for a
+// chunk that no longer exists and sit on the error card instead of reloading into the new build.
+const LazyGalaxy = lazyWithChunkRecovery(() => import('../components/reactbits/Galaxy'), 'landing-galaxy-field');
+const LazyGuestShowcaseStack = lazyWithChunkRecovery(
+  () => import('../components/landing/GuestShowcaseStack'),
+  'landing-feature-stack',
+);
 
 interface GuestLandingPageProps {
   lang: 'ar' | 'en';
@@ -43,12 +63,69 @@ function useIsDark(): boolean {
   return dark;
 }
 
+function useNarrowViewport(): boolean {
+  const [narrow, setNarrow] = React.useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches,
+  );
+  React.useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const media = window.matchMedia('(max-width: 640px)');
+    const onChange = () => setNarrow(media.matches);
+    media.addEventListener?.('change', onChange);
+    return () => media.removeEventListener?.('change', onChange);
+  }, []);
+  return narrow;
+}
+
 export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLandingPageProps) {
   const isAr = lang === 'ar';
   const isDark = useIsDark();
+  const narrow = useNarrowViewport();
+  const reducedMotion = usePrefersReducedMotion();
   const rootRef = React.useRef<HTMLElement>(null);
+  const showcaseRef = React.useRef<HTMLDivElement>(null);
+  const [fieldReady, setFieldReady] = React.useState(false);
+  const [showcaseReady, setShowcaseReady] = React.useState(false);
+
+  // The field is the page's own background, so it waits for the first paint to be on screen and
+  // then loads in an idle slot: it is never on the critical path of the first view. Under reduced
+  // motion it is not mounted at all and the page keeps its plain surface.
+  React.useEffect(() => {
+    if (reducedMotion) return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(() => setFieldReady(true), { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => setFieldReady(true), 900);
+    return () => window.clearTimeout(timer);
+  }, [reducedMotion]);
+
+  // The showcase is two screens below the fold; fetch it when it is about to be reached.
+  React.useEffect(() => {
+    const el = showcaseRef.current;
+    if (!el || typeof IntersectionObserver !== 'function') {
+      setShowcaseReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShowcaseReady(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '700px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   React.useEffect(() => {
+    if (reducedMotion) return;
     const ctx = gsap.context(() => {
       gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => {
         gsap.from(el, {
@@ -62,50 +139,59 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       });
     }, rootRef);
     return () => ctx.revert();
-  }, []);
+  }, [reducedMotion]);
 
   const displayFont = isAr ? 'gl2-display-ar' : 'gl2-display-en';
   const headline = isAr ? 'تعلّم. نافس. تصدّر المدار.' : 'Learn. Compete. Own your orbit.';
   const eyebrow = isAr ? 'مساحة منظمة للتعلم والاختبارات والتقدم' : 'A focused home for learning, quizzes, and progress';
+  const primaryLabel = isAr ? 'أنشئ حسابك مجاناً' : 'Create a free account';
+  const secondaryLabel = isAr ? 'استكشف الاختبارات' : 'Explore quizzes';
+  const kicker = isAr ? 'ميزة داخل المنصة' : 'In-product feature';
 
   const highlights = [
     {
-      titleAr: 'الرئيسية والمتابعة اليومية',
-      titleEn: 'Home and Daily Progress',
-      descriptionAr: 'تابع اختباراتك، اكتشف المحتوى الجديد، وابدأ يومك من لوحة واحدة واضحة ومباشرة على الشاشة.',
-      descriptionEn: 'Follow your quizzes, discover fresh content, and start from one fluid dashboard directly on the canvas.',
-      image: productAsset('/showcase/home-dashboard.webp'),
-      imageAlt: isAr ? 'لقطة من الصفحة الرئيسية في QuizSpace' : 'QuizSpace home dashboard screenshot',
+      title: isAr ? 'الرئيسية والمتابعة اليومية' : 'Home and Daily Progress',
+      description: isAr
+        ? 'تابع اختباراتك، اكتشف المحتوى الجديد، وابدأ يومك من لوحة واحدة واضحة ومباشرة على الشاشة.'
+        : 'Follow your quizzes, discover fresh content, and start from one fluid dashboard directly on the canvas.',
+      image: productAsset('/showcase/landing-field-orbit.webp'),
+      imageAlt: isAr ? 'شعار QuizSpace داخل مدارات' : 'The QuizSpace mark inside orbit rings',
       stickerCode: '1F4BB',
     },
     {
-      titleAr: 'إنشاء اختبارات منظمة',
-      titleEn: 'Structured Quiz Creation',
-      descriptionAr: 'حوّل أفكارك ومصادرك إلى اختبارات جاهزة للمشاركة مع الطلاب في خطوات واضحة.',
-      descriptionEn: 'Turn ideas and sources into share-ready student quizzes through clear steps.',
-      image: productAsset('/showcase/quiz-creator.png'),
-      imageAlt: isAr ? 'لقطة حقيقية من صفحة إنشاء الاختبارات في QuizSpace' : 'Real QuizSpace quiz creation screen screenshot',
+      title: isAr ? 'إنشاء اختبارات منظمة' : 'Structured Quiz Creation',
+      description: isAr
+        ? 'حوّل أفكارك ومصادرك إلى اختبارات جاهزة للمشاركة مع الطلاب في خطوات واضحة.'
+        : 'Turn ideas and sources into share-ready student quizzes through clear steps.',
+      image: productAsset('/showcase/landing-field-constellation.webp'),
+      imageAlt: isAr ? 'شعار QuizSpace بين نجوم متفرقة' : 'The QuizSpace mark among scattered stars',
       stickerCode: '1F4DA',
     },
     {
-      titleAr: 'التحديات اليومية',
-      titleEn: 'Daily Challenges',
-      descriptionAr: 'ادخل تحديات منظمة تساعدك على الحفاظ على الاستمرارية والعودة للتعلم كل يوم.',
-      descriptionEn: 'Join structured challenges that help you stay consistent and return to learning every day.',
-      image: productAsset('/images/brain_challenge.webp'),
-      imageAlt: isAr ? 'معاينة التحديات اليومية في QuizSpace' : 'QuizSpace daily challenges preview',
+      title: isAr ? 'التحديات اليومية' : 'Daily Challenges',
+      description: isAr
+        ? 'ادخل تحديات منظمة تساعدك على الحفاظ على الاستمرارية والعودة للتعلم كل يوم.'
+        : 'Join structured challenges that help you stay consistent and return to learning every day.',
+      image: productAsset('/showcase/landing-field-halo.webp'),
+      imageAlt: isAr ? 'شعار QuizSpace داخل هالة دائرية' : 'The QuizSpace mark inside a halo ring',
       stickerCode: '1F3AF',
     },
     {
-      titleAr: 'الجوائز والتخصيص',
-      titleEn: 'Rewards and Personalization',
-      descriptionAr: 'اجمع نقاطك، فعّل مكافآتك، وخصص حسابك بعناصر تُظهر إنجازاتك.',
-      descriptionEn: 'Collect points, unlock rewards, and personalize your account with achievement-based items.',
-      image: productAsset('/images/lucky_wheel.webp'),
-      imageAlt: isAr ? 'معاينة الجوائز داخل QuizSpace' : 'QuizSpace rewards preview',
+      title: isAr ? 'الجوائز والتخصيص' : 'Rewards and Personalization',
+      description: isAr
+        ? 'اجمع نقاطك، فعّل مكافآتك، وخصص حسابك بعناصر تُظهر إنجازاتك.'
+        : 'Collect points, unlock rewards, and personalize your account with achievement-based items.',
+      image: productAsset('/showcase/landing-field-trace.webp'),
+      imageAlt: isAr ? 'شعار QuizSpace مع أثر خفيف منه' : 'The QuizSpace mark with a faint trace of itself',
       stickerCode: '1F3C6',
     },
-  ];
+  ].map((item) => ({
+    title: item.title,
+    description: item.description,
+    image: item.image,
+    imageAlt: item.imageAlt,
+    sticker: sticker(item.stickerCode),
+  }));
 
   const marqueeWords = isAr
     ? ['اختبارات ذكية', 'تحديات يومية', 'جوائز ونقاط', 'متابعة تقدم', 'مشاركة مع الأصدقاء', 'تعلم ممتع']
@@ -122,7 +208,36 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       className="guest-landing gl2 theme-page min-h-screen w-full max-w-[100vw] pb-20 select-none overflow-x-clip"
       dir={isAr ? 'rtl' : 'ltr'}
     >
-      {/* ============ HERO: sticker orbit system ============ */}
+      {/* ============ The field: one starfield behind the whole page ============ */}
+      <div className="gl3-field" aria-hidden="true">
+        {fieldReady && (
+          <React.Suspense fallback={null}>
+            <LazyGalaxy
+              className="gl3-field__canvas"
+              starColors={isDark ? ['#FCF6EE', '#2AC3BB', '#EE8361'] : ['#0f172a', '#007472', '#EE8361']}
+              lightMode={!isDark}
+              transparent
+              dpr={narrow ? 1.5 : 2}
+              density={1}
+              layers={3}
+              starSize={0.8}
+              starSpeed={0.35}
+              speed={1}
+              twinkleIntensity={0.3}
+              glowIntensity={isDark ? 0.3 : 0.26}
+              saturation={0.2}
+              mouseRepulsion={false}
+              rotationSpeed={0.02}
+              clickWarp={false}
+              intro={false}
+            />
+          </React.Suspense>
+        )}
+        <div className="gl3-field__fog gl3-field__fog--top" />
+        <div className="gl3-field__fog gl3-field__fog--bottom" />
+      </div>
+
+      {/* ============ HERO: sticker orbit system, on the page's own surface ============ */}
       <section className="gl2-hero relative px-4 sm:px-6 lg:px-8 pt-24 sm:pt-28 pb-10 max-w-6xl mx-auto text-center">
         <div className="gl2-stars" aria-hidden="true" />
         <div className="absolute top-24 left-1/2 -translate-x-1/2 w-[340px] sm:w-[620px] h-[340px] sm:h-[440px] rounded-full bg-gradient-to-tr from-[#007472]/25 via-[#2AC3BB]/15 to-[#EE8361]/20 blur-[110px] pointer-events-none -z-10" />
@@ -173,22 +288,13 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
             : 'QuizSpace brings quizzes, challenges, and rewards into one experience for students, educators, and institutions — everything revolves around your progress.'}
         </p>
 
-        <div data-guide="home-start" className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
-          <MagneticButton
-            type="button"
-            onClick={onLogin}
-            strength={0.3}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#EE8361] hover:brightness-110 text-[#14100c] font-black text-sm px-8 py-3 shadow-xl shadow-[#EE8361]/30 transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EE8361]"
-          >
-            <span>{isAr ? 'أنشئ حسابك مجاناً' : 'Create a free account'}</span>
+        <div data-guide="home-start" className="gl3-hero__actions">
+          <MagneticButton type="button" onClick={onLogin} strength={0.3} className="gl3-cta gl3-cta--primary">
+            <span>{primaryLabel}</span>
             <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
           </MagneticButton>
-          <button
-            type="button"
-            onClick={onExplore}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-slate-100 hover:bg-slate-200/80 dark:bg-white/10 dark:hover:bg-white/15 text-slate-900 dark:text-[#FCF6EE] font-bold text-sm px-7 py-3 backdrop-blur-md border border-slate-200/80 dark:border-white/10 transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 dark:focus-visible:outline-white"
-          >
-            <span>{isAr ? 'استكشف الاختبارات' : 'Explore quizzes'}</span>
+          <button type="button" onClick={onExplore} className="gl3-cta gl3-cta--ghost">
+            <span>{secondaryLabel}</span>
           </button>
         </div>
       </section>
@@ -209,9 +315,9 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
         />
       </section>
 
-      {/* ============ Showcase: real screenshots in SpotlightCards ============ */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-14" data-reveal>
+      {/* ============ Showcase: brand compositions in a Scroll Stack ============ */}
+      <section className="gl3-showcase max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20" data-showcase>
+        <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12" data-reveal>
           <span className="text-xs font-black tracking-widest uppercase text-[#007472] dark:text-[#2AC3BB]">
             {isAr ? 'من داخل المنصة' : 'Inside the platform'}
           </span>
@@ -226,40 +332,19 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
           </h2>
           <p className="mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-relaxed">
             {isAr
-              ? 'هذه لقطات ومشاهد من أقسام QuizSpace الفعلية؛ الحساب المجاني يمنحك نقطة انطلاق واضحة، ويمكنك تطوير تجربتك وقتما تحتاج.'
-              : 'These are real previews from QuizSpace. A free account gives you a clear start, with room to grow whenever you need.'}
+              ? 'لمحة عمّا يفتحه لك الحساب المجاني، مع مساحة للنمو وقتما تحتاج.'
+              : 'A look at what a free account opens up, with room to grow whenever you need.'}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-7">
-          {highlights.map((item) => (
-            <SpotlightCard
-              key={item.titleEn}
-              theme={isDark ? 'dark' : 'light'}
-              spotlightColor="rgba(42, 195, 187, 0.28)"
-              data-reveal
-              className="gl2-rb-card"
-            >
-              <div className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800/50 shadow-md ring-1 ring-black/5 dark:ring-white/10 mb-4">
-                <img
-                  src={item.image}
-                  alt={item.imageAlt}
-                  loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-                />
-              </div>
-              <div className="flex items-center gap-2 text-[#007472] dark:text-[#2AC3BB] mb-2">
-                <img src={sticker(item.stickerCode)} alt="" className="h-6 w-6" />
-                <span className="text-xs font-black">{isAr ? 'ميزة داخل المنصة' : 'In-product feature'}</span>
-              </div>
-              <h3 className={`${displayFont} font-black text-base sm:text-lg text-slate-900 dark:text-[#FCF6EE] leading-snug`}>
-                {isAr ? item.titleAr : item.titleEn}
-              </h3>
-              <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-medium">
-                {isAr ? item.descriptionAr : item.descriptionEn}
-              </p>
-            </SpotlightCard>
-          ))}
+        <div ref={showcaseRef} className="gl3-showcase__stage">
+          {showcaseReady ? (
+            <React.Suspense fallback={null}>
+              <LazyGuestShowcaseStack items={highlights} displayFont={displayFont} kicker={kicker} />
+            </React.Suspense>
+          ) : (
+            <div className="gl3-showcase__placeholder" aria-hidden="true" />
+          )}
         </div>
       </section>
 
@@ -308,9 +393,9 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
         </div>
       </section>
 
-      {/* ============ Contact strip ============ */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8" data-reveal>
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 py-6 border-t border-black/5 dark:border-white/10 text-center md:text-start">
+      {/* ============ Footer: the contact strip, sitting in the page's own field ============ */}
+      <section className="gl3-footer relative mx-auto w-full max-w-6xl px-4 pt-2 sm:px-6 lg:px-8">
+        <div className="relative flex flex-col md:flex-row items-center justify-between gap-6 py-6 border-t border-black/5 dark:border-white/10 text-center md:text-start">
           <div>
             <div className="flex items-center justify-center md:justify-start gap-2 mb-1">
               <MainLogo size="sm" showText={true} />

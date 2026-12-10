@@ -14,12 +14,12 @@ describe('guest landing and authenticated home contract', () => {
     expect(appAndRoutesSource).toContain('<LazyGuestLandingPage');
   });
 
-  it('uses the official brand plus real in-product home and quiz-creation screenshots', () => {
+  it('uses the official brand plus the four brand compositions on the feature cards', () => {
     expect(guestLandingSource).toContain("import { MainLogo } from '../components/MainLogo'");
-    expect(guestLandingSource).toContain("/showcase/home-dashboard.webp");
-    expect(guestLandingSource).toContain("/showcase/quiz-creator.png");
-    expect(guestLandingSource).toContain("/images/brain_challenge.webp");
-    expect(guestLandingSource).toContain("/images/lucky_wheel.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-field-orbit.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-field-constellation.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-field-halo.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-field-trace.webp");
   });
 
   it('shows an authenticated account control in the header instead of a login-only experience', () => {

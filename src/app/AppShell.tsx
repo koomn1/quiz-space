@@ -193,7 +193,7 @@ export default function AppShell(props: AppShellProps) {
             {isCosmoTab ? children : (
               <ClickSpark
                 className="min-h-0 w-full"
-                sparkColor={['#7C3AED', '#06B6D4', '#F59E0B']}
+                sparkColor={['#EE8361', '#2AC3BB', '#FCF6EE']}
                 sparkSize={7}
                 sparkCount={7}
                 sparkRadius={16}

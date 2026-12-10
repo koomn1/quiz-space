@@ -3284,3 +3284,301 @@ html.dark .qs-coupon-toggle {
   background: rgba(42, 195, 187, 0.12);
   color: #2AC3BB;
 }
+
+/* ==========================================================================
+   Signup landing (logged-out visitor) — feature stack and the page field.
+   Brand tokens only: petrol, bright teal, ivory, coral. Both themes.
+   ========================================================================== */
+
+/* ==========================================================================
+   Signup landing field — React Bits galaxy behind the whole page.
+   Sparse, small stars on the page's own surface, as in the component's demo.
+   ========================================================================== */
+
+/* The field the whole signup page sits in. Fixed to the viewport so it stays one continuous field
+   while the page scrolls, and sized to the screen rather than to the document so a long page paints
+   no extra pixels. The page's own surface colour stays underneath it, and the two fogs dissolve the
+   field into that surface at the top and the bottom, so the field has no edge to see and no seam
+   where the footer starts. */
+.guest-landing.theme-page {
+  background: transparent;
+}
+
+.guest-landing > :not(.gl3-field) {
+  position: relative;
+  z-index: 1;
+}
+
+.gl3-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gl3-field__canvas {
+  position: absolute;
+  inset: 0;
+  /* The field is faint where the page opens and full strength where it ends, so the hero keeps a
+     calm surface to read on while the footer sits in the deep end of the same field. */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.16) 0%,
+    rgba(0, 0, 0, 0.34) 34%,
+    rgba(0, 0, 0, 0.62) 62%,
+    #000 88%,
+    #000 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.16) 0%,
+    rgba(0, 0, 0, 0.34) 34%,
+    rgba(0, 0, 0, 0.62) 62%,
+    #000 88%,
+    #000 100%
+  );
+}
+
+.gl3-field__fog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.gl3-field__fog--top {
+  top: 0;
+  height: 24vh;
+  background: linear-gradient(
+    to bottom,
+    var(--app-page-bg) 0%,
+    color-mix(in srgb, var(--app-page-bg) 74%, transparent) 46%,
+    transparent 100%
+  );
+}
+
+.gl3-field__fog--bottom {
+  bottom: 0;
+  height: 14vh;
+  background: linear-gradient(
+    to top,
+    var(--app-page-bg) 0%,
+    color-mix(in srgb, var(--app-page-bg) 74%, transparent) 46%,
+    transparent 100%
+  );
+}
+
+.gl3-footer {
+  isolation: isolate;
+}
+
+/* The app's own footer band closes every page under the shell. On the guest landing it gives up its
+   opaque surface and its top border, so the field runs to the true end of the page instead of
+   stopping at a band. Scoped by :has(.guest-landing) on the body: with no guest landing in the
+   document this rule matches nothing, so signed-in pages and the shell chrome are untouched. */
+body:has(.guest-landing) footer.theme-surface {
+  background: transparent !important;
+  border-top-color: transparent !important;
+}
+
+.gl3-hero__actions {
+  margin-top: 1.9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+  width: min(20rem, 92vw);
+}
+
+@media (min-width: 640px) {
+  .gl3-hero__actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    gap: 0.85rem;
+  }
+}
+
+.gl3-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.75rem 1.9rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  cursor: pointer;
+  transition: filter 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.gl3-cta:active {
+  transform: scale(0.97);
+}
+
+.gl3-cta--primary {
+  background: #ee8361;
+  color: #14100c;
+  box-shadow: 0 18px 40px -18px rgba(238, 131, 97, 0.85);
+}
+
+.gl3-cta--primary:hover {
+  filter: brightness(1.08);
+}
+
+/* The secondary action carries a visible edge and its own surface: on a phone in daylight a
+   translucent ghost button on a starfield reads as a text link. */
+.gl3-cta--ghost {
+  background: color-mix(in srgb, var(--app-surface, #ffffff) 88%, transparent);
+  color: var(--app-text, #0f172a);
+  border: 1.5px solid rgba(0, 116, 114, 0.42);
+  backdrop-filter: blur(10px);
+  font-weight: 800;
+  box-shadow: 0 10px 24px -18px rgba(15, 23, 42, 0.7);
+}
+
+html.dark .gl3-cta--ghost {
+  background: color-mix(in srgb, var(--app-surface, #072424) 78%, transparent);
+  border-color: rgba(42, 195, 187, 0.55);
+}
+
+.gl3-cta--ghost:hover {
+  background: color-mix(in srgb, var(--app-surface-strong, #f1f5f9) 92%, transparent);
+}
+
+html.dark .gl3-cta--ghost:hover {
+  background: color-mix(in srgb, var(--app-surface-strong, #0c3232) 88%, transparent);
+}
+
+.gl3-cta:focus-visible {
+  outline: 2px solid #ee8361;
+  outline-offset: 3px;
+}
+
+/* --- Feature stack ------------------------------------------------------- */
+
+.gl3-showcase__stage {
+  position: relative;
+}
+
+/* On a wide screen the stack is a reading column, not a full-bleed band: a 1400px card would crop
+   the screenshots to a strip. */
+.gl3-stack {
+  max-width: 44rem;
+  margin-inline: auto;
+}
+
+.gl3-showcase__placeholder {
+  min-height: 70vh;
+}
+
+.gl3-stack-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  overflow: hidden;
+  height: 25.5rem;
+  width: 100%;
+  padding: 0.85rem;
+  text-align: start;
+}
+
+@media (min-width: 640px) {
+  .gl3-stack-card {
+    height: 28.5rem;
+    padding: 1rem;
+  }
+}
+
+.gl3-stack-card__media {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  background: color-mix(in srgb, var(--app-surface-strong, #f1f5f9) 90%, transparent);
+  box-shadow: 0 12px 30px -18px rgba(15, 23, 42, 0.45);
+}
+
+.gl3-stack-card__media img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  /* The card images are centred compositions of the brand mark, so the crop keeps the middle. */
+  object-position: center center;
+}
+
+.gl3-stack-card__body {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.15rem 0.35rem 0.4rem;
+}
+
+.gl3-stack-card__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.68rem;
+  font-weight: 900;
+  color: #007472;
+}
+
+html.dark .gl3-stack-card__kicker {
+  color: #2ac3bb;
+}
+
+.gl3-stack-card__kicker img {
+  height: 1.1rem;
+  width: 1.1rem;
+  object-fit: contain;
+}
+
+.gl3-stack-card__title {
+  font-size: 1.05rem;
+  font-weight: 900;
+  line-height: 1.35;
+  color: var(--app-text, #0f172a);
+}
+
+@media (min-width: 640px) {
+  .gl3-stack-card__title {
+    font-size: 1.2rem;
+  }
+}
+
+.gl3-stack-card__text {
+  font-size: 0.78rem;
+  line-height: 1.7;
+  font-weight: 500;
+  color: var(--app-text-muted, #475569);
+}
+
+@media (min-width: 640px) {
+  .gl3-stack-card__text {
+    font-size: 0.85rem;
+  }
+}
+
+.gl3-stack-fallback {
+  display: grid;
+  gap: 1.1rem;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 768px) {
+  .gl3-stack-fallback {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.gl3-plain-card {
+  border-radius: 26px;
+  border: 1px solid color-mix(in srgb, var(--app-border, rgba(0, 116, 114, 0.16)) 120%, transparent);
+  background: var(--app-surface, #ffffff);
+  box-shadow: 0 18px 40px -30px rgba(15, 23, 42, 0.5);
+}
