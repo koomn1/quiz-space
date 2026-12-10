@@ -2918,3 +2918,362 @@ html:not(.dark) .qs-light-card {
 html:not(.dark) .qs-light-card :is(span, p, h1, h2, h3, h4) {
   color: #0b3b3a !important;
 }
+
+/* ---------------------------------------------------------------------------
+   Coupon bar and discount card (games page).
+   The bar is a petrol band that runs the full width over the page content, and
+   the card is the ticket from the owner's reference: a dark striped top carrying
+   the brand, the discount and the expiry, and a light bottom with the plan, the
+   code and the copy button. Colours come from the site palette so the pair reads
+   as part of the page rather than as the demo it started from.
+--------------------------------------------------------------------------- */
+.qs-coupon-band {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.qs-coupon-bar {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-height: 46px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-top: 1px solid rgba(238, 131, 97, 0.55);
+  border-bottom: 1px solid rgba(42, 195, 187, 0.35);
+  background-color: #007472;
+  background-image:
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.05) 0 10px, transparent 10px 20px),
+    linear-gradient(100deg, #0a807d 0%, #007472 48%, #045c5a 100%);
+  color: #FCF6EE;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  box-shadow: 0 12px 26px -22px rgba(3, 23, 23, 0.85);
+}
+
+.qs-coupon-bar:focus-visible {
+  outline: 2px solid #EE8361;
+  outline-offset: -3px;
+}
+
+.qs-coupon-track {
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: qs-coupon-scroll 30s linear infinite;
+}
+
+.qs-coupon-bar:hover .qs-coupon-track,
+.qs-coupon-bar:focus-visible .qs-coupon-track {
+  animation-play-state: paused;
+}
+
+@keyframes qs-coupon-scroll {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qs-coupon-track { animation: none; }
+}
+
+.qs-coupon-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 18px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.qs-coupon-mark {
+  height: 20px;
+  width: 20px;
+  object-fit: contain;
+}
+
+.qs-coupon-strong {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.qs-coupon-plan {
+  color: rgba(252, 246, 238, 0.9);
+}
+
+.qs-coupon-code {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(252, 246, 238, 0.28);
+  background: rgba(3, 23, 23, 0.35);
+}
+
+.qs-coupon-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #EE8361;
+}
+
+html:not(.dark) .qs-coupon-bar {
+  box-shadow: 0 10px 24px -20px rgba(0, 116, 114, 0.6);
+}
+
+/* The card opens over the page, anchored under the app's top bar. */
+.qs-coupon-popover {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(64px, 12vh, 104px) 16px 24px;
+  background: rgba(3, 23, 23, 0.55);
+  overflow-y: auto;
+  animation: qs-coupon-fade 0.18s ease-out;
+}
+
+.qs-coupon-popover-inner {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+}
+
+@keyframes qs-coupon-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.qs-discount-card {
+  position: relative;
+  width: min(420px, 92vw);
+  overflow: hidden;
+  border-radius: 24px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: var(--font-sans);
+  text-align: start;
+  box-shadow: 0 26px 64px rgba(3, 23, 23, 0.5);
+  animation: qs-coupon-rise 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes qs-coupon-rise {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qs-coupon-popover,
+  .qs-discount-card { animation: none; }
+}
+
+.qs-card-close {
+  position: absolute;
+  top: 12px;
+  inset-inline-start: 12px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.qs-card-close:hover { background: rgba(255, 255, 255, 0.28); }
+.qs-card-close:focus-visible { outline: 2px solid #2AC3BB; outline-offset: 2px; }
+
+.qs-card-top {
+  position: relative;
+  padding: 20px 20px 16px;
+  background-color: #031717;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.045) 0 12px,
+    transparent 12px 24px
+  );
+  color: #FCF6EE;
+}
+
+.qs-card-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.qs-card-mark {
+  height: 24px;
+  width: 24px;
+  object-fit: contain;
+}
+
+.qs-card-wordmark {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.qs-card-vip {
+  padding: 2px 8px;
+  border: 1px solid #2AC3BB;
+  border-radius: 999px;
+  color: #2AC3BB;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+/* The visible number says the same thing; the heading is for screen readers. */
+.qs-card-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.qs-card-percent {
+  margin: 12px 0 8px;
+  font-size: clamp(56px, 17vw, 76px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.qs-card-validity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: rgba(252, 246, 238, 0.82);
+}
+
+.qs-barcode {
+  display: inline-block;
+  flex: none;
+  width: 104px;
+  height: 30px;
+  opacity: 0.85;
+  background: repeating-linear-gradient(
+    90deg,
+    #FCF6EE 0 2px,
+    transparent 2px 5px,
+    #FCF6EE 5px 6px,
+    transparent 6px 10px,
+    #FCF6EE 10px 13px,
+    transparent 13px 16px,
+    #FCF6EE 16px 17px,
+    transparent 17px 21px
+  );
+}
+
+.qs-card-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px 20px;
+}
+
+.qs-card-plan {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.qs-card-code {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(26px, 8vw, 34px);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #031717;
+}
+
+.qs-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #007472;
+  color: #FCF6EE;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.qs-copy-btn:hover { background: #005E5C; }
+.qs-copy-btn:active { transform: scale(0.99); }
+.qs-copy-btn.qs-copied { background: #0E7C5A; }
+.qs-copy-btn:focus-visible { outline: 2px solid #EE8361; outline-offset: 2px; }
+
+.qs-copy-status {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #0E7C5A;
+}
+
+.qs-copy-status:empty { display: none; }
+
+.qs-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid rgba(0, 116, 114, 0.28);
+  border-radius: 999px;
+  background: #FCF6EE;
+  color: #031717;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.qs-cta-btn:hover { background: #F2E9DF; }
+.qs-cta-btn:focus-visible { outline: 2px solid #007472; outline-offset: 2px; }
+
+/* The coupon section's show/hide switch. */
+.qs-coupon-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid rgba(0, 116, 114, 0.28);
+  border-radius: 999px;
+  background: rgba(0, 116, 114, 0.08);
+  color: #007472;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.qs-coupon-toggle:hover { background: rgba(0, 116, 114, 0.16); }
+.qs-coupon-toggle:focus-visible { outline: 2px solid #EE8361; outline-offset: 2px; }
+
+html.dark .qs-coupon-toggle {
+  border-color: rgba(42, 195, 187, 0.35);
+  background: rgba(42, 195, 187, 0.12);
+  color: #2AC3BB;
+}

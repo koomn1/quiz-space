@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { SnowGlobeFrame } from '../components/rewards/SnowGlobeFrame';
 import { isSnowGlobeFrame } from '../lib/snowGlobeFrame';
+import { useCouponBarVisibility } from '../lib/useCouponBarVisibility';
 import {
   QuizSpacePointsToken,
   QuizSpaceCoinsToken,
@@ -252,6 +253,9 @@ export default function UserProfile({
   // Coupon state
   const [couponCode, setCouponCode] = useState('');
   const [isRedeemingCoupon, setIsRedeemingCoupon] = useState(false);
+  // The show/hide switch for the coupon bar on the games page. The state is kept
+  // per browser, so it holds across pages and reloads.
+  const [couponsVisible, , toggleCoupons] = useCouponBarVisibility();
 
   // Initial edit frame ref for contract compliance and diffing
   const initialEditFrameIdRef = React.useRef<string>('');
@@ -1427,7 +1431,23 @@ export default function UserProfile({
                   <h3 className="text-lg font-black text-slate-900 dark:text-[#FCF6EE]">{isAr ? 'تفعيل كوبون ترقية' : 'Redeem Coupon'}</h3>
                   <p className="text-xs text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'أدخل كود الكوبون لتفعيل ميزات الخطة مباشرة.' : 'Enter your coupon code to unlock benefits.'}</p>
                 </div>
+                <button
+                  type="button"
+                  onClick={toggleCoupons}
+                  aria-pressed={couponsVisible}
+                  aria-controls="qs-coupon-bar"
+                  className="qs-coupon-toggle ms-auto shrink-0"
+                >
+                  {couponsVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  <span>{couponsVisible ? (isAr ? 'إخفاء الكوبونات' : 'Hide coupons') : (isAr ? 'إظهار الكوبونات' : 'Show coupons')}</span>
+                </button>
               </div>
+
+              <p className="text-[11px] font-bold text-slate-500 dark:text-[#8BAEAD]" role="status" aria-live="polite">
+                {couponsVisible
+                  ? (isAr ? 'الكوبونات ظاهرة الآن في صفحة الألعاب.' : 'Coupons are showing on the games page.')
+                  : (isAr ? 'الكوبونات مخفية الآن من صفحة الألعاب.' : 'Coupons are hidden from the games page.')}
+              </p>
 
               <div className="space-y-3">
                 <input

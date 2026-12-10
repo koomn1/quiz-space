@@ -3,7 +3,10 @@ import { ArrowLeft, Gamepad2, Store, Trophy } from 'lucide-react';
 import { getRewardsSummary } from '../lib/db';
 import { IndependentStore, type StoreRewards } from '../components/IndependentStore';
 import { ArcadeHub } from '../components/rewards/ArcadeHub';
+import { CouponBar } from '../components/rewards/CouponBar';
 import StarsShelf from '../components/rewards/StarsShelf';
+import { getActiveDisplayCoupon, type DisplayCoupon } from '../lib/couponDisplay';
+import { useCouponBarVisibility } from '../lib/useCouponBarVisibility';
 import ArtClip from '../components/ArtClip';
 import { artBg, themePosterUrl, themeVideoUrl } from '../lib/levelArt';
 
@@ -29,6 +32,20 @@ export default function StorePage({
   const isAr = lang === 'ar';
   const [viewMode, setViewMode] = React.useState<'games' | 'store'>(initialView);
   const [rewards, setRewards] = React.useState<StoreRewards>({ points: 0, coins: 0, dailyStreak: 0 });
+  // The one coupon this page advertises. Null means the database has none that can
+  // still be redeemed, and then the bar does not exist at all.
+  const [coupon, setCoupon] = React.useState<DisplayCoupon | null>(null);
+  const [couponBarVisible] = useCouponBarVisibility();
+
+  React.useEffect(() => {
+    let active = true;
+    void getActiveDisplayCoupon(lang).then((row) => {
+      if (active) setCoupon(row);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lang]);
 
   React.useEffect(() => {
     setViewMode(initialView);
@@ -52,6 +69,15 @@ export default function StorePage({
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 pb-14 pt-3 sm:px-6 sm:pt-5 lg:px-10" dir={isAr ? 'rtl' : 'ltr'}>
+      {/* Coupon ticker: full width, above the page content, and only while a coupon is live. */}
+      <CouponBar
+        coupon={coupon}
+        lang={lang}
+        visible={couponBarVisible}
+        onOpenBilling={() => onNavigate('billing')}
+        className="-mx-4 sm:-mx-6 lg:-mx-10"
+      />
+
       {/* Header Hub */}
       <div className="qs-bleed-glow mb-4 sm:mb-6">
       <header className="dark qs-bleed-hero overflow-hidden rounded-3xl border border-[#2AC3BB]/30 p-4 text-white sm:rounded-[2rem] sm:p-8">
