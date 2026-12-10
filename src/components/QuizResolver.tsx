@@ -156,13 +156,17 @@ export default function QuizResolver({
   // one the quiz payload used to carry.
   const reviewAnswerKey = React.useMemo(() => {
     const map: Record<string, number> = {};
-    for (const question of quiz.questions) {
-      if (question.id && Number.isInteger(question.correctIndex) && question.correctIndex >= 0) {
+    // The quiz can be null for the whole first render (the fetch has not landed yet), and
+    // a missing payload must never reach a render path as a crash.
+    const questions = quiz?.questions;
+    if (!Array.isArray(questions)) return map;
+    for (const question of questions) {
+      if (question?.id && Number.isInteger(question.correctIndex) && question.correctIndex >= 0) {
         map[question.id] = question.correctIndex;
       }
     }
     return map;
-  }, [quiz.questions]);
+  }, [quiz?.questions]);
   const [userAnswers, setUserAnswers] = React.useState<number[]>([]);
   const [essayAnswers, setEssayAnswers] = React.useState<string[]>([]);
   const [essayAnswerText, setEssayAnswerText] = React.useState('');
