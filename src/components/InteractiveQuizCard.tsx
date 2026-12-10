@@ -12,10 +12,20 @@ import { isGuestIdentity } from '../lib/guestIdentity';
 import { QuizCompletion } from '../types';
 import { createPortal } from 'react-dom';
 import { downloadQuizPdfBytes } from '../lib/quizPdf';
-import { createQuizPdfPro, getQuizPdfProFileName, printQuizPdfPro, type QuizPdfVariant } from '../lib/quizPdfPro';
-import { EssayReviewModal } from './EssayReviewModal';
+import type { QuizPdfVariant } from '../lib/quizPdfPro';
+import { lazyWithChunkRecovery } from '../lib/lazyChunk';
 import { quizQuestionCount } from '../lib/quizQuestionCount';
 import BidiText from './BidiText';
+
+// The PDF builder and the essay-review modal are only needed once someone asks for them, but they were
+// imported statically, so every Explore visitor downloaded both before the first card could paint.
+// They load on intent: the fetch starts when the panel that offers them opens (see openPdfSettings and
+// openAttempts), which is seconds before the button is pressed, and the press waits only if the
+// connection is slower than that.
+const loadQuizPdfPro = () => import('../lib/quizPdfPro');
+const loadEssayReviewModal = () => import('./EssayReviewModal').then((module) => ({ default: module.EssayReviewModal }));
+const LazyEssayReviewModal = lazyWithChunkRecovery(loadEssayReviewModal, 'essay-review-modal');
+const prefetch = (load: () => Promise<unknown>) => { void load().catch(() => undefined); };
 
 gsap.registerPlugin(useGSAP);
 
@@ -125,6 +135,8 @@ export function InteractiveQuizCard({
     } catch (error) { console.debug('Handled non-fatal exception:', error); }
   };
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  // True while a PDF or print copy is being prepared, so the buttons say so instead of looking dead.
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfSettingsOpen, setPdfSettingsOpen] = useState(false);
 
   // The catalog list no longer ships the questions array (it is the whole
@@ -163,6 +175,7 @@ export function InteractiveQuizCard({
 
   const openPdfSettings = () => {
     void ensureQuestions();
+    prefetch(loadQuizPdfPro);
     setExportMenuOpen(false);
     setPdfTitle(quiz.title);
     setPdfDescription(quiz.description || '');
@@ -173,7 +186,8 @@ export function InteractiveQuizCard({
   };
 
   const downloadPdf = async (variant: QuizPdfVariant) => {
-    setPdfSettingsOpen(false);
+    if (pdfBusy) return;
+    setPdfBusy(true);
     try {
       const parsedScore = pdfScore.trim() === '' ? null : Number(pdfScore);
       const branding = {
@@ -187,11 +201,15 @@ export function InteractiveQuizCard({
       };
       const fullQuestions = await ensureQuestions();
       const quizForPdf = { ...quiz, questions: fullQuestions };
+      const { createQuizPdfPro, getQuizPdfProFileName } = await loadQuizPdfPro();
       const bytes = await createQuizPdfPro(quizForPdf, { variant, branding });
       downloadQuizPdfBytes(bytes, getQuizPdfProFileName(quizForPdf, variant));
     } catch (error) {
       console.error('Quiz PDF export failed:', error);
       showAppMessage(isAr ? 'تعذر إنشاء ملف PDF حالياً. حاول مرة أخرى.' : 'Could not create the PDF right now. Please try again.');
+    } finally {
+      setPdfBusy(false);
+      setPdfSettingsOpen(false);
     }
   };
 
@@ -199,6 +217,7 @@ export function InteractiveQuizCard({
     event.stopPropagation();
     if (!canViewAttempts) return;
     void ensureQuestions();
+    prefetch(loadEssayReviewModal);
     setAttemptsOpen(true);
     setAttemptsLoading(true);
     try {
@@ -246,9 +265,11 @@ export function InteractiveQuizCard({
   );
 
   const printQuiz = async () => {
-    setPdfSettingsOpen(false);
+    if (pdfBusy) return;
+    setPdfBusy(true);
     try {
       const fullQuestions = await ensureQuestions();
+      const { printQuizPdfPro } = await loadQuizPdfPro();
       const result = await printQuizPdfPro({ ...quiz, questions: fullQuestions }, {
         branding: {
           institutionName: quiz.creatorName || '',
@@ -269,6 +290,9 @@ export function InteractiveQuizCard({
     } catch (error) {
       console.error('Quiz print failed:', error);
       showAppMessage(isAr ? 'تعذر تجهيز نسخة الطباعة حالياً.' : 'Could not prepare the print copy right now.');
+    } finally {
+      setPdfBusy(false);
+      setPdfSettingsOpen(false);
     }
   };
 
@@ -438,9 +462,9 @@ export function InteractiveQuizCard({
           </aside>
         </div>
         <div className="flex flex-wrap gap-2 border-t border-slate-200/80 p-4 dark:border-slate-800/80">
-          <button type="button" onClick={printQuiz} className="flex-1 rounded-2xl border border-[#007472]/20 bg-[#007472]/5 px-4 py-3 text-xs font-black text-[#007472] hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]"><Printer className="me-1 inline h-4 w-4" />{isAr ? 'طباعة' : 'Print'}</button>
-          <button type="button" onClick={() => downloadPdf('paper')} className="flex-1 rounded-2xl bg-gradient-to-r from-primary to-[#2AC3BB] px-4 py-3 text-xs font-black text-white shadow-lg shadow-primary/20"><Download className="me-1 inline h-4 w-4" />{isAr ? 'ورقة أسئلة' : 'Question paper'}</button>
-          {!isGuestIdentity(currentUserId) && <button type="button" onClick={() => downloadPdf('answers')} className="flex-1 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-500 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-600/20"><CheckCircle2 className="me-1 inline h-4 w-4" />{isAr ? 'نسخة بالإجابات' : 'Answer copy'}</button>}
+          <button type="button" onClick={printQuiz} disabled={pdfBusy} aria-busy={pdfBusy} className="flex-1 disabled:cursor-wait disabled:opacity-60 rounded-2xl border border-[#007472]/20 bg-[#007472]/5 px-4 py-3 text-xs font-black text-[#007472] hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]">{pdfBusy ? <Loader2 className="me-1 inline h-4 w-4 animate-spin" /> : <Printer className="me-1 inline h-4 w-4" />}{isAr ? 'طباعة' : 'Print'}</button>
+          <button type="button" onClick={() => downloadPdf('paper')} disabled={pdfBusy} aria-busy={pdfBusy} className="flex-1 disabled:cursor-wait disabled:opacity-60 rounded-2xl bg-gradient-to-r from-primary to-[#2AC3BB] px-4 py-3 text-xs font-black text-white shadow-lg shadow-primary/20"><Download className="me-1 inline h-4 w-4" />{isAr ? 'ورقة أسئلة' : 'Question paper'}</button>
+          {!isGuestIdentity(currentUserId) && <button type="button" onClick={() => downloadPdf('answers')} disabled={pdfBusy} aria-busy={pdfBusy} className="flex-1 disabled:cursor-wait disabled:opacity-60 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-500 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-600/20"><CheckCircle2 className="me-1 inline h-4 w-4" />{isAr ? 'نسخة بالإجابات' : 'Answer copy'}</button>}
         </div>
       </div>
     </div>,
@@ -774,14 +798,18 @@ export function InteractiveQuizCard({
     </ParallaxTiltCard>
     {attemptsPanel}
     {pdfSettingsPanel}
-    <EssayReviewModal
-      isOpen={essayReviewOpen}
-      onClose={() => setEssayReviewOpen(false)}
-      quizId={quiz.id}
-      quizTitle={quiz.title}
-      lang={isAr ? 'ar' : 'en'}
-      onGraded={refreshAttempts}
-    />
+    {essayReviewOpen && (
+      <React.Suspense fallback={null}>
+        <LazyEssayReviewModal
+          isOpen={essayReviewOpen}
+          onClose={() => setEssayReviewOpen(false)}
+          quizId={quiz.id}
+          quizTitle={quiz.title}
+          lang={isAr ? 'ar' : 'en'}
+          onGraded={refreshAttempts}
+        />
+      </React.Suspense>
+    )}
     </>
   );
 }
