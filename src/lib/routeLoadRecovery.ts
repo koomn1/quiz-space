@@ -13,7 +13,7 @@ import { isChunkLoadError, recoverFromChunkFailure } from './chunkReload';
 import {
   APP_BUILD_ID,
   fetchDeployedBuildId,
-  hasReloadedForChunkFailure,
+  hasSpentSessionReload,
 } from './buildVersion';
 
 export type RouteLoadRecovery = 'retry-import' | 'reload-new-build' | 'hard-reload' | 'give-up';
@@ -28,7 +28,7 @@ export interface RouteLoadState {
   importAttempts: number;
   /** Whether the server serves a build other than the one this page runs. */
   newBuildDeployed: boolean;
-  /** Whether this page already spent its one reload on a chunk that would not load. */
+  /** Whether this tab session already spent its one automatic reload. */
   reloadedForChunkFailure: boolean;
 }
 
@@ -55,7 +55,7 @@ export async function recoverRouteLoad(importAttempts: number): Promise<RouteLoa
     isChunkError: true,
     importAttempts,
     newBuildDeployed,
-    reloadedForChunkFailure: hasReloadedForChunkFailure(deployed),
+    reloadedForChunkFailure: hasSpentSessionReload(),
   });
   if (decision === 'reload-new-build' || decision === 'hard-reload') {
     const started = await recoverFromChunkFailure(deployed);

@@ -1,12 +1,41 @@
-// Bump this whenever the deployed app shell changes so installed PWAs discard
-// stale cached assets instead of continuing to render an older release.
-const CACHE_VERSION = 'v10';
-const APP_CACHE = `quiz-space-app-${CACHE_VERSION}`;
-const VIDEO_CACHE = `quiz-space-videos-${CACHE_VERSION}`;
-const PROFILE_ASSET_CACHE = `quiz-space-profile-assets-${CACHE_VERSION}`;
+// Cache names carry the build id this worker was installed for. Two builds never share a cache, so
+// a page can never be handed the shell of one build together with chunks from another: when a new
+// build's worker activates it takes over at once and deletes every other build's caches.
+const CACHE_PREFIX = 'quiz-space';
 const APP_PATH = new URL('./', self.registration.scope).pathname.replace(/\/$/, '');
 const appAsset = (path) => `${APP_PATH}${path}`;
 const DEFAULT_CLASSROOMS_URL = `${APP_PATH}/#/classrooms`;
+
+/**
+ * Cache names for the build this worker serves, read once from the deployed version.json. The
+ * worker used to carry a hand-bumped version string, so a deploy that forgot to bump it kept every
+ * cache from the previous release and an old shell could boot against a new chunk graph.
+ */
+let cacheNamesPromise = null;
+function currentCacheNames() {
+  if (!cacheNamesPromise) {
+    cacheNamesPromise = (async () => {
+      let build = 'unversioned';
+      try {
+        const response = await fetch(appAsset('/version.json'), { cache: 'no-store' });
+        if (response.ok) {
+          const payload = await response.json();
+          const buildId = payload && typeof payload.buildId === 'string' ? payload.buildId.trim() : '';
+          if (buildId) build = buildId;
+        }
+      } catch {
+        // Offline install: keep the fallback name rather than failing the install.
+      }
+      return {
+        build,
+        app: `${CACHE_PREFIX}-app-${build}`,
+        video: `${CACHE_PREFIX}-videos-${build}`,
+        profile: `${CACHE_PREFIX}-profile-assets-${build}`,
+      };
+    })();
+  }
+  return cacheNamesPromise;
+}
 const APP_SHELL = [
   appAsset('/'),
   appAsset('/index.html'),
@@ -65,7 +94,8 @@ const PROFILE_ASSETS_TO_PRECACHE = [
 ];
 
 async function cacheProfileAssets() {
-  const cache = await caches.open(PROFILE_ASSET_CACHE);
+  const names = await currentCacheNames();
+  const cache = await caches.open(names.profile);
   await Promise.all(PROFILE_ASSETS_TO_PRECACHE.map(async (assetPath) => {
     try {
       const assetUrl = new URL(assetPath, self.registration.scope).toString();
@@ -79,25 +109,32 @@ async function cacheProfileAssets() {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(Promise.all([
-    caches.open(APP_CACHE).then((cache) => cache.addAll(APP_SHELL).catch(() => {/* keep install non-fatal */})),
-    cacheProfileAssets(),
-  ]));
+  event.waitUntil((async () => {
+    const names = await currentCacheNames();
+    await Promise.all([
+      caches.open(names.app).then((cache) => cache.addAll(APP_SHELL).catch(() => {/* keep install non-fatal */})),
+      cacheProfileAssets(),
+    ]);
+    // A new build takes over at once instead of waiting behind the old worker. Its caches are named
+    // for its own build, and activate() drops every other build's caches, so the old shell and its
+    // chunks leave together. This never reloads the page: only a route that cannot load its code
+    // asks for that, and it asks once per session.
+    self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(
+  event.waitUntil((async () => {
+    const names = await currentCacheNames();
+    const keep = [names.app, names.video, names.profile];
+    const keys = await caches.keys();
+    await Promise.all(
       keys
-        .filter((key) => (
-          (key.startsWith('quiz-space-app-') && key !== APP_CACHE) ||
-          (key.startsWith('quiz-space-videos-') && key !== VIDEO_CACHE) ||
-          (key.startsWith('quiz-space-profile-assets-') && key !== PROFILE_ASSET_CACHE)
-        ))
+        .filter((key) => key.startsWith(`${CACHE_PREFIX}-`) && !keep.includes(key))
         .map((key) => caches.delete(key))
-    ))
-  );
-  self.clients.claim();
+    );
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
@@ -111,12 +148,18 @@ self.addEventListener('fetch', (event) => {
   const isStaticAsset = /\/(assets|brand|images|backgrounds|showcase|covers)\//.test(requestUrl.pathname) || requestUrl.pathname.endsWith('/manifest.webmanifest');
 
   if (isNavigation) {
+    // Network first, always: the document a page boots from is the deployed one. The cached copy is
+    // the same build's (the cache is named for it) and is only a fallback for a real outage.
     event.respondWith(
-      fetch(event.request).then((response) => {
-        if (response.ok) caches.open(APP_CACHE).then((cache) => cache.put(appAsset('/index.html'), response.clone())).catch(() => {});
+      fetch(event.request).then(async (response) => {
+        if (response.ok) {
+          const names = await currentCacheNames();
+          caches.open(names.app).then((cache) => cache.put(appAsset('/index.html'), response.clone())).catch(() => {});
+        }
         return response;
       }).catch(async () => {
-        const cache = await caches.open(APP_CACHE);
+        const names = await currentCacheNames();
+        const cache = await caches.open(names.app);
         return (await cache.match(appAsset('/index.html'))) || (await cache.match(appAsset('/'))) || Response.error();
       })
     );
@@ -124,9 +167,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (!isVideo && !isProfileAsset && !isStaticAsset) return;
-  const cacheName = isProfileAsset ? PROFILE_ASSET_CACHE : isVideo ? VIDEO_CACHE : APP_CACHE;
   event.respondWith(
-    caches.open(cacheName).then(async (cache) => {
+    currentCacheNames().then((names) => caches.open(isProfileAsset ? names.profile : isVideo ? names.video : names.app)).then(async (cache) => {
       const cached = await cache.match(event.request, { ignoreSearch: true });
       if (cached) return cached;
       try {

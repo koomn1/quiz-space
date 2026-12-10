@@ -13,7 +13,7 @@ describe('background and splash lifecycle contracts', () => {
 
   it('keeps full-screen videos in runtime cache without precaching every variant', () => {
     expect(serviceWorker).not.toContain('VIDEOS_TO_PRECACHE');
-    expect(serviceWorker).toContain('const VIDEO_CACHE');
+    expect(serviceWorker).toContain('`${CACHE_PREFIX}-videos-${build}`');
     expect(serviceWorker).toContain('cache.put(event.request, response.clone())');
   });
 });

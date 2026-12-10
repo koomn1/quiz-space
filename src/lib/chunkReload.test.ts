@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { isChunkLoadError } from './chunkReload';
-import { hasReloadedForChunkFailure, markReloadedForChunkFailure } from './buildVersion';
+import { hasSpentSessionReload, markSessionReloadSpent } from './buildVersion';
 
 describe('isChunkLoadError', () => {
   it('recognises the messages a browser gives for a module that is gone', () => {
@@ -22,12 +23,19 @@ describe('isChunkLoadError', () => {
   });
 });
 
-describe('the one reload allowed for a chunk that will not load', () => {
-  it('is spent once per build and then stops', () => {
-    expect(hasReloadedForChunkFailure('build-a')).toBe(false);
-    markReloadedForChunkFailure('build-a');
-    expect(hasReloadedForChunkFailure('build-a')).toBe(true);
-    // A later deploy is a different build, so the next deploy can recover the same tab again.
-    expect(hasReloadedForChunkFailure('build-b')).toBe(false);
+describe('the one automatic reload a tab is allowed', () => {
+  it('is spent once for the session and never re-armed by a deploy', () => {
+    expect(hasSpentSessionReload()).toBe(false);
+    markSessionReloadSpent();
+    expect(hasSpentSessionReload()).toBe(true);
+    // Deploys do not re-arm it: that is what used to make a page refresh itself once per deploy.
+    expect(hasSpentSessionReload()).toBe(true);
+  });
+
+  it('is never spent on a preload failure, which does not reload the page at all', () => {
+    const source = readFileSync(new URL('./chunkReload.ts', import.meta.url), 'utf8');
+    expect(source).not.toContain('reloadToDeployedBuild');
+    expect(source).toContain('leaving the page alone');
+    expect(source).toContain("addEventListener('vite:preloadError'");
   });
 });

@@ -3,11 +3,9 @@
 // in routeLoadRecovery.ts.
 
 import {
-  reloadToDeployedBuild,
   fetchDeployedBuildId,
-  hasReloadedForChunkFailure,
-  markReloadedForChunkFailure,
-  APP_BUILD_ID,
+  hasSpentSessionReload,
+  markSessionReloadSpent,
 } from './buildVersion';
 
 const CHUNK_ERROR_PATTERN =
@@ -49,8 +47,8 @@ export async function hardReload(): Promise<void> {
 export async function recoverFromChunkFailure(deployedBuildId?: string | null): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   const buildId = deployedBuildId === undefined ? await fetchDeployedBuildId() : deployedBuildId;
-  if (hasReloadedForChunkFailure(buildId)) return false;
-  markReloadedForChunkFailure(buildId);
+  if (hasSpentSessionReload()) return false;
+  markSessionReloadSpent();
   await dropAppCaches();
   const url = new URL(window.location.href);
   url.searchParams.set('build', buildId || 'unknown');
@@ -59,25 +57,23 @@ export async function recoverFromChunkFailure(deployedBuildId?: string | null): 
 }
 
 /**
- * A preload failure that never reaches a route (a CSS chunk, a prefetched module) only means the page
- * is behind a deploy. Move to the deployed build when there is one; otherwise leave it alone, because
- * a failed preload is not a reason to throw the page away.
+ * A preload or prefetch failure is not a reason to throw the page away.
+ *
+ * This used to reload the tab into the deployed build, which meant every deploy could pull the page
+ * out from under whoever was using it, once per deploy, because the guard was keyed to the build.
+ * A preload only says the page is one deploy behind; the code it wanted is either optional or will
+ * be asked for again by the route that really needs it, and that route owns the decision to reload
+ * (once per session, in routeLoadRecovery). So this handler now only keeps the failure from
+ * surfacing as an unhandled error.
  */
-function followDeployedBuild(): void {
-  if (APP_BUILD_ID === 'dev') return;
-  void (async () => {
-    const deployed = await fetchDeployedBuildId();
-    if (deployed && deployed !== APP_BUILD_ID) reloadToDeployedBuild(deployed);
-  })();
-}
-
 export function installChunkReloadHandler(): void {
   window.addEventListener('vite:preloadError', event => {
     if (!isChunkLoadError((event as unknown as { payload?: unknown }).payload)) return;
     event.preventDefault();
-    followDeployedBuild();
+    console.warn('A preloaded chunk was gone; leaving the page alone.');
   });
   window.addEventListener('unhandledrejection', event => {
-    if (isChunkLoadError(event.reason)) followDeployedBuild();
+    if (!isChunkLoadError(event.reason)) return;
+    console.warn('A chunk fetch failed outside a route load; leaving the page alone.');
   });
 }
