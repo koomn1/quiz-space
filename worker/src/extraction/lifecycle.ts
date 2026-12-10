@@ -114,9 +114,9 @@ export async function fetchJobByIdempotency(env: ExtractionJobEnv, authHeader: s
   return rows[0] || null;
 }
 
-export async function claimPendingJob(env: ExtractionJobEnv, authHeader: string, jobId: string): Promise<{ job: ExtractionJobRow; token: string } | null> {
+export async function claimPendingJob(env: ExtractionJobEnv, authHeader: string, jobId: string, userId?: string): Promise<{ job: ExtractionJobRow; token: string } | null> {
   const token = crypto.randomUUID();
-  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?id=eq.${encodeURIComponent(jobId)}&status=eq.pending`), {
+  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?id=eq.${encodeURIComponent(jobId)}${userScope(userId)}&status=eq.pending`), {
     method: 'PATCH',
     headers: databaseHeaders(env, authHeader, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
     body: JSON.stringify({
@@ -137,7 +137,7 @@ export async function claimPendingJob(env: ExtractionJobEnv, authHeader: string,
 export async function restartExpiredJob(env: ExtractionJobEnv, authHeader: string, job: ExtractionJobRow): Promise<ExtractionJobRow> {
   const leaseExpiry = job.processing_lease_expires_at ? new Date(job.processing_lease_expires_at).getTime() : 0;
   if (job.status !== 'processing' || Number.isNaN(leaseExpiry) || leaseExpiry > Date.now()) return job;
-  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?id=eq.${encodeURIComponent(job.id)}&status=eq.processing&processing_lease_expires_at=lt.${encodeURIComponent(new Date().toISOString())}`), {
+  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?id=eq.${encodeURIComponent(job.id)}&user_id=eq.${encodeURIComponent(job.user_id)}&status=eq.processing&processing_lease_expires_at=lt.${encodeURIComponent(new Date().toISOString())}`), {
     method: 'PATCH',
     headers: databaseHeaders(env, authHeader, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
     body: JSON.stringify({
@@ -152,8 +152,13 @@ export async function restartExpiredJob(env: ExtractionJobEnv, authHeader: strin
   return rows[0] || job;
 }
 
-export async function fetchJob(env: ExtractionJobEnv, authHeader: string, jobId: string): Promise<ExtractionJobRow | null> {
-  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?id=eq.${encodeURIComponent(jobId)}&select=*`), {
+/** `userScope` is how a call that carries the worker's own credential stays inside one account. */
+function userScope(userId?: string): string {
+  return userId ? `&user_id=eq.${encodeURIComponent(userId)}` : '';
+}
+
+export async function fetchJob(env: ExtractionJobEnv, authHeader: string, jobId: string, userId?: string): Promise<ExtractionJobRow | null> {
+  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?id=eq.${encodeURIComponent(jobId)}${userScope(userId)}&select=*`), {
     headers: databaseHeaders(env, authHeader),
   });
   if (!response.ok) throw new Error(`Job read failed: ${response.status}`);
@@ -424,8 +429,9 @@ export async function controlExtractionJob(
   authHeader: string,
   jobId: string,
   control: ExtractionJobControl,
+  userId?: string,
 ): Promise<ExtractionJobRow | null> {
-  const job = await fetchJob(env, authHeader, jobId);
+  const job = await fetchJob(env, authHeader, jobId, userId);
   if (!job) return null;
   if (control === 'pause' && !['pending', 'processing'].includes(job.status)) return job;
   if (control === 'resume' && !['paused', 'error'].includes(job.status)) return job;
@@ -449,7 +455,7 @@ export async function controlExtractionJob(
       : control === 'retry-failed'
         ? 'تمت إعادة الأجزاء الفاشلة إلى قائمة الانتظار.'
         : 'تم استئناف مهمة الاستخراج.';
-  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?id=eq.${encodeURIComponent(jobId)}`), {
+  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?id=eq.${encodeURIComponent(jobId)}${userScope(userId)}`), {
     method: 'PATCH',
     headers: databaseHeaders(env, authHeader, { 'Content-Type': 'application/json', Prefer: 'return=representation' }),
     body: JSON.stringify({
@@ -658,17 +664,17 @@ export async function processExtractionJobChunk(
   }
 }
 
-export async function getExtractionJob(env: ExtractionJobEnv, authHeader: string, jobId: string): Promise<ExtractionJobRow | null> {
-  return fetchJob(env, authHeader, jobId);
+export async function getExtractionJob(env: ExtractionJobEnv, authHeader: string, jobId: string, userId?: string): Promise<ExtractionJobRow | null> {
+  return fetchJob(env, authHeader, jobId, userId);
 }
 
-export async function listActiveExtractionJobs(env: ExtractionJobEnv, authHeader: string): Promise<ExtractionJobRow[]> {
+export async function listActiveExtractionJobs(env: ExtractionJobEnv, authHeader: string, userId: string): Promise<ExtractionJobRow[]> {
   // Recently finished jobs are returned too. Without them the banner cannot tell that a failed
   // attempt was superseded by a later attempt on the same file that succeeded, so it kept showing
   // "تعذر إكمال الملف" with zero counts for a file that had already imported fine.
   const completedSince = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
   const filter = `or=(status.in.(pending,processing,paused,error),and(status.eq.complete,updated_at.gte.${completedSince}))`;
-  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?${filter}&order=created_at.desc&limit=20&select=*`), {
+  const response = await fetch(apiUrl(env, `/rest/v1/extraction_jobs?user_id=eq.${encodeURIComponent(userId)}&${filter}&order=created_at.desc&limit=20&select=*`), {
     headers: databaseHeaders(env, authHeader),
   });
   if (!response.ok) throw new Error(`Active job read failed: ${response.status}`);

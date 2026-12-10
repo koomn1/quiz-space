@@ -15,13 +15,16 @@ async function logAiPerformance(env: Env, authHeader: string, data: {
   error_message?: string
 }) {
   if (env.SUPABASE_URL.includes('placeholder')) return;
+  // Same rule as services/aiLogger: the uid is already verified, the worker's own credential
+  // writes the row, and a phone's Firebase token never reaches PostgREST.
+  const bearer = env.SUPABASE_SERVICE_ROLE_KEY ? `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` : authHeader;
   try {
     await fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/ai_performance_logs`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'apikey': env.SUPABASE_ANON_KEY,
-        'Authorization': authHeader
+        'Authorization': bearer
       },
       body: JSON.stringify(data)
     });
@@ -35,6 +38,7 @@ export interface Env {
   XKIRO_API_KEY?: string;
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
+  SUPABASE_SERVICE_ROLE_KEY?: string;
   ALLOWED_ORIGIN: string;
 }
 

@@ -66,6 +66,7 @@ import {
   getExtractionJob,
   listActiveExtractionJobs,
   restartExpiredJob,
+  serviceAuthHeader,
   validateCreateExtractionJobInput,
   type ExtractionJobRow,
 } from './extractionJobs';
@@ -283,21 +284,25 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
       if (userId === 'guest' || userId === 'placeholder-user') {
         return json({ error: 'Authentication required' }, 401, headers);
       }
+      // Same rule as extractionRoutes: the worker's own credential does the database work,
+      // scoped to the user id resolved above. A phone's Firebase token is not a PostgREST token.
+      const dbAuthHeader = serviceAuthHeader(env);
+      if (!dbAuthHeader) return json({ error: 'Extraction storage is not configured.' }, 503, headers);
       if (path === '/api/ai/extraction-jobs') {
-        const jobs = await listActiveExtractionJobs(env, authHeader);
+        const jobs = await listActiveExtractionJobs(env, dbAuthHeader, userId);
         const resumable: ExtractionJobRow[] = [];
         for (const job of jobs) {
-          const current = await restartExpiredJob(env, authHeader, job);
-          if (current.status === 'pending') await scheduleExtractionJob(env, authHeader, current.id);
+          const current = await restartExpiredJob(env, dbAuthHeader, job);
+          if (current.status === 'pending') await scheduleExtractionJob(env, dbAuthHeader, current.id);
           resumable.push(current);
         }
         return json({ jobs: resumable.map(publicExtractionJob) }, 200, headers);
       }
       const jobId = path.split('/').pop() || '';
-      let job = await getExtractionJob(env, authHeader, jobId);
+      let job = await getExtractionJob(env, dbAuthHeader, jobId, userId);
       if (!job) return json({ error: 'Extraction job not found' }, 404, headers);
-      job = await restartExpiredJob(env, authHeader, job);
-      if (job.status === 'pending') await scheduleExtractionJob(env, authHeader, job.id);
+      job = await restartExpiredJob(env, dbAuthHeader, job);
+      if (job.status === 'pending') await scheduleExtractionJob(env, dbAuthHeader, job.id);
       return json(publicExtractionJob(job), 200, headers);
     }
 
@@ -374,9 +379,11 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
       };
       const validationError = validateCreateExtractionJobInput(input, userId);
       if (validationError) return json({ error: 'Invalid extraction job request' }, 400, headers);
-      let job = await createOrGetExtractionJob(env, authHeader, userId, input);
-      job = await restartExpiredJob(env, authHeader, job);
-      if (job.status === 'pending') await scheduleExtractionJob(env, authHeader, job.id);
+      const dbAuthHeader = serviceAuthHeader(env);
+      if (!dbAuthHeader) return json({ error: 'Extraction storage is not configured.' }, 503, headers);
+      let job = await createOrGetExtractionJob(env, dbAuthHeader, userId, input);
+      job = await restartExpiredJob(env, dbAuthHeader, job);
+      if (job.status === 'pending') await scheduleExtractionJob(env, dbAuthHeader, job.id);
       return json({ job: publicExtractionJob(job) }, 202, headers);
     }
 

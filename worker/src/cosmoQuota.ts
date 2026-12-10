@@ -75,10 +75,14 @@ export async function checkCosmoQuota(env: Env, userId: string, kind: 'request' 
 /** Records one generated file against the user's daily cap. */
 export async function logCosmoFileGenerated(env: Env, authHeader: string, userId: string): Promise<void> {
   if (!env.SUPABASE_URL || env.SUPABASE_URL.includes('placeholder')) return;
+  // Counted against the uid the worker resolved, with the worker's own credential: a phone's
+  // Firebase token is not a PostgREST credential, so this row used to be lost on every phone and
+  // its file counter never moved.
+  const bearer = env.SUPABASE_SERVICE_ROLE_KEY ? `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` : authHeader;
   try {
     await fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/ai_performance_logs`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: env.SUPABASE_ANON_KEY, Authorization: authHeader },
+      headers: { 'Content-Type': 'application/json', apikey: env.SUPABASE_ANON_KEY, Authorization: bearer },
       body: JSON.stringify({ user_id: userId, operation: 'cosmo_file', provider: 'cosmo', status: 'success', latency_ms: 0 }),
     });
   } catch (error) {

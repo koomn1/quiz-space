@@ -8,6 +8,7 @@ import {
   validateCreateExtractionJobInput,
   type ExtractionJobControl,
 } from './extractionJobs';
+import { serviceAuthHeader } from './extraction/storage';
 import { claimTask, finishTask, taskIdempotencyKey } from './taskLedger';
 import { scheduleExtractionJob } from './queue';
 import { publicExtractionJob, type Env } from './platform';
@@ -25,27 +26,24 @@ export function isExtractionJobRequest(request: Request): boolean {
 
 const controls = new Set<ExtractionJobControl>(['pause', 'resume', 'cancel', 'retry-failed']);
 
-function startPendingExtraction(context: RouteContext, jobId: string, taskId?: string): void {
+function startPendingExtraction(context: RouteContext, dbAuthHeader: string, jobId: string, taskId?: string): void {
   if (!context.executionCtx) return;
-  const workerAuthHeader = context.env.SUPABASE_SERVICE_ROLE_KEY
-    ? `Bearer ${context.env.SUPABASE_SERVICE_ROLE_KEY}`
-    : context.authHeader;
   context.executionCtx.waitUntil((async () => {
     try {
-      await processExtractionJob(context.env, workerAuthHeader, jobId, async (parentJobId, chunkIds) => {
+      await processExtractionJob(context.env, dbAuthHeader, jobId, async (parentJobId, chunkIds) => {
         await Promise.all(chunkIds.map(chunkId => context.env.EXTRACTION_JOBS.send({
           jobId: parentJobId,
           chunkId,
           ...(taskId ? { taskId } : {}),
-          ...(context.env.SUPABASE_SERVICE_ROLE_KEY ? {} : { authHeader: workerAuthHeader }),
+          ...(context.env.SUPABASE_SERVICE_ROLE_KEY ? {} : { authHeader: dbAuthHeader }),
         })));
       });
       if (taskId) {
-        const completedJob = await getExtractionJob(context.env, workerAuthHeader, jobId);
+        const completedJob = await getExtractionJob(context.env, dbAuthHeader, jobId);
         if (completedJob?.status === 'complete') {
-          await finishTask(context.env, workerAuthHeader, taskId, 'succeeded');
+          await finishTask(context.env, dbAuthHeader, taskId, 'succeeded');
         } else if (completedJob?.status === 'error') {
-          await finishTask(context.env, workerAuthHeader, taskId, 'failed', completedJob.error_message || 'Extraction job failed.');
+          await finishTask(context.env, dbAuthHeader, taskId, 'failed', completedJob.error_message || 'Extraction job failed.');
         }
       }
     } catch (error) {
@@ -59,13 +57,20 @@ export async function handleExtractionRoutes(context: RouteContext): Promise<Rou
   if (!isExtractionPath(path)) return null;
   if (!isAuthenticated(context.userId)) return json({ error: 'Authentication required' }, 401, context.headers);
 
+  // The caller's identity is settled above: a Supabase JWT, or a Firebase ID token the mobile
+  // bridge verified. Their token is not a database credential (PostgREST refuses a Firebase
+  // token), so the worker's own credential does the database work and every query below names
+  // the resolved user id. Nothing here trusts a user id from the request body.
+  const dbAuthHeader = serviceAuthHeader(context.env);
+  if (!dbAuthHeader) return json({ error: 'Extraction storage is not configured.' }, 503, context.headers);
+
   if (context.request.method === 'GET') {
     if (path === '/api/ai/extraction-jobs') {
-      const jobs = await listActiveExtractionJobs(context.env, context.authHeader);
+      const jobs = await listActiveExtractionJobs(context.env, dbAuthHeader, context.userId);
       return json({ jobs: jobs.map(publicExtractionJob) }, 200, context.headers);
     }
     const jobId = path.split('/')[4] || '';
-    let job = await getExtractionJob(context.env, context.authHeader, jobId);
+    let job = await getExtractionJob(context.env, dbAuthHeader, jobId, context.userId);
     if (!job) return json({ error: 'Extraction job not found' }, 404, context.headers);
     return json(publicExtractionJob(job), 200, context.headers);
   }
@@ -75,11 +80,11 @@ export async function handleExtractionRoutes(context: RouteContext): Promise<Rou
     const jobId = segments[4] || '';
     const control = segments[5] as ExtractionJobControl;
     if (!controls.has(control)) return json({ error: 'Unsupported job control' }, 400, context.headers);
-    const job = await controlExtractionJob(context.env, context.authHeader, jobId, control);
+    const job = await controlExtractionJob(context.env, dbAuthHeader, jobId, control, context.userId);
     if (!job) return json({ error: 'Extraction job not found' }, 404, context.headers);
     if (job.status === 'pending') {
-      const scheduled = await scheduleExtractionJob(context.env, context.authHeader, job.id);
-      if (!scheduled) startPendingExtraction(context, job.id);
+      const scheduled = await scheduleExtractionJob(context.env, dbAuthHeader, job.id);
+      if (!scheduled) startPendingExtraction(context, dbAuthHeader, job.id);
     }
     return json(publicExtractionJob(job), 200, context.headers);
   }
@@ -101,10 +106,10 @@ export async function handleExtractionRoutes(context: RouteContext): Promise<Rou
   const validationError = validateCreateExtractionJobInput(input, context.userId);
   if (validationError) return json({ error: 'Invalid extraction job request' }, 400, context.headers);
 
-  let job = await createOrGetExtractionJob(context.env, context.authHeader, context.userId, input);
+  let job = await createOrGetExtractionJob(context.env, dbAuthHeader, context.userId, input);
   let taskId: string | undefined;
   try {
-    const task = await claimTask(context.env, context.authHeader, {
+    const task = await claimTask(context.env, dbAuthHeader, {
       taskType: 'extraction',
       idempotencyKey: taskIdempotencyKey('extraction', input.idempotencyKey),
       userId: context.userId,
@@ -114,10 +119,10 @@ export async function handleExtractionRoutes(context: RouteContext): Promise<Rou
   } catch (error) {
     console.error('Task ledger claim failed; extraction job remains available', error);
   }
-  job = await restartExpiredJob(context.env, context.authHeader, job);
+  job = await restartExpiredJob(context.env, dbAuthHeader, job);
   if (job.status === 'pending') {
-    const scheduled = await scheduleExtractionJob(context.env, context.authHeader, job.id, taskId);
-    if (!scheduled) startPendingExtraction(context, job.id, taskId);
+    const scheduled = await scheduleExtractionJob(context.env, dbAuthHeader, job.id, taskId);
+    if (!scheduled) startPendingExtraction(context, dbAuthHeader, job.id, taskId);
   }
   return json({ job: publicExtractionJob(job) }, 202, context.headers);
 }

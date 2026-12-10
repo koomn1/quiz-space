@@ -32,6 +32,24 @@ export function databaseHeaders(env: ExtractionJobEnv, authHeader: string, extra
   };
 }
 
+/**
+ * The credential the worker uses for its own PostgREST calls about an extraction job.
+ *
+ * The caller was authenticated a step earlier (a Supabase JWT, or a Firebase ID token that the
+ * mobile bridge verified), and that is where their identity comes from. Their token is not a
+ * credential for PostgREST: a Firebase token is not a Supabase JWT, so forwarding it made the
+ * first job lookup answer 401 and the whole file import fail on every phone. The worker's own
+ * service credential is the right one here, and every query it makes with it names the resolved
+ * user id, so one account can only ever reach its own rows.
+ *
+ * Null when the worker has no service credential: extraction then cannot run, and the route says
+ * so instead of falling back to a token that was never valid for the database.
+ */
+export function serviceAuthHeader(env: ExtractionJobEnv): string | null {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  return key ? `Bearer ${key}` : null;
+}
+
 export function encodeStoragePath(path: string): string {
   return path.split('/').map(segment => encodeURIComponent(segment)).join('/');
 }

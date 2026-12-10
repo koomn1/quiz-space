@@ -210,8 +210,14 @@ const PDF_FIELD_AR: Record<string, string> = { text: 'نص', checkbox: 'مربع
 
 async function restQuizzes(ctx: CosmoToolContext, filter: string): Promise<Array<Record<string, unknown>>> {
   const base = ctx.env.SUPABASE_URL.replace(/\/$/, '');
+  // Scoped by the filter the caller builds from the server-verified uid, read with the worker's
+  // own credential: a phone's Firebase token is not a PostgREST credential, so Cosmo's quiz tools
+  // answered 401 on every phone.
+  const bearer = ctx.env.SUPABASE_SERVICE_ROLE_KEY
+    ? `Bearer ${ctx.env.SUPABASE_SERVICE_ROLE_KEY}`
+    : ctx.request.headers.get('Authorization') || '';
   const response = await fetch(`${base}/rest/v1/quizzes?${filter}`, {
-    headers: { apikey: ctx.env.SUPABASE_ANON_KEY, Authorization: ctx.request.headers.get('Authorization') || '' },
+    headers: { apikey: ctx.env.SUPABASE_ANON_KEY, Authorization: bearer },
   });
   if (!response.ok) throw new Error(`quizzes lookup failed (${response.status})`);
   const rows = await response.json();

@@ -69,13 +69,17 @@ export async function logAiPerformance(env: Env, authHeader: string, data: {
   error_category?: AiErrorCategory;
 }) {
   if (env.SUPABASE_URL.includes('placeholder')) return;
+  // The caller is already authenticated and their uid is in `data.user_id`. Their token is not a
+  // PostgREST credential (a phone signs in with a Firebase token), so forwarding it meant every
+  // mobile request went unrecorded. The worker's own credential writes the row.
+  const bearer = env.SUPABASE_SERVICE_ROLE_KEY ? `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` : authHeader;
   try {
     const response = await fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/ai_performance_logs`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'apikey': env.SUPABASE_ANON_KEY,
-        'Authorization': authHeader,
+        'Authorization': bearer,
       },
       body: JSON.stringify(data),
     });
