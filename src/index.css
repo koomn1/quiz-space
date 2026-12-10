@@ -1049,7 +1049,10 @@ html:not(.dark) .light-readable-ui textarea::placeholder {
   opacity: 1;
 }
 
-/* Restore white labels on saturated action controls after the readable text pass. */
+/* Restore white labels on saturated action controls after the readable text pass.
+   A control whose own fill is white is not a saturated action: cream ink on a white pill over a
+   pale page is the one combination that disappears, so those are excluded here and left to the
+   rule that owns their surface (for example the pale hero card, which sets dark ink on them). */
 html:not(.dark) .light-readable-ui [class*="bg-gradient"][class~="text-white"],
 html:not(.dark) .light-readable-ui [class~="bg-purple-600"][class~="text-white"],
 html:not(.dark) .light-readable-ui [class~="bg-purple-700"][class~="text-white"],
@@ -1065,8 +1068,8 @@ html:not(.dark) .light-readable-ui [class~="bg-red-600"][class~="text-white"],
 html:not(.dark) .light-readable-ui [class~="bg-red-700"][class~="text-white"],
 html:not(.dark) .light-readable-ui [class~="bg-rose-600"][class~="text-white"],
 html:not(.dark) .light-readable-ui [class~="bg-amber-600"][class~="text-white"],
-html:not(.dark) .light-readable-ui button[class~="text-white"][class*="bg-"],
-html:not(.dark) .light-readable-ui [role="button"][class~="text-white"][class*="bg-"],
+html:not(.dark) .light-readable-ui button[class~="text-white"][class*="bg-"]:not([class*="bg-white"]),
+html:not(.dark) .light-readable-ui [role="button"][class~="text-white"][class*="bg-"]:not([class*="bg-white"]),
 html:not(.dark) .light-readable-ui button[class~="bg-[#007472]"][class~="text-white"],
 html:not(.dark) .light-readable-ui button[class~="bg-[#007472]"][class~="text-white"] * {
   color: #FCF6EE !important;
