@@ -18,6 +18,11 @@ on:
         required: true
         default: false
         type: boolean
+      preview:
+        description: 'Preview build for a phone to try: publishes without the verified checklist, and says so on the release'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -42,9 +47,9 @@ jobs:
       # run unless the person cutting it says the checklist was verified in a
       # build. Habit turned into a rule.
       - name: Require a verified release
-        if: ${{ inputs.release_verified != true }}
+        if: ${{ inputs.release_verified != true && inputs.preview != true }}
         run: |
-          echo "::error::Refusing to publish: tick release_verified only after the full checklist is verified in a build."
+          echo "::error::Refusing to publish: tick release_verified only after the full checklist is verified in a build, or set preview to publish an unverified preview."
           exit 1
 
       # The runner's default JDK is now 25 and Gradle 8.12 refuses it: the
@@ -371,7 +376,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release_meta.outputs.release_tag }}
-          name: QuizSpace Flutter ${{ steps.release_meta.outputs.version_name }}
+          name: QuizSpace Flutter ${{ steps.release_meta.outputs.version_name }}${{ inputs.preview == true && ' (preview)' || '' }}
           # Kept off /releases/latest: that feed is the web wrapper's update channel. Keep
           # every flutter and native-uat release a prerelease: a non-prerelease one becomes
           # "latest" and the wrapper's update prompt then finds no wrapper APK on it.
@@ -381,13 +386,13 @@ jobs:
             ${{ steps.release_files.outputs.apk_path }}
             ${{ steps.release_files.outputs.checksum_path }}
           body: |
-            هذا إصدار Flutter الأصلي، مش نسخة الويب.
+            ${{ inputs.preview == true && 'معاينة: النسخة دي اتبنت علشان تتجرّب على جهاز، ومحدش شغّلها ولا اتأكد منها قبل النشر. مش إصدار مستقر.' || 'هذا إصدار Flutter الأصلي، مش نسخة الويب.' }}
 
             نسخة Android أصلية من QuizSpace.
 
             الإصدار: `${{ steps.release_meta.outputs.version_name }}`.
 
-            التطبيق يفحص هذا الـRelease تلقائيًا. عند وجود إصدار أعلى، يظهر تنبيه تحديث (اختياري أو إجباري حسب لوحة الإدارة)، ويُنزل APK داخل التطبيق، ويتحقق من SHA-256، ثم يفتح مثبت Android لتثبيت النسخة فوق القديمة.
+            ${{ inputs.preview == true && 'دي معاينة مش إصدار معتمد. رقمها أعلى من النسخة اللي على الجهاز، فالتطبيق ممكن يعرضها كتحديث، لكنها للتجربة بس: لو ظهرت مشكلة ارجع للنسخة اللي قبلها. التطبيق يتحقق من SHA-256 قبل التثبيت.' || 'التطبيق يفحص هذا الـRelease تلقائيًا. عند وجود إصدار أعلى، يظهر تنبيه تحديث (اختياري أو إجباري حسب لوحة الإدارة)، ويُنزل APK داخل التطبيق، ويتحقق من SHA-256، ثم يفتح مثبت Android لتثبيت النسخة فوق القديمة.' }}
 
             التثبيت الأول: نزّل `quizspace-flutter.apk` وافتحه بعد السماح بتثبيت التطبيقات من هذا المصدر.
 
