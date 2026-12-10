@@ -56,7 +56,12 @@ if [ -z "$app_pid" ]; then
 fi
 
 echo "== integration tests =="
-flutter drive \
+# The drives still gate the run, but a failing drive must not hide the tamper
+# proof: that section is the one that answers "does a re-signed build open", and
+# it has been buried twice by an unrelated test failure. Its result is recorded
+# here and turned into a failure at the end, after the tamper evidence is taken.
+drives_ok=1
+if ! flutter drive \
   --driver=integration_test/integration_test_driver.dart \
   --target=integration_test/app_uat_test.dart \
   -d emulator-5554 \
@@ -66,8 +71,12 @@ flutter drive \
   --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID" \
   --dart-define=UAT_EMAIL="$UAT_EMAIL" \
   --dart-define=UAT_PASSWORD="$UAT_PASSWORD"
+then
+  drives_ok=0
+  echo '::error::the sign-in and launch drive failed'
+fi
 
-flutter drive \
+if ! flutter drive \
   --driver=integration_test/integration_test_driver.dart \
   --target=integration_test/quiz_flow_test.dart \
   -d emulator-5554 \
@@ -75,6 +84,10 @@ flutter drive \
   --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
   --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
   --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
+then
+  drives_ok=0
+  echo '::error::the quiz flow drive failed'
+fi
 
 # ---- tamper proof: the shipped APK opens, a re-signed copy does not ----------
 # The cheapest repackaging attack there is: change nothing, sign it again. The
@@ -212,3 +225,8 @@ if grep -q "Process: $PACKAGE" logs/logcat-session.txt; then
   exit 1
 fi
 echo "no crash in logcat"
+
+if [ "$drives_ok" != "1" ]; then
+  echo '::error::an integration drive failed; the tamper proof above still ran and its evidence is in logs/'
+  exit 1
+fi
