@@ -3,8 +3,8 @@
 // in routeLoadRecovery.ts.
 
 import {
+  canSpendSessionReload,
   fetchDeployedBuildId,
-  hasSpentSessionReload,
   markSessionReloadSpent,
 } from './buildVersion';
 
@@ -47,8 +47,8 @@ export async function hardReload(): Promise<void> {
 export async function recoverFromChunkFailure(deployedBuildId?: string | null): Promise<boolean> {
   if (typeof window === 'undefined') return false;
   const buildId = deployedBuildId === undefined ? await fetchDeployedBuildId() : deployedBuildId;
-  if (hasSpentSessionReload()) return false;
-  markSessionReloadSpent();
+  if (!canSpendSessionReload(buildId)) return false;
+  markSessionReloadSpent(buildId);
   await dropAppCaches();
   const url = new URL(window.location.href);
   url.searchParams.set('build', buildId || 'unknown');

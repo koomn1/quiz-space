@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { isChunkLoadError } from './chunkReload';
-import { hasSpentSessionReload, markSessionReloadSpent } from './buildVersion';
+import { MAX_SESSION_RELOADS, canSpendSessionReload, markSessionReloadSpent, sessionReloadCount } from './buildVersion';
 
 describe('isChunkLoadError', () => {
   it('recognises the messages a browser gives for a module that is gone', () => {
@@ -23,13 +23,20 @@ describe('isChunkLoadError', () => {
   });
 });
 
-describe('the one automatic reload a tab is allowed', () => {
-  it('is spent once for the session and never re-armed by a deploy', () => {
-    expect(hasSpentSessionReload()).toBe(false);
-    markSessionReloadSpent();
-    expect(hasSpentSessionReload()).toBe(true);
-    // Deploys do not re-arm it: that is what used to make a page refresh itself once per deploy.
-    expect(hasSpentSessionReload()).toBe(true);
+describe('the automatic reloads a tab may spend', () => {
+  it('spends one to reach the deployed build, then only when the build changed under it', () => {
+    expect(canSpendSessionReload('build-a')).toBe(true);
+    markSessionReloadSpent('build-a');
+    expect(sessionReloadCount()).toBe(1);
+    // The same build again is the same failure: no second reload for it.
+    expect(canSpendSessionReload('build-a')).toBe(false);
+    // A deploy landed in the middle of the recovery, so one more reload lands the tab on it.
+    expect(canSpendSessionReload('build-b')).toBe(true);
+    markSessionReloadSpent('build-b');
+    expect(sessionReloadCount()).toBe(MAX_SESSION_RELOADS);
+    // Two is the ceiling, however many deploys follow.
+    expect(canSpendSessionReload('build-c')).toBe(false);
+    expect(canSpendSessionReload('build-d')).toBe(false);
   });
 
   it('is never spent on a preload failure, which does not reload the page at all', () => {

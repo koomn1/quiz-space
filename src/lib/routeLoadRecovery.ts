@@ -12,8 +12,8 @@
 import { isChunkLoadError, recoverFromChunkFailure } from './chunkReload';
 import {
   APP_BUILD_ID,
+  canSpendSessionReload,
   fetchDeployedBuildId,
-  hasSpentSessionReload,
 } from './buildVersion';
 
 export type RouteLoadRecovery = 'retry-import' | 'reload-new-build' | 'hard-reload' | 'give-up';
@@ -28,17 +28,17 @@ export interface RouteLoadState {
   importAttempts: number;
   /** Whether the server serves a build other than the one this page runs. */
   newBuildDeployed: boolean;
-  /** Whether this tab session already spent its one automatic reload. */
-  reloadedForChunkFailure: boolean;
+  /** Whether this tab may still reload itself to reach the deployed build. */
+  reloadAvailable: boolean;
 }
 
 export function decideRouteLoadRecovery(state: RouteLoadState): RouteLoadRecovery {
   // A route that threw while rendering is not a stale build. Reloading cannot fix it, and calling it
   // a platform update would be a lie the user can never act on.
   if (!state.isChunkError) return 'give-up';
-  if (state.newBuildDeployed) return 'reload-new-build';
+  if (state.newBuildDeployed) return state.reloadAvailable ? 'reload-new-build' : 'give-up';
   if (state.importAttempts < MAX_IMPORT_ATTEMPTS) return 'retry-import';
-  if (!state.reloadedForChunkFailure) return 'hard-reload';
+  if (state.reloadAvailable) return 'hard-reload';
   return 'give-up';
 }
 
@@ -55,7 +55,7 @@ export async function recoverRouteLoad(importAttempts: number): Promise<RouteLoa
     isChunkError: true,
     importAttempts,
     newBuildDeployed,
-    reloadedForChunkFailure: hasSpentSessionReload(),
+    reloadAvailable: canSpendSessionReload(deployed),
   });
   if (decision === 'reload-new-build' || decision === 'hard-reload') {
     const started = await recoverFromChunkFailure(deployed);

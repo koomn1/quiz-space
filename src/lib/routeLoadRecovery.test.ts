@@ -7,7 +7,7 @@ const state = (overrides: Partial<Parameters<typeof decideRouteLoadRecovery>[0]>
   isChunkError: true,
   importAttempts: 1,
   newBuildDeployed: false,
-  reloadedForChunkFailure: false,
+  reloadAvailable: true,
   ...overrides,
 });
 
@@ -31,14 +31,16 @@ describe('decideRouteLoadRecovery', () => {
   });
 
   it('stops after the cache-clearing reload instead of looping', () => {
-    expect(decideRouteLoadRecovery(state({ importAttempts: MAX_IMPORT_ATTEMPTS, reloadedForChunkFailure: true }))).toBe('give-up');
+    expect(decideRouteLoadRecovery(state({ importAttempts: MAX_IMPORT_ATTEMPTS, reloadAvailable: false }))).toBe('give-up');
   });
 
-  it('never reloads twice for the same chunk failure, so a broken build cannot loop the page', () => {
-    const spent = { importAttempts: MAX_IMPORT_ATTEMPTS, reloadedForChunkFailure: true };
+  it('gives up only when the tab has spent its reloads, never as the first answer', () => {
+    const spent = { importAttempts: MAX_IMPORT_ATTEMPTS, reloadAvailable: false };
     expect(decideRouteLoadRecovery(state(spent))).toBe('give-up');
-    // Even when a deploy is reported: the reload for that build has already happened.
-    expect(decideRouteLoadRecovery(state({ ...spent, newBuildDeployed: false }))).toBe('give-up');
+    // A deploy is not a reason to reload a tab that has no reload left: that would loop the page.
+    expect(decideRouteLoadRecovery(state({ ...spent, newBuildDeployed: true }))).toBe('give-up');
+    // While a reload is still available, a deploy always wins over the error card.
+    expect(decideRouteLoadRecovery(state({ importAttempts: MAX_IMPORT_ATTEMPTS, newBuildDeployed: true, reloadAvailable: true }))).toBe('reload-new-build');
   });
 });
 
