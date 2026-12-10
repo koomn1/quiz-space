@@ -40,6 +40,41 @@ export function requireLoadedModule<T>(loaded: { default?: T } | null | undefine
 }
 
 /**
+ * How long one chunk import may take before the page stops waiting for it.
+ *
+ * A chunk that never arrives is not a slow chunk: nothing rejects, so no error boundary ever hears
+ * about it and the Suspense fallback under it stays on screen for the life of the tab. This is the
+ * backstop that ends that wait.
+ *
+ * It is deliberately far above honest slowness, because a route load really is slow on a cold
+ * browser. Measured on the live site with a browser that had never fetched the site before: Explore
+ * stayed on its skeleton for 59 s and rendered at 67 s, paying 12.6-18.8 s for each of eleven chunks
+ * it pulls before its first paint. A deadline anywhere near that would show the error card over a
+ * page that was arriving normally. The skeleton therefore offers a way out at 12 s (see
+ * RouteLoadingFallback) while the load carries on, and this deadline is only for a wait that is
+ * genuinely dead: two minutes, after which nothing has arrived and nothing will.
+ */
+export const CHUNK_LOAD_DEADLINE_MS = 120_000;
+
+export function withChunkDeadline<T>(
+  load: Promise<T>,
+  label: string,
+  deadlineMs: number = CHUNK_LOAD_DEADLINE_MS,
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const error = new Error(`CHUNK_LOAD_TIMEOUT:${label}`) as Error & { routeLoadFailed?: boolean };
+      error.routeLoadFailed = true;
+      reject(error);
+    }, deadlineMs);
+    load.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
+/**
  * Imports one chunk, with the recovery a missing chunk deserves, and returns its module.
  *
  * This is the loader itself rather than a `React.lazy` around it, because React caches a lazy
@@ -54,7 +89,9 @@ export async function loadChunkWithRecovery<T>(
   let lastError: unknown;
   for (let attempt = 1; attempt <= MAX_IMPORT_ATTEMPTS; attempt += 1) {
     try {
-      return await loader();
+      // A load that hangs never reaches the catch below, so it needs its own way out: the deadline
+      // turns it into a failure the boundary can render.
+      return await withChunkDeadline(loader(), label);
     } catch (error) {
       lastError = error;
       // An error thrown while the module renders is not a loading problem: the boundary reports it.

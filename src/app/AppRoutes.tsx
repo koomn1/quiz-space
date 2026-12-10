@@ -7,9 +7,9 @@ import { playerStatsFromUserStats, type PlayerStats } from '../lib/playerStats';
 import { playNotificationSound } from '../lib/sound';
 import CosmicLoader from '../components/CosmicLoader';
 import {showToast, showAppMessage} from '../components/Toast';
-import PageSkeleton from '../components/PageSkeleton';
+import RouteLoadingFallback from '../components/RouteLoadingFallback';
 import { KNOWN_TABS } from '../lib/appRoute';
-import { LazyRouteErrorBoundary, lazyWithRetry } from './RouteLoad';
+import { LazyRouteErrorBoundary, lazyWithRetry, resetLazyRoutes } from './RouteLoad';
 
 const LazyQuizCreator = lazyWithRetry(() => import('../pages/QuizCreator'), 'quiz-creator');
 const LazyLandingPage = lazyWithRetry(() => import('../pages/LandingPage'), 'landing');
@@ -106,6 +106,8 @@ export default function AppRoutes(props: AppRoutesProps) {
     setQuizToEdit, setAuthModalMode, setIsAuthModalOpen, setLoginRedirectTab, setColorTheme, setDarkMode, setUserName, setUserPhoto, setUserCustomId,
     setIsUserPremium, setUserPlanName, normalizeUserPhoto,
   } = props;
+  // Bumped by the loading fallback's retry, so the screen remounts and imports its code again.
+  const [routeRetryNonce, setRouteRetryNonce] = React.useState(0);
   // If the full stats load missed its time limit, the plan name read on its own still tells us the plan:
   // a paying user must never be treated as Free just because the heavy stats call was slow.
   const planSource = userStats?.planName && userStats.planName !== 'Free'
@@ -135,12 +137,25 @@ export default function AppRoutes(props: AppRoutesProps) {
         ) : (
 
             <div
-              key={`${activeTab}-${activeQuizId || 'screen'}-${navKey}`}
+              key={`${activeTab}-${activeQuizId || 'screen'}-${navKey}-${routeRetryNonce}`}
               className={`${isCosmoTab || isNotFoundTab ? 'h-full min-h-0' : (usesSharedFrame ? '' : 'min-h-[100dvh]')} page-transition-enter will-change-transform transform-gpu gsap-tab-wrapper`}
               style={{ backfaceVisibility: 'hidden' }}
             >
               <LazyRouteErrorBoundary lang={lang} resetKey={activeTab} onGoHome={() => handleSetTab('landing')}>
-                <React.Suspense fallback={<PageSkeleton lang={lang} />}>
+                <React.Suspense
+                  fallback={
+                    <RouteLoadingFallback
+                      lang={lang}
+                      onRetry={() => {
+                        // A real second attempt: the routes' cached imports are dropped and the
+                        // screen remounts, so the chunks are requested again instead of the same
+                        // stuck skeleton being rendered over.
+                        resetLazyRoutes();
+                        setRouteRetryNonce((n) => n + 1);
+                      }}
+                    />
+                  }
+                >
               {activeTab === 'not-found' && (
                 <LazyNotFound lang={lang} onGoHome={() => handleSetTab('landing')} />
               )}
