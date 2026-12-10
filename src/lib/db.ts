@@ -963,63 +963,29 @@ export async function getOwnedQuizWithAnswers(quizId: string): Promise<Quiz> {
   throw error || fallback.error || new Error('Quiz not found or not owned.');
 }
 
-export interface QuizAnswerReviewPayload {
-  answers: any[];
-  // The written answers the server stored with the attempt, keyed by question
-  // index. Browser state only survives the tab that typed it; this is what a
-  // restored attempt or another device has to show.
-  essayAnswers: Record<string, string>;
-}
-
-function normalizeStoredEssayAnswers(raw: any): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!raw) return out;
-  const read = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-  if (Array.isArray(raw)) {
-    raw.forEach((value, index) => {
-      const text = read(value);
-      if (text) out[String(index)] = text;
-    });
-    return out;
-  }
-  if (typeof raw === 'object') {
-    Object.entries(raw as Record<string, unknown>).forEach(([key, value]) => {
-      const text = read(value);
-      if (text) out[String(key)] = text;
-    });
-  }
-  return out;
-}
-
-export async function getQuizAnswerReview(quizId: string, completionId: string): Promise<QuizAnswerReviewPayload> {
-  if (!quizId || !completionId || !isSupabaseConfigured) return { answers: [], essayAnswers: {} };
+export async function getQuizAnswerReview(quizId: string, completionId: string): Promise<any[]> {
+  if (!quizId || !completionId || !isSupabaseConfigured) return [];
   const { data, error } = await supabase.rpc('get_quiz_answer_review', {
     p_quiz_id: quizId,
     p_completion_id: completionId,
   });
   if (error) throw error;
-  return {
-    answers: Array.isArray(data?.answers) ? data.answers : [],
-    essayAnswers: normalizeStoredEssayAnswers(data?.essay_answers),
-  };
+  return Array.isArray(data?.answers) ? data.answers : [];
 }
 
 export async function getGuestQuizAnswerReview(
   quizId: string,
   attemptId: string,
   clientAttemptKey: string,
-): Promise<QuizAnswerReviewPayload> {
-  if (!quizId || !attemptId || !clientAttemptKey || !isSupabaseConfigured) return { answers: [], essayAnswers: {} };
+): Promise<any[]> {
+  if (!quizId || !attemptId || !clientAttemptKey || !isSupabaseConfigured) return [];
   const { data, error } = await supabase.rpc('get_guest_quiz_answer_review', {
     p_quiz_id: quizId,
     p_attempt_id: attemptId,
     p_client_attempt_key: clientAttemptKey,
   });
   if (error) throw error;
-  return {
-    answers: Array.isArray(data?.answers) ? data.answers : [],
-    essayAnswers: normalizeStoredEssayAnswers(data?.essay_answers),
-  };
+  return Array.isArray(data?.answers) ? data.answers : [];
 }
 
 export async function createQuiz(quiz: Omit<Quiz, 'id' | 'createdAt' | 'totalPlays' | 'avgRating' | 'ratingsCount'> & { id?: string; timeLimit?: number }): Promise<Quiz> {

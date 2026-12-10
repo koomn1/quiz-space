@@ -278,31 +278,12 @@ export default function QuizResolver({
   const revealPrivateAnswerReview = async (completionId: string, authoritativeScore?: number) => {
     if (!quiz || isDailyQuiz || !completionId) return;
     try {
-      const review = isGuest
+      const answers = isGuest
         ? await getGuestQuizAnswerReview(quizId, completionId, attemptKeyRef.current)
         : await getQuizAnswerReview(quizId, completionId);
-      const answers = Array.isArray(review?.answers) ? review.answers : [];
       const answerById = new Map<string, any>(
         answers.map((answer: any) => [String(answer.question_id), answer]),
       );
-      // A written answer belongs to the attempt, not to this tab. Keep whatever
-      // was typed here and fill every empty slot from what the server stored, so
-      // a restored attempt shows the answer instead of "no answer recorded".
-      const storedEssays = review?.essayAnswers || {};
-      if (Object.keys(storedEssays).length > 0) {
-        setEssayAnswers((previous) => {
-          const next = Array.from({ length: quiz.questions.length }, (_, index) => previous[index] || '');
-          let changed = false;
-          Object.entries(storedEssays).forEach(([key, text]) => {
-            const index = Number(key);
-            if (!Number.isInteger(index) || index < 0 || index >= next.length) return;
-            if (next[index].trim()) return;
-            next[index] = text;
-            changed = true;
-          });
-          return changed ? next : previous;
-        });
-      }
       setQuiz((current) => current ? ({
         ...current,
         questions: current.questions.map((question) => {
@@ -978,26 +959,6 @@ export default function QuizResolver({
 
   const displayedScore = authoritativeScore ?? score;
   const isDisplayedScoreReady = isDailyQuiz ? isDailyResultVerified : authoritativeScore !== null;
-  // The summary and the paper report on this page must read the same number.
-  // The score the server verified is the only result; a written answer that is
-  // still waiting for the creator is not part of it yet, so both show the
-  // objective score over the objective questions and say the attempt is pending.
-  const objectiveQuestionCount = quiz.questions.filter(q => q.type !== 'essay').length;
-  const hasPendingManualEssay = quiz.questions.some(q => q.type === 'essay') && quiz.essayGradingMode !== 'ai';
-  const reportScore = displayedScore;
-  const reportBasis = hasPendingManualEssay ? objectiveQuestionCount : quiz.questions.length;
-  // An all-essay quiz has no objective score to show yet; the summary prints the
-  // same "0 / 0", so the paper copy prints a dash rather than inventing 0%.
-  const reportPercent = reportBasis > 0 ? Math.round((reportScore / reportBasis) * 100) : null;
-  const reportGrade = !isDisplayedScoreReady
-    ? (isAr ? 'بانتظار اعتماد الدرجة من الخادم' : 'Awaiting the server result')
-    : hasPendingManualEssay
-      ? (isAr ? 'بانتظار مراجعة وتصحيح المنشئ' : 'Pending creator review')
-      : reportScore === reportBasis
-        ? (isAr ? 'ممتاز مع مرتبة الشرف' : 'Excellent with honours')
-        : reportScore >= reportBasis / 2
-          ? (isAr ? 'جيد جداً / مجتاز' : 'Good / pass')
-          : (isAr ? 'غير كافٍ / يحتاج إعادة' : 'Not enough / retake');
   const answeredQuestionCount = currentIdx + (isAnswersFrozen ? 1 : 0);
   const progressPercent = Math.min(100, Math.round((answeredQuestionCount / quiz.questions.length) * 100));
 
@@ -2230,12 +2191,12 @@ export default function QuizResolver({
             </div>
 
             {/* Score circle layout */}
-            {hasPendingManualEssay ? (
+            {quiz.questions.some(q => q.type === 'essay') && quiz.essayGradingMode !== 'ai' ? (
               <div className="space-y-4">
                 <div className="relative mx-auto w-32 h-32 flex items-center justify-center rounded-full bg-amber-500/10 dark:bg-amber-950/20 border-4 border-amber-500">
                   <div className="text-center">
                     <span className="font-display font-black text-2xl text-amber-500 block">
-                      {isDisplayedScoreReady ? <CountUp to={displayedScore} duration={1.2} separator="," /> : '—'} / {objectiveQuestionCount}
+                      {isDisplayedScoreReady ? <CountUp to={displayedScore} duration={1.2} separator="," /> : '—'} / {quiz.questions.filter(q => q.type !== 'essay').length}
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">
                       {isAr ? 'درجة الموضوعي' : 'Objective Score'}
@@ -2675,7 +2636,7 @@ export default function QuizResolver({
                 </div>
                 {/* Score box */}
                 <div className="text-center px-5 py-3 bg-primary text-white rounded-xl shadow-xs">
-                  <span className="block text-2xl font-black leading-none">{isDisplayedScoreReady && reportPercent !== null ? `${reportPercent}%` : '—'}</span>
+                  <span className="block text-2xl font-black leading-none">{Math.round((score / quiz.questions.length) * 100)}%</span>
                   <span className="text-xs opacity-90 mt-1 block">النسبة المحققة</span>
                 </div>
               </div>
@@ -2695,12 +2656,12 @@ export default function QuizResolver({
                 </div>
                 <div>
                   <span className="text-slate-400 block text-xs font-bold">الدرجة المحصلة:</span>
-                  <span className="text-slate-800 font-bold font-mono">{isDisplayedScoreReady ? `${reportScore} من أصل ${reportBasis}` : '—'}</span>
+                  <span className="text-slate-800 font-bold font-mono">{score} من أصل {quiz.questions.length}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 block text-xs font-bold">تقدير التقييم الورقي:</span>
-                  <span className={`font-bold ${!isDisplayedScoreReady || hasPendingManualEssay ? 'text-amber-600' : reportScore === reportBasis ? 'text-emerald-600' : reportScore >= reportBasis / 2 ? 'text-primary' : 'text-red-500'}`}>
-                    {reportGrade}
+                  <span className={`font-bold ${score === quiz.questions.length ? 'text-emerald-600' : score >= quiz.questions.length / 2 ? 'text-primary' : 'text-red-500'}`}>
+                    {score === quiz.questions.length ? 'ممتاز مع مرتبة الشرف ' : score >= quiz.questions.length / 2 ? 'جيد جداً / مجتاز ' : 'غير كافٍ / يحتاج إعادة '}
                   </span>
                 </div>
               </div>
@@ -2713,8 +2674,6 @@ export default function QuizResolver({
                 const userAnswerIdx = userAnswers[qIdx];
                 const isEssayCorrect = essayAssessments[qIdx] === true;
                 const isCorrect = q.type === 'essay' ? isEssayCorrect : answerCorrectness(qIdx) === true;
-                // A written answer nobody has graded yet is pending, not wrong.
-                const isEssayPending = q.type === 'essay' && quiz.essayGradingMode !== 'ai' && essayAssessments[qIdx] === undefined;
 
                 return (
                   <div  className="border border-slate-200 rounded-2xl p-5 space-y-4 shadow-2xs break-inside-avoid text-right" dir="rtl">
@@ -2723,13 +2682,11 @@ export default function QuizResolver({
                         س {qIdx + 1}: {q.text}
                       </h4>
                       <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold shrink-0 ${
-                        isEssayPending
-                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                          : isCorrect
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-105'
-                            : 'bg-red-50 text-red-700 border border-red-105'
+                        isCorrect
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-105'
+                          : 'bg-red-50 text-red-700 border border-red-105'
                       }`}>
-                        {isEssayPending ? 'بانتظار مراجعة المنشئ' : isCorrect ? 'إجابة صحيحة ' : 'إجابة غير صحيحة '}
+                        {isCorrect ? 'إجابة صحيحة ' : 'إجابة غير صحيحة '}
                       </span>
                     </div>
 
