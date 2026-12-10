@@ -33,7 +33,8 @@ SECRET_MARKERS = (
 )
 COMPONENT = re.compile(r'E: (activity|activity-alias|service|receiver|provider)')
 NAME_ATTRIBUTE = re.compile(r':name\([^)]*\)="([^"]+)"')
-EXPORTED_TRUE = re.compile(r':exported\([^)]*\)=\(type 0x12\)0x1')
+# aapt2 prints a true boolean as 0xffffffff and false as 0x0.
+EXPORTED_TRUE = re.compile(r':exported\([^)]*\)=\(type 0x12\)(0xffffffff|0x1)')
 BOOLEAN_ATTRIBUTE = re.compile(r'{name}\([^)]*\)=\(type 0x1[02]\)(0x[0-9a-fA-F]+)')
 
 
@@ -54,19 +55,34 @@ def find_aapt2():
 
 
 def manifest_tree(aapt2, apk):
-    result = subprocess.run(
+    """The merged manifest, however this build-tools version wants to be asked.
+
+    aapt2 has moved its options around between releases, so both orders are
+    tried and the first answer that actually contains the application element
+    wins. An empty dump that exits 0 is the failure mode that matters here: it
+    would make every attribute look absent.
+    """
+    attempts = (
+        [aapt2, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', str(apk)],
         [aapt2, 'dump', 'xmltree', str(apk), '--file', 'AndroidManifest.xml'],
-        capture_output=True, text=True,
     )
-    if result.returncode != 0:
-        raise SystemExit(f'aapt2 could not read the manifest: {result.stderr.strip()}')
-    return result.stdout
+    last = ''
+    for command in attempts:
+        result = subprocess.run(command, capture_output=True, text=True)
+        output = result.stdout
+        if result.returncode == 0 and 'E: application' in output:
+            return output
+        last = (result.stderr or output).strip()
+    raise SystemExit(f'aapt2 did not produce the application element: {last[:400]}')
 
 
 def boolean_attribute(tree, name):
     """True or False for a boolean attribute, or None when it is absent."""
     match = re.search(BOOLEAN_ATTRIBUTE.pattern.format(name=name), tree)
-    return None if match is None else int(match.group(1), 16) != 0
+    if match is None:
+        return None
+    # 0xffffffff is how aapt2 spells true in a binary manifest.
+    return int(match.group(1), 16) != 0
 
 
 def exported_components(tree):
