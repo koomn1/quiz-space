@@ -93,22 +93,24 @@ export function classificationMessages(row: CandidateRow) {
 }
 
 /** Models wrap JSON in fences and prose; take the first balanced object and nothing else. */
-export function parseClassification(text: string): { category: string | null; tags: string[] } {
+export function parseClassification(text: string): { category: string | null; tags: string[]; raw: string } {
   const raw = String(text || '');
   const start = raw.indexOf('{');
   const end = raw.lastIndexOf('}');
-  if (start < 0 || end <= start) return { category: null, tags: [] };
+  if (start < 0 || end <= start) return { category: null, tags: [], raw: '' };
   let parsed: any = null;
   try {
     parsed = JSON.parse(raw.slice(start, end + 1));
   } catch {
-    return { category: null, tags: [] };
+    return { category: null, tags: [], raw: '' };
   }
   const category = normalizeCategory(parsed?.category);
-  return { category, tags: sanitizeTags(parsed?.tags, category) };
+  // The raw answer is kept so an unfiled quiz can say what the model actually said.
+  const answer = typeof parsed?.category === 'string' ? parsed.category.trim().slice(0, 60) : '';
+  return { category, tags: sanitizeTags(parsed?.tags, category), raw: answer };
 }
 
-async function classifyOne(env: Env, row: CandidateRow): Promise<{ category: string | null; tags: string[] }> {
+async function classifyOne(env: Env, row: CandidateRow): Promise<{ category: string | null; tags: string[]; raw: string }> {
   const result = await generateWithProviderChain(env, classificationMessages(row) as any, {
     max_tokens: 160,
     temperature: 0,
@@ -179,10 +181,10 @@ export async function classifyPendingQuizzes(
     if (!row?.id) continue;
     const attempts = Number(row.classification_attempts ?? 0) + 1;
     try {
-      const { category, tags } = await classifyOne(env, row);
+      const { category, tags, raw } = await classifyOne(env, row);
       if (!category) {
         // "Could not tell" is an answer: keep the quiz unclassified rather than guessing.
-        await markAttempt(env, row.id, attempts, 'no_confident_category');
+        await markAttempt(env, row.id, attempts, raw ? `no_confident_category:${raw}` : 'no_confident_category');
         result.general += 1;
         continue;
       }
@@ -235,9 +237,9 @@ export async function classifyQuizById(
   if (row.category_source) return { status: 'skipped' };
   const attempts = Number(row.classification_attempts ?? 0) + 1;
   try {
-    const { category, tags } = await classifyOne(env, row);
+    const { category, tags, raw } = await classifyOne(env, row);
     if (!category) {
-      await markAttempt(env, row.id, attempts, 'no_confident_category');
+      await markAttempt(env, row.id, attempts, raw ? `no_confident_category:${raw}` : 'no_confident_category');
       return { status: 'general' };
     }
     await saveClassification(env, row.id, category, tags, attempts);

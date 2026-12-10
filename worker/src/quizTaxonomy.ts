@@ -33,6 +33,85 @@ export const QUIZ_CATEGORIES = [
 
 export type QuizCategory = (typeof QUIZ_CATEGORIES)[number];
 
+/**
+ * English names for the same subjects. The site is Arabic-first but plenty of
+ * quizzes are written in English, and a model reading one of those often answers
+ * in English; refusing "Veterinary Medicine" because it is not Arabic would leave
+ * a correctly-understood quiz unfiled.
+ */
+const ENGLISH_ALIASES: Record<string, QuizCategory> = {
+  mathematics: 'الرياضيات',
+  math: 'الرياضيات',
+  maths: 'الرياضيات',
+  physics: 'الفيزياء والفلك',
+  astronomy: 'الفيزياء والفلك',
+  chemistry: 'الكيمياء',
+  biochemistry: 'الكيمياء',
+  biology: 'الأحياء',
+  medicine: 'الطب والصحة',
+  'medical sciences': 'الطب والصحة',
+  health: 'الطب والصحة',
+  nursing: 'الطب والصحة',
+  veterinary: 'الطب والصحة',
+  'veterinary medicine': 'الطب والصحة',
+  pharmacy: 'الطب والصحة',
+  engineering: 'الهندسة',
+  'computer science': 'الحاسوب والبرمجة',
+  computing: 'الحاسوب والبرمجة',
+  programming: 'الحاسوب والبرمجة',
+  'web development': 'الحاسوب والبرمجة',
+  'artificial intelligence': 'الذكاء الاصطناعي والبيانات',
+  'data science': 'الذكاء الاصطناعي والبيانات',
+  'machine learning': 'الذكاء الاصطناعي والبيانات',
+  'arabic language': 'اللغة العربية والأدب',
+  'arabic literature': 'اللغة العربية والأدب',
+  languages: 'اللغات الأجنبية',
+  english: 'اللغات الأجنبية',
+  'foreign languages': 'اللغات الأجنبية',
+  history: 'التاريخ والجغرافيا',
+  geography: 'التاريخ والجغرافيا',
+  'social sciences': 'العلوم الاجتماعية والفلسفة',
+  psychology: 'العلوم الاجتماعية والفلسفة',
+  sociology: 'العلوم الاجتماعية والفلسفة',
+  philosophy: 'العلوم الاجتماعية والفلسفة',
+  law: 'القانون وحقوق الإنسان',
+  'human rights': 'القانون وحقوق الإنسان',
+  economics: 'الاقتصاد وإدارة الأعمال',
+  business: 'الاقتصاد وإدارة الأعمال',
+  management: 'الاقتصاد وإدارة الأعمال',
+  accounting: 'الاقتصاد وإدارة الأعمال',
+  'religious studies': 'العلوم الشرعية والقيم',
+  islamic: 'العلوم الشرعية والقيم',
+  arts: 'الفنون والتصميم',
+  design: 'الفنون والتصميم',
+};
+
+/**
+ * Keyword rules, applied only to the model's own answer when it is not an exact
+ * label - never to the quiz text. A model that understood "Veterinary Medicine"
+ * and said so gets filed under medicine instead of being discarded.
+ */
+const KEYWORD_RULES: Array<{ match: string[]; category: QuizCategory }> = [
+  { match: ['ذكاء اصطناعي', 'تعلم الالي', 'بيانات', 'artificial intelligence', 'machine learning', 'data science'], category: 'الذكاء الاصطناعي والبيانات' },
+  { match: ['برمج', 'حاسوب', 'حاسب الي', 'computer', 'programming', 'software', 'web'], category: 'الحاسوب والبرمجة' },
+  { match: ['اقتصاد', 'محاسب', 'اداره اعمال', 'business', 'economic', 'accounting', 'management'], category: 'الاقتصاد وإدارة الأعمال' },
+  { match: ['بيطري', 'طب', 'تمريض', 'صيدل', 'صحه', 'تشريح', 'فسيولوج', 'medic', 'veterinar', 'nurs', 'pharmac', 'health', 'anatom', 'physiolog', 'endocrin', 'hormon', 'patholog', 'dental', 'surg', 'pediatr', 'biostat'], category: 'الطب والصحة' },
+  { match: ['كيمياء', 'chem'], category: 'الكيمياء' },
+  { match: ['فيزياء', 'فلك', 'physic', 'astronom'], category: 'الفيزياء والفلك' },
+  { match: ['احياء', 'biolog'], category: 'الأحياء' },
+  { match: ['رياضيات', 'تفاضل', 'جبر', 'math'], category: 'الرياضيات' },
+  { match: ['هندسه', 'engineer'], category: 'الهندسة' },
+  { match: ['قانون', 'حقوق', 'law', 'legal'], category: 'القانون وحقوق الإنسان' },
+  { match: ['تاريخ', 'جغرافيا', 'history', 'geograph'], category: 'التاريخ والجغرافيا' },
+  { match: ['فلسفه', 'علم نفس', 'اجتماع', 'philosoph', 'psycholog', 'sociolog'], category: 'العلوم الاجتماعية والفلسفة' },
+  { match: ['شريعه', 'فقه', 'دين', 'اسلام', 'religio'], category: 'العلوم الشرعية والقيم' },
+  { match: ['عربي', 'ادب', 'بلاغ', 'نحو', 'arabic'], category: 'اللغة العربية والأدب' },
+  { match: ['انجليزي', 'لغه', 'لغات', 'english', 'language'], category: 'اللغات الأجنبية' },
+  { match: ['فن', 'تصميم', 'art', 'design'], category: 'الفنون والتصميم' },
+];
+
+const GENERAL_SKELETONS = new Set(['عام', 'عامه', 'general', 'other', 'none', 'unknown', 'غير محدد']);
+
 /** Values that were stored before the taxonomy existed, mapped to where they belong. */
 const LEGACY_CATEGORY_ALIASES: Record<string, QuizCategory> = {
   'برمجة وتقنية': 'الحاسوب والبرمجة',
@@ -75,8 +154,15 @@ export function normalizeCategory(raw: unknown): QuizCategory | null {
   if (!key) return null;
   const direct = CATEGORY_BY_SKELETON.get(key);
   if (direct) return direct;
-  const alias = ALIAS_BY_SKELETON.get(key);
+  const alias = ALIAS_BY_SKELETON.get(key) || ALIAS_BY_SKELETON.get(key.replace(/^the /, ''));
   if (alias) return alias;
+  const english = ENGLISH_ALIASES[key] || ENGLISH_ALIASES[key.replace(/^the /, '')];
+  if (english) return english;
+  // "عام" is the model saying it could not tell; it must never be keyword-matched into a subject.
+  if (GENERAL_SKELETONS.has(key)) return null;
+  for (const rule of KEYWORD_RULES) {
+    if (rule.match.some(word => key.includes(skeleton(word)))) return rule.category;
+  }
   // "التصنيف: الرياضيات" and similar wrappers from a chatty model.
   for (const [candidate, category] of CATEGORY_BY_SKELETON) {
     if (key === candidate || key.endsWith(` ${candidate}`) || key.startsWith(`${candidate} `)) return category;

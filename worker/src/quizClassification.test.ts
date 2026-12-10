@@ -20,6 +20,20 @@ describe('quiz taxonomy', () => {
     expect(normalizeCategory('اللغة العربية والادب')).toBe('اللغة العربية والأدب');
   });
 
+  it('understands the English name of a subject', () => {
+    expect(normalizeCategory('Veterinary Medicine')).toBe('الطب والصحة');
+    expect(normalizeCategory('Endocrinology')).toBe('الطب والصحة');
+    expect(normalizeCategory('Computer Science')).toBe('الحاسوب والبرمجة');
+  });
+
+  it('files a nearby answer under the subject it names, but never files "عام"', () => {
+    expect(normalizeCategory('علم الأحياء الدقيقة')).toBe('الأحياء');
+    expect(normalizeCategory('الطب البيطري')).toBe('الطب والصحة');
+    expect(normalizeCategory('التربية الرياضية')).toBeNull();
+    expect(normalizeCategory('عام')).toBeNull();
+    expect(normalizeCategory('General')).toBeNull();
+  });
+
   it('maps the categories that were stored before the taxonomy existed', () => {
     expect(normalizeCategory('برمجة وتقنية')).toBe('الحاسوب والبرمجة');
     expect(normalizeCategory('ذكاء اصطناعي')).toBe('الذكاء الاصطناعي والبيانات');
@@ -64,7 +78,7 @@ describe('classification parsing', () => {
   });
 
   it('returns nothing for text that is not JSON', () => {
-    expect(parseClassification('لا أستطيع التحديد')).toEqual({ category: null, tags: [] });
+    expect(parseClassification('لا أستطيع التحديد')).toEqual({ category: null, tags: [], raw: '' });
   });
 
   it('asks for a closed list and the quiz content', () => {
@@ -143,7 +157,8 @@ describe('the classification sweep', () => {
     expect(result.general).toBe(1);
     expect(result.classified).toBe(0);
     // The row keeps عام: the attempt is recorded, the category is not touched.
-    expect(patches[0]).toMatchObject({ classification_attempts: 2, classification_error: 'no_confident_category' });
+    expect(patches[0]).toMatchObject({ classification_attempts: 2 });
+    expect(String(patches[0].classification_error)).toContain('no_confident_category');
     expect(patches[0].category).toBeUndefined();
   });
 });
