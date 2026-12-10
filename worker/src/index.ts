@@ -36,6 +36,7 @@ import {
 import { handleAuthRoutes } from './authRoutes';
 import { handleCosmoRoutes } from './cosmoRoutes';
 import { handleExtractionRoutes } from './extractionRoutes';
+import { deleteStaleExtractionUploads } from './extraction/storage';
 import { handleQuizClassifyRoutes } from './routes/quizClassifyRoutes';
 import { classifyPendingQuizzes } from './quizClassification';
 import { handleQueueBatch } from './queueHandler';
@@ -459,6 +460,7 @@ export default {
     ctx.waitUntil(sendNotificationEmails(env).catch(error => console.error('Notification emails failed', error)));
     ctx.waitUntil(sendOfferEmails(env).catch(error => console.error('Offer emails failed', error)));
     ctx.waitUntil(deleteExpiredCosmoFiles(env).catch(error => console.error('Cosmo file cleanup failed', error)));
+    ctx.waitUntil(deleteStaleExtractionUploads(env).catch(error => console.error('Extraction upload sweep failed', error)));
     ctx.waitUntil(expireLapsedSubscriptions(env).catch(error => console.error('Subscription expiry sweep failed', error)));
     // Every quiz that is still filed as عام gets a real subject here, whichever path created it.
     ctx.waitUntil(classifyPendingQuizzes(env).catch(error => console.error('Quiz classification sweep failed', error)));

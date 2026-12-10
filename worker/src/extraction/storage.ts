@@ -113,11 +113,71 @@ export async function downloadSourceFile(
 
 export async function deleteSourceFile(env: ExtractionJobEnv, authHeader: string, path: string): Promise<void> {
   try {
-    await fetch(apiUrl(env, `/storage/v1/object/${BUCKET}/${encodeStoragePath(path)}`), {
+    const response = await fetch(apiUrl(env, `/storage/v1/object/${BUCKET}/${encodeStoragePath(path)}`), {
       method: 'DELETE',
       headers: databaseHeaders(env, authHeader),
     });
+    // A refused delete used to look exactly like a successful one, which is how sources piled up.
+    if (!response.ok && response.status !== 404) {
+      console.error('Extraction source cleanup failed.', { path, status: response.status });
+    }
   } catch (error) {
-    console.warn('Extraction source cleanup failed.', error);
+    console.error('Extraction source cleanup failed.', { path, error });
   }
+}
+
+/** Sources older than this are swept even if their job never reached the delete above. */
+const STALE_UPLOAD_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * Deletes extraction uploads that outlived their job. deleteSourceFile only runs when a job finishes,
+ * and a job that is abandoned mid-flight never finishes, so those files stay forever. This sweep is
+ * the backstop: anything in the bucket older than 48 hours goes, whether or not a job owns it.
+ */
+export async function deleteStaleExtractionUploads(env: ExtractionJobEnv): Promise<number> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key || !env.SUPABASE_URL || env.SUPABASE_URL.includes('placeholder')) return 0;
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+  const cutoff = Date.now() - STALE_UPLOAD_MS;
+  type Entry = { name: string; id: string | null; created_at?: string };
+  const list = async (prefix: string): Promise<Entry[]> => {
+    const response = await fetch(apiUrl(env, `/storage/v1/object/list/${BUCKET}`), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ prefix, limit: 1000, sortBy: { column: 'name', order: 'asc' } }),
+    });
+    if (!response.ok) throw new Error(`list failed (${response.status})`);
+    return await response.json() as Entry[];
+  };
+  const stale: string[] = [];
+  const top = await list('');
+  for (const folder of top.slice(0, 500)) {
+    if (folder.id) {
+      if (folder.created_at && Date.parse(folder.created_at) < cutoff) stale.push(folder.name);
+      continue;
+    }
+    // <uid>/<jobId>/<file>: walk one more level so the age of the file itself decides.
+    for (const jobFolder of await list(folder.name)) {
+      if (jobFolder.id) {
+        if (jobFolder.created_at && Date.parse(jobFolder.created_at) < cutoff) {
+          stale.push(`${folder.name}/${jobFolder.name}`);
+        }
+        continue;
+      }
+      for (const file of await list(`${folder.name}/${jobFolder.name}`)) {
+        if (file.id && file.created_at && Date.parse(file.created_at) < cutoff) {
+          stale.push(`${folder.name}/${jobFolder.name}/${file.name}`);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < stale.length; i += 100) {
+    const response = await fetch(apiUrl(env, `/storage/v1/object/${BUCKET}`), {
+      method: 'DELETE',
+      headers,
+      body: JSON.stringify({ prefixes: stale.slice(i, i + 100) }),
+    });
+    if (!response.ok) throw new Error(`delete failed (${response.status})`);
+  }
+  return stale.length;
 }

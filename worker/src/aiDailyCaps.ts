@@ -34,9 +34,20 @@ export const AI_CAP_MESSAGES: Record<AiCapKind, string> = {
     'وصلت للحد اليومي لتصحيح الأسئلة المقالية بالذكاء الاصطناعي (60 طلب في اليوم). الحد بيتجدد بعد منتصف الليل بتوقيت UTC.',
 };
 
-export type AiCapVerdict =
-  | { ok: true; used: number | null }
-  | { ok: false; status: number; code: string; message: string };
+/**
+ * One shape with optional fields rather than a discriminated union: this file is typechecked by more
+ * than one config, and a union only narrows under strictNullChecks. Reading `cap.message` has to be
+ * legal wherever it is compiled.
+ */
+export interface AiCapVerdict {
+  ok: boolean;
+  /** How many the account had used today, when the counter could be read. */
+  used?: number | null;
+  /** Present only when ok is false. */
+  status?: number;
+  code?: string;
+  message?: string;
+}
 
 function startOfUtcDay(now = new Date()): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();

@@ -456,7 +456,7 @@ export async function handleAiRoutes(
     }
     const generateQuota = await checkAiDailyCap(env, userId, 'generation');
     if (!generateQuota.ok) {
-      return json({ error: generateQuota.message, code: generateQuota.code }, generateQuota.status, headers);
+      return json({ error: generateQuota.message, code: generateQuota.code }, generateQuota.status ?? 429, headers);
     }
     const baseQuestions = Array.isArray(body.alreadyGeneratedQuestions)
       ? body.alreadyGeneratedQuestions.slice(0, 100)
@@ -550,7 +550,7 @@ export async function handleAiRoutes(
     }
     const essayQuota = await checkAiDailyCap(env, userId, 'essay_grade');
     if (!essayQuota.ok) {
-      return json({ error: essayQuota.message, code: essayQuota.code }, essayQuota.status, headers);
+      return json({ error: essayQuota.message, code: essayQuota.code }, essayQuota.status ?? 429, headers);
     }
     const result = await gradeEssayWithFallback(
       env,
@@ -872,7 +872,7 @@ export async function handleAiRoutes(
           : 'اكتب الشرح بلغة السؤال والخيارات، ولا تترجم إلا إذا طلب المستخدم ذلك صراحةً.';
     const explainQuota = await checkAiDailyCap(env, userId, 'explain');
     if (!explainQuota.ok) {
-      return json({ error: explainQuota.message, code: explainQuota.code }, explainQuota.status, headers);
+      return json({ error: explainQuota.message, code: explainQuota.code }, explainQuota.status ?? 429, headers);
     }
     const prompt = `أنت مدرس خبير. اشرح بدقة وبأسلوب تعليمي واضح لماذا الإجابة الصحيحة هي «${body.correctAnswer}» لهذا السؤال: ${body.questionText}. الخيارات: ${body.options.join(' | ')}. ${responseLanguage} اذكر الفكرة أو القاعدة التي تحسم الإجابة، واشرح بإيجاز موضع الخطأ في أقرب مشتت عند الحاجة. لا تضف معلومة غير موثوقة ولا تكرر السؤال أو الإجابة فقط. أعد JSON صالحًا فقط: {"explanation":"..."}`;
     const explanation = extractJson(
@@ -902,7 +902,7 @@ export async function handleAiRoutes(
     }
     const streamQuota = await checkAiDailyCap(env, userId, 'generation');
     if (!streamQuota.ok) {
-      return json({ error: streamQuota.message, code: streamQuota.code }, streamQuota.status, headers);
+      return json({ error: streamQuota.message, code: streamQuota.code }, streamQuota.status ?? 429, headers);
     }
     return handleStreamingExtraction(
       body.fileBase64,
@@ -930,7 +930,7 @@ export async function handleAiRoutes(
     }
     const fileQuota = await checkAiDailyCap(env, userId, 'generation');
     if (!fileQuota.ok) {
-      return json({ error: fileQuota.message, code: fileQuota.code }, fileQuota.status, headers);
+      return json({ error: fileQuota.message, code: fileQuota.code }, fileQuota.status ?? 429, headers);
     }
 
     const isPdf = body.mimeType === 'application/pdf';
