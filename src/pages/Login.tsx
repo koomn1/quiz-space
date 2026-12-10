@@ -353,7 +353,7 @@ export default function Login() {
 
                 <div className="my-5 flex items-center gap-3">
                   <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
-                  <span className="text-xs font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{isAr ? 'أو' : 'or'}</span>
+ <span className="text-xs font-black uppercase text-slate-500 dark:text-slate-400">{isAr ? 'أو' : 'or'}</span>
                   <span className="h-px flex-1 bg-slate-200 dark:bg-slate-700" />
                 </div>
 

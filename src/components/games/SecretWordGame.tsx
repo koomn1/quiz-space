@@ -577,7 +577,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           </div>
         ) : null}
 
-        <p className="mt-2 text-center text-[11px] font-black tracking-wider text-[#2AC3BB]" data-testid="sw-letter-count">
+ <p className="mt-2 text-center text-[11px] font-black text-[#2AC3BB]" data-testid="sw-letter-count">
           {round.word.length} حروف
         </p>
 
@@ -674,7 +674,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             className="mt-3 rounded-2xl border border-[#EE8361]/45 bg-[#031717]/85 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
             data-testid="sw-riddle"
           >
-            <p className="text-[10px] font-black tracking-wider text-[#EE8361]">الفزورة</p>
+ <p className="text-[10px] font-black text-[#EE8361]">الفزورة</p>
             <p className="mt-0.5 text-[13px] font-black leading-snug text-[#FBDFC7]">{round.clue}</p>
           </div>
         )}
@@ -719,7 +719,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               <Clock className="h-7 w-7" strokeWidth={2.2} />
             )}
           </div>
-          <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-bold tracking-widest text-[#8BAEAD]">
+ <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-bold text-[#8BAEAD]">
             <span>المستوى {round.level}</span>
             <span>{round.category}</span>
           </div>

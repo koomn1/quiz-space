@@ -35,7 +35,7 @@ export const WeeklyTasksBoard: React.FC<WeeklyTasksBoardProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-[#2AC3BB]">
+ <span className="text-xs font-black uppercase text-[#2AC3BB]">
                 {isAr ? 'المسار الأسبوعي' : 'Weekly Milestones'}
               </span>
             </div>

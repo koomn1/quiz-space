@@ -64,7 +64,7 @@ export const DailyGiftMysteryBox: React.FC<DailyGiftMysteryBoxProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-[#2AC3BB]">
+ <span className="text-xs font-black uppercase text-[#2AC3BB]">
                 {isAr ? 'المكافأة اليومية' : 'Daily Login Gift'}
               </span>
               <span className="flex items-center gap-1 rounded-full bg-[#EE8361]/20 px-2 py-0.5 text-xs font-black text-[#FBDFC7]">

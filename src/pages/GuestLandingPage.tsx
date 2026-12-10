@@ -335,7 +335,7 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       {/* ============ Showcase: brand compositions in a Scroll Stack ============ */}
       <section className="gl3-showcase max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20" data-showcase>
         <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12" data-reveal>
-          <span className="text-xs font-black tracking-widest uppercase text-[#007472] dark:text-[#2AC3BB]">
+ <span className="text-xs font-black uppercase text-[#007472] dark:text-[#2AC3BB]">
             {isAr ? 'من داخل المنصة' : 'Inside the platform'}
           </span>
           <h2 className={`${displayFont} font-black text-2xl sm:text-4xl tracking-tight mt-2`}>

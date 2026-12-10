@@ -309,7 +309,7 @@ export default function MessageInbox({ lang, userId, userName, userPhoto, defaul
             <Search className="w-3.5 h-3.5 text-slate-500 absolute top-3 right-3" />
           </div>
 
-          <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest text-right pr-1">
+ <h4 className="text-xs font-bold text-slate-500 uppercase text-right pr-1">
             {isAr ? 'الزملاء والمعلمون المتاحون' : 'AVAILABLE CONTACTS'}
           </h4>
 

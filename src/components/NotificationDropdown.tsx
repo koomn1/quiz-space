@@ -277,7 +277,7 @@ export function NotificationDropdown({ userId, lang = 'ar', onNavigate }: { user
               <div className="flex items-start gap-2.5">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15"><Star className="h-4 w-4" /></div>
                 <div className="min-w-0">
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-white/80">{isAr ? 'تحديثات اليوم' : 'Today’s updates'}</p>
+ <p className="text-xs font-black uppercase text-white/80">{isAr ? 'تحديثات اليوم' : 'Today’s updates'}</p>
                   <p className="mt-1 text-xs font-bold leading-5 text-white/90">{isAr ? 'أنشطة جديدة جاهزة لك اليوم. اختر نشاطًا وابدأ مباشرة.' : 'Fresh activities are ready for you today. Pick one and start now.'}</p>
                 </div>
               </div>

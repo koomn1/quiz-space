@@ -69,7 +69,7 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-[#2AC3BB] animate-pulse" />
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-[#2AC3BB]">
+ <p className="text-xs font-black uppercase text-[#2AC3BB]">
               {isAr ? 'المحفظة الذكية والأرصدة' : 'Wallet & Balances'}
             </p>
           </div>
@@ -84,7 +84,7 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
           <div className="relative overflow-hidden rounded-2xl border border-[#007472]/40 bg-[#007472]/20 p-3.5 sm:p-4 text-center shadow-inner">
             <div className="flex items-center justify-center gap-1.5 text-[#2AC3BB]">
               <Star className="h-4 w-4 text-[#2AC3BB] animate-spin-slow" />
-              <span className="text-xs font-bold tracking-wider">
+ <span className="text-xs font-bold">
                 {isAr ? 'نقاط المكافآت' : 'Reward points'}
               </span>
             </div>
@@ -97,7 +97,7 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
           <div className="relative overflow-hidden rounded-2xl border border-[#EE8361]/40 bg-[#EE8361]/15 p-3.5 sm:p-4 text-center shadow-inner">
             <div className="flex items-center justify-center gap-1.5 text-[#EE8361]">
               <Coins className="h-4 w-4 text-[#EE8361] animate-bounce-subtle" />
-              <span className="text-xs font-bold tracking-wider">
+ <span className="text-xs font-bold">
                 {isAr ? 'عملات كويز (Coins)' : 'Quiz Coins'}
               </span>
             </div>

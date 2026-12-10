@@ -2737,7 +2737,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
                     percentage={ocrProgress.percentage}
                   />
                 )}
-                <div className="text-xs font-mono tracking-widest text-slate-400 dark:text-slate-500 uppercase">
+ <div className="text-xs font-mono text-slate-400 dark:text-slate-500 uppercase">
                   {isAr ? 'التقدم محفوظ تلقائياً؛ يمكنك مغادرة الصفحة والعودة لاحقاً من مركز المعالجة' : 'Progress is saved automatically; you can leave and return later from the Processing Center'}
                 </div>
               </div>

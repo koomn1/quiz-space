@@ -392,7 +392,7 @@ export default function QuizDetailedReport({
 
                         className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5"
                       >
-                        <div className="text-xs uppercase font-black text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB] tracking-wider">
+ <div className="text-xs uppercase font-black text-[#007472] dark:text-[#2AC3BB] dark:text-[#007472] dark:text-[#2AC3BB]">
                           {isAr ? ' شرح المعلم الذكي (كوزمو):' : ' Lesson by AI Tutor (AI):'}
                         </div>
                         <p className="text-slate-705 dark:text-[#007472] dark:text-[#2AC3BB] text-xs leading-relaxed whitespace-pre-line bg-[#007472]/[0.025] dark:bg-[#007472]/15 p-3 rounded-xl border border-[#007472]/10 font-medium">

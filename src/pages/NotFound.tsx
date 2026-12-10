@@ -72,7 +72,7 @@ export default function NotFound({ lang = 'ar', onGoHome }: NotFoundProps) {
               <Star className="h-3.5 w-3.5 text-[#007472] dark:text-[#2AC3BB]" />
               404 · {isAr ? 'إحداثيات غير معروفة' : 'unknown coordinates'}
             </div>
-            <h1 ref={titleRef} className="max-w-2xl text-4xl font-black leading-[1.2] tracking-[-.04em] text-slate-950 dark:text-white sm:text-6xl">{isAr ? 'الصفحة خرجت من المدار' : 'This page drifted out of orbit'}</h1>
+ <h1 ref={titleRef} className="max-w-2xl text-4xl font-black leading-[1.2] text-slate-950 dark:text-white sm:text-6xl">{isAr ? 'الصفحة خرجت من المدار' : 'This page drifted out of orbit'}</h1>
             <p ref={textRef} className="mt-6 max-w-xl text-sm leading-8 text-slate-600 dark:text-slate-300/70 sm:text-base">{isAr ? 'الرابط الذي وصلت إليه غير موجود، لكن رحلتك داخل QuizSpace لم تنتهِ. ارجع إلى المسار الرئيسي واستكشف شيئاً جديداً.' : 'The coordinates you entered do not exist, but your QuizSpace journey is still on. Return to the main orbit and discover something new.'}</p>
             <div ref={actionsRef} className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
               <button type="button" onClick={handleHome} className="group inline-flex items-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-black text-[#11101c] shadow-[0_16px_45px_rgba(139,92,246,.24)] transition hover:-translate-y-1 hover:bg-cyan-100 focus:outline-none focus:ring-2 focus:ring-cyan-300">

@@ -47,7 +47,7 @@ export default function WeeklyVipLeaderboard({ lang }: WeeklyVipLeaderboardProps
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#007472]/15 text-[#007472] dark:text-[#2AC3BB]"><Trophy className="h-6 w-6" /></div>
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-[#007472] dark:text-[#2AC3BB]">{isAr ? 'منافسة VIP' : 'VIP Competition'}</p>
+ <p className="text-xs font-black uppercase text-[#007472] dark:text-[#2AC3BB]">{isAr ? 'منافسة VIP' : 'VIP Competition'}</p>
             <h3 className="text-base font-black text-slate-900 dark:text-white">{isAr ? 'لوحة الصدارة الأسبوعية' : 'Weekly Leaderboard'}</h3>
             <p className="text-xs font-bold text-slate-500">{isAr ? 'أفضل لاعبي VIP هذا الأسبوع' : 'Top VIP players this week'}</p>
           </div>

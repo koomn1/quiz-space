@@ -1155,7 +1155,7 @@ export default function ProfileStatsView({
                       {/* Content inside accuracy circle */}
                       <div className="absolute flex flex-col items-center text-center">
                         <strong className="text-xl font-black text-white font-display leading-none">{overallAccuracy}%</strong>
-                        <span className="text-xs text-slate-400 font-bold tracking-widest uppercase mt-1">{isAr ? 'الدقة العامة' : 'Accuracy'}</span>
+ <span className="text-xs text-slate-400 font-bold uppercase mt-1">{isAr ? 'الدقة العامة' : 'Accuracy'}</span>
                         {/* Gold Crown placed under value */}
                         <Crown className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                       </div>

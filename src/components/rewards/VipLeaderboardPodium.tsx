@@ -82,7 +82,7 @@ export const VipLeaderboardPodium: React.FC<VipLeaderboardPodiumProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-[#2AC3BB]">
+ <span className="text-xs font-black uppercase text-[#2AC3BB]">
                 {isAr ? 'منصة التتويج الأسبوعية' : 'VIP Weekly Stage'}
               </span>
             </div>

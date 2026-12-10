@@ -1687,7 +1687,7 @@ export default function QuizResolver({
                   {/* FRONT SIDE (Question) */}
                   <div className="absolute inset-0 w-full h-full backface-hidden rounded-x3 rounded-3xl bg-white dark:bg-slate-900 border border-slate-205 dark:border-slate-805 p-8 flex flex-col justify-between shadow-xs transition-all hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black uppercase tracking-wider text-primary dark:text-primary-light bg-primary/10 px-3 py-1 rounded-full">
+ <span className="text-xs font-black uppercase text-primary dark:text-primary-light bg-primary/10 px-3 py-1 rounded-full">
                         {quiz.questions[currentFlashcardIdx].type === 'mcq'
                           ? (isAr ? ' اختيار من متعدد' : ' Multiple Choice')
                           : quiz.questions[currentFlashcardIdx].type === 'tf'
@@ -1726,7 +1726,7 @@ export default function QuizResolver({
                   <div className="absolute inset-0 w-full h-full backface-hidden rotate-y-180 rounded-x3 rounded-3xl bg-white dark:bg-slate-950 border border-[#007472] dark:border-[#007472]/60 p-6 sm:p-8 flex flex-col justify-between shadow-md">
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-full">
+ <span className="text-xs font-black uppercase text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 rounded-full">
                           {isAr ? ' الإجابة النموذجية المرصودة' : ' Correct Model Answer'}
                         </span>
                         <span className="text-xs font-mono font-bold text-slate-400"># {currentFlashcardIdx + 1}</span>
@@ -2513,7 +2513,7 @@ export default function QuizResolver({
 
             {/* Optional feedback comments for premium depth */}
             <div className="space-y-2 max-w-md mx-auto text-right">
-              <label className="text-xs font-black text-[#007472] dark:text-[#2AC3BB] uppercase tracking-wider block" style={{ textAlign: isAr ? 'right' : 'left' }}>
+ <label className="text-xs font-black text-[#007472] dark:text-[#2AC3BB] uppercase block" style={{ textAlign: isAr ? 'right' : 'left' }}>
                 {isAr ? 'ملاحظاتك الإضافية (اختياري):' : 'Additional Feedback (Optional):'}
               </label>
               <textarea

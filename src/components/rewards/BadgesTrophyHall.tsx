@@ -66,7 +66,7 @@ export const BadgesTrophyHall: React.FC<BadgesTrophyHallProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-wider text-[#2AC3BB]">
+ <span className="text-xs font-black uppercase text-[#2AC3BB]">
                 {isAr ? 'قاعة الإنجازات' : 'Hall of Fame'}
               </span>
               <span className="rounded-full bg-[#2AC3BB]/20 px-2 py-0.5 text-xs font-black text-[#2AC3BB]">

@@ -193,7 +193,7 @@ export const StoryCardModal: React.FC<StoryCardModalProps> = ({
 
         {/* Background choice */}
         <div className="mt-4 w-full">
-          <p className="mb-2 text-[11px] font-black uppercase tracking-wider text-white/60">
+ <p className="mb-2 text-[11px] font-black uppercase text-white/60">
             {isAr ? 'اختار الخلفية' : 'Pick a background'}
           </p>
           <div className="grid grid-cols-4 gap-2">

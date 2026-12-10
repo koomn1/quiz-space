@@ -203,7 +203,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
       )}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-[#007472] dark:text-[#2AC3BB]"><Bell className="h-5 w-5" /><span className="text-xs font-black uppercase tracking-widest">{isAr ? 'مركز التنبيهات' : 'Notification center'}</span>{unread > 0 && <span className="rounded-md bg-[#007472]/10 px-1.5 py-0.5 text-[11px] font-black dark:bg-[#2AC3BB]/15">{unread}</span>}</div>
+ <div className="flex items-center gap-2 text-[#007472] dark:text-[#2AC3BB]"><Bell className="h-5 w-5" /><span className="text-xs font-black uppercase">{isAr ? 'مركز التنبيهات' : 'Notification center'}</span>{unread > 0 && <span className="rounded-md bg-[#007472]/10 px-1.5 py-0.5 text-[11px] font-black dark:bg-[#2AC3BB]/15">{unread}</span>}</div>
           {/* The count sits with the eyebrow: on the title's line it wrapped to a second line at 390. */}
           <h1 className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{isAr ? 'الإشعارات الفورية' : 'Push notifications'}</h1>
         </div>
@@ -216,7 +216,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
       <div className="rounded-[2rem] border border-slate-200/80 bg-white/90 p-3 shadow-xl dark:border-[#2AC3BB]/20 dark:bg-slate-950/90 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-3 px-2">
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.18em] text-[#007472] dark:text-[#2AC3BB]">{isAr ? 'اسحب للإجراءات' : 'Swipe for actions'}</p>
+ <p className="text-xs font-black uppercase text-[#007472] dark:text-[#2AC3BB]">{isAr ? 'اسحب للإجراءات' : 'Swipe for actions'}</p>
             <p className="mt-1 text-xs font-bold text-slate-500 dark:text-slate-400">{isAr ? 'اسحب الإشعار لإخفائه أو تحديده كمقروء.' : 'Swipe a notification to dismiss it or mark it as read.'}</p>
           </div>
           <ShieldCheck className="h-6 w-6 shrink-0 text-[#007472]/70 dark:text-[#2AC3BB]/70" />

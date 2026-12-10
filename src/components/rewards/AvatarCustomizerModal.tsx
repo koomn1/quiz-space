@@ -247,7 +247,7 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
             >
               <Coins className="h-5 w-5 text-[#EE8361] animate-bounce-subtle" />
               <div>
-                <span className="block text-xs font-bold text-[#FBDFC7]/80 uppercase tracking-wider">
+ <span className="block text-xs font-bold text-[#FBDFC7]/80 uppercase">
                   {isAr ? 'رصيد العملات' : 'Quiz Coins'}
                 </span>
                 <span className="font-mono text-base font-black text-[#FBDFC7]">
@@ -345,7 +345,7 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="inline-block h-2 w-2 rounded-full bg-[#2AC3BB] animate-ping" />
-                    <span className="text-xs font-black uppercase tracking-widest text-[#2AC3BB]">
+ <span className="text-xs font-black uppercase text-[#2AC3BB]">
                       {isAr ? 'المعاينة التفاعلية' : 'Live Preview'}
                     </span>
                   </div>

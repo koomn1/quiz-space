@@ -168,7 +168,7 @@ export default function ProfileCustomizationPage({
         {/* Left Sidebar: Live Preview */}
         <aside className="space-y-4">
           <div className="rounded-[26px] border border-slate-200/80 bg-white/90 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950/80">
-            <h3 className="mb-4 text-xs font-black uppercase tracking-wider text-slate-400">
+ <h3 className="mb-4 text-xs font-black uppercase text-slate-400">
               {isAr ? 'المعاينة المباشرة' : 'Live Preview'}
             </h3>
             {/* Circular Avatar + Frame Overlay */}
@@ -213,7 +213,7 @@ export default function ProfileCustomizationPage({
 
             {/* Quiz Card Preview */}
             <div className="mt-6 border-t border-slate-100 pt-4 dark:border-slate-800/80">
-              <h4 className="mb-2 text-xs font-black uppercase tracking-wider text-slate-400">
+ <h4 className="mb-2 text-xs font-black uppercase text-slate-400">
                 {isAr ? 'معاينة بطاقة الاختبار' : 'Quiz-card preview'}
               </h4>
               <div

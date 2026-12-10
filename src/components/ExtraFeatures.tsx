@@ -1998,7 +1998,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
               </div>
 
               <div className="space-y-1.5">
-                <span className="inline-block px-3 py-1 bg-amber-500/20 border border-amber-400/40 rounded-full text-xs text-amber-600 dark:text-amber-300 font-extrabold uppercase tracking-widest">
+ <span className="inline-block px-3 py-1 bg-amber-500/20 border border-amber-400/40 rounded-full text-xs text-amber-600 dark:text-amber-300 font-extrabold uppercase">
                    {isAr ? 'تم فتح شارة توثيق جديدة!' : 'New Badge Unlocked!'}
                 </span>
                 <h3 className="font-display font-black text-2xl text-slate-800 dark:text-white tracking-tight leading-snug">
@@ -2290,7 +2290,7 @@ export function SettingsSection({
         <div className="absolute -end-10 -top-16 h-40 w-40 rounded-full bg-sky-500/10 blur-3xl" />
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.2em] text-sky-500">{isAr ? 'مساحة التحكم' : 'Control center'}</p>
+ <p className="text-xs font-black uppercase text-sky-500">{isAr ? 'مساحة التحكم' : 'Control center'}</p>
             <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 dark:text-white sm:text-3xl">{isAr ? 'إعدادات الحساب' : 'Account settings'}</h2>
             <p className="mt-2 max-w-xl text-xs font-semibold leading-6 text-slate-500 dark:text-slate-400">{isAr ? 'حدّث بياناتك، أمّن حسابك، واضبط تجربة Quiz Space كما تحب.' : 'Update your details, secure your account, and shape your Quiz Space experience.'}</p>
           </div>
@@ -2561,7 +2561,7 @@ export function SettingsSection({
             {/* Specialized Branding Features */}
             <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
               <div>
-                <h4 className="text-xs font-black text-[#007472] dark:text-[#2AC3BB] uppercase tracking-wider bg-[#007472]/10 dark:bg-[#007472]/25 border border-[#007472]/20 dark:border-[#2AC3BB]/30 px-3 py-1.5 rounded-xl inline-block">
+ <h4 className="text-xs font-black text-[#007472] dark:text-[#2AC3BB] uppercase bg-[#007472]/10 dark:bg-[#007472]/25 border border-[#007472]/20 dark:border-[#2AC3BB]/30 px-3 py-1.5 rounded-xl inline-block">
                   {isAr ? 'خصائص الشعار والوسام المخصص' : 'Specialized Branding Options'}
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">

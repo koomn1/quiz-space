@@ -1116,7 +1116,7 @@ export default function UserProfile({
             <div className="mt-5 rounded-2xl border border-[#2AC3BB]/30 bg-white/70 dark:bg-[#072424]/80 p-4 shadow-sm backdrop-blur-md relative overflow-hidden">
               <div className="flex items-center gap-2 mb-2 text-[#007472] dark:text-[#2AC3BB]">
                 <User className="h-4 w-4 text-[#EE8361]" />
-                <span className="text-xs font-black uppercase tracking-wider">{isAr ? 'النبذة الشخصية' : 'About Me'}</span>
+ <span className="text-xs font-black uppercase">{isAr ? 'النبذة الشخصية' : 'About Me'}</span>
               </div>
               <p className="text-xs sm:text-sm font-semibold leading-relaxed text-slate-800 dark:text-[#FCF6EE] whitespace-pre-wrap">
                 {profileData.bio}
@@ -1761,7 +1761,7 @@ export default function UserProfile({
               <div className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-5">
                 {/* Mode Selector: Light / Dark / Auto (System) */}
                 <div>
-                  <label className="mb-2.5 block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+ <label className="mb-2.5 block text-xs font-black uppercase text-slate-500 dark:text-slate-400">
                     {isAr ? 'نمط العرض (Dark / Light Mode)' : 'Display Mode'}
                   </label>
                   <div className="grid grid-cols-3 gap-2.5">
@@ -1800,7 +1800,7 @@ export default function UserProfile({
                 </div>
 
                 <div>
-                  <label className="mb-2.5 block text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+ <label className="mb-2.5 block text-xs font-black uppercase text-slate-500 dark:text-slate-400">
                     {isAr ? 'لوحة ألوان المنصة (Color Palette)' : 'Platform Color Palette'}
                   </label>
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">

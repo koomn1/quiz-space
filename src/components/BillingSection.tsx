@@ -869,7 +869,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-cyan-300">
+ <span className="text-xs font-black uppercase text-cyan-300">
                   {isAr ? 'لوحة العضوية الرسمية' : 'OFFICIAL MEMBERSHIP PANEL'}
                 </span>
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
@@ -945,7 +945,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             {/* Box 1: Plan Tier */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] backdrop-blur-md p-4 flex flex-col justify-between">
               <div>
-                <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300 tracking-wider">
+ <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300">
                   {isAr ? 'الباقة النشطة' : 'Active Plan'}
                 </span>
                 <p className="mt-1 text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -961,7 +961,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             {/* Box 2: Expiration / Renewal */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] backdrop-blur-md p-4 flex flex-col justify-between">
               <div>
-                <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300 tracking-wider">
+ <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300">
                   {isAr ? 'صلاحية الاشتراك' : 'Validity & Renewal'}
                 </span>
                 <p className="mt-1 text-base sm:text-lg font-black text-slate-900 dark:text-white">
@@ -982,7 +982,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             {/* Box 3: AI Quota & Capabilities */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.07] backdrop-blur-md p-4 flex flex-col justify-between">
               <div>
-                <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300 tracking-wider">
+ <span className="text-xs font-black uppercase text-slate-600 dark:text-slate-300">
                   {isAr ? 'الذكاء الاصطناعي وكوزمو' : 'AI Capabilities'}
                 </span>
                 <p className="mt-1 text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-300">
@@ -1001,7 +1001,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
             {/* Box 4: Quick Action */}
             <div className="rounded-2xl border border-primary/40 bg-white/[0.07] backdrop-blur-md p-4 flex flex-col justify-between">
               <div>
-                <span className="text-xs font-black uppercase text-primary tracking-wider">
+ <span className="text-xs font-black uppercase text-primary">
                   {isAr ? 'الترقية والتجديد' : 'Plan Upgrade'}
                 </span>
                 <p className="mt-1 text-xs sm:text-sm font-black text-slate-900 dark:text-white leading-relaxed">
@@ -1059,7 +1059,7 @@ export function BillingSection({ userId, userEmail, lang, isPremium, userName = 
                 return (
                   <div key={days} className="uipro-glass-surface border border-teal-200/80 dark:border-teal-800/70 rounded-2xl p-4 flex flex-col justify-between hover:border-teal-500/50 transition-all">
                     <div>
-                      <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-800 dark:text-teal-200 border border-teal-500/30">
+ <span className="text-xs font-black uppercase px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-800 dark:text-teal-200 border border-teal-500/30">
                         {isAr ? `عرض ${days} يوم` : `${days}-Day Trial`}
                       </span>
                       <h4 className="font-black text-sm text-slate-900 dark:text-white mt-3">{isAr ? meta.titleAr : meta.titleEn}</h4>

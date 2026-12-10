@@ -1251,7 +1251,7 @@ export default function Classrooms({
 
       {/* Classrooms List Group */}
       <div className="space-y-4 pt-6 border-t border-slate-800 flex-1 overflow-y-auto max-h-[400px] no-scrollbar">
-        <h4 className="text-xs uppercase tracking-wider font-mono text-slate-500 font-bold">
+ <h4 className="text-xs uppercase font-mono text-slate-500 font-bold">
           {isAr ? 'الفصول والجروبات النشطة' : 'Classroom Workspaces'}
         </h4>
 
@@ -1625,7 +1625,7 @@ export default function Classrooms({
                         {announcements.filter(a => a.classId === activeClassroomView.id).map(ann => (
                           <div  className="p-5 bg-slate-900/40 border border-slate-800 rounded-2xl space-y-3">
                             <div className="flex items-center justify-between">
-                              <span className={`text-xs font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+ <span className={`text-xs font-mono font-bold uppercase px-2 py-0.5 rounded-full border ${
                                 ann.priority === 'urgent'
                                   ? 'bg-red-500/10 border-red-500/20 text-red-400 animate-pulse'
                                   : ann.priority === 'important'
