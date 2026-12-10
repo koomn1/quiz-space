@@ -39,9 +39,12 @@ Deno.serve(async (req) => {
 
   try {
     const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
-    const { data: known, error: knownError } = await admin.from('app_releases').select('channel, version_code');
+    const { data: known, error: knownError } = await admin.from('app_releases').select('channel, version_code, tag');
     if (knownError) throw knownError;
     const have = new Set((known ?? []).map((row: { channel: string; version_code: number }) => `${row.channel}:${row.version_code}`));
+    // A row can be known before its versionCode is readable (a flutter release published
+    // before the body carried one), so the tag counts too and no release is re-fetched.
+    const haveTags = new Set((known ?? []).map((row: { tag: string }) => row.tag));
 
     let registered = 0;
     const skipped: string[] = [];
@@ -60,6 +63,7 @@ Deno.serve(async (req) => {
       // Native tags carry their versionCode in the name; a flutter release states it in its body.
       const pending: Array<{ tag: string; order: number }> = [];
       for (const tag of tags) {
+        if (haveTags.has(tag)) continue;
         const code = channel === 'native' ? 3000000 + Number(tag.replace('native-uat-', '')) : null;
         if (code !== null && have.has(`native:${code}`)) continue;
         pending.push({ tag, order: code ?? 0 });
