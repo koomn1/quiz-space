@@ -66,7 +66,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
   return (
     <div
       ref={containerRef}
-      className="relative z-20 flex flex-col sm:flex-row items-center gap-4 rounded-3xl border border-[#2AC3BB]/40 bg-gradient-to-r from-[#031717]/95 via-[#072424]/95 to-[#007472]/80 p-4 sm:p-5 shadow-2xl backdrop-blur-xl transition-all"
+      className="qs-dark-surface relative z-20 flex flex-col sm:flex-row items-center gap-4 rounded-3xl border border-[#2AC3BB]/40 bg-gradient-to-r from-[#031717]/95 via-[#072424]/95 to-[#007472]/80 p-4 sm:p-5 shadow-2xl backdrop-blur-xl transition-all"
     >
       {/* 3D Canvas Container */}
       <div className="relative h-32 w-32 sm:h-36 sm:w-36 shrink-0 overflow-visible cursor-grab active:cursor-grabbing">

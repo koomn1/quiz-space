@@ -166,7 +166,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-4xl px-4 py-8 flex flex-col items-center justify-center min-h-[600px] text-center select-none">
+    <div className="qs-dark-surface relative mx-auto w-full max-w-4xl px-4 py-8 flex flex-col items-center justify-center min-h-[600px] text-center select-none">
       {/* Top Navigation Bar */}
       <div className="w-full flex items-center justify-between mb-8">
         <button

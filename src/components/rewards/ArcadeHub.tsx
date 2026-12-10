@@ -131,7 +131,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
   const arcadeArt = narrow ? GAME_ART.arcade.artNarrow ?? GAME_ART.arcade.art : GAME_ART.arcade.art;
 
   return (
-    <div className="w-full min-h-[700px] select-none text-[#FCF6EE]" style={backdropStyle(arcadeArt, GAME_ART.arcade.gradient)}>
+    <div className="qs-dark-surface w-full min-h-[700px] select-none text-[#FCF6EE]" style={backdropStyle(arcadeArt, GAME_ART.arcade.gradient)}>
       {/* Top Arcade Player HUD Bar */}
       <div className="sticky top-0 z-30 mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#2AC3BB]/30 qs-light-card bg-[#031717]/90 px-3 py-3 backdrop-blur-xl shadow-[0_16px_40px_-28px_rgba(42,195,187,0.5)] sm:gap-3 sm:px-4">
         {/* Back / Title */}
