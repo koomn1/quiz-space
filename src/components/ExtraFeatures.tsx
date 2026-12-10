@@ -1119,7 +1119,9 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
   };
 
   return (
-    <div className="space-y-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-3: the panel clips at its top edge, and the heading sat flush against it, so the
+    // tops of the Arabic letters and the hamza were cut off on a phone.
+    <div className="space-y-6 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black font-display text-slate-800 dark:text-white">{isAr ? ' مجتمع الفضاء الأكاديمي' : 'Academic Community Hub'}</h2>
