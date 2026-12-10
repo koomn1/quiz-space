@@ -31,6 +31,10 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
   Map<String, dynamic>? _result;
   Timer? _ticker;
   int _remainingSeconds = 0;
+  // One key per solve attempt. A retry of this attempt reuses it, so a save that
+  // landed on the server but timed out here returns the stored completion
+  // instead of writing a second one and paying the points twice.
+  final String _attemptKey = newQuizAttemptKey();
 
   @override
   void initState() {
@@ -111,7 +115,11 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
     if (quiz == null || _submitting) return;
     setState(() => _submitting = true);
     try {
-      final result = await widget.repository.submitQuizAttempt(quizId: quiz.id, answers: _answers);
+      final result = await widget.repository.submitQuizAttempt(
+        quizId: quiz.id,
+        answers: _answers,
+        clientAttemptKey: _attemptKey,
+      );
       if (!mounted) return;
       _ticker?.cancel();
       setState(() {

@@ -29,7 +29,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _emailAlerts = true;
   bool _rankUpdates = true;
   bool _weeklySummary = false;
-  String _version = 'جارٍ القراءة...';
+  // Null until the package metadata resolves. When it never resolves the line is
+  // dropped rather than left sitting on a "reading..." placeholder.
+  String? _version;
 
   @override
   void initState() {
@@ -45,7 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       prefs = await SharedPreferences.getInstance();
     } catch (_) {}
-    var version = _version;
+    String? version = _version;
     try {
       final info = await PackageInfo.fromPlatform();
       version = '${info.version} (${info.buildNumber})';
@@ -230,7 +232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       Text('QuizSpace Native', style: QsType.cardTitle(t).copyWith(fontSize: 15.5)),
                       const SizedBox(height: 2),
-                      Text('الإصدار $_version', style: QsType.micro(t)),
+                      if (_version != null) Text('الإصدار ${_version!}', style: QsType.micro(t)),
                       Text('تطبيق Android أصلي بواجهات Flutter.', style: QsType.micro(t)),
                     ],
                   ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:google_sign_in/google_sign_in.dart';
@@ -50,6 +51,19 @@ class MobileSessionException implements Exception {
 }
 
 enum MobileAuthNoticeKind { success, error }
+
+/// A fresh idempotency key for one quiz attempt.
+///
+/// The submit RPC is idempotent on this key, so a retry of the same attempt (a
+/// save that timed out on the phone but landed on the server) returns the
+/// completion that is already stored instead of writing a second one and paying
+/// the points twice. Random rather than time-based, so two attempts started in
+/// the same millisecond cannot collide.
+String newQuizAttemptKey() {
+  final random = math.Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  return 'att-${bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join()}';
+}
 
 class MobileAuthNotice {
   const MobileAuthNotice({required this.email, required this.message, required this.kind});
@@ -318,9 +332,11 @@ class QuizSpaceRepository {
     required List<String?> answers,
     int? rating,
     String feedback = '',
+    String? clientAttemptKey,
   }) async {
     final normalizedQuizId = quizId.trim();
     if (normalizedQuizId.isEmpty) throw const MobileSessionException('رقم الاختبار غير صحيح.');
+    final attemptKey = (clientAttemptKey ?? '').trim();
     final payload = await _invokeMobileSession(
       action: 'submit_attempt',
       extra: {
@@ -328,6 +344,9 @@ class QuizSpaceRepository {
         'answers': answers,
         if (rating != null) 'rating': rating,
         if (feedback.trim().isNotEmpty) 'feedback': feedback.trim(),
+        // Same key on every save of this attempt: the server returns the stored
+        // completion for a repeat instead of writing another one.
+        if (attemptKey.isNotEmpty) 'client_attempt_key': attemptKey,
       },
     );
     final completion = _asMap(payload['completion']);

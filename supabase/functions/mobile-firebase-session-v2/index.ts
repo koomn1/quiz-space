@@ -33,6 +33,7 @@ const MAX_OPTION_LENGTH = 800;
 const MAX_EXPLANATION_LENGTH = 4_000;
 const MAX_ANSWERS = 200;
 const MAX_FEEDBACK_LENGTH = 2_000;
+const MAX_ATTEMPT_KEY_LENGTH = 120;
 const MAX_STARS_EXCHANGE = 100_000;
 const MAX_GAME_LEVEL = 9_999;
 const MAX_GAME_STARS = 3;
@@ -436,6 +437,13 @@ async function submitQuizAttempt(context: ServiceContext, appUid: string, claims
     ? ratingValue
     : null;
   const feedback = boundedString(body.feedback, MAX_FEEDBACK_LENGTH);
+  // The RPC is idempotent on this key, so a retried save of one attempt returns
+  // the completion already stored instead of writing a second one. A key that is
+  // not usable is dropped rather than rejected: the save itself must still land.
+  const rawAttemptKey = typeof body.client_attempt_key === "string" ? body.client_attempt_key.trim() : "";
+  const clientAttemptKey = rawAttemptKey.length >= 8 && rawAttemptKey.length <= MAX_ATTEMPT_KEY_LENGTH
+    ? rawAttemptKey
+    : null;
 
   const result = await context.client.rpc("submit_mobile_quiz_attempt_v2", {
     p_quiz_id: quizId,
@@ -444,6 +452,7 @@ async function submitQuizAttempt(context: ServiceContext, appUid: string, claims
     p_answers: answers,
     p_rating: rating,
     p_feedback: feedback,
+    p_client_attempt_key: clientAttemptKey,
   });
   if (result.error || !result.data) throw new Error("attempt_save_failed");
   const row = Array.isArray(result.data) ? result.data[0] : result.data;
