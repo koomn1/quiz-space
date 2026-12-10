@@ -80,6 +80,7 @@ describe('reward and persistence database helpers', () => {
       p_rating: null,
       p_feedback: '',
       p_essay_answers: null,
+      p_client_attempt_key: null,
     });
     expect(mocks.rpc.mock.calls[0][1]).not.toHaveProperty('p_score');
     expect(mocks.rpc).toHaveBeenCalledTimes(1);

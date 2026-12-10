@@ -1152,6 +1152,9 @@ export async function submitQuizAttempt(
     p_rating: data.rating ?? null,
     p_feedback: data.feedback || '',
     p_essay_answers: data.essayAnswers ?? null,
+    // The RPC is idempotent on this key, so a repeated save of one attempt cannot
+    // create a second completion or award the points twice.
+    p_client_attempt_key: data.clientAttemptKey ?? null,
   });
   if (!error) {
     const completionRow = Array.isArray(result) ? result[0] : result;

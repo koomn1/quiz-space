@@ -996,6 +996,9 @@ export default function QuizResolver({
           score,
           rating,
           feedback: feedback.trim(),
+          // Same attempt key as the other submit paths: a second save of this attempt
+          // returns the completion already stored instead of writing another one.
+          clientAttemptKey: attemptKeyRef.current,
           essayAnswers: getEssayAnswersPayload(),
           answers: quiz.questions.map((_, index) => Number.isInteger(userAnswers[index]) ? userAnswers[index] : null),
         });
