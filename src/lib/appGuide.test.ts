@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decideGuide, markGuideShown, readGuideState, writeGuideState, EMPTY_GUIDE_STATE, TAB_GUIDES, type TabGuide } from './appGuide';
+import { decideGuide, markGuideShown, mergeGuideStates, readGuideState, writeGuideState, EMPTY_GUIDE_STATE, TAB_GUIDES, type TabGuide } from './appGuide';
 
 const guides: Record<string, TabGuide> = {
   create: {
@@ -63,6 +63,18 @@ function renderedGuideTargets(dir: string, found = new Set<string>()): Set<strin
   }
   return found;
 }
+
+describe('server and browser records', () => {
+  it('counts a tab or an update as told when either record has it', () => {
+    const merged = mergeGuideStates({ intro: ['explore'], updates: [] }, { intro: ['create'], updates: ['u1'] });
+    expect(merged.intro.sort()).toEqual(['create', 'explore']);
+    expect(merged.updates).toEqual(['u1']);
+  });
+
+  it('keeps the browser record when there is nothing from the server', () => {
+    expect(mergeGuideStates({ intro: ['explore'], updates: [] }, null)).toEqual({ intro: ['explore'], updates: [] });
+  });
+});
 
 describe('every step points at something real', () => {
   const src = fileURLToPath(new URL('..', import.meta.url));

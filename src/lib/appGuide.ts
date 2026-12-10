@@ -172,6 +172,15 @@ export interface GuideState {
 
 export const EMPTY_GUIDE_STATE: GuideState = { intro: [], updates: [] };
 
+/** What a person has been told, from two records (browser and server): a tab or update counts as told if either has it. */
+export function mergeGuideStates(a: GuideState, b: GuideState | null | undefined): GuideState {
+  if (!b) return a;
+  return {
+    intro: Array.from(new Set([...a.intro, ...b.intro])),
+    updates: Array.from(new Set([...a.updates, ...b.updates])),
+  };
+}
+
 export function guideStorageKey(userId: string | null | undefined): string {
   return `quizspace_app_guide:${userId || 'guest'}`;
 }

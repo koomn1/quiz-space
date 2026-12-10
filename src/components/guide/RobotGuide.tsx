@@ -5,6 +5,7 @@ import {
   decideGuide,
   guideSelector,
   markGuideShown,
+  mergeGuideStates,
   readGuideState,
   writeGuideState,
   type GuideMode,
@@ -14,6 +15,7 @@ import {
 } from '../../lib/appGuide';
 import { RobotModel, type RobotPose } from './RobotModel';
 import { setGuideOverlayOpen } from './guideBus';
+import { loadServerGuideState, recordGuideShown } from '../../lib/appGuideServer';
 
 interface RobotGuideProps {
   tab: string;
@@ -86,6 +88,15 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ tab, userId, lang, suppr
   const [cardSize, setCardSize] = useState({ width: 360, height: 200 });
   const [view, setView] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   const stateRef = useRef<GuideState>(EMPTY_GUIDE_STATE);
+  // What this person has been told on any device, read once per session. Null for guests.
+  const serverRef = useRef<{ userId: string; state: GuideState } | null>(null);
+  const loadServerOnce = useCallback(async (): Promise<GuideState | null> => {
+    if (!userId) return null;
+    if (serverRef.current?.userId === userId) return serverRef.current.state;
+    const loaded = await loadServerGuideState(userId);
+    if (loaded) serverRef.current = { userId, state: loaded };
+    return loaded;
+  }, [userId]);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const cardSizeRef = useRef({ width: 360, height: 200 });
 
@@ -101,27 +112,38 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ tab, userId, lang, suppr
     let timer = 0;
     const attempt = () => {
       if (cancelled) return;
-      stateRef.current = readGuideState(window.localStorage, userId);
-      const next = decideGuide(tab, stateRef.current);
-      if (!next) return;
-      const all: Card[] = next.kind === 'intro' ? next.steps : next.updates;
-      // A step that points at something not on this page (a feature that is off for this plan) is skipped.
-      const usable = all.filter((c) => !(c as GuideStep).target || findTarget(c));
-      if (usable.length === 0) {
-        // A lazy tab can still be mounting its controls; keep looking for a moment before giving up.
-        tries += 1;
-        if (tries < 40) timer = window.setTimeout(attempt, 250);
-        return;
-      }
-      setCards(usable);
-      setMode(next);
-      // Recorded on show, so a reload mid-card never repeats it.
-      stateRef.current = markGuideShown(tab, next, stateRef.current);
-      writeGuideState(window.localStorage, userId, stateRef.current);
+      void (async () => {
+        const server = await loadServerOnce();
+        if (cancelled) return;
+        const base = mergeGuideStates(readGuideState(window.localStorage, userId), server);
+        const next = decideGuide(tab, base);
+        if (!next) return;
+        const all: Card[] = next.kind === 'intro' ? next.steps : next.updates;
+        // A step that points at something not on this page (a feature that is off for this plan) is skipped.
+        const usable = all.filter((c) => !(c as GuideStep).target || findTarget(c));
+        if (usable.length === 0) {
+          // A lazy tab can still be mounting its controls; keep looking for a moment before giving up.
+          tries += 1;
+          if (tries < 40) timer = window.setTimeout(attempt, 250);
+          return;
+        }
+        setCards(usable);
+        setMode(next);
+        // Recorded on show, so a reload mid-card never repeats it. The server copy makes it hold on
+        // any device; the browser copy keeps guests and an offline moment working.
+        const shown = markGuideShown(tab, next, base);
+        stateRef.current = shown;
+        writeGuideState(window.localStorage, userId, shown);
+        const fresh = shown.updates.filter((id) => !base.updates.includes(id));
+        if (serverRef.current?.userId === userId) {
+          serverRef.current.state = mergeGuideStates(serverRef.current.state, { intro: next.kind === 'intro' ? [tab] : [], updates: fresh });
+        }
+        void recordGuideShown(next.kind === 'intro' ? tab : null, fresh);
+      })();
     };
     timer = window.setTimeout(attempt, SHOW_DELAY_MS);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [tab, userId, suppressed]);
+  }, [tab, userId, suppressed, loadServerOnce]);
 
   useEffect(() => {
     setGuideOverlayOpen(Boolean(mode));
