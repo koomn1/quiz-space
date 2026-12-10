@@ -23,6 +23,28 @@ type CertificateCache = {
 const MAX_EMAIL_LENGTH = 320;
 const MAX_UID_LENGTH = 256;
 const MAX_QUIZ_ID_LENGTH = 256;
+
+// The web create flow's own limits, kept identical so the app accepts exactly
+// what the site accepts: the bucket, the 12 MB cap and the same document types.
+const EXTRACTION_UPLOAD_BUCKET = "quiz-extraction-uploads";
+const MAX_EXTRACTION_BYTES = 12 * 1024 * 1024;
+const EXTRACTION_MIME_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "text/plain",
+  "text/markdown",
+]);
 const MAX_NAME_LENGTH = 160;
 const MAX_PHOTO_LENGTH = 2_048;
 const MAX_DESCRIPTION_LENGTH = 4_000;
@@ -708,6 +730,36 @@ Deno.serve(async (request: Request) => {
         return response({ error: "check_failed", reason: check.error.message ?? "unknown" }, 409);
       }
       return response({ check: check.data });
+    }
+
+    if (action === "extraction_upload_url") {
+      // The app has no Supabase session, so it cannot write to the extraction
+      // bucket itself. This hands it a signed URL for its own folder only, with
+      // the same bucket, the same 12 MB cap and the same document types the web
+      // create flow uses. The bytes then go straight to storage, which matters
+      // on a mobile connection, and the worker creates the job as this user.
+      const mimeType = boundedString(body.mime_type, 120).toLowerCase();
+      const rawName = boundedString(body.file_name, 200);
+      const byteSize = Number(body.byte_size);
+      if (!EXTRACTION_MIME_TYPES.has(mimeType)) {
+        return response({ error: "unsupported_file_type", mime_type: mimeType }, 415);
+      }
+      if (!Number.isInteger(byteSize) || byteSize <= 0 || byteSize > MAX_EXTRACTION_BYTES) {
+        return response({ error: "file_too_large", max_bytes: MAX_EXTRACTION_BYTES }, 413);
+      }
+      const safeName = rawName.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120) || "source-document";
+      const storagePath = `${identity.uid}/${crypto.randomUUID()}/${safeName}`;
+      const signed = await context.client.storage.from(EXTRACTION_UPLOAD_BUCKET).createSignedUploadUrl(storagePath);
+      if (signed.error || !signed.data) throw new Error("upload_url_failed");
+      return response({
+        upload: {
+          path: storagePath,
+          token: signed.data.token,
+          signed_url: signed.data.signedUrl,
+          bucket: EXTRACTION_UPLOAD_BUCKET,
+          max_bytes: MAX_EXTRACTION_BYTES,
+        },
+      }, 201);
     }
 
     if (action === "admin_overview") {
