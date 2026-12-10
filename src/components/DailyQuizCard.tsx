@@ -284,7 +284,7 @@ export default function DailyQuizCard({ lang, userId, planName, isPremium, onSta
           <div>
             <div className="mb-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-xs font-black uppercase tracking-wide text-white/85"><Crown className="h-3 w-3 text-amber-200" />{label}</div>
             <h3 className="font-display font-black text-lg leading-tight">{isAr ? 'التحدي الحصري المتجدد' : 'Exclusive rotating challenge'}</h3>
-            <p className="text-sm text-white/80">{isAr ? `يتغير تلقائياً حسب باقة ${label}` : `Rotates automatically for the ${label} tier`}</p>
+            <p className="text-sm text-white/80">{isAr ? 'يتغير تلقائياً حسب باقتك الحالية' : `Rotates automatically for the ${label} tier`}</p>
             <p className="mt-1 text-xs font-bold text-white/70">{refreshPolicy}</p>
           </div>
         </div>
