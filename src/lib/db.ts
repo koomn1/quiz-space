@@ -1117,6 +1117,20 @@ export async function createQuiz(quiz: Omit<Quiz, 'id' | 'createdAt' | 'totalPla
   return mapQuizRow(data);
 }
 
+// A notification can outlive the quiz it points at: the creator deletes the quiz and the row
+// stays behind with a resource_id that no longer resolves. Answer false only when the quiz is
+// really gone; a failed check must not hide a notification that still has a live target.
+export async function quizStillExists(quizId: string): Promise<boolean> {
+  if (!quizId || !isSupabaseConfigured) return false;
+  try {
+    const { data, error } = await supabase.from('quizzes').select('id').eq('id', quizId).maybeSingle();
+    if (error) return true;
+    return Boolean(data);
+  } catch {
+    return true;
+  }
+}
+
 async function notifyFollowersAboutNewQuiz(
   quizId: string,
   _creatorId: string,

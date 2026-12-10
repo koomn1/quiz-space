@@ -146,42 +146,43 @@ export function ServiceWorkerUpdatePrompt() {
         </aside>
       )}
       {hasUpdate && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+        // A bottom banner, not a full-screen modal: the update notice used to cover the page and
+        // swallow the next click, which on the create screen cost the author the publish click on
+        // a draft they had just written. Nothing here blocks the page underneath.
+        <aside
+          aria-live="polite"
+          role="status"
           dir="rtl"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="quizspace-update-title"
-          aria-describedby="quizspace-update-body"
+          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[100] mx-auto max-w-md rounded-2xl border border-cyan-300/40 bg-slate-950/95 p-4 text-right text-sm text-slate-100 shadow-2xl backdrop-blur-xl"
         >
-          <div className="w-full max-w-sm rounded-3xl border border-cyan-300/40 bg-slate-950 p-5 text-right shadow-2xl">
-            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-400/15 text-cyan-300">
-              <span aria-hidden="true" className="text-xl">↑</span>
-            </div>
-            <p id="quizspace-update-title" className="text-base font-black text-white">يتوفر إصدار أحدث من QuizSpace</p>
-            <p id="quizspace-update-body" className="mt-1.5 text-sm leading-6 text-slate-300">حدّث الصفحة الآن لتظهر التحسينات الجديدة بأمان. الأمر يستغرق لحظة.</p>
-            <div className="mt-5 flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={() => void applyUpdate()}
-                disabled={isRefreshing}
-                className="min-h-12 w-full rounded-xl bg-cyan-400 px-4 text-sm font-black text-slate-950 transition-transform duration-150 active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
-              >
-                {isRefreshing ? 'جارٍ التحديث' : 'تحديث الآن'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setUpdateRegistration(null);
-                  setNewBuildReady(false);
-                }}
-                className="min-h-11 w-full rounded-xl px-4 text-sm font-bold text-slate-400 transition-colors hover:text-white"
-              >
-                لاحقاً
-              </button>
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-400/15 text-lg text-cyan-300" aria-hidden="true">↑</div>
+            <div className="min-w-0 flex-1">
+              <p className="font-black text-cyan-300">يتوفر إصدار أحدث من QuizSpace</p>
+              <p className="mt-1 text-xs leading-5 text-slate-300">حدّث الصفحة عندما يناسبك لتظهر التحسينات الجديدة. عملك الحالي لن يُفقد بالضغط على الصفحة.</p>
             </div>
           </div>
-        </div>
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void applyUpdate()}
+              disabled={isRefreshing}
+              className="min-h-10 flex-1 rounded-xl bg-cyan-400 px-4 text-xs font-black text-slate-950 transition-transform duration-150 active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
+            >
+              {isRefreshing ? 'جارٍ التحديث' : 'تحديث الآن'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setUpdateRegistration(null);
+                setNewBuildReady(false);
+              }}
+              className="min-h-10 shrink-0 rounded-xl px-3 text-xs font-bold text-slate-400 transition-colors hover:text-white"
+            >
+              لاحقاً
+            </button>
+          </div>
+        </aside>
       )}
     </>
   );

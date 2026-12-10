@@ -1,5 +1,5 @@
 import React from 'react';
-import { isCurrentUserAdminForNotifications } from '../lib/db';
+import { isCurrentUserAdminForNotifications, quizStillExists } from '../lib/db';
 import { Bell, CheckCheck, Loader2, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabaseClient';
 import { pushNotificationsManager, PushNotificationPayload } from '../lib/pushNotifications';
@@ -15,6 +15,8 @@ interface AppNotification {
   is_read: boolean;
   created_at: string;
   link?: string | null;
+  resource_type?: string | null;
+  resource_id?: string | null;
 }
 
 interface NotificationCenterProps {
@@ -46,6 +48,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState(false);
   const [detail, setDetail] = React.useState<AppNotification | null>(null);
+  const [goneNotice, setGoneNotice] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     if (!userId || userId.startsWith('user-')) {
@@ -69,7 +72,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
 
       let query = supabase
         .from('notifications')
-        .select('id,title,body,type,is_read,created_at,link')
+        .select('id,title,body,type,is_read,created_at,link,resource_type,resource_id')
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -169,10 +172,35 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
     window.dispatchEvent(new CustomEvent('quizspace-notifications-updated'));
   };
 
+  // A quiz notification points at a quiz by resource_id, and the quiz can be gone by the time
+  // someone taps: the creator deleted it. Resolve the target before opening it, and drop the row
+  // instead of walking the reader into a quiz that no longer exists.
+  const openNotification = async (item: AppNotification) => {
+    const targetQuizId = item.resource_type === 'quiz' ? item.resource_id : null;
+    if (!targetQuizId) {
+      void markRead(item);
+      setDetail(item);
+      return;
+    }
+    void markRead(item);
+    if (await quizStillExists(targetQuizId)) {
+      setGoneNotice(null);
+      window.location.hash = `#/quiz/${targetQuizId}`;
+      return;
+    }
+    setGoneNotice(isAr
+      ? 'هذا الاختبار لم يعد موجوداً، حذفه منشئه. أزلنا الإشعار من قائمتك.'
+      : 'That quiz no longer exists; its creator deleted it. We removed the notification from your list.');
+    await dismissNotification(item);
+  };
+
   const unread = items.filter((item) => !item.is_read).length;
 
   return (
     <section className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6" dir={isAr ? 'rtl' : 'ltr'}>
+      {goneNotice && (
+        <p role="status" className="rounded-2xl border border-amber-300/50 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900 dark:border-amber-300/30 dark:bg-amber-400/10 dark:text-amber-200">{goneNotice}</p>
+      )}
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-[#007472] dark:text-[#2AC3BB]"><Bell className="h-5 w-5" /><span className="text-xs font-black uppercase tracking-widest">{isAr ? 'مركز التنبيهات' : 'Notification center'}</span>{unread > 0 && <span className="rounded-md bg-[#007472]/10 px-1.5 py-0.5 text-[11px] font-black dark:bg-[#2AC3BB]/15">{unread}</span>}</div>
@@ -228,7 +256,7 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
                 >
                   <button
                     type="button"
-                    onClick={() => { void markRead(item); setDetail(item); }}
+                    onClick={() => { void openNotification(item); }}
                     className={`flex h-full w-full items-start gap-3 rounded-2xl border p-3.5 text-start transition ${item.is_read ? 'border-slate-200 bg-white/95 opacity-80 dark:border-slate-800 dark:bg-slate-900/90' : 'border-[#2AC3BB]/40 bg-teal-50/80 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20'}`}
                   >
                     <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/20 dark:text-[#2AC3BB]"><ShieldCheck className="h-5 w-5" /></span>
