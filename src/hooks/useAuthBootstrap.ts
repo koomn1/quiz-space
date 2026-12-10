@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useRef } from 'react';
-import { getDefaultAvatar } from '../constants/profileAssets';
+import { PLACEHOLDER_AVATAR } from '../constants/profileAssets';
 import { getUserProfileStats, readCachedProfileStats, readMembershipOnce, saveUserProfile } from '../lib/db';
 import { generateCoolStudentName } from '../lib/nameGenerator';
 import { getOrCreateGuestIdentity } from '../lib/guestIdentity';
@@ -326,11 +326,9 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
             setUserPhoto(normalizedPhoto);
             if (normalizedPhoto) localStorage.setItem('quiz_userPhoto', normalizedPhoto);
           } else {
-            // Fallback: assign a default avatar using the curated catalog helper
-            const defaultAvatar = getDefaultAvatar(finalName);
-            const normalizedPhoto = normalizeUserPhoto(defaultAvatar);
-            setUserPhoto(normalizedPhoto);
-            if (normalizedPhoto) localStorage.setItem('quiz_userPhoto', normalizedPhoto);
+            // The photo is unknown, not absent: show one fixed placeholder and do not save it,
+            // so a slow read cannot turn their avatar into a random cartoon or outlive the read.
+            setUserPhoto(normalizeUserPhoto(PLACEHOLDER_AVATAR));
           }
             if (stats.customId) {
               setUserCustomId(stats.customId);

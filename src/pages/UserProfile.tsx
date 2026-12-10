@@ -707,12 +707,15 @@ export default function UserProfile({
   // read 81% here and 68% on the board for the same attempts.
   const playerStats = playerStatsFromUserStats(profileData);
   const accuracy = playerStats?.accuracy ?? null;
-  const accuracyLabel = accuracy === null || statsError ? '—' : `${accuracy}%`;
-  const solvedLabel = statsError ? '—' : String(playerStats?.solved ?? completions.length);
-  const createdLabel = statsError ? '—' : String(playerStats?.created ?? createdQuizzes.length);
-  const xpLabel = statsError ? '—' : (playerStats?.xp ?? 0).toLocaleString('en-US');
-  const pointsLabel = statsError ? '—' : (playerStats?.points ?? 0).toLocaleString('en-US');
-  const coinsLabel = statsError ? '—' : (playerStats?.coins ?? 0).toLocaleString('en-US');
+  // A number the page has not read is unknown, not zero. Before this, a slow or failed read
+  // painted Lv.1 with 0 XP, 0 coins and 0 solved on a real account, which is the complaint.
+  const statsKnown = Boolean(playerStats) && !statsError && !playerStats?.loadFailed;
+  const accuracyLabel = !statsKnown || accuracy === null ? '—' : `${accuracy}%`;
+  const solvedLabel = statsKnown ? String(playerStats?.solved ?? completions.length) : '—';
+  const createdLabel = statsKnown ? String(playerStats?.created ?? createdQuizzes.length) : '—';
+  const xpLabel = statsKnown ? (playerStats?.xp ?? 0).toLocaleString('en-US') : '—';
+  const pointsLabel = statsKnown ? (playerStats?.points ?? 0).toLocaleString('en-US') : '—';
+  const coinsLabel = statsKnown ? (playerStats?.coins ?? 0).toLocaleString('en-US') : '—';
   // The level is the 1-100 progression of users.xp, the same ladder the leaderboard and the
   // roadmap use. Reward points never advance it and never stand in for it.
   const userXp = playerStats?.xp ?? 0;
@@ -854,7 +857,7 @@ export default function UserProfile({
                 title={isAr ? 'عرض خريطة المستويات ومكافآت الـ 100 ليفل' : 'View 100 Level Progression Roadmap'}
                 className="absolute -bottom-1 end-1 z-30 inline-flex items-center gap-1 rounded-full border-2 border-white dark:border-[#031717] bg-[#EE8361] px-2.5 py-0.5 text-xs sm:text-xs font-black text-[#14100c] shadow-md transition hover:scale-105 active:scale-95 cursor-pointer"
               >
-                <span>Lv.{level}</span>
+                <span>{statsKnown ? `Lv.${level}` : 'Lv.—'}</span>
               </button>
             </div>
 
@@ -1197,7 +1200,7 @@ export default function UserProfile({
               <span className="text-xs font-black uppercase text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'المستوى و نقاط الـ XP' : 'Level & XP'}</span>
             </div>
             <span className="rounded-md bg-[#EE8361]/15 px-1.5 py-0.5 text-xs font-black text-[#EE8361]">
-              Lv.{level}/100
+              {statsKnown ? `Lv.${level}/100` : 'Lv.—/100'}
             </span>
           </div>
           <div className="mt-2 flex items-baseline justify-between">

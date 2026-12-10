@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { clearCachedProfileStats, readMembershipOnce, removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
-import { getDefaultAvatar } from '../constants/profileAssets';
+import { PLACEHOLDER_AVATAR, getDefaultAvatar } from '../constants/profileAssets';
 import type { Session, User } from '@supabase/supabase-js';
 import { isStrongPassword, passwordRequirementMessage } from '../lib/passwordPolicy';
 import { getAuthRedirectUrl } from '../lib/authRedirect';
@@ -313,7 +313,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             uid: nextUser.id,
             email: nextUser.email || '',
             name: fallbackName,
-            photoURL: nextUser.user_metadata?.avatar_url || nextUser.user_metadata?.picture || getDefaultAvatar(fallbackName),
+            photoURL: nextUser.user_metadata?.avatar_url || nextUser.user_metadata?.picture || PLACEHOLDER_AVATAR,
             planName: 'Free',
             isPremium: false,
           });

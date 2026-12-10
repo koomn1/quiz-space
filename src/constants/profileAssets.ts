@@ -104,6 +104,15 @@ export function resolveProfileImageUrl(value: string | null | undefined): string
   return profileAssetUrl(raw);
 }
 
+/**
+ * Shown when a member's photo is not known yet, and never saved anywhere.
+ *
+ * The old fallback called getDefaultAvatar, which picks a random preset per call, so a slow
+ * profile read turned someone's avatar into a different cartoon on every load. A placeholder is
+ * a stand-in for an unknown, not a decision about who they are.
+ */
+export const PLACEHOLDER_AVATAR = profileAssetUrl('clean-assets-deterministic/avatar-football-pro-transparent.webp');
+
 export function getDefaultAvatar(name: string): string {
   const femaleIndicators = [
     'فاطم', 'عائش', 'مريم', 'نور', 'سارة', 'هند', 'ريم', 'دانة', 'لجين', 'تالا',
