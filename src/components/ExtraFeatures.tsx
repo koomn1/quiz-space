@@ -1422,7 +1422,7 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
                           ? 'bg-primary/15 text-primary'
                           : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
                       }`}>
-                        {solver.score} / {solver.totalQuestions} ({percentage}%)
+                        <span dir="ltr">{solver.score} / {solver.totalQuestions}</span> ({percentage}%)
                       </span>
                       {solver.quizId && (
                         <a

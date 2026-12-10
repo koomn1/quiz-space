@@ -160,7 +160,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
             {isAr ? `تقدم المستوى (${levelProgress}%)` : `Level Progress (${levelProgress}%)`}
           </span>
           <span className="font-mono text-[#FCF6EE]">
-            {safePoints.toLocaleString('en-US')} / {(nextLevelMinPoints ?? safePoints).toLocaleString('en-US')} {isAr ? 'نقطة' : 'pts'}
+            <span dir="ltr">{safePoints.toLocaleString('en-US')} / {(nextLevelMinPoints ?? safePoints).toLocaleString('en-US')}</span> {isAr ? 'نقطة' : 'pts'}
           </span>
         </div>
 

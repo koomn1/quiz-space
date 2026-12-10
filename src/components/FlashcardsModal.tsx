@@ -91,7 +91,7 @@ export const FlashcardsModal: React.FC<FlashcardsModalProps> = ({
             <div>
               <h3 className="text-sm font-black line-clamp-1">{quizTitle || (isAr ? 'البطاقات التعليمية' : 'Flashcards')}</h3>
               <p className="text-xs text-[#8BAEAD]">
-                {currentIndex + 1} / {questions.length}
+                <span dir="ltr">{currentIndex + 1} / {questions.length}</span>
               </p>
             </div>
           </div>

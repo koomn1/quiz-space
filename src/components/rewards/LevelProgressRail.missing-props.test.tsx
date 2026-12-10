@@ -13,14 +13,14 @@ describe('LevelProgressRail survives values that never arrived', () => {
     const html = renderToStaticMarkup(<LevelProgressRail {...wrongProps} />);
 
     expect(html).toContain('data-testid="level-progress-rail"');
-    expect(html).toContain('0 / 0 نقطة');
+    expect(html).toContain('<span dir="ltr">0 / 0</span> نقطة');
   });
 
   it('renders when points, level and the level records are all absent', () => {
     const html = renderToStaticMarkup(<LevelProgressRail />);
 
     expect(html).toContain('data-testid="level-progress-rail"');
-    expect(html).toContain('0 / 0 نقطة');
+    expect(html).toContain('<span dir="ltr">0 / 0</span> نقطة');
   });
 
   it('formats a level whose next level has no minPoints instead of throwing', () => {
@@ -34,7 +34,7 @@ describe('LevelProgressRail survives values that never arrived', () => {
       />,
     );
 
-    expect(html).toContain('250 / 250 نقطة');
+    expect(html).toContain('<span dir="ltr">250 / 250</span> نقطة');
     expect(html).toContain('VIP');
   });
 
@@ -49,7 +49,7 @@ describe('LevelProgressRail survives values that never arrived', () => {
       />,
     );
 
-    expect(html).toContain('1,250 / 2,000 نقطة');
+    expect(html).toContain('<span dir="ltr">1,250 / 2,000</span> نقطة');
     expect(html).toContain('750');
   });
 });

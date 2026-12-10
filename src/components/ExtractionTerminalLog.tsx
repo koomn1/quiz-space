@@ -161,7 +161,7 @@ export default function ExtractionTerminalLog({
       : (isArabic ? 'بناء الأسئلة' : 'Building questions'))
     : stageNames[language][currentStage];
   const progressLabel = percentage == null
-    ? (total > 0 ? `${current} / ${total}` : (isArabic ? 'جارٍ التنفيذ' : 'RUNNING'))
+    ? (total > 0 ? `\u2066${current} / ${total}\u2069` : (isArabic ? 'جارٍ التنفيذ' : 'RUNNING'))
     : `${Math.round(Math.max(0, Math.min(100, percentage)))}%`;
 
   return (

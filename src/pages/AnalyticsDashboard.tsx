@@ -398,7 +398,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                           <tr  className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30 transition-colors">
                             <td className="px-6 py-4.5 font-bold text-slate-800 dark:text-slate-200 max-w-[200px] truncate">{completion.quizTitle}</td>
                             <td className="px-6 py-4.5 font-mono font-bold text-slate-700 dark:text-slate-300">
-                              {completion.score} / {completion.totalQuestions}
+                              <span dir="ltr">{completion.score} / {completion.totalQuestions}</span>
                             </td>
                             <td className="px-6 py-4.5">
                               <span className={`px-2.5 py-1 rounded-full text-xs font-black ${badgeColor}`}>{accuracyStr}</span>

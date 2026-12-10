@@ -3011,7 +3011,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
                       <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                       <span>{generationProgress?.message || 'جاري الصياغة والتحليل بالذكاء الاصطناعي...'}</span>
                     </div>
-                    <span>{generationProgress ? generationProgress.current : 0} / {generationProgress ? generationProgress.total : aiCount} سؤال</span>
+                    <span><span dir="ltr">{generationProgress ? generationProgress.current : 0} / {generationProgress ? generationProgress.total : aiCount}</span> سؤال</span>
                   </div>
                   <div className="w-full bg-white/20 h-1.5 rounded-full overflow-hidden">
                     <div
@@ -3148,7 +3148,7 @@ A computer is a digital electronic machine...
                           <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                           <span>{generationProgress?.message || 'جاري القراءة وصياغة الأسئلة...'}</span>
                         </div>
-                        <span>{generationProgress ? generationProgress.current : 0} / {generationProgress ? generationProgress.total : pasteCount} سؤال</span>
+                        <span><span dir="ltr">{generationProgress ? generationProgress.current : 0} / {generationProgress ? generationProgress.total : pasteCount}</span> سؤال</span>
                       </div>
                       <div className="w-full bg-white/20 h-1.5 rounded-full overflow-hidden">
                         <div
@@ -3522,7 +3522,7 @@ A computer is a digital electronic machine...
                         {ocrProgress.stage === 'compiling' && (isAr ? ' تجميع الاختبار النهائي...' : ' Compiling the final quiz...')}
                       </span>
                       <span className="font-mono font-bold text-slate-500">
-                        {Math.round(ocrProgress.percentage ?? (ocrProgress.current / Math.max(ocrProgress.total, 1)) * 100)}% · {ocrProgress.current} / {ocrProgress.total} {ocrProgress.stage === 'solving' || ocrProgress.stage === 'saving' ? (isAr ? 'سؤال' : 'questions') : (isAr ? 'جزء' : 'parts')}
+                        {Math.round(ocrProgress.percentage ?? (ocrProgress.current / Math.max(ocrProgress.total, 1)) * 100)}% · <span dir="ltr">{ocrProgress.current} / {ocrProgress.total}</span> {ocrProgress.stage === 'solving' || ocrProgress.stage === 'saving' ? (isAr ? 'سؤال' : 'questions') : (isAr ? 'جزء' : 'parts')}
                       </span>
                     </div>
 

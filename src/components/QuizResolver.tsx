@@ -1662,7 +1662,7 @@ export default function QuizResolver({
                   </p>
                 </div>
                 <div className="text-xs bg-primary/10 text-primary dark:text-primary-light font-black px-3 py-1.5 rounded-xl border border-primary/20 tracking-wide font-sans">
-                  {isAr ? 'الكارت' : 'Card'} {currentFlashcardIdx + 1} / {quiz.questions.length}
+                  {isAr ? 'الكارت' : 'Card'} <span dir="ltr">{currentFlashcardIdx + 1} / {quiz.questions.length}</span>
                 </div>
               </div>
 
@@ -2282,7 +2282,7 @@ export default function QuizResolver({
                 <div className="relative mx-auto w-32 h-32 flex items-center justify-center rounded-full bg-amber-500/10 dark:bg-amber-950/20 border-4 border-amber-500">
                   <div className="text-center">
                     <span className="font-display font-black text-2xl text-amber-500 block">
-                      {isDisplayedScoreReady ? <CountUp to={displayedScore} duration={1.2} separator="," /> : '—'} / {objectiveQuestionCount}
+                      <span dir="ltr">{isDisplayedScoreReady ? <CountUp to={displayedScore} duration={1.2} separator="," /> : '—'} / {objectiveQuestionCount}</span>
                     </span>
                     <span className="text-xs text-slate-500 dark:text-slate-400 font-medium block">
                       {isAr ? 'درجة الموضوعي' : 'Objective Score'}

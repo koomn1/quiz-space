@@ -323,7 +323,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
           <div className="min-w-0">
             <div className="whitespace-nowrap text-xs text-white/60">الأزواج المكتملة</div>
             <div className="whitespace-nowrap text-sm md:text-base font-bold font-mono">
-              {matchedPairIds.size} / 6
+              <span dir="ltr">{matchedPairIds.size} / 6</span>
             </div>
           </div>
         </div>
@@ -346,7 +346,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
             <div className="whitespace-nowrap text-xs text-white/60">المحاولات اليومية</div>
             <div className="whitespace-nowrap text-sm md:text-base font-bold text-[#FBDFC7]">
               {allowance ? (
-                <span className="font-mono tabular-nums">
+                <span className="font-mono tabular-nums" dir="ltr">
                   {allowance.remainingPlays} / {allowance.maxDailyPlays}
                 </span>
               ) : (

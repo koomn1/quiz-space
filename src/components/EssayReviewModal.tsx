@@ -250,7 +250,7 @@ export function EssayReviewModal({
                     <div className="text-right">
                       <span className="text-xs font-bold text-slate-400 block">{isAr ? 'الدرجة الحالية (موضوعي):' : 'Objective score:'}</span>
                       <span className="text-base font-black font-mono text-primary">
-                        {activeReview.score} / {activeReview.totalQuestions}
+                        <span dir="ltr">{activeReview.score} / {activeReview.totalQuestions}</span>
                       </span>
                     </div>
                   </div>
