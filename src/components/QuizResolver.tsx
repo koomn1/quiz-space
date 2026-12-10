@@ -145,6 +145,11 @@ export default function QuizResolver({
   const [currentIdx, setCurrentIdx] = React.useState(0);
   const [selectedIdx, setSelectedIdx] = React.useState<number | null>(null);
   const [isAnswersFrozen, setIsAnswersFrozen] = React.useState(false);
+  // The verdict for a tap comes from the server, not from a key in the payload:
+  // the answer key stays in the private table and check_quiz_answer says right
+  // or wrong. A failed check still shows the pick, with an honest state, rather
+  // than freezing the question.
+  const [answerVerdicts, setAnswerVerdicts] = React.useState<Record<number, { correct: boolean; correctIndex: number | null; pending: boolean; failed: boolean }>>({});
   const [userAnswers, setUserAnswers] = React.useState<number[]>([]);
   const [essayAnswers, setEssayAnswers] = React.useState<string[]>([]);
   const [essayAnswerText, setEssayAnswerText] = React.useState('');
@@ -906,6 +911,11 @@ export default function QuizResolver({
   }
 
   const currentQuestion = quiz.questions[currentIdx];
+  const currentVerdict = answerVerdicts[currentIdx];
+  const verdictFailed = currentVerdict?.failed === true;
+  const revealedCorrectIndex = currentVerdict && currentVerdict.correctIndex !== null
+    ? currentVerdict.correctIndex
+    : currentQuestion.correctIndex;
   const displayedScore = authoritativeScore ?? score;
   const isDisplayedScoreReady = isDailyQuiz ? isDailyResultVerified : authoritativeScore !== null;
   const answeredQuestionCount = currentIdx + (isAnswersFrozen ? 1 : 0);
@@ -924,6 +934,42 @@ export default function QuizResolver({
     const nextAnswers = [...userAnswers];
     nextAnswers[currentIdx] = idx;
     setUserAnswers(nextAnswers);
+
+    // Ask the server whether this pick is right. The key itself never reaches
+    // the browser, and a failed check leaves the pick visible with a clear
+    // "could not verify" state instead of a frozen question.
+    if (!isDailyQuiz) {
+      const askedIndex = currentIdx;
+      setAnswerVerdicts((previous) => ({
+        ...previous,
+        [askedIndex]: { correct: false, correctIndex: null, pending: true, failed: false },
+      }));
+      void supabase
+        .rpc('check_quiz_answer', {
+          p_quiz_id: quizId,
+          p_question_index: askedIndex,
+          p_selected_index: idx,
+        })
+        .then(({ data, error }) => {
+          const payload = data as { correct?: unknown; correct_index?: unknown } | null;
+          if (error || !payload || typeof payload.correct !== 'boolean') {
+            setAnswerVerdicts((previous) => ({
+              ...previous,
+              [askedIndex]: { correct: false, correctIndex: null, pending: false, failed: true },
+            }));
+            return;
+          }
+          setAnswerVerdicts((previous) => ({
+            ...previous,
+            [askedIndex]: {
+              correct: payload.correct === true,
+              correctIndex: typeof payload.correct_index === 'number' ? payload.correct_index : null,
+              pending: false,
+              failed: false,
+            },
+          }));
+        });
+    }
 
     // The last answer completes the attempt immediately. The student can
     // still review and edit answers before the explicit final hand-off.
@@ -1722,9 +1768,11 @@ export default function QuizResolver({
                 isAnswersFrozen
                   ? (isDailyQuiz
                       ? 'border-2 border-primary/40 dark:border-primary/40'
-                      : selectedIdx === currentQuestion.correctIndex
-                        ? 'border-2 border-emerald-500/50 dark:border-emerald-500/40 shadow-[0_8px_40px_rgba(16,185,129,0.12)]'
-                        : 'border-2 border-rose-500/50 dark:border-rose-500/40 shadow-[0_8px_40px_rgba(244,63,94,0.12)]')
+                      : verdictFailed
+                        ? 'border-2 border-slate-300 dark:border-slate-700'
+                        : currentVerdict?.correct
+                          ? 'border-2 border-emerald-500/50 dark:border-emerald-500/40 shadow-[0_8px_40px_rgba(16,185,129,0.12)]'
+                          : 'border-2 border-rose-500/50 dark:border-rose-500/40 shadow-[0_8px_40px_rgba(244,63,94,0.12)]')
                   : 'hover:border-primary/40'
               }`}
             >
@@ -1763,7 +1811,13 @@ export default function QuizResolver({
                 <span className="text-xs font-bold text-slate-600 dark:text-slate-300 tracking-wide">
                   {isDailyQuiz
                     ? (isAr ? 'تم تسجيل إجابتك' : 'Answer recorded')
-                    : (selectedIdx === currentQuestion.correctIndex ? 'الإجابة صحيحة' : 'الإجابة خاطئة')}
+                    : verdictFailed
+                      ? (isAr ? 'تعذر التحقق من الإجابة الآن — اختيارك محفوظ' : 'Could not verify your answer now — your pick is kept')
+                      : currentVerdict?.pending
+                        ? (isAr ? 'جارٍ التحقق من إجابتك...' : 'Checking your answer...')
+                        : currentVerdict?.correct
+                          ? (isAr ? 'الإجابة صحيحة' : 'Correct answer')
+                          : (isAr ? 'الإجابة خاطئة' : 'Incorrect answer')}
                 </span>
               ) : (
                 <span className="text-xs font-bold text-[#007472] dark:text-[#2AC3BB] tracking-wide">
@@ -1867,8 +1921,8 @@ export default function QuizResolver({
               <div className="grid grid-cols-1 gap-2 sm:gap-2.5">
                 {currentQuestion.options.map((option, oIdx) => {
                   const isSelected = selectedIdx === oIdx;
-                  const isCorrect = oIdx === currentQuestion.correctIndex;
-                  const showFeedback = isAnswersFrozen;
+                  const isCorrect = oIdx === revealedCorrectIndex;
+                  const showFeedback = isAnswersFrozen && !verdictFailed;
 
                   let optClass = 'border-2 border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 hover:bg-white dark:hover:bg-slate-800/80 text-slate-950 dark:text-white hover:border-[#007472] dark:hover:border-[#2AC3BB] shadow-xs';
 
@@ -1886,6 +1940,9 @@ export default function QuizResolver({
                       optClass = 'border-rose-500 bg-rose-50/70 text-rose-800 dark:bg-rose-950/40 dark:border-rose-500/70 dark:text-rose-300 border-2 backdrop-blur-md shadow-md shadow-rose-500/10';
                     } else {
                       optClass = 'opacity-40 border-slate-100 bg-transparent text-slate-400 dark:border-slate-800 border';
+                    }
+                    if (isAnswersFrozen && verdictFailed && isSelected) {
+                      optClass = 'border-2 border-slate-400 bg-slate-100/70 text-slate-700 dark:border-slate-600 dark:bg-slate-800/60 dark:text-slate-200';
                     }
                   }
 
