@@ -53,15 +53,23 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// The last time the update check ran. Coming back to the app re-checked the
+  /// server every single time; the release table does not change that often, so
+  /// a foreground now reuses a recent answer instead of spending the user's data.
+  DateTime? _lastCheck;
+  static const _recheckAfter = Duration(minutes: 30);
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _checkForUpdate();
-    }
+    if (state != AppLifecycleState.resumed) return;
+    final last = _lastCheck;
+    if (last != null && DateTime.now().difference(last) < _recheckAfter) return;
+    _checkForUpdate();
   }
 
   Future<void> _checkForUpdate() async {
     if (!mounted) return;
+    _lastCheck = DateTime.now();
     setState(() {
       _checking = true;
       _error = null;

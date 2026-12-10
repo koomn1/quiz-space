@@ -82,6 +82,12 @@ class _NativeAppShellState extends State<NativeAppShell> {
   StreamSubscription<String>? _deepLinkSubscription;
   String? _lastHandledQuizId;
 
+  /// Tabs are built the first time they are opened and then kept alive. All
+  /// twelve used to be built at launch, so opening the app fired every screen's
+  /// first load at once, and every image on every tab was fetched whether or not
+  /// the tab was ever seen.
+  final Set<int> _visited = {0};
+
   /// The account's photo and equipped frame, for the header avatar. The web
   /// shows both there; the app used to build the header with neither.
   String? _photoUrl;
@@ -252,7 +258,10 @@ class _NativeAppShellState extends State<NativeAppShell> {
   void _select(String id) {
     final index = _tabs.indexWhere((tab) => tab.id == id);
     if (index < 0 || !mounted) return;
-    setState(() => _selectedIndex = index);
+    setState(() {
+      _selectedIndex = index;
+      _visited.add(index);
+    });
   }
 
   Future<void> _loadHeaderProfile() async {
@@ -316,7 +325,11 @@ class _NativeAppShellState extends State<NativeAppShell> {
                 child: IndexedStack(
                   index: _selectedIndex,
                   children: [
-                    for (final tab in _tabs) tab.converted ? tab.page : _LegacyDarkTab(child: tab.page),
+                    for (var index = 0; index < _tabs.length; index++)
+                      if (_visited.contains(index))
+                        _tabs[index].converted ? _tabs[index].page : _LegacyDarkTab(child: _tabs[index].page)
+                      else
+                        const SizedBox.shrink(),
                   ],
                 ),
               ),

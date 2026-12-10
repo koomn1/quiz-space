@@ -369,14 +369,24 @@ String _thousands(int value) {
 
 /// Sheet listing who solved a quiz. Restyled to the same surfaces as the
 /// dashboard; behaviour is unchanged.
-class QuizTakersSheet extends StatelessWidget {
+class QuizTakersSheet extends StatefulWidget {
   const QuizTakersSheet({super.key, required this.repository, required this.quiz});
 
   final QuizSpaceRepository repository;
   final QuizModel quiz;
 
   @override
+  State<QuizTakersSheet> createState() => _QuizTakersSheetState();
+}
+
+class _QuizTakersSheetState extends State<QuizTakersSheet> {
+  /// Asked for once, when the sheet opens. Built inline in build() it fired a
+  /// fresh request on every rebuild of the sheet.
+  late final Future<List<TakerModel>> _takers = widget.repository.loadQuizTakers(widget.quiz.id);
+
+  @override
   Widget build(BuildContext context) {
+    final quiz = widget.quiz;
     final t = context.qs;
     return SizedBox(
       height: MediaQuery.sizeOf(context).height * 0.82,
@@ -399,7 +409,7 @@ class QuizTakersSheet extends StatelessWidget {
             const SizedBox(height: QsSpace.lg),
             Expanded(
               child: FutureBuilder<List<TakerModel>>(
-                future: repository.loadQuizTakers(quiz.id),
+                future: _takers,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) return const QsCatalogSkeleton(cards: 2, label: 'بنجيب القائمة…');
                   if (snapshot.hasError) {
