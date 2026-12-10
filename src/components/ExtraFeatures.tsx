@@ -745,7 +745,7 @@ function CommunityPostCard({
           </div>
         </div>
       ) : (
-        <p className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed text-right font-semibold" style={{ textAlign: isAr ? 'right' : 'left' }}>
+        <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed text-right font-semibold" style={{ textAlign: isAr ? 'right' : 'left' }}>
           {post.text}
           {post.updatedAt && <span className="block mt-1 text-xs font-medium text-slate-400">{isAr ? 'تم التعديل' : 'Edited'}</span>}
         </p>
@@ -1268,18 +1268,18 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
                 placeholder={isAr ? 'شارك رأيك في الموقع، أسئلتك، أو تجربتك هنا...' : 'Share your opinion about the site, questions or experience...'}
-                className="w-full bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-4 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-right resize-none font-medium"
+                className="w-full bg-slate-50/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 rounded-2xl p-4 text-sm text-slate-800 dark:text-slate-100 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all text-right resize-none font-medium"
                 style={{ direction: isAr ? 'rtl' : 'ltr', textAlign: isAr ? 'right' : 'left' }}
               />
               <div className="flex items-center justify-between">
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-bold flex items-center gap-1.5">
+                <p className="min-w-0 text-xs text-slate-500 dark:text-slate-400 font-bold flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 text-[#2AC3BB]" />
                   <span>{isAr ? 'منشورك سيظهر لجميع أعضاء مجتمع الفضاء الأكاديمي.' : 'Your post will be visible to all academic community members.'}</span>
                 </p>
                 <button
                   onClick={handlePublish}
                   disabled={!inputText.trim() || isPublishing}
-                  className="uipro-btn-tactile px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-lg shadow-primary/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="uipro-btn-tactile shrink-0 whitespace-nowrap px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-lg shadow-primary/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <span>{isAr ? 'نشر الآن ' : 'Post Now '}</span>
                   <Send className="w-3.5 h-3.5" />
