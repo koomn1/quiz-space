@@ -213,9 +213,16 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
-                  <span className="text-xs font-bold text-[#2AC3BB] group-hover:translate-x-1 transition-transform">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      navigateToRoom('chest');
+                    }}
+                    className="cursor-pointer text-xs font-bold text-[#2AC3BB] group-hover:translate-x-1 transition-transform"
+                  >
                     ادخل غرفة الصندوق
-                  </span>
+                  </button>
                   <div className="flex items-center gap-1 text-xs text-amber-300 font-mono">
                     <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
                     <span dir="ltr" className="inline-block">20 ~ 150</span>
@@ -246,9 +253,16 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
-                  <span className="text-xs font-bold text-[#EE8361] group-hover:translate-x-1 transition-transform">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      navigateToRoom('spin');
+                    }}
+                    className="cursor-pointer text-xs font-bold text-[#EE8361] group-hover:translate-x-1 transition-transform"
+                  >
                     ابدأ التدوير الآن
-                  </span>
+                  </button>
                   <div className="flex items-center gap-1 text-xs text-[#2AC3BB] font-mono">
                     <QuizSpaceXpToken className="h-3.5 w-3.5" />
                     <span>جوائز متنوعة</span>
@@ -279,9 +293,16 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
-                  <span className="text-xs font-bold text-[#2AC3BB] group-hover:translate-x-1 transition-transform">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      navigateToRoom('secret');
+                    }}
+                    className="cursor-pointer text-xs font-bold text-[#2AC3BB] group-hover:translate-x-1 transition-transform"
+                  >
                     العب كلمة السر
-                  </span>
+                  </button>
                   <div className="flex items-center gap-1 text-xs text-[#2AC3BB] font-mono">
                     <QuizSpaceXpToken className="h-3.5 w-3.5" />
                     <span>عملات وخبرة</span>
@@ -312,9 +333,16 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
-                  <span className="text-xs font-bold text-amber-300 group-hover:translate-x-1 transition-transform">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      navigateToRoom('memory');
+                    }}
+                    className="cursor-pointer text-xs font-bold text-amber-300 group-hover:translate-x-1 transition-transform"
+                  >
                     العب الذاكرة
-                  </span>
+                  </button>
                   <div className="flex items-center gap-1 text-xs text-amber-300 font-mono">
                     <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
                     <span>عملات وخبرة</span>
@@ -345,9 +373,16 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
 
                 <div className="mt-6 flex items-center justify-between pt-3 border-t border-white/10">
-                  <span className="text-xs font-bold text-[#007472] dark:text-[#2AC3BB] group-hover:translate-x-1 transition-transform">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      navigateToRoom('leaderboard');
+                    }}
+                    className="cursor-pointer text-xs font-bold text-[#007472] dark:text-[#2AC3BB] group-hover:translate-x-1 transition-transform"
+                  >
                     عرض لوحة الصدارة والمسار
-                  </span>
+                  </button>
                   <span className="text-xs font-bold text-slate-400">تحديث أسبوعي تلقائي</span>
                 </div>
               </div>
