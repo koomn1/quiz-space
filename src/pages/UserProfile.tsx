@@ -1213,15 +1213,18 @@ export default function UserProfile({
           </div>
           <div className="mt-2 flex items-baseline justify-between">
             <p className="text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{xpLabel}</p>
+            {/* The percentage is a counter like the ones above it: with no read behind it there is
+                nothing to show, and a 0% bar reads as "you have made no progress" rather than
+                "this page does not know yet". */}
             <span className="text-xs font-bold text-[#EE8361]">
-              {levelInfo.isMaxLevel ? (isAr ? 'الحد الأقصى (MAX)' : 'MAX') : `${levelInfo.progressPercent}%`}
+              {!statsKnown ? '—' : levelInfo.isMaxLevel ? (isAr ? 'الحد الأقصى (MAX)' : 'MAX') : `${levelInfo.progressPercent}%`}
             </span>
           </div>
           {/* Progress bar */}
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#031717]">
             <div
               className="h-full rounded-full bg-[#EE8361] transition-all duration-500"
-              style={{ width: `${levelInfo.progressPercent}%` }}
+              style={{ width: `${statsKnown ? levelInfo.progressPercent : 0}%` }}
             />
           </div>
         </SpotlightCard>
@@ -1238,7 +1241,7 @@ export default function UserProfile({
               : 'text-slate-600 hover:bg-slate-100 dark:text-[#8BAEAD] dark:hover:bg-[#0C3232]'
           }`}
         >
-          {isAr ? 'الاختبارات المنشورة' : 'Public Quizzes'} ({playerStats?.created ?? createdQuizzes.length})
+          {isAr ? 'الاختبارات المنشورة' : 'Public Quizzes'} ({createdLabel})
         </button>
 
         <button
@@ -1250,7 +1253,7 @@ export default function UserProfile({
               : 'text-slate-600 hover:bg-slate-100 dark:text-[#8BAEAD] dark:hover:bg-[#0C3232]'
           }`}
         >
-          {isAr ? 'سجل المحاولات' : 'Activity'} ({playerStats?.solved ?? completions.length})
+          {isAr ? 'سجل المحاولات' : 'Activity'} ({solvedLabel})
         </button>
 
         {isOwnProfile && (
@@ -1291,11 +1294,20 @@ export default function UserProfile({
             {createdQuizzes.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-200 py-16 text-center dark:border-slate-800">
                 <BookOpen className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-700" />
+                {/* An empty list is only an answer once the read came back. Before that the page
+                    does not know whether there are none, and "no quizzes" is a claim it cannot
+                    make. */}
                 <h3 className="mt-3 text-sm font-black text-slate-700 dark:text-slate-300">
-                  {isAr ? 'لا توجد اختبارات منشورة حتى الآن' : 'No quizzes published yet'}
+                  {!statsKnown ? '—' : isAr ? 'لا توجد اختبارات منشورة حتى الآن' : 'No quizzes published yet'}
                 </h3>
                 <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-                  {isAr ? 'عند نشر أي اختبار عام سيظهر هنا للجميع.' : 'Public quizzes created by this user will appear here.'}
+                  {!statsKnown
+                    ? isAr
+                      ? 'لم تُقرأ أرقام هذا الملف بعد، فتظهر شرطة بدل الصفر.'
+                      : "This profile's numbers have not been read yet, so they show a dash instead of a zero."
+                    : isAr
+                      ? 'عند نشر أي اختبار عام سيظهر هنا للجميع.'
+                      : 'Public quizzes created by this user will appear here.'}
                 </p>
               </div>
             ) : (
@@ -1344,7 +1356,7 @@ export default function UserProfile({
               <div className="rounded-3xl border border-dashed border-slate-200 py-16 text-center dark:border-slate-800">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-700" />
                 <h3 className="mt-3 text-sm font-black text-slate-700 dark:text-slate-300">
-                  {isAr ? 'لا توجد محاولات سابقة' : 'No quiz attempts recorded'}
+                  {!statsKnown ? '—' : isAr ? 'لا توجد محاولات سابقة' : 'No quiz attempts recorded'}
                 </h3>
               </div>
             ) : (

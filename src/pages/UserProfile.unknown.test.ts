@@ -32,4 +32,19 @@ describe('an unread profile shows placeholders, never invented values', () => {
     expect(profile).toContain("statsKnown ? `Lv.${level}` : 'Lv.—'");
     expect(profile).toContain("statsKnown ? `Lv.${level}/100` : 'Lv.—/100'");
   });
+
+  // The stat cards were dashed but three counters next to them still painted a zero: the XP
+  // progress percentage, the two tab counts, and the "no quizzes" empty state that an unread
+  // empty list used to produce. On a live cold load the bar read 0% and the tabs read (0) for
+  // the whole wait, which says the same false thing the cards used to say.
+  it('dashes the XP percentage, the tab counts and the empty states too', () => {
+    expect(profile).toContain("{!statsKnown ? '—' : levelInfo.isMaxLevel");
+    expect(profile).toContain('style={{ width: `${statsKnown ? levelInfo.progressPercent : 0}%` }}');
+    expect(profile).toContain("'Public Quizzes'} ({createdLabel})");
+    expect(profile).toContain("'Activity'} ({solvedLabel})");
+    expect(profile).not.toContain('({playerStats?.created ?? createdQuizzes.length})');
+    expect(profile).not.toContain('({playerStats?.solved ?? completions.length})');
+    expect(profile).toContain("'لم تُقرأ أرقام هذا الملف بعد، فتظهر شرطة بدل الصفر.'");
+    expect(profile).toContain("{!statsKnown ? '—' : isAr ? 'لا توجد محاولات سابقة'");
+  });
 });
