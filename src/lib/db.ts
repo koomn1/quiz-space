@@ -21,6 +21,7 @@ import {
 } from './questionMedia';
 import { formatChatCode } from '../utils/chatCode';
 import { prepareCoverImage, type PreparedCoverImage } from './coverImage';
+import { prepareAvatarImage, type PreparedAvatarImage } from './avatarImage';
 import { normalizeArabicText } from './arabicText';
 import { requestQuizClassification } from '../services/aiWorkerClient';
 import type { VerificationBadgeData } from '../components/VerificationBadge';
@@ -135,13 +136,22 @@ export async function uploadCoverImage(
   }
 }
 
-export async function uploadAvatar(userId: string, file: File): Promise<string | null> {
+export async function uploadAvatar(
+  userId: string,
+  file: File,
+  prepare: (file: Blob) => Promise<PreparedAvatarImage> = prepareAvatarImage,
+): Promise<string | null> {
   if (!isSupabaseConfigured) return null;
   try {
-    const path = `avatars/${userId}/profile.webp`;
-    const { error } = await supabase.storage.from('avatars').upload(path, file, {
+    // The avatar is drawn at 176 px at most, but the file used to be stored whole
+    // and labelled webp whatever it really was. Store the small image, labelled
+    // with the type actually stored.
+    const prepared = await prepare(file);
+    const fileName = `profile.${prepared.extension}`;
+    const path = `avatars/${userId}/${fileName}`;
+    const { error } = await supabase.storage.from('avatars').upload(path, prepared.blob, {
       cacheControl: '31536000',
-      contentType: 'image/webp',
+      contentType: prepared.contentType,
       upsert: true,
     });
     if (error) {
@@ -151,7 +161,7 @@ export async function uploadAvatar(userId: string, file: File): Promise<string |
     const { data: legacyFiles } = await supabase.storage.from('avatars').list(`avatars/${userId}`);
     const stalePaths = (legacyFiles || [])
       .map((entry) => entry.name)
-      .filter((name) => name && name !== 'profile.webp')
+      .filter((name) => name && name !== fileName)
       .map((name) => `avatars/${userId}/${name}`);
     if (stalePaths.length) await supabase.storage.from('avatars').remove(stalePaths);
     const { data: { publicUrl } } = supabase.storage.from('avatars').getPublicUrl(path);
