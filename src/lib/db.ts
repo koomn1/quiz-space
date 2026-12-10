@@ -2206,7 +2206,6 @@ export async function saveUserProfile(
   activeFrameId?: string,
   activeQuizFrameId?: string,
 ): Promise<void> {
-  clearProfileStatsCache();
   let userId = '';
   let coverUrl: string | undefined = undefined;
   if (typeof userIdOrOptions === 'object' && userIdOrOptions !== null) {
@@ -2239,6 +2238,10 @@ export async function saveUserProfile(
   }
 
   if (!userId) return;
+  // Only the profile that was saved is stale. Clearing every entry turned one save on the profile
+  // screen into a fresh read for whoever the page had already loaded, and the read is the expensive
+  // one: enhanced profile, membership, badge, quizzes, completions and follows.
+  clearProfileStatsCache(userId);
   if (!isSupabaseConfigured) {
     throw new Error('Supabase is not configured; cannot save user profile.');
   }
