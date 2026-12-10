@@ -226,9 +226,9 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
                   >
                     <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#007472]/15 text-[#007472] dark:bg-[#2AC3BB]/20 dark:text-[#2AC3BB]"><ShieldCheck className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <strong className="truncate text-sm font-bold text-slate-900 dark:text-white">{item.title}</strong>
-                        <time className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{new Date(item.created_at).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
+                      <span className="flex flex-col gap-0.5">
+                        <strong className="line-clamp-2 text-sm font-bold text-slate-900 dark:text-white">{item.title}</strong>
+                        <time className="text-xs font-medium text-slate-500 dark:text-slate-400">{new Date(item.created_at).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</time>
                       </span>
                       <span className="mt-1 line-clamp-2 text-xs leading-5 text-slate-600 dark:text-slate-300">{item.body || item.message || (isAr ? 'إشعار جديد من QuizSpace.' : 'A new QuizSpace notification.')}</span>
                     </span>
