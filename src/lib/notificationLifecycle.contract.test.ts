@@ -59,3 +59,12 @@ describe('the update notice does not sit on top of unsaved work', () => {
     expect(updatePrompt).toContain('تحديث الآن');
   });
 });
+
+describe('dropping a notification survives the next load', () => {
+  it('deletes the row through the RPC instead of only flagging it read', () => {
+    // The row came back on reload when dismiss only set is_read.
+    expect(latestFunction('public.dismiss_own_notification')).not.toBe('');
+    expect(latestFunction('public.dismiss_own_notification')).toContain('DELETE FROM public.notifications');
+    expect(center).toContain("supabase.rpc('dismiss_own_notification', { p_id: item.id })");
+  });
+});

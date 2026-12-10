@@ -161,12 +161,12 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
       window.dispatchEvent(new CustomEvent('quizspace-notifications-updated'));
       return;
     }
-    const { error: updateError } = await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('id', item.id);
-    if (updateError) {
-      console.warn('[QuizSpace] notification dismiss failed', updateError);
+    // A read flag is not a dismissal: the list re-reads the server on the next load, so a row
+    // that was only marked read comes straight back. notifications has no DELETE policy, so the
+    // delete goes through an RPC that removes the caller's own row.
+    const { error: dismissError } = await supabase.rpc('dismiss_own_notification', { p_id: item.id });
+    if (dismissError) {
+      console.warn('[QuizSpace] notification dismiss failed', dismissError);
     }
     setItems((previous) => previous.filter((current) => current.id !== item.id));
     window.dispatchEvent(new CustomEvent('quizspace-notifications-updated'));
