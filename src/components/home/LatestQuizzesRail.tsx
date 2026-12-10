@@ -163,16 +163,10 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
               data-rail-card
               onClick={() => onOpenQuiz(quiz.id)}
               aria-label={`${quiz.title}${questions ? (isAr ? ` — ${questions} سؤالاً` : ` — ${questions} questions`) : ''}`}
-              className="group relative flex aspect-[4/5] w-[calc((100%-1.5rem)/3)] shrink-0 snap-start flex-col items-start overflow-hidden rounded-[22px] p-2.5 text-start shadow-[0_10px_26px_rgba(15,23,42,0.14)] ring-1 ring-white/15 transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(15,23,42,0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2AC3BB] sm:rounded-[26px] sm:p-3 md:aspect-[5/4] md:w-[calc((100%-3rem)/4)]"
+              className="group relative flex aspect-[4/5] w-[calc((100%-1.5rem)/3)] shrink-0 snap-start flex-col items-start overflow-hidden rounded-[22px] p-2.5 text-start shadow-[0_10px_26px_rgba(15,23,42,0.14)] ring-1 ring-white/15 transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(15,23,42,0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2AC3BB] sm:rounded-[26px] sm:p-3 md:aspect-[4/3] md:w-[calc((100%-3rem)/4)]"
               style={{ background: look.background }}
             >
               <span aria-hidden="true" className="pointer-events-none absolute -end-6 -top-8 h-20 w-20 rounded-full bg-white/15 blur-xl" />
-              <SubjectIcon
-                aria-hidden="true"
-                strokeWidth={1}
-                style={{ color: 'rgba(255,255,255,0.18)' }}
-                className="pointer-events-none absolute left-1/2 top-[44%] hidden h-16 w-16 -translate-x-1/2 -translate-y-1/2 md:block"
-              />
               <span className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 text-white ring-1 ring-white/25 backdrop-blur-sm sm:h-9 sm:w-9">
                 <SubjectIcon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.3} />
               </span>
