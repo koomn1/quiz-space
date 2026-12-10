@@ -190,6 +190,28 @@ jobs:
               --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
               --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
 
+            # Patrol: the two surfaces that only exist below Flutter. The
+            # notification-permission dialog and the notification shade are OS
+            # windows, not widgets, so integration_test cannot see them and this
+            # is the only test that does. It builds and installs its own debug
+            # APK with Patrol's instrumentation runner.
+            #
+            # Patrol is installed into this checkout instead of pubspec.yaml on
+            # purpose: the app's own dependency set stays untouched until the
+            # owner signs off on adopting Patrol. When he does, move
+            # `patrol: ^4.12.0` into dev_dependencies and delete the pub add line.
+            python3 tool/prepare_patrol_android.py
+            flutter pub add 'patrol:^4.12.0' --dev
+            dart pub global activate patrol_cli
+            export PATH="$PATH:$HOME/.pub-cache/bin"
+            PATROL_ANALYTICS_ENABLED=false patrol test \
+              -d emulator-5554 \
+              -t patrol_test/patrol_native_uat_test.dart \
+              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+              --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
+              --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
+
             adb logcat -d -v time > logs/logcat.txt
             if grep -q "Process: $PACKAGE" logs/logcat.txt; then
               echo "::error::the app crashed on the emulator"
