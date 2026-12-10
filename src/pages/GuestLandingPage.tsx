@@ -168,8 +168,8 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       description: isAr
         ? 'تابع اختباراتك، اكتشف المحتوى الجديد، وابدأ يومك من لوحة واحدة واضحة ومباشرة على الشاشة.'
         : 'Follow your quizzes, discover fresh content, and start from one fluid dashboard directly on the canvas.',
-      image: productAsset('/showcase/landing-field-orbit.webp'),
-      imageAlt: isAr ? 'شعار QuizSpace داخل مدارات' : 'The QuizSpace mark inside orbit rings',
+      image: productAsset('/showcase/landing-shot-home.webp'),
+      imageAlt: isAr ? 'لقطة من الصفحة الرئيسية داخل المنصة' : 'Screenshot of the signed-in home page',
       stickerCode: '1F4BB',
     },
     {
@@ -177,8 +177,8 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       description: isAr
         ? 'حوّل أفكارك ومصادرك إلى اختبارات جاهزة للمشاركة مع الطلاب في خطوات واضحة.'
         : 'Turn ideas and sources into share-ready student quizzes through clear steps.',
-      image: productAsset('/showcase/landing-field-constellation.webp'),
-      imageAlt: isAr ? 'شعار QuizSpace بين نجوم متفرقة' : 'The QuizSpace mark among scattered stars',
+      image: productAsset('/showcase/landing-shot-studio.webp'),
+      imageAlt: isAr ? 'لقطة من استوديو إنشاء الاختبارات أثناء كتابة سؤال' : 'Screenshot of the quiz studio with a question being written',
       stickerCode: '1F4DA',
     },
     {
@@ -195,8 +195,8 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       description: isAr
         ? 'اجمع نقاطك، فعّل مكافآتك، وخصص حسابك بعناصر تُظهر إنجازاتك.'
         : 'Collect points, unlock rewards, and personalize your account with achievement-based items.',
-      image: productAsset('/showcase/landing-field-trace.webp'),
-      imageAlt: isAr ? 'شعار QuizSpace مع أثر خفيف منه' : 'The QuizSpace mark with a faint trace of itself',
+      image: productAsset('/showcase/landing-shot-games.webp'),
+      imageAlt: isAr ? 'لقطة من مركز الألعاب والمكافآت داخل المنصة' : 'Screenshot of the games and rewards hub',
       stickerCode: '1F3C6',
     },
   ].map((item) => ({

@@ -14,12 +14,12 @@ describe('guest landing and authenticated home contract', () => {
     expect(appAndRoutesSource).toContain('<LazyGuestLandingPage');
   });
 
-  it('uses the official brand plus the four brand compositions on the feature cards', () => {
+  it('uses the official brand, the three real app screenshots, and one brand composition on the feature cards', () => {
     expect(guestLandingSource).toContain("import { MainLogo } from '../components/MainLogo'");
-    expect(guestLandingSource).toContain("/showcase/landing-field-orbit.webp");
-    expect(guestLandingSource).toContain("/showcase/landing-field-constellation.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-shot-home.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-shot-studio.webp");
     expect(guestLandingSource).toContain("/showcase/landing-field-halo.webp");
-    expect(guestLandingSource).toContain("/showcase/landing-field-trace.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-shot-games.webp");
   });
 
   it('shows an authenticated account control in the header instead of a login-only experience', () => {
