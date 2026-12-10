@@ -17,7 +17,6 @@ import { json, routePath } from './routes';
 export const PAID_AI_PATHS: ReadonlySet<string> = new Set([
   '/api/ai/chat',
   '/api/ai/chat/stream',
-  '/api/ai/cosmo',
   '/api/ai/cosmo-file',
   '/api/ai/cosmo-file-status',
   '/api/ai/cosmo-ocr',
