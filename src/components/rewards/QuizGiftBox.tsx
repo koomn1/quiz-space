@@ -21,6 +21,17 @@ export const GIFT_BOX_PALETTE = { box: '#007472', ribbon: '#EE8361' } as const;
 /** Long edge the box is drawn at, in px: the size the drawn chest used to take in this room. */
 export const GIFT_BOX_SIZE = 224;
 
+/**
+ * How long the room waits for the box's own reveal before it shows the reward anyway.
+ *
+ * The published opening timeline is 3.08 s and it never skips frames, so a device drawing fewer
+ * than about 30 fps stretches it: the claim has already been paid by the server, and the player
+ * would be watching a slow box with no reward and no sign that it worked. At the cap the box is
+ * unmounted (which frees its canvas) and the card is shown; nothing is lost, because the card
+ * carries the numbers the claim returned.
+ */
+export const GIFT_BOX_REVEAL_CAP_MS = 4000;
+
 export interface QuizGiftBoxHandle {
   open: () => void;
   reset: () => void;
@@ -62,9 +73,16 @@ export function QuizGiftBox({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [Box, setBox] = useState<any>(null);
   const [unavailable, setUnavailable] = useState(false);
+  // The box revealed, or the cap below gave up waiting for it: either way the content is due.
+  const [revealed, setRevealed] = useState(false);
   const boxRef = useRef<QuizGiftBoxHandle | null>(null);
   const reveal = useRef(onReveal);
   reveal.current = onReveal;
+  const notified = useRef(false);
+
+  // The box's own callback. Every other way the wait can end goes through the same `revealed`
+  // state, so exactly one place reports it.
+  const finishReveal = () => setRevealed(true);
 
   useEffect(() => {
     if (startOpen) return undefined;
@@ -88,17 +106,36 @@ export function QuizGiftBox({
     };
   }, [startOpen]);
 
+  // Ask the box to open. When it cannot run at all there is nothing to animate, so the content is
+  // due the moment the room asks for it.
   useEffect(() => {
-    if (open) boxRef.current?.open();
-  }, [open, Box]);
+    if (!open) return;
+    if (unavailable) setRevealed(true);
+    else boxRef.current?.open();
+  }, [open, Box, unavailable]);
 
-  // Nothing to animate, so the reveal has to be reported here for the room to celebrate.
+  // The wall-clock cap: the claim is already paid, so the reward is never left waiting on frames.
   useEffect(() => {
-    if (unavailable && open) reveal.current?.();
-  }, [unavailable, open]);
+    if (!open || unavailable) return undefined;
+    const timer = window.setTimeout(() => setRevealed(true), GIFT_BOX_REVEAL_CAP_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, unavailable]);
 
-  if (startOpen) return <>{children ?? still}</>;
-  if (unavailable) return <>{open ? children : still}</>;
+  // One reveal report, whoever gets there first: the box's own callback, the cap, or a browser that
+  // cannot run the scene. The room celebrates on this, so it fires exactly once and is never
+  // skipped, whichever of those paths produced it.
+  useEffect(() => {
+    if (!open || !revealed || notified.current) return;
+    notified.current = true;
+    reveal.current?.();
+  }, [open, revealed]);
+
+  const content = (
+    <div className="grid h-full w-full place-items-center">{children ?? still}</div>
+  );
+
+  if (startOpen || revealed) return content;
+  if (unavailable) return open ? content : <>{still}</>;
   if (!Box) return <>{still}</>;
   return (
     <Box
@@ -108,7 +145,7 @@ export function QuizGiftBox({
       boxColor={GIFT_BOX_PALETTE.box}
       ribbonColor={GIFT_BOX_PALETTE.ribbon}
       label={label}
-      onReveal={() => reveal.current?.()}
+      onReveal={finishReveal}
       className="h-full w-full"
     >
       {children}

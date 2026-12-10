@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import React, { forwardRef, useImperativeHandle } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React, { forwardRef, useImperativeHandle, useState } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The daily chest room used to draw its box with a three.js model of Kenney's survival chest. It
@@ -15,6 +15,9 @@ const claimDailyGift = vi.fn();
 const confetti = vi.fn();
 const opened = vi.fn();
 const receivedProps = vi.fn();
+// Whether the box finishes its opening and calls back, or hangs like a box on a phone that is
+// drawing too few frames to get through the timeline.
+let revealOnOpen = true;
 
 vi.mock('../../lib/db', () => ({
   claimDailyGift: (...args: unknown[]) => claimDailyGift(...args),
@@ -31,22 +34,27 @@ vi.mock('gsap', () => ({
   },
 }));
 
+// Mirrors the published component: the content stays hidden until the opening finishes, so a box
+// that never gets through its timeline really does keep the reward off screen.
 vi.mock('../reactbits/GiftBox/GiftBox', () => ({
   default: forwardRef(function FakeGiftBox(props: Record<string, unknown>, ref) {
     receivedProps(props);
+    const [shown, setShown] = useState(false);
     useImperativeHandle(ref, () => ({
       open: () => {
         opened();
+        if (!revealOnOpen) return;
         (props.onReveal as (() => void) | undefined)?.();
+        setShown(true);
       },
       reset: () => {},
     }));
-    return <div data-testid="gift-box">{props.children as React.ReactNode}</div>;
+    return <div data-testid="gift-box">{shown ? (props.children as React.ReactNode) : null}</div>;
   }),
 }));
 
 import { MysteryChestRoom } from './MysteryChestRoom';
-import { GIFT_BOX_PALETTE } from './QuizGiftBox';
+import { GIFT_BOX_PALETTE, GIFT_BOX_REVEAL_CAP_MS } from './QuizGiftBox';
 
 function renderRoom(props: Partial<React.ComponentProps<typeof MysteryChestRoom>> = {}) {
   return render(
@@ -65,6 +73,7 @@ beforeEach(() => {
   confetti.mockReset();
   opened.mockReset();
   receivedProps.mockReset();
+  revealOnOpen = true;
 });
 
 afterEach(() => {
@@ -94,10 +103,12 @@ describe('the chest room opens the site gift box instead of the old model', () =
 
     await waitFor(() => expect(screen.getByText(/\+12 نقطة/)).toBeTruthy());
     expect(claimDailyGift).toHaveBeenCalledTimes(1);
-    expect(opened).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
     expect(screen.getByText(/\+7 عملة/)).toBeTruthy();
-    // The burst belongs to the reveal, so it fires when the gift is on screen, not before it.
-    expect(confetti).toHaveBeenCalledTimes(1);
+    // The burst belongs to the reveal, so it fires when the gift is on screen, not before it. The
+    // text and the report land in the same commit, so this waits for the call instead of reading
+    // the mock in the gap between the render and its effects.
+    await waitFor(() => expect(confetti).toHaveBeenCalledTimes(1));
   });
 
   it('paints the box in the site palette, not the React Bits default', async () => {
@@ -112,6 +123,38 @@ describe('the chest room opens the site gift box instead of the old model', () =
     expect(props.boxColor).toBe('#007472');
     expect(props.ribbonColor).toBe('#EE8361');
     expect(props.theme).toBe('dark');
+  });
+
+  it('shows the reward at the cap when the box never finishes opening', async () => {
+    revealOnOpen = false;
+    claimDailyGift.mockResolvedValue({ claimed: true, points: 21, coins: 4, streak: 4 });
+    vi.useFakeTimers();
+    try {
+      renderRoom();
+      fireEvent.click(screen.getByText('افتح الصندوق الآن!'));
+
+      // The claim has been paid, and the box has not called back: nothing on screen yet.
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(claimDailyGift).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(/\+21 نقطة/)).toBeNull();
+
+      await act(async () => {
+        vi.advanceTimersByTime(GIFT_BOX_REVEAL_CAP_MS + 100);
+      });
+
+      expect(screen.getByText(/\+21 نقطة/)).toBeTruthy();
+      expect(screen.getByText(/\+4 عملة/)).toBeTruthy();
+      // The cap reports the reveal itself, so the celebration happens once and is not skipped.
+      expect(confetti).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(confetti).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('leaves the box shut and shows nothing to celebrate when the claim is refused', async () => {
@@ -151,6 +194,11 @@ describe('with WebGL refused the room still has a box and still pays out', () =>
 
     await waitFor(() => expect(screen.getByText(/\+30 نقطة/)).toBeTruthy());
     expect(claimDailyGift).toHaveBeenCalledTimes(1);
+    // The cap must not swallow this path's report: it fires here, and it fires once.
+    await waitFor(() => expect(confetti).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
     expect(confetti).toHaveBeenCalledTimes(1);
   });
 
