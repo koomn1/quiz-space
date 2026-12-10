@@ -102,6 +102,11 @@ void main() {
     expect(await pumpUntil(tester, find.text('السؤال 1 من 2')), isTrue, reason: 'the first question never rendered');
     expect(find.text('إيه عاصمة مصر؟'), findsWidgets);
     await tester.pump(const Duration(seconds: 1));
+    // Android cannot read the Flutter surface for a screenshot until it has been
+    // converted to an image view, and the conversion needs a pumped frame: the
+    // binding throws on the first takeScreenshot without it.
+    await binding.convertFlutterSurfaceToImage();
+    await tester.pump(const Duration(milliseconds: 400));
     await binding.takeScreenshot('10-quiz-question');
 
     // One tap commits the answer and the screen says whether it was right.
