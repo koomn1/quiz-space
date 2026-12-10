@@ -256,7 +256,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
               </div>
 
-              {/* Station 3: Arabic Word Matrix Puzzle */}
+              {/* Station 3: كلمة السر — build the word from a box of scrambled letters */}
               <div
                 onClick={() => navigateToRoom('secret')}
                 data-guide="games-secret"
@@ -274,7 +274,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 <div className="mt-5 space-y-1.5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">كلمة السر</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
-                    شبكة 7×7، 12 كلمة مخبّية في كل الاتجاهات، والحروف الفاضلة بتكوّن كلمة السر.
+                    مربّع فيه حروف متلخبطة، ودليل يقولك معنى الكلمة، ووقت بيجري. ركّب الكلمة من الحروف واكسب نقاط.
                   </p>
                 </div>
 

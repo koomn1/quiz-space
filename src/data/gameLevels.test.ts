@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SECRET_WORD_THEMES, themeById, themeForLevel, themesReleasedBy } from './gameLevels';
-import { categoryForLevel } from '../lib/secretWordEngine';
+import { answersFor } from '../lib/secretWordEngine';
 
 describe('level table', () => {
   it('keeps a row hidden until its Monday', () => {
@@ -27,12 +27,14 @@ describe('level table', () => {
       expect(theme.releaseWeek).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(theme.words?.length ?? 0).toBeGreaterThan(6);
       expect(theme.secrets?.length ?? 0).toBeGreaterThan(0);
+      // كلمة السر asks for words out of the same row, each with its own clue.
+      expect(answersFor(theme).length).toBeGreaterThanOrEqual(10);
     }
   });
 
-  it('builds a playable level from the table, and the engine agrees with the row', () => {
+  it('gives the engine the row the level runs on', () => {
     const theme = themeById(SECRET_WORD_THEMES, 'animals');
     expect(theme).toBeTruthy();
-    expect(categoryForLevel(1, '2026-12-09').id).toBe(theme!.id);
+    expect(themeForLevel(SECRET_WORD_THEMES, 1, '2026-12-09').id).toBe(theme!.id);
   });
 });

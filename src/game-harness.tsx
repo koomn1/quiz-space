@@ -5,20 +5,27 @@ import { CosmicMatchGame } from './components/games/CosmicMatchGame';
 import { DailySpinWheel } from './components/games/DailySpinWheel';
 import { ArcadeHub } from './components/rewards/ArcadeHub';
 import { MysteryChestRoom } from './components/rewards/MysteryChestRoom';
-import { buildSecretWordLevel } from './lib/secretWordEngine';
+import { buildSecretWordRound } from './lib/secretWordEngine';
 import './harness.css';
 
 const params = new URLSearchParams(window.location.search);
 const date = params.get('date') || '2026-12-09';
 const levelIndex = Number(params.get('level') || 0);
 const game = params.get('game') || 'secret';
+const theme = params.get('theme') || 'dark';
+
+// The site puts `.dark` on <html>; the harness does the same so a screenshot
+// taken here shows the card on the theme the reader is actually using.
+if (typeof document !== 'undefined') {
+  document.documentElement.classList.toggle('dark', theme === 'dark');
+}
 
 const Harness = () => {
-  const level = useMemo(() => buildSecretWordLevel(date, levelIndex), []);
-  (window as unknown as Record<string, unknown>).__harnessLevel = level;
+  const round = useMemo(() => buildSecretWordRound(date, levelIndex), []);
+  (window as unknown as Record<string, unknown>).__harnessRound = round;
 
   return (
-    <div className="min-h-screen w-full bg-[#031717] px-3 py-4">
+    <div className={`min-h-screen w-full px-3 py-4 ${theme === 'dark' ? 'bg-[#031717]' : 'bg-[#f8fafc]'}`}>
       {game === 'room' ? (
         <MysteryChestRoom isDailyClaimed={false} onBackToLobby={() => {}} onRewardClaimed={() => {}} streakDays={3} />
       ) : game === 'hub' ? (

@@ -1,7 +1,15 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
+/* The site ships Cairo locally; the harness loads the same font files, not a
+   web font, so a screenshot shows the type the reader actually sees. */
+@import '@fontsource/cairo/400.css';
+@import '@fontsource/cairo/600.css';
+@import '@fontsource/cairo/700.css';
+@import '@fontsource/cairo/800.css';
+@import '@fontsource/cairo/900.css';
 @import "tailwindcss";
 
-html, body { margin: 0; background: #031717; }
+html, body { margin: 0; }
+html.dark, html.dark body { background: #031717; }
+html:not(.dark), html:not(.dark) body { background: #f8fafc; }
 
 /* Mirrors src/index.css so the harness shows the game as the site does. */
 .sw-blob { position: absolute; border-radius: 999px; filter: blur(38px); opacity: .46; pointer-events: none; will-change: transform; mix-blend-mode: screen; }
