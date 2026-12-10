@@ -57,11 +57,14 @@ export function decideRouteLoadRecovery(state: RouteLoadState): RouteLoadRecover
  * this build) the answer is 'give-up', so the caller shows the screen instead of waiting on a reload
  * that will never come.
  */
-export async function recoverRouteLoad(importAttempts: number): Promise<RouteLoadRecovery> {
+export async function recoverRouteLoad(
+  importAttempts: number,
+  options: { isChunkError?: boolean } = {},
+): Promise<RouteLoadRecovery> {
   const deployed = await fetchDeployedBuildId();
   const newBuildDeployed = Boolean(deployed && APP_BUILD_ID !== 'dev' && deployed !== APP_BUILD_ID);
   const decision = decideRouteLoadRecovery({
-    isChunkError: true,
+    isChunkError: options.isChunkError !== false,
     importAttempts,
     newBuildDeployed,
     reloadAvailable: canSpendSessionReload(deployed),

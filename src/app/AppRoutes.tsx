@@ -50,10 +50,14 @@ class LazyRouteErrorBoundary extends React.Component<RouteBoundaryProps, RouteBo
   componentDidCatch(error: unknown, info: React.ErrorInfo) {
     console.error('[QuizSpace] route render failed', error, info.componentStack);
     // Covers the lazy loads this boundary did not wrap itself, such as a component-level import.
-    // When the reload cannot start (this page already spent it for this build) the screen is the
-    // honest answer, so stop the loading state and let it show.
-    if (!isChunkLoadError(error)) return;
-    void recoverRouteLoad(MAX_IMPORT_ATTEMPTS).then(recovery => {
+    // A render fault on a page that is running an older build than the server serves is the same
+    // stale build seen from inside the app ("reading 'default' of undefined"), so this asks the
+    // recovery in both cases: it only reloads into a build the server actually serves, and only
+    // while this tab has a reload to spend. When it cannot, the screen is the honest answer and the
+    // loading state stops so the card can show.
+    const chunkError = isChunkLoadError(error);
+    if (!chunkError) this.setState({ reloading: true });
+    void recoverRouteLoad(MAX_IMPORT_ATTEMPTS, { isChunkError: chunkError }).then(recovery => {
       if (this.mounted && recovery === 'give-up') this.setState({ reloading: false });
     });
   }
