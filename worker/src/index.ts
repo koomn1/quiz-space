@@ -458,6 +458,18 @@ export default {
     }
   },
   async scheduled(_event: unknown, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<void> {
+    // A heartbeat before anything else: if the cron stops firing, or the isolate is killed
+    // before the sweep can finish, this row is the difference between knowing that and
+    // guessing it from quiz timestamps.
+    ctx.waitUntil(recordSweepRun(env, {
+      startedAt: new Date().toISOString(),
+      candidates: -1,
+      filed: -1,
+      general: -1,
+      failed: -1,
+      remaining: -1,
+      stoppedReason: 'cron_heartbeat',
+    }));
     ctx.waitUntil(checkAiHealthAndAlert(env).catch(error => console.error('AI health check failed', error)));
     // Keeps the provider probe alive even if a probe run ever died without re-arming itself.
     ctx.waitUntil(ensureProviderHealth(env));
