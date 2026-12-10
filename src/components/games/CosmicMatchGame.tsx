@@ -15,7 +15,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { generateMemoryCards, MemoryCard } from '../../lib/miniGamesEngine';
+import { cosmicMatchPairScore, generateMemoryCards, MemoryCard } from '../../lib/miniGamesEngine';
 import { claimGamePlay, fetchGameAllowance, playRefusalNote, type GameAllowance } from '../../lib/miniGamesServer';
 import { speedStars, speedSummary, speedTier as speedTierFor, type SpeedTier } from '../../lib/speedScore';
 import { playNotificationSound } from '../../lib/sound';
@@ -140,7 +140,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
         setMatchedPairIds(nextMatched);
 
         const currentCombo = combo;
-        const newScore = score + 100 * currentCombo + timeLeft * 5;
+        const newScore = score + cosmicMatchPairScore(currentCombo, timeLeft);
         setScore(newScore);
 
         const nextCombo = combo + 1;

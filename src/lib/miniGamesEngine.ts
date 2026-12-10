@@ -29,6 +29,25 @@ export function seededShuffle<T>(array: T[], seed: number): T[] {
 }
 
 // ---------------------------------------------------------------------------
+// Memory match scoring
+// ---------------------------------------------------------------------------
+
+/**
+ * What one matched pair adds to the round's score.
+ *
+ * The server pays 25% of the capped score in coins and 40% in XP, with the score capped at 1600
+ * (public.mini_game_plays_prepare). The old weights here were 100 per combo step and 5 per
+ * remaining second, which put a perfect round at about 2,955 and a slow full clear at about 2,715:
+ * both hit the ceiling, so every round that cleared five pairs or more paid the same 400 coins and
+ * 640 XP whatever the player did. These weights keep the best round at the ceiling and let the
+ * rest fall below it: a perfect round lands at about 1,698 and still pays 400 / 640, a slow full
+ * clear pays about 352 / 564, a five-pair round about 322 / 516.
+ */
+export function cosmicMatchPairScore(combo: number, timeLeft: number): number {
+  return 32 * Math.max(1, combo) + 6 * Math.max(0, timeLeft);
+}
+
+// ---------------------------------------------------------------------------
 // Memory match board
 // ---------------------------------------------------------------------------
 
