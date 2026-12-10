@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/photo_cache.dart';
 import '../models/profile_models.dart';
 import 'qs_motion.dart';
 import 'qs_tokens.dart';
@@ -417,7 +418,7 @@ class QsAvatar extends StatelessWidget {
       child: CircleAvatar(
         radius: radius,
         backgroundColor: t.secondary.withValues(alpha: .18),
-        backgroundImage: photoProvider ?? (url.isEmpty ? null : NetworkImage(url)),
+        backgroundImage: photoProvider ?? (url.isEmpty ? null : CachedPhoto(url)),
         child: (photoProvider == null && url.isEmpty) ? Icon(fallback, size: radius, color: t.primary) : null,
       ),
     );

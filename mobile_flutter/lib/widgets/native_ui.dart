@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/photo_cache.dart';
 import 'native_fx.dart';
 
 abstract final class NativeColors {
@@ -115,7 +116,7 @@ class NativeAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: NativeColors.primaryStrong.withValues(alpha: .28),
-      backgroundImage: url.isEmpty ? null : NetworkImage(url),
+      backgroundImage: url.isEmpty ? null : CachedPhoto(url),
       child: url.isEmpty ? Icon(icon, size: radius, color: const Color(0xFFE9D5FF)) : null,
     );
   }
