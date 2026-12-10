@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Quiz, QuizCompletion } from '../types';
-import { BookOpen, Clock, Download, Edit3, Play, Printer, RefreshCw, Share2, Gem, Star, Trash2, Users, X } from 'lucide-react';
+import { BookOpen, Clock, Download, Edit3, Play, Printer, RefreshCw, Share2, Gem, Star, Users, X } from 'lucide-react';
 import { EssayReviewModal } from '../components/EssayReviewModal';
 import { PremiumNameTag } from '../components/PremiumNameTag';
 import { getCompletionsByQuizId, getPendingEssayReviews, getQuizTakersUnique, getQuizQuestions } from '../lib/db';
@@ -16,7 +16,8 @@ import { printQuizPdfPro, quizPdfProBranding } from '../lib/quizPdfPro';
 import { QuizPdfExportDialog } from '../components/QuizPdfExportDialog';
 import ShinyText from '../components/ShinyText';
 import ElectricBorder from '../components/ElectricBorder';
-import { QuizSwipeDeleteRow } from '../components/QuizSwipeDeleteRow';
+import { QuizCardRow } from '../components/QuizCardRow';
+import { QuizHoldDeleteButton } from '../components/QuizHoldDeleteButton';
 
 interface MyQuizzesProps {
   quizzes: Quiz[];
@@ -47,12 +48,10 @@ export function MyQuizzes({
   const isAr = lang === 'ar';
   // The library is personal for every account, including the super admin.
   const myQuizzes = quizzes.filter(q => q.creatorId === userId);
-  // The card stays mounted while the React Bits row collapses, so the request
-  // remembers how it arrived: a swipe has already collapsed the row, the trash
-  // button still has to run the collapse once the confirmation is answered.
-  const [quizToDelete, setQuizToDelete] = useState<{ id: string; fromSwipe: boolean } | null>(null);
+  // The card stays mounted while the React Bits row collapses, so the delete is
+  // sent only after the card has left the page.
   const [collapsingId, setCollapsingId] = useState<string | null>(null);
-  // Bumped to remount a row that has to come back (cancelled swipe, failed delete).
+  // Bumped to remount a row that has to come back (failed delete).
   const [rowVersions, setRowVersions] = useState<Record<string, number>>({});
   const myQuizIds = myQuizzes.map((quiz) => quiz.id).join('|');
 
@@ -60,8 +59,11 @@ export function MyQuizzes({
     setRowVersions((prev) => ({ ...prev, [quizId]: (prev[quizId] || 0) + 1 }));
   };
 
-  const requestDelete = (quizId: string, fromSwipe: boolean) => {
-    setQuizToDelete({ id: quizId, fromSwipe });
+  // The hold on the card is the confirmation, so this is where a delete starts:
+  // the row collapses, and the quiz is removed once the collapse is over. A
+  // second hold while a card is already leaving is ignored.
+  const beginDelete = (quizId: string) => {
+    setCollapsingId((current) => current ?? quizId);
   };
 
   // A confirmed delete collapses the card first and removes it after, so the
@@ -328,9 +330,6 @@ export function MyQuizzes({
                       <button type="button" onClick={() => onEditQuiz(quiz)} className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer" title={isAr ? 'تعديل الاختبار' : 'Edit Quiz'}>
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
-                      <button type="button" onClick={() => requestDelete(quiz.id, false)} className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors cursor-pointer" title={isAr ? 'حذف الاختبار' : 'Delete Quiz'}>
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
                       <button type="button" onClick={() => onShareQuiz(quiz.id, quiz.title, quiz.description)} className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer" title={isAr ? 'مشاركة الاختبار' : 'Share Quiz'}>
                         <Share2 className="w-3.5 h-3.5" />
                       </button>
@@ -364,6 +363,12 @@ export function MyQuizzes({
                       <span>{isAr ? 'من حلّه' : 'Solvers'}</span>
                       <span className="rounded-full bg-cyan-200/70 px-1.5 py-0.5 text-xs dark:bg-cyan-900/70">{plays}</span>
                     </button>}
+                    {/* The delete is the hold: press and hold to confirm, release early to cancel. */}
+                    <QuizHoldDeleteButton
+                      lang={lang}
+                      disabled={collapsingId === quiz.id}
+                      onHold={() => beginDelete(quiz.id)}
+                    />
                   </div>
 
                   <div className="flex items-center justify-between gap-3">
@@ -402,39 +407,16 @@ export function MyQuizzes({
             ) : card;
 
             return (
-              <QuizSwipeDeleteRow
+              <QuizCardRow
                 key={`${quiz.id}-${rowVersions[quiz.id] || 0}`}
                 quizId={quiz.id}
-                lang={lang}
                 collapse={collapsingId === quiz.id}
-                onRequestDelete={(id) => requestDelete(id, true)}
                 onCollapsed={handleRowCollapsed}
               >
                 {cardNode}
-              </QuizSwipeDeleteRow>
+              </QuizCardRow>
             );
           })}
-        </div>
-      )}
-
-      {quizToDelete && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="my-quizzes-delete-title">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-right shadow-2xl dark:border-slate-700 dark:bg-slate-900" dir={isAr ? 'rtl' : 'ltr'}>
-            <h3 id="my-quizzes-delete-title" className="mb-2 text-lg font-black text-slate-900 dark:text-white">
-              {isAr ? 'حذف الاختبار؟' : 'Delete quiz?'}
-            </h3>
-            <p className="mb-6 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              {isAr ? 'هل أنت متأكد من حذف هذا الاختبار نهائياً؟ لا يمكن التراجع عن هذا الإجراء.' : 'Are you sure you want to permanently delete this quiz? This action cannot be undone.'}
-            </p>
-            <div className="flex justify-start gap-3">
-              <button type="button" onClick={() => { if (quizToDelete?.fromSwipe) restoreRow(quizToDelete.id); setQuizToDelete(null); }} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
-                {isAr ? 'إلغاء' : 'Cancel'}
-              </button>
-              <button type="button" onClick={() => { const target = quizToDelete; setQuizToDelete(null); if (!target) return; if (target.fromSwipe) onDeleteQuiz(target.id); else setCollapsingId(target.id); }} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700">
-                {isAr ? 'حذف نهائياً' : 'Delete permanently'}
-              </button>
-            </div>
-          </div>
         </div>
       )}
 

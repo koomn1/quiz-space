@@ -1,8 +1,9 @@
 /**
  * React Bits — Swipe Row (reactbits.dev/micro/swipe-row), vendored unchanged
- * apart from the two `Quiz Space` additions marked below: a row can be told to
- * run the same collapse when the page's own confirmation approves a delete, and
- * `onCollapsed` reports when a collapse has finished.
+ * apart from the three `Quiz Space` additions marked below: a row can be told to
+ * run the same collapse when the page's own confirmation approves a delete,
+ * `onCollapsed` reports when a collapse has finished, and a row with no actions
+ * can still collapse (the library's delete is a hold on the card, not a swipe).
  */
 import React, { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
@@ -277,11 +278,13 @@ const SwipeRow: React.FC<SwipeRowProps> = ({
     }
     animate(x, s * w.current, { ...SPRING_UI, velocity: s * v }).then(fold);
   };
-  // Quiz Space: the list's own confirmation dialog drives the same collapse, so
-  // the row leaves the page with this effect instead of vanishing on unmount.
+  // Quiz Space: the page's own confirmation drives the same collapse, so the
+  // row leaves the page with this effect instead of vanishing on unmount. The
+  // confirmation is a hold on the card, not an action in the rail, so the row
+  // may have no actions at all: the collapse cannot wait for a primary one.
   useEffect(() => {
-    if (!collapse || phase !== 'idle' || !primary) return;
-    commit(primary, false, 0, false);
+    if (!collapse || phase !== 'idle') return;
+    commit(primary ?? { id: 'collapse', label: '' }, false, 0, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collapse]);
 
@@ -483,18 +486,22 @@ const SwipeRow: React.FC<SwipeRowProps> = ({
         </motion.div>
         <motion.div ref={surface} className="swipe-row__surface" style={{ transform: surfaceXf }} onPointerDown={down}>
           {children}
-          <button
-            type="button"
-            className="swipe-row__toggle"
-            tabIndex={disabled ? -1 : 0}
-            aria-expanded={open}
-            aria-controls={railId}
-            aria-keyshortcuts={s < 0 ? 'ArrowLeft' : 'ArrowRight'}
-            onKeyDown={onToggleKey}
-            onClick={onToggleClick}
-          >
-            {n} {n === 1 ? 'action' : 'actions'}
-          </button>
+          {/* Quiz Space: with no actions there is nothing to reveal, and the
+              toggle would only announce an empty rail. */}
+          {n > 0 ? (
+            <button
+              type="button"
+              className="swipe-row__toggle"
+              tabIndex={disabled ? -1 : 0}
+              aria-expanded={open}
+              aria-controls={railId}
+              aria-keyshortcuts={s < 0 ? 'ArrowLeft' : 'ArrowRight'}
+              onKeyDown={onToggleKey}
+              onClick={onToggleClick}
+            >
+              {n} {n === 1 ? 'action' : 'actions'}
+            </button>
+          ) : null}
         </motion.div>
       </div>
       <span className="swipe-row__sr" aria-live="polite">
