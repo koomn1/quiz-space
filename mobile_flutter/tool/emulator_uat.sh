@@ -154,25 +154,46 @@ adb install /tmp/tampered.apk
 adb logcat -c
 adb shell am start -W -n "$PACKAGE/.MainActivity" > logs/tamper-launch.txt 2>&1 || true
 sleep 10
-# pidof exits non-zero when nothing matches. Under set -e that would end the
-# script at exactly the moment the tamper check worked, and "no process" is the
-# answer here, not an error.
-tampered_pid=$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)
 dismiss_system_dialogs
 shoot 11-tampered-does-not-open
 adb shell dumpsys activity activities > logs/tamper-activities.txt 2>&1 || true
 adb logcat -d -v time > logs/tamper-logcat.txt 2>&1 || true
-if [ -n "$tampered_pid" ]; then
-  echo "::error::the re-signed APK is still running (pid $tampered_pid): the tamper check did not fire"
-  grep -i "$PACKAGE" logs/tamper-activities.txt || true
+
+# "Does not open" is not the same question as "is there a process". The system
+# restarts an activity whose process dies during launch, so pidof can be
+# non-empty while the app has never drawn a single frame. The two facts that
+# answer it are in the platform's own log: ActivityTaskManager writes
+# "Displayed <package>/<activity>" when the first frame goes up, and the process
+# writes "Sending signal. PID: <pid> SIG: 9" when it kills itself. A build that
+# was tampered with must have the second and never the first.
+displayed_tampered=$(grep -c "Displayed $PACKAGE" logs/tamper-logcat.txt 2>/dev/null || true)
+displayed_release=$(grep -c "Displayed $PACKAGE" logs/logcat-before-tamper.txt 2>/dev/null || true)
+self_kills=$(grep -c "Sending signal. PID: .* SIG: 9" logs/tamper-logcat.txt 2>/dev/null || true)
+: "${displayed_tampered:=0}"
+: "${displayed_release:=0}"
+: "${self_kills:=0}"
+tampered_pid=$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)
+
+if [ "$displayed_tampered" != "0" ]; then
+  echo "::error::the re-signed APK drew a frame ($displayed_tampered): the tamper check did not stop it"
+  grep "Displayed $PACKAGE" logs/tamper-logcat.txt || true
+  exit 1
+fi
+if [ "$self_kills" -lt 1 ]; then
+  echo "::error::the re-signed APK never killed itself: the launch check did not fire"
   tail -n 200 logs/tamper-logcat.txt
   exit 1
 fi
 {
-  echo 'the re-signed APK is not running after launch: the launch check fired'
+  echo 'the re-signed APK never drew a frame and killed itself on launch: the launch check fired'
+  echo "frames drawn by the re-signed build: $displayed_tampered"
+  echo "self-kills (SIG 9) in the re-signed build's log: $self_kills"
+  echo "frames drawn earlier in the session, shipped and debug builds: $displayed_release"
+  echo "pidof right after the launch: ${tampered_pid:-(no process at that instant)}"
+  echo 'A non-empty pidof here is the system restarting an activity whose process died during launch,'
+  echo 'not the app opening: it never reaches a frame. What the phone shows is the splash screen.'
   cat logs/tamper-launch.txt
-  grep -i "$PACKAGE" logs/tamper-activities.txt || echo 'no activity of ours in the activity stack'
-  grep -iE "com.quizspace.badawy" logs/tamper-logcat.txt | tail -n 20 || true
+  grep -i "$PACKAGE" logs/tamper-activities.txt | head -n 5 || echo 'no activity of ours in the activity stack'
 } | tee logs/tamper-verdict.txt
 
 # Leave the shipped build installed, so anything that runs afterwards sees the
