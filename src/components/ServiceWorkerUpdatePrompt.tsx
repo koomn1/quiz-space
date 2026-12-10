@@ -6,12 +6,16 @@ interface BeforeInstallPromptEvent extends Event {
 }
 import {
   activateQuizSpaceServiceWorkerUpdate,
+  clearQuizSpaceAppShellCache,
+  currentBundleUrl,
+  detectDeployedBundle,
   precacheQuizSpaceProfileAssets,
   registerQuizSpaceServiceWorker,
 } from '../lib/serviceWorker';
 
 export function ServiceWorkerUpdatePrompt() {
   const [updateRegistration, setUpdateRegistration] = useState<ServiceWorkerRegistration | null>(null);
+  const [newBuildReady, setNewBuildReady] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' ? true : navigator.onLine);
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
@@ -73,6 +77,33 @@ export function ServiceWorkerUpdatePrompt() {
     };
   }, []);
 
+  // A new worker only installs when sw.js itself changes, so a deploy that leaves sw.js alone
+  // never raised the prompt and the tab kept its old build. Ask the server which bundle it is
+  // serving now and compare it with the one this page is running.
+  useEffect(() => {
+    const baseUrl = ((import.meta as any).env?.BASE_URL || '/').replace(/\/?$/, '/');
+    let cancelled = false;
+    const check = async () => {
+      const deployed = await detectDeployedBundle(baseUrl);
+      const running = currentBundleUrl();
+      if (cancelled || !deployed || !running) return;
+      if (new URL(deployed, window.location.origin).pathname !== new URL(running, window.location.origin).pathname) {
+        setNewBuildReady(true);
+      }
+    };
+    void check();
+    const timer = window.setInterval(() => void check(), 10 * 60 * 1000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void check();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, []);
+
   const installApp = async () => {
     if (!installEvent) return;
     await installEvent.prompt();
@@ -81,14 +112,21 @@ export function ServiceWorkerUpdatePrompt() {
     setInstallEvent(null);
   };
 
-  const applyUpdate = () => {
-    if (!updateRegistration || !activateQuizSpaceServiceWorkerUpdate(updateRegistration)) return;
-    reloadAfterControllerChange.current = true;
+  const applyUpdate = async () => {
     setIsRefreshing(true);
-    window.setTimeout(() => window.location.reload(), 5_000);
+    if (updateRegistration && activateQuizSpaceServiceWorkerUpdate(updateRegistration)) {
+      reloadAfterControllerChange.current = true;
+      window.setTimeout(() => window.location.reload(), 5_000);
+      return;
+    }
+    // No waiting worker: the shell this tab holds is the old one. Drop it so the reload fetches
+    // the deployed document instead of the cached copy.
+    await clearQuizSpaceAppShellCache();
+    window.location.reload();
   };
 
-  if (!updateRegistration && isOnline) return null;
+  const hasUpdate = Boolean(updateRegistration) || newBuildReady;
+  if (!hasUpdate && isOnline) return null;
 
   return (
     <>
@@ -107,33 +145,43 @@ export function ServiceWorkerUpdatePrompt() {
           <p className="mt-1 text-xs leading-5 text-slate-300">يمكنك متابعة الصفحات والمواد التي سبق فتحها. ستتم مزامنة الإجراءات عند عودة الإنترنت.</p>
         </aside>
       )}
-      {updateRegistration && (
-    <aside
-      aria-live="polite"
-      className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[100] mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-cyan-300/30 bg-slate-950/95 p-3 text-right text-sm text-slate-100 shadow-2xl backdrop-blur-xl sm:inset-x-auto sm:right-5 sm:bottom-5"
-      dir="rtl"
-    >
-      <div className="min-w-0 flex-1">
-        <p className="font-bold text-white">يتوفر إصدار أحدث من QuizSpace</p>
-        <p className="mt-0.5 text-xs leading-5 text-slate-300">حدّث الصفحة الآن لتظهر التحسينات الجديدة بأمان.</p>
-      </div>
-      <button
-        type="button"
-        onClick={applyUpdate}
-        disabled={isRefreshing}
-        className="min-h-11 shrink-0 rounded-xl bg-cyan-400 px-4 font-bold text-slate-950 transition-transform duration-150 active:scale-[0.97] disabled:cursor-wait disabled:opacity-70"
-      >
-        {isRefreshing ? 'جارٍ التحديث' : 'تحديث الآن'}
-      </button>
-      <button
-        type="button"
-        onClick={() => setUpdateRegistration(null)}
-        className="min-h-11 shrink-0 rounded-xl px-2 text-slate-300 transition-colors hover:text-white"
-        aria-label="تأجيل تحديث التطبيق"
-      >
-        لاحقاً
-      </button>
-    </aside>
+      {hasUpdate && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+          dir="rtl"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quizspace-update-title"
+          aria-describedby="quizspace-update-body"
+        >
+          <div className="w-full max-w-sm rounded-3xl border border-cyan-300/40 bg-slate-950 p-5 text-right shadow-2xl">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-400/15 text-cyan-300">
+              <span aria-hidden="true" className="text-xl">↑</span>
+            </div>
+            <p id="quizspace-update-title" className="text-base font-black text-white">يتوفر إصدار أحدث من QuizSpace</p>
+            <p id="quizspace-update-body" className="mt-1.5 text-sm leading-6 text-slate-300">حدّث الصفحة الآن لتظهر التحسينات الجديدة بأمان. الأمر يستغرق لحظة.</p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => void applyUpdate()}
+                disabled={isRefreshing}
+                className="min-h-12 w-full rounded-xl bg-cyan-400 px-4 text-sm font-black text-slate-950 transition-transform duration-150 active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
+              >
+                {isRefreshing ? 'جارٍ التحديث' : 'تحديث الآن'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setUpdateRegistration(null);
+                  setNewBuildReady(false);
+                }}
+                className="min-h-11 w-full rounded-xl px-4 text-sm font-bold text-slate-400 transition-colors hover:text-white"
+              >
+                لاحقاً
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
