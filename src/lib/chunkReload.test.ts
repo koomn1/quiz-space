@@ -42,7 +42,14 @@ describe('the automatic reloads a tab may spend', () => {
   it('is never spent on a preload failure, which does not reload the page at all', () => {
     const source = readFileSync(new URL('./chunkReload.ts', import.meta.url), 'utf8');
     expect(source).not.toContain('reloadToDeployedBuild');
-    expect(source).toContain('leaving the page alone');
     expect(source).toContain("addEventListener('vite:preloadError'");
+  });
+
+  it('never swallows a preload failure, which would hand the route an undefined module', () => {
+    // Vite hands this event the import's catch, so preventDefault() made the import resolve with
+    // undefined: "Cannot read properties of undefined (reading 'ExploreSection')". The failure has to
+    // stay a failure for the route's own recovery to see it.
+    const source = readFileSync(new URL('./chunkReload.ts', import.meta.url), 'utf8');
+    expect(source).not.toContain('event.preventDefault');
   });
 });

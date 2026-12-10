@@ -1,7 +1,9 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { MAX_IMPORT_ATTEMPTS, recoverRouteLoad } from '../lib/routeLoadRecovery';
+import SupportContactLinks from './SupportContactLinks';
+import { hardReload } from '../lib/chunkReload';
 
-type Props = { children: ReactNode };
+type Props = { children: ReactNode; lang?: 'ar' | 'en' };
 type State = { hasError: boolean; errorMessage: string };
 
 function safeRuntimeErrorCode(message: string): string {
@@ -32,54 +34,36 @@ export class AppRuntimeBoundary extends Component<Props, State> {
   }
 
   private retry = () => {
-    window.location.reload();
+    // A reload is the real retry at this level: it fetches the code and the data again, instead of
+    // re-rendering the same crash into the same screen. Dropping the cached build first is what makes
+    // it work when a stale chunk caused the crash.
+    void hardReload();
   };
 
   render() {
     if (!this.state.hasError) return this.props.children;
 
-    const base = import.meta.env.BASE_URL || '/';
+    const isAr = (this.props.lang || 'ar') === 'ar';
+    // Theme-aware, and no raw JavaScript on screen: the message is kept in localStorage and the
+    // console for whoever looks at a report, and the person gets a next step they can take, including
+    // two ways to reach a human that do not depend on this app rendering anything.
     return (
-      <main
-        dir="rtl"
-        style={{
-          minHeight: '100dvh',
-          display: 'grid',
-          placeItems: 'center',
-          padding: '24px',
-          background: '#080d1c',
-          color: '#f8fafc',
-          fontFamily: 'Cairo, sans-serif',
-          textAlign: 'center',
-        }}
-      >
-        <section style={{ maxWidth: 420, display: 'grid', gap: 16, justifyItems: 'center' }}>
-          <img src={`${base}brand/marks/qs-trace-light-512.png`} alt="QuizSpace" width={76} height={76} style={{ borderRadius: 22 }} />
-          <h1 style={{ margin: 0, fontSize: 24 }}>حصل عطل مؤقت</h1>
-          <p style={{ margin: 0, lineHeight: 1.8, color: '#cbd5e1' }}>
-            التطبيق لسه بيحاول يجهز البيانات. اضغط إعادة المحاولة، وتأكد إن الإنترنت شغال.
-          </p>
-          <p dir="ltr" style={{ margin: 0, maxWidth: 380, overflowWrap: 'anywhere', fontSize: 12, lineHeight: 1.6, color: '#94a3b8' }}>
-            {this.state.errorMessage || 'UNKNOWN_RUNTIME_ERROR'}
+      <main dir={isAr ? 'rtl' : 'ltr'} className="min-h-[100dvh] w-full bg-white px-6 py-10 text-slate-900 dark:bg-[#080d1c] dark:text-slate-100" style={{ fontFamily: 'Cairo, sans-serif' }}>
+        <section className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center text-center" role="alert">
+          <h1 className="text-2xl font-black">{isAr ? 'حصل عطل مؤقت' : 'Something went wrong'}</h1>
+          <p className="mt-3 text-sm leading-7 text-slate-600 dark:text-slate-300">
+            {isAr
+              ? 'الصفحة وقعت وهي بتحاول تجهّز نفسها. اضغط إعادة المحاولة، وتأكد إن الإنترنت شغال. ولو استمر العطل كلّمنا على واتساب أو ابعتلنا إيميل.'
+              : 'The page stopped while it was setting itself up. Try again, and check your connection. If it keeps happening, message us on WhatsApp or email us.'}
           </p>
           <button
             type="button"
             onClick={this.retry}
-            style={{
-              minHeight: 48,
-              padding: '0 24px',
-              border: 0,
-              borderRadius: 14,
-              background: '#6d5dfc',
-              color: '#fff',
-              fontFamily: 'inherit',
-              fontSize: 16,
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            className="mt-6 min-h-12 rounded-2xl bg-[#6d5dfc] px-6 py-3 text-base font-bold text-white transition-colors hover:bg-[#5b4ce0]"
           >
-            إعادة المحاولة
+            {isAr ? 'إعادة المحاولة' : 'Try again'}
           </button>
+          <SupportContactLinks lang={isAr ? 'ar' : 'en'} className="mt-5" />
         </section>
       </main>
     );
