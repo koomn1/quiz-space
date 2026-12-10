@@ -40,6 +40,8 @@ import { getCompletionsByQuizId, getQuizTakersUnique } from '../lib/db';
 import SpotlightCard from '../components/SpotlightCard';
 import SplitText from '../components/reactbits/SplitText';
 import MagneticButton from '../components/reactbits/MagneticButton';
+import LatestQuizzesRail from '../components/home/LatestQuizzesRail';
+import HomeStorySections from '../components/home/HomeStorySections';
 
 gsap.registerPlugin(useGSAP);
 
@@ -141,6 +143,10 @@ export interface LandingPageProps {
   onEditQuiz?: (quiz: Quiz) => void;
   onViewProfile?: (creatorId: string) => void;
   onDeleteQuiz?: (quizId: string) => void;
+  /** The explore screen: the button under the newest-quizzes row goes there. */
+  onExplore: () => void;
+  /** Side screens the sections below the stream open (classrooms, achievements). */
+  onNavigateTab: (tab: string) => void;
   lang?: 'ar' | 'en';
   onLoginClick?: () => void;
   planName?: string;
@@ -169,6 +175,8 @@ export default function LandingPage({
   onEditQuiz,
   onDeleteQuiz,
   onViewProfile,
+  onExplore,
+  onNavigateTab,
   lang = 'ar',
   onLoginClick,
   planName = 'free',
@@ -307,6 +315,14 @@ export default function LandingPage({
       return matchesSearch && matchesCat;
     });
   }, [quizzes, searchQuery, activeCategory]);
+
+  /** The file card hands the create screen the PDF/image flow, once. */
+  const openFileGeneration = () => {
+    try {
+      localStorage.setItem('quizspace_create_mode', 'ocr');
+    } catch (_) { /* storage blocked: the create screen keeps its own default mode */ }
+    onCreateQuizTab();
+  };
 
   const handleInstantGenerate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -859,6 +875,10 @@ export default function LandingPage({
           </div>
         )}
       </section>
+
+      {/* Below the stream: the newest quizzes in one rotating row, then the ways into the rest of the product. */}
+      <LatestQuizzesRail quizzes={quizzes} isAr={isAr} onOpenQuiz={onStartQuiz} onExplore={onExplore} />
+      <HomeStorySections isAr={isAr} onCreateFromFile={openFileGeneration} onNavigateTab={onNavigateTab} />
     </div>
   );
 }

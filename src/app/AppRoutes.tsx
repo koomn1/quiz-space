@@ -303,6 +303,8 @@ export default function AppRoutes(props: AppRoutesProps) {
                     }
                   }}
                   lang={lang}
+                  onExplore={() => handleSetTab('explore')}
+                  onNavigateTab={(tab) => handleSetTab(tab)}
                   onLoginClick={() => {
                     setIsAuthModalOpen(true);
                   }}

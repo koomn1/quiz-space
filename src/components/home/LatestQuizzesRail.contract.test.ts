@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+const rail = readFileSync(new URL('./LatestQuizzesRail.tsx', import.meta.url), 'utf8');
+const landing = readFileSync(new URL('../../pages/LandingPage.tsx', import.meta.url), 'utf8');
+const routes = readFileSync(new URL('../../app/AppRoutes.tsx', import.meta.url), 'utf8');
+const creator = readFileSync(new URL('../../pages/QuizCreator.tsx', import.meta.url), 'utf8');
+
+describe('home newest-quizzes rail contract', () => {
+  it('shows three cards across a phone and four from the desktop width', () => {
+    expect(rail).toContain('w-[calc((100%-1.5rem)/3)]');
+    expect(rail).toContain('md:w-[calc((100%-3rem)/4)]');
+  });
+
+  it('moves by swipe on touch and by arrow on a pointer', () => {
+    expect(rail).toContain('snap-x snap-mandatory');
+    expect(rail).toContain('overflow-x-auto');
+    expect(rail).toContain('hidden shrink-0 items-center gap-2 sm:flex');
+    expect(rail).toContain('track.scrollBy(');
+    expect(rail).toContain('railDirectionSign(rtl, direction)');
+  });
+
+  it('keeps the card tap on one handler, so all-cards-to-explore stays a one-line change', () => {
+    expect(rail).toContain('onClick={() => onOpenQuiz(quiz.id)}');
+    expect(landing).toContain('onOpenQuiz={onStartQuiz}');
+  });
+
+  it('sends the button under the row to the explore page', () => {
+    expect(rail).toContain('استكشاف الاختبارات الجديدة');
+    expect(rail).toContain('onClick={onExplore}');
+    expect(routes).toContain("onExplore={() => handleSetTab('explore')}");
+  });
+
+  it('reads the newest quizzes without needing the questions array', () => {
+    expect(rail).toContain('questionCountOf');
+    expect(rail).toContain('quiz.questionCount');
+  });
+
+  it('renders on the home page under the stream, and lands the file card on the file flow', () => {
+    expect(landing).toContain('<LatestQuizzesRail');
+    expect(landing).toContain('<HomeStorySections');
+    expect(landing).toContain("localStorage.setItem('quizspace_create_mode', 'ocr')");
+    expect(creator).toContain("localStorage.getItem('quizspace_create_mode')");
+  });
+});

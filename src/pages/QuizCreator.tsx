@@ -435,7 +435,15 @@ export default function QuizCreator({
   // The resume prompt used to ask for a decision without showing anything. This opens the
   // extracted questions inside the prompt so the draft can be read before choosing.
   const [showExtractedDraftPreview, setShowExtractedDraftPreview] = React.useState(false);
-  const [activeMode, setActiveMode] = React.useState<'manual' | 'ocr' | 'ai' | 'paste'>('manual');
+  const [activeMode, setActiveMode] = React.useState<'manual' | 'ocr' | 'ai' | 'paste'>(() => {
+    // A home-page card can ask for one flow; the hint is read once so the next visit starts normally.
+    try {
+      const requested = localStorage.getItem('quizspace_create_mode');
+      localStorage.removeItem('quizspace_create_mode');
+      if (requested === 'ocr' || requested === 'paste' || requested === 'ai' || requested === 'manual') return requested;
+    } catch (_) { /* storage blocked: keep the default mode */ }
+    return 'manual';
+  });
   const [isModeMenuOpen, setIsModeMenuOpen] = React.useState(false);
 
   // Dynamic free tier limits for non-premium accounts (3 uses each, reset daily)
