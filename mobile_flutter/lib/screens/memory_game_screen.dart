@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../arcade/arcade_engine.dart';
 import '../data/quizspace_repository.dart';
+import '../models/reward_models.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
@@ -81,20 +82,29 @@ class _MemoryGameScreenState extends State<MemoryGameScreen> {
     if (!won) return;
     setState(() => _awarding = true);
     try {
+      // One row records the play and pays it; the stars for this play of the day
+      // are awarded at the index the database reports, not a fixed level.
+      final play = await widget.repository.claimMiniGamePlay(game: 'cosmic_match', score: _score);
+      if (!mounted) return;
+      final playsToday = play.allowance == null
+          ? widget.playIndex
+          : (play.allowance!.maxDailyPlays - play.allowance!.remainingPlays).clamp(1, 1 << 30);
       final award = await widget.repository.awardGameStars(
         game: 'cosmic_match',
-        level: widget.playIndex,
+        level: playsToday,
         stars: arcadeStarsPerRound,
       );
       if (!mounted) return;
       final awarded = (award['stars_awarded'] as num?)?.toInt() ?? 0;
       final total = (award['total_stars'] as num?)?.toInt() ?? 0;
       setState(() {
-        _awardNote = awarded > 0
-            ? 'كسبت $awarded نجمة. رصيدك بقى $total نجمة.'
-            : award['reason'] == 'daily_cap'
-                ? 'وصلت لحد نجوم اللعبة النهاردة. جرّب لعبة تانية.'
-                : 'النجوم اتسجلت قبل كده في الجولة دي.';
+        if (!play.ok) {
+          _awardNote = play.refusalNote ?? 'الجولة ماتسجلتش.';
+        } else if (awarded > 0) {
+          _awardNote = '+${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة، و$awarded نجمة. رصيدك $total نجمة.';
+        } else {
+          _awardNote = '+${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة.';
+        }
       });
     } catch (error) {
       if (!mounted) return;

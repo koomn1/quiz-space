@@ -7,25 +7,31 @@ import { claimDailyGift } from '../../lib/db';
 import { ChestModel } from './ChestModel';
 
 interface MysteryChestRoomProps {
-  userId: string;
   isDailyClaimed: boolean;
   onBackToLobby: () => void;
-  onRewardClaimed: (points: number, coins: number) => void;
+  onRewardClaimed: () => void;
   streakDays?: number;
+  /** What today's claim already paid, from the server, when it is already spent. */
+  claimedReward?: { points: number; coins: number } | null;
 }
 
 export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
-  userId,
   isDailyClaimed: initialClaimed,
   onBackToLobby,
   onRewardClaimed,
   streakDays = 1,
+  claimedReward = null,
 }) => {
   const [isOpen, setIsOpen] = useState(initialClaimed);
   const [isOpening, setIsOpening] = useState(false);
   const [modelFailed, setModelFailed] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  // Only what claim_daily_gift returned. The chest used to print a reward it
+  // worked out itself, which is not what the balance received.
   const [wonReward, setWonReward] = useState<{ points: number; coins: number; itemTitle: string } | null>(
-    initialClaimed ? { points: 150, coins: 50, itemTitle: 'مكافأة الحضور اليومي المستمر' } : null
+    initialClaimed && claimedReward
+      ? { points: claimedReward.points, coins: claimedReward.coins, itemTitle: 'مكافأة الحضور اليومي المستمر' }
+      : null
   );
   const [timeRemaining, setTimeRemaining] = useState<string>('');
 
@@ -60,10 +66,14 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
   const handleOpenChest = async () => {
     if (isOpen || isOpening) return;
     setIsOpening(true);
+    setClaimError(null);
 
-    const points = 150 + streakDays * 25;
-    const coins = 50 + streakDays * 10;
-    const itemTitle = `حزمة مكافأة اليوم (${streakDays} أيام متواصلة)`;
+    // The claim is the chest. It is asked for first, and the chest only opens on
+    // what it answers: the day's points and coins as the database paid them.
+    const claim = claimDailyGift().catch((err) => {
+      console.warn('Daily gift claim failed:', err);
+      return null;
+    });
 
     // 1. Chest shake anticipation
     if (chestRef.current) {
@@ -73,19 +83,25 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
         repeat: 7,
         duration: 0.08,
         onComplete: async () => {
+          const result = await claim;
+          if (!result || !result.claimed) {
+            setIsOpening(false);
+            setClaimError(
+              result
+                ? 'استلمت هدية اليوم بالفعل. موعدنا غداً بصندوق جديد.'
+                : 'تعذّر الوصول إلى الخادم الآن، ولم يُسجّل شيء. حاول مرة أخرى.',
+            );
+            return;
+          }
+
           // 2. Open chest & trigger light rays
           setIsOpen(true);
-          setWonReward({ points, coins, itemTitle });
-
-          // Call db claim
-          if (userId) {
-            try {
-              await claimDailyGift();
-            } catch (err) {
-              console.warn('Daily gift claim sync error:', err);
-            }
-          }
-          onRewardClaimed(points, coins);
+          setWonReward({
+            points: result.points || 0,
+            coins: result.coins || 0,
+            itemTitle: `حزمة مكافأة اليوم (${result.streak || streakDays} أيام متواصلة)`,
+          });
+          onRewardClaimed();
 
           // 3. Particle burst
           confetti({
@@ -243,6 +259,11 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
 
       {/* Actions and Countdown Area */}
       <div className="mt-4 flex flex-col items-center gap-3">
+        {claimError && (
+          <div className="rounded-2xl border border-[#EE8361]/50 bg-[#EE8361]/15 px-4 py-2.5 text-center text-xs font-bold text-[#FBDFC7]">
+            {claimError}
+          </div>
+        )}
         {!isOpen ? (
           <button
             onClick={handleOpenChest}

@@ -57,6 +57,8 @@ const MAX_ANSWERS = 200;
 const MAX_FEEDBACK_LENGTH = 2_000;
 const MAX_ATTEMPT_KEY_LENGTH = 120;
 const MAX_STARS_EXCHANGE = 100_000;
+const MINI_GAMES = ["secret_word", "cosmic_match", "spin_wheel"];
+const MAX_GAME_SCORE = 1000000;
 const MAX_GAME_LEVEL = 9_999;
 const MAX_GAME_STARS = 3;
 const certificateUrl = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
@@ -513,6 +515,52 @@ async function loadQuizTakers(context: ServiceContext, appUid: string, quizId: s
  * game, and the same event keys the web writes, so the two cannot farm each
  * other. The secret word keeps its own function and ledger type, as on the web.
  */
+/** Plays left today per game, as the database counts them. */
+async function loadMiniGameAllowances(context: ServiceContext, appUid: string): Promise<Record<string, unknown>> {
+  const result = await context.client.rpc("mobile_mini_game_allowances", { p_user: appUid });
+  if (result.error || !result.data) throw new Error("mini_game_allowance_failed");
+  return result.data as Record<string, unknown>;
+}
+
+/**
+ * Records a finished run and returns what the database paid for it. The app
+ * sends only the score: the day, the daily limit, the reward and the payout are
+ * the row's, exactly as on the web.
+ */
+async function claimMiniGamePlay(context: ServiceContext, appUid: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const game = boundedString(body.game, 40);
+  if (!game || !MINI_GAMES.includes(game)) throw new Error("invalid_game");
+
+  // A game's own score, not a quiz result: the board is played on the device and
+  // the database turns the score into coins and XP. Quiz answers are graded
+  // server-side and never send a score from here.
+  const rawScore = body.score;
+  const gameScore = typeof rawScore === "number" && Number.isFinite(rawScore)
+    ? Math.trunc(rawScore)
+    : typeof rawScore === "string" && /^[0-9]{1,7}$/.test(rawScore) ? Number(rawScore) : Number.NaN;
+  if (!Number.isInteger(gameScore) || gameScore < 0 || gameScore > MAX_GAME_SCORE) throw new Error("invalid_score");
+
+  const result = await context.client.rpc("mobile_claim_mini_game_play", { p_user: appUid, p_game: game, p_score: gameScore });
+  if (result.error) {
+    const message = `${result.error.message || ""}`;
+    if (message.includes("unknown_game")) throw new Error("invalid_game");
+    throw new Error("mini_game_play_failed");
+  }
+  const row = (result.data ?? {}) as Record<string, unknown>;
+  return {
+    ok: row.ok === true,
+    reason: typeof row.reason === "string" ? row.reason : null,
+    score: Number(row.score || 0),
+    coins_awarded: Number(row.coins_awarded || 0),
+    xp_awarded: Number(row.xp_awarded || 0),
+    coins: Number(row.coins || 0),
+    points: Number(row.points || 0),
+    level: Number(row.level || 1),
+    xp: Number(row.xp || 0),
+    allowance: row.allowance ?? null,
+  };
+}
+
 async function awardGameStars(context: ServiceContext, appUid: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   const game = boundedString(body.game, 40);
   if (!game) throw new Error("invalid_game");
@@ -699,6 +747,14 @@ Deno.serve(async (request: Request) => {
       return response({ wheel: await claimLuckyWheel(context, identity.uid) });
     }
 
+    if (action === "mini_game_allowance") {
+      return response({ allowance: await loadMiniGameAllowances(context, identity.uid) });
+    }
+
+    if (action === "claim_mini_game_play") {
+      return response({ play: await claimMiniGamePlay(context, identity.uid, body) }, 201);
+    }
+
     if (action === "notification_preferences") {
       if (body.write === true) return response({ preferences: await updateNotificationPreferences(context, identity.uid, body) });
       return response({ preferences: await loadNotificationPreferences(context, identity.uid) });
@@ -782,6 +838,9 @@ Deno.serve(async (request: Request) => {
     if (message === "attempt_save_failed") return response({ error: "تعذر حفظ المحاولة الآن. حاول مرة أخرى." }, 500);
     if (message === "invalid_game") return response({ error: "اللعبة غير معروفة." }, 400);
     if (message === "invalid_level") return response({ error: "مستوى اللعبة غير صالح." }, 400);
+    if (message === "invalid_score") return response({ error: "نتيجة الجولة غير صالحة." }, 400);
+    if (message === "mini_game_play_failed") return response({ error: "تعذر تسجيل الجولة دلوقتي. حاول مرة أخرى." }, 500);
+    if (message === "mini_game_allowance_failed") return response({ error: "تعذر تحميل محاولاتك دلوقتي. حاول مرة أخرى." }, 500);
     if (message === "reward_award_failed") return response({ error: "تعذر تسجيل نجوم اللعبة دلوقتي. حاول مرة أخرى." }, 500);
     if (message === "invalid_star_amount") return response({ error: "عدد النجوم غير صالح." }, 400);
     if (message === "not_enough_stars") return response({ error: "معندكش نجوم كفاية للتحويل ده." }, 400);

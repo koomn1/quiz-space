@@ -4,12 +4,11 @@ import type { MiniGameId } from '../types';
 /**
  * Server-side game plays.
  *
- * The daily allowance and the coin/xp reward used to live in localStorage, so
- * a refresh (or the console) reset the limit and the reward was whatever the
- * page said. Both now come from public.mini_game_plays: the database sets the
- * day, the limit and the reward, and a player can only read or add their own
- * rows. These helpers return null when the server cannot answer, so the caller
- * can fall back to the local counter instead of blocking play.
+ * A play is a row in public.mini_game_plays. The database sets the day, the
+ * daily limit and the reward from the score, pays the coins and the XP into the
+ * balance, and hands back what it left behind. Nothing about a play is decided
+ * here: the page sends the score and reads what the server did. A refusal is a
+ * refusal, never a number the page invented.
  */
 export interface GameAllowance {
   remainingPlays: number;
@@ -17,52 +16,114 @@ export interface GameAllowance {
   canPlay: boolean;
 }
 
-export interface ServerPlayResult {
-  rewardCoins: number;
-  rewardXp: number;
+export type PlayRefusal = 'daily_limit' | 'unauthenticated' | 'unknown_game' | 'unavailable';
+
+export interface PlayOutcome {
+  ok: boolean;
+  reason: PlayRefusal | null;
+  coinsAwarded: number;
+  xpAwarded: number;
+  coins: number;
+  points: number;
+  level: number;
+  xp: number;
   allowance: GameAllowance | null;
 }
 
+const REFUSED: PlayOutcome = {
+  ok: false,
+  reason: 'unavailable',
+  coinsAwarded: 0,
+  xpAwarded: 0,
+  coins: 0,
+  points: 0,
+  level: 1,
+  xp: 0,
+  allowance: null,
+};
+
+function readAllowance(value: unknown): GameAllowance | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  const remaining = Number(row.remainingPlays);
+  const max = Number(row.maxDailyPlays);
+  if (!Number.isFinite(remaining) || !Number.isFinite(max)) return null;
+  return {
+    remainingPlays: remaining,
+    maxDailyPlays: max,
+    canPlay: row.canPlay === undefined ? remaining > 0 : Boolean(row.canPlay),
+  };
+}
+
+function num(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Plays left today for one game, as the database counts them. */
 export async function fetchGameAllowance(gameId: MiniGameId): Promise<GameAllowance | null> {
   try {
     const { data, error } = await supabase.rpc('get_mini_game_allowances');
     if (error || !data) return null;
-    const row = (data as Record<string, GameAllowance | undefined>)[gameId];
-    if (!row) return null;
-    return {
-      remainingPlays: row.remainingPlays,
-      maxDailyPlays: row.maxDailyPlays,
-      canPlay: row.canPlay,
-    };
+    return readAllowance((data as Record<string, unknown>)[gameId]);
   } catch {
     return null;
   }
 }
 
-export async function recordGamePlayServer(
-  gameId: MiniGameId,
-  score: number,
-): Promise<ServerPlayResult | null> {
+/**
+ * Records a finished run and returns what the server paid for it.
+ *
+ * Only the score is sent. The day, the limit and the reward belong to the row
+ * the database writes, and the coins and XP are already on the balance by the
+ * time this resolves.
+ */
+export async function claimGamePlay(gameId: MiniGameId, score: number): Promise<PlayOutcome> {
   try {
-    const { data: auth } = await supabase.auth.getUser();
-    const userId = auth?.user?.id;
-    if (!userId) return null;
-
-    // Only the score is sent. The day, the limit and the reward are the
-    // database's to decide.
-    const { data, error } = await supabase
-      .from('mini_game_plays')
-      .insert({ user_id: userId, game_id: gameId, score })
-      .select('reward_coins, reward_xp')
-      .single();
-    if (error || !data) return null;
-
+    const { data, error } = await supabase.rpc('claim_mini_game_play', {
+      p_game: gameId,
+      p_score: Math.max(0, Math.round(Number(score) || 0)),
+    });
+    if (error) {
+      return { ...REFUSED, reason: error.code === 'PGRST301' ? 'unauthenticated' : 'unavailable' };
+    }
+    if (!data || typeof data !== 'object') return REFUSED;
+    const row = data as Record<string, unknown>;
+    if (row.ok !== true) {
+      const reason = String(row.reason || 'unavailable');
+      const known: PlayRefusal[] = ['daily_limit', 'unauthenticated', 'unknown_game'];
+      return {
+        ...REFUSED,
+        reason: known.includes(reason as PlayRefusal) ? (reason as PlayRefusal) : 'unavailable',
+        allowance: readAllowance(row.allowance),
+      };
+    }
     return {
-      rewardCoins: data.reward_coins as number,
-      rewardXp: data.reward_xp as number,
-      allowance: await fetchGameAllowance(gameId),
+      ok: true,
+      reason: null,
+      coinsAwarded: num(row.coins_awarded),
+      xpAwarded: num(row.xp_awarded),
+      coins: num(row.coins),
+      points: num(row.points),
+      level: num(row.level) || 1,
+      xp: num(row.xp),
+      allowance: readAllowance(row.allowance),
     };
   } catch {
-    return null;
+    return REFUSED;
+  }
+}
+
+/** One short Arabic line for a play the server did not pay, or null when it did. */
+export function playRefusalNote(reason: PlayRefusal | null): string | null {
+  switch (reason) {
+    case 'daily_limit':
+      return 'خلصت محاولات النهارده من اللعبة دي.';
+    case 'unauthenticated':
+      return 'سجّل الدخول عشان المكافأة تتحفظ في حسابك.';
+    case 'unavailable':
+      return 'تعذّر تسجيل الجولة الآن، ولم يُضف شيء لحسابك.';
+    default:
+      return null;
   }
 }

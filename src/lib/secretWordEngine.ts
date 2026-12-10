@@ -371,26 +371,5 @@ export function scoreSecretWordLevel(input: {
   return Math.max(0, base + timeBonus + secretBonus - hintPenalty);
 }
 
-export interface SecretWordRunSummary {
-  totalScore: number;
-  levelsCleared: number;
-  coins: number;
-  xp: number;
-}
-
-/** Turns a finished run into the coins and XP the arcade pays out. */
-export function summarizeSecretWordRun(
-  totalScore: number,
-  levelsCleared: number,
-): SecretWordRunSummary {
-  const score = Math.max(0, Math.round(totalScore));
-  return {
-    totalScore: score,
-    levelsCleared: Math.max(0, levelsCleared),
-    coins: Math.min(90, Math.max(10, Math.round(score / 10))),
-    xp: Math.min(180, Math.max(20, Math.round(score / 4))),
-  };
-}
-
 /** Seconds on the clock for one level. */
 export const LEVEL_SECONDS = 120;

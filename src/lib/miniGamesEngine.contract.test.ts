@@ -1,19 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  clearGameEngineStorage,
-  determineSpinOutcome,
-  generateMemoryCards,
-  getDailyGameAllowance,
-  MEMORY_CARD_PAIRS,
-  recordGamePlay,
-  SPIN_WHEEL_SEGMENTS,
-} from './miniGamesEngine';
+import { describe, expect, it } from 'vitest';
+import { generateMemoryCards, MEMORY_CARD_PAIRS, SPIN_WHEEL_SEGMENTS } from './miniGamesEngine';
 
-describe('miniGamesEngine Contract Test (Task 4)', () => {
-  beforeEach(() => {
-    clearGameEngineStorage();
-  });
-
+// The arcade contract: the board and the printed wedges are the device's; the
+// allowance, the reward and the payout are the database's. Nothing here counts
+// plays on the device any more, because a play that the server did not record
+// was never a play.
+describe('miniGamesEngine Contract Test', () => {
   describe('generateMemoryCards()', () => {
     it('generates exactly 12 cards forming 6 pairs', () => {
       const cards = generateMemoryCards();
@@ -35,7 +27,6 @@ describe('miniGamesEngine Contract Test (Task 4)', () => {
       const icons = new Set(cards.map((c) => c.icon));
       expect(icons).toContain('Star');
       expect(icons).toContain('Trophy');
-      expect(icons).toContain('Star');
       expect(icons).toContain('BookOpen');
       expect(icons).toContain('Crown');
       expect(icons).toContain('Flame');
@@ -56,24 +47,15 @@ describe('miniGamesEngine Contract Test (Task 4)', () => {
       const cards2 = generateMemoryCards(42);
       expect(cards1.map((c) => c.id)).toEqual(cards2.map((c) => c.id));
     });
+
+    it('draws the board from the six named pairs', () => {
+      expect(MEMORY_CARD_PAIRS).toHaveLength(6);
+      const labels = new Set(generateMemoryCards(1).map((c) => c.label));
+      MEMORY_CARD_PAIRS.forEach((pair) => expect(labels.has(pair.label)).toBe(true));
+    });
   });
 
-  describe('determineSpinOutcome()', () => {
-    it('returns a valid 8-segment prize outcome and targetAngle', () => {
-      const outcome = determineSpinOutcome('user_test_spin_1', '2026-11-20');
-
-      expect(outcome.segmentIndex).toBeGreaterThanOrEqual(0);
-      expect(outcome.segmentIndex).toBeLessThan(8);
-      expect(outcome.targetAngle).toBeGreaterThan(1440);
-
-      const segmentAngle = 360 / 8; // 45
-      const angleWithinSpin = (outcome.targetAngle - 360 * 5);
-      const expectedAngle = outcome.segmentIndex * segmentAngle + segmentAngle / 2;
-      expect(angleWithinSpin).toBeCloseTo(expectedAngle, 1);
-
-      expect(outcome.prize).toEqual(SPIN_WHEEL_SEGMENTS[outcome.segmentIndex]);
-    });
-
+  describe('SPIN_WHEEL_SEGMENTS', () => {
     it('has all 8 required Arabic slice prizes defined', () => {
       expect(SPIN_WHEEL_SEGMENTS).toHaveLength(8);
       const labels = SPIN_WHEEL_SEGMENTS.map((s) => s.label);
@@ -87,42 +69,10 @@ describe('miniGamesEngine Contract Test (Task 4)', () => {
       expect(labels).toContain('+60 XP');
     });
 
-    it('produces deterministic outcome for identical user and date', () => {
-      const out1 = determineSpinOutcome('player-abc', '2026-11-20');
-      const out2 = determineSpinOutcome('player-abc', '2026-11-20');
-      expect(out1.segmentIndex).toBe(out2.segmentIndex);
-      expect(out1.targetAngle).toBe(out2.targetAngle);
-      expect(out1.prize.label).toBe(out2.prize.label);
-    });
-  });
-
-  describe('Game Allowances for Cosmic Match and Spin Wheel', () => {
-    it('allows 3 daily plays for cosmic_match', () => {
-      const initial = getDailyGameAllowance('user_cosmic_1', 'cosmic_match');
-      expect(initial.maxDailyPlays).toBe(3);
-      expect(initial.remainingPlays).toBe(3);
-      expect(initial.canPlay).toBe(true);
-
-      const session = recordGamePlay('user_cosmic_1', 'cosmic_match', 100);
-      expect(session.gameId).toBe('cosmic_match');
-      expect(session.completed).toBe(true);
-
-      const afterOne = getDailyGameAllowance('user_cosmic_1', 'cosmic_match');
-      expect(afterOne.remainingPlays).toBe(2);
-      expect(afterOne.canPlay).toBe(true);
-    });
-
-    it('allows only 1 daily play for spin_wheel', () => {
-      const initial = getDailyGameAllowance('user_spin_1', 'spin_wheel');
-      expect(initial.maxDailyPlays).toBe(1);
-      expect(initial.remainingPlays).toBe(1);
-      expect(initial.canPlay).toBe(true);
-
-      recordGamePlay('user_spin_1', 'spin_wheel', 50);
-
-      const afterSpin = getDailyGameAllowance('user_spin_1', 'spin_wheel');
-      expect(afterSpin.remainingPlays).toBe(0);
-      expect(afterSpin.canPlay).toBe(false);
+    it('numbers the wedges in the order the server rolls them', () => {
+      SPIN_WHEEL_SEGMENTS.forEach((prize, index) => {
+        expect(prize.id).toBe(`prize_${index + 1}`);
+      });
     });
   });
 });

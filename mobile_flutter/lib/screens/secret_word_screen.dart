@@ -7,10 +7,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../arcade/arcade_allowance.dart';
 import '../arcade/speed_score.dart';
 import '../arcade/secret_word_engine.dart';
 import '../data/quizspace_repository.dart';
+import '../models/reward_models.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
@@ -35,7 +35,6 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   (int, int)? _start;
   final List<(int, int)> _selection = [];
   int _hints = 0;
-  int _playIndex = 1;
   int _secondsLeft = secretWordLevelSeconds;
   Timer? _clock;
   bool _finished = false;
@@ -47,7 +46,6 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   void initState() {
     super.initState();
     _newBoard();
-    _takePlay();
     _startClock();
   }
 
@@ -91,14 +89,20 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     });
   }
 
-  Future<void> _takePlay() async {
-    final index = await takeArcadePlay('secret_word');
-    if (mounted) setState(() => _playIndex = index);
-  }
-
   SpeedTier get _tier => speedTierFor(secretWordLevelSeconds - _secondsLeft, secretWordLevelSeconds);
 
   int get _starsForBoard => speedStars(_tier, hintsUsed: _hints);
+
+  /// The level's score, the same rule as the web's scoreSecretWordLevel: 25 a
+  /// word, 2 a second left, 150 for the secret, 20 off a hint.
+  int get _boardScore {
+    final base = _found.length * 25;
+    final timeBonus = (_secondsLeft < 0 ? 0 : _secondsLeft) * 2;
+    final secretBonus = _found.length == _puzzle.words.length ? 150 : 0;
+    final hintPenalty = _hints * 20;
+    final total = base + timeBonus + secretBonus - hintPenalty;
+    return total < 0 ? 0 : total;
+  }
 
   String get _clockLabel {
     final minutes = (_secondsLeft ~/ 60).toString().padLeft(2, '0');
@@ -112,27 +116,38 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     setState(() => _finished = true);
     setState(() => _awarding = true);
     try {
+      // The play and its payout are one row the database writes. It answers
+      // with the coins and XP it paid, and with the stars for this play of the
+      // day, so the app never counts either itself.
+      final play = await widget.repository.claimMiniGamePlay(game: 'secret_word', score: _boardScore);
+      if (!mounted) return;
+      final playsToday = play.allowance == null
+          ? 1
+          : (play.allowance!.maxDailyPlays - play.allowance!.remainingPlays).clamp(1, 1 << 30);
       final award = await widget.repository.awardGameStars(
         game: 'secret_word',
-        level: _playIndex,
+        level: playsToday,
         stars: _starsForBoard,
       );
       if (!mounted) return;
       final awarded = (award['stars_awarded'] as num?)?.toInt() ?? 0;
       final total = (award['total_stars'] as num?)?.toInt() ?? 0;
+      final secret = _puzzle.secretInReadingOrder;
       setState(() {
-        _note = awarded > 0
-            ? 'كلمة السر: ${_puzzle.secretInReadingOrder}. كسبت $awarded نجمة، ورصيدك $total.'
-            : award['reason'] == 'daily_cap'
-                ? 'كلمة السر: ${_puzzle.secretInReadingOrder}. وصلت لحد نجوم اللعبة النهاردة.'
-                : 'كلمة السر: ${_puzzle.secretInReadingOrder}. الجولة دي اتسجلت قبل كده.';
+        if (!play.ok) {
+          _note = 'كلمة السر: $secret. ${play.refusalNote ?? 'الجولة ماتسجلتش.'}';
+        } else if (awarded > 0) {
+          _note = 'كلمة السر: $secret. +${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة، و$awarded نجمة. رصيدك $total نجمة.';
+        } else {
+          _note = 'كلمة السر: $secret. +${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة.';
+        }
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _note = error is MobileSessionException && error.message.trim().isNotEmpty
             ? error.message
-            : 'تعذر تسجيل النجوم دلوقتي.';
+            : 'تعذر تسجيل الجولة دلوقتي.';
       });
     } finally {
       if (mounted) setState(() => _awarding = false);

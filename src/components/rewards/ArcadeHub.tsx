@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import {
   Gamepad2,
@@ -51,8 +51,9 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
   const [isDailyClaimed, setIsDailyClaimed] = useState<boolean | null>(null);
   const roomContainerRef = useRef<HTMLDivElement>(null);
 
-  // Load user reward stats
-  useEffect(() => {
+  // Load user reward stats. Every number on this HUD is read from the database:
+  // a game or a chest writes the balance, and this asks it again.
+  const refreshBalances = useCallback(() => {
     if (!userId) return;
     Promise.all([
       getRewardsSummary(userId).catch(() => null),
@@ -73,6 +74,10 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
       setUserLevel(effectiveLvl);
     });
   }, [userId]);
+
+  useEffect(() => {
+    refreshBalances();
+  }, [refreshBalances]);
 
   // Smooth GSAP Room Transition
   const navigateToRoom = (newRoom: ArcadeRoom) => {
@@ -96,10 +101,11 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
     }
   };
 
-  const handleRewardClaimed = (pts: number, coins: number) => {
-    setUserPoints((prev) => prev + pts);
-    setUserCoins((prev) => prev + coins);
+  // The chest hands back what the database paid; the HUD reads the balance again
+  // instead of adding anything on this side.
+  const handleRewardClaimed = () => {
     setIsDailyClaimed(true);
+    refreshBalances();
   };
 
   const narrow = useNarrowLayout();
@@ -212,7 +218,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                   <div className="flex items-center gap-1 text-xs text-amber-300 font-mono">
                     <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
-                    <span>+100 ~ 300</span>
+                    <span>+20 ~ 150</span>
                   </div>
                 </div>
               </div>
@@ -278,7 +284,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                   <div className="flex items-center gap-1 text-xs text-[#2AC3BB] font-mono">
                     <QuizSpaceXpToken className="h-3.5 w-3.5" />
-                    <span>+170 XP</span>
+                    <span>عملات وخبرة</span>
                   </div>
                 </div>
               </div>
@@ -311,7 +317,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                   <div className="flex items-center gap-1 text-xs text-amber-300 font-mono">
                     <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
-                    <span>+60 عملة</span>
+                    <span>عملات وخبرة</span>
                   </div>
                 </div>
               </div>
@@ -352,11 +358,15 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
         {/* ROOM 2: DEDICATED MYSTERY CHEST ROOM */}
         {currentRoom === 'chest' && (
           <MysteryChestRoom
-            userId={userId}
             isDailyClaimed={isDailyClaimed === true}
             onBackToLobby={() => navigateToRoom('lobby')}
             onRewardClaimed={handleRewardClaimed}
             streakDays={summary?.dailyStreak || 1}
+            claimedReward={
+              summary?.dailyGift?.points !== undefined || summary?.dailyGift?.coins !== undefined
+                ? { points: Number(summary?.dailyGift?.points || 0), coins: Number(summary?.dailyGift?.coins || 0) }
+                : null
+            }
           />
         )}
 
@@ -395,10 +405,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
             <SecretWordGame
               userId={userId}
               onClose={() => navigateToRoom('lobby')}
-              onComplete={(rew) => {
-                setUserCoins((prev) => prev + rew.coins);
-                setUserXp((prev) => prev + rew.xp);
-              }}
+              onComplete={() => refreshBalances()}
             />
           </div>
         )}
@@ -416,10 +423,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
             <CosmicMatchGame
               userId={userId}
               onClose={() => navigateToRoom('lobby')}
-              onComplete={(rew) => {
-                setUserCoins((prev) => prev + rew.coins);
-                setUserXp((prev) => prev + rew.xp);
-              }}
+              onComplete={() => refreshBalances()}
             />
           </div>
         )}

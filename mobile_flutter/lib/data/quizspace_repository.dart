@@ -127,6 +127,33 @@ class QuizSpaceRepository {
     return award;
   }
 
+  /// Plays left today per game, as the database counts them. The same rows the
+  /// web plays into: a play spent in the app is spent on the site too.
+  Future<Map<String, MiniGameAllowance>> loadMiniGameAllowances() async {
+    final payload = await _invokeMobileSession(action: 'mini_game_allowance');
+    final allowance = _asMap(payload['allowance']);
+    if (allowance == null) throw const MobileSessionException('تعذر تحميل محاولاتك دلوقتي.');
+    final result = <String, MiniGameAllowance>{};
+    allowance.forEach((game, value) {
+      final row = _asMap(value);
+      if (row != null) result[game] = MiniGameAllowance.fromMap(row);
+    });
+    return result;
+  }
+
+  /// Records a finished run and returns what the database paid for it. Only the
+  /// score is sent: the day, the daily limit, the coins and the XP are the
+  /// row's, exactly as on the web.
+  Future<MiniGamePlay> claimMiniGamePlay({required String game, required int score}) async {
+    final payload = await _invokeMobileSession(action: 'claim_mini_game_play', extra: {
+      'game': game,
+      'score': score,
+    });
+    final play = _asMap(payload['play']);
+    if (play == null) throw const MobileSessionException('تعذر تسجيل الجولة دلوقتي.');
+    return MiniGamePlay.fromMap(play);
+  }
+
   /// Opens the daily mystery box for the signed-in player. The server owns the
   /// cycle, the streak and the payout; a second call the same UTC day comes
   /// back with claimed false and no coins.

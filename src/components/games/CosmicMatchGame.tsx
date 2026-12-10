@@ -15,15 +15,9 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import {
-  DAILY_GAME_LIMITS,
-  generateMemoryCards,
-  getDailyGameAllowance,
-  MemoryCard,
-  recordGamePlay,
-} from '../../lib/miniGamesEngine';
-import { fetchGameAllowance, recordGamePlayServer } from '../../lib/miniGamesServer';
-import { speedScore, speedStars, speedSummary, speedTier as speedTierFor, type SpeedTier } from '../../lib/speedScore';
+import { generateMemoryCards, MemoryCard } from '../../lib/miniGamesEngine';
+import { claimGamePlay, fetchGameAllowance, playRefusalNote, type GameAllowance } from '../../lib/miniGamesServer';
+import { speedStars, speedSummary, speedTier as speedTierFor, type SpeedTier } from '../../lib/speedScore';
 import { playNotificationSound } from '../../lib/sound';
 
 export interface CosmicMatchGameProps {
@@ -59,11 +53,12 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
   const [isVictory, setIsVictory] = useState(false);
   const timerRef = useRef<any>(null);
 
-  // Allowance check
-  const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'cosmic_match'));
+  // Plays left today, as the database counts them.
+  const [allowance, setAllowance] = useState<GameAllowance | null>(null);
 
-  // Rewards state
+  // Rewards state: what the database paid for the run, nothing computed here.
   const [earnedRewards, setEarnedRewards] = useState<{ coins: number; xp: number } | null>(null);
+  const [rewardNote, setRewardNote] = useState<string | null>(null);
   const [speedTier, setSpeedTier] = useState<SpeedTier>('slow');
 
   // Sound effect helper
@@ -110,10 +105,10 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
     setIsGameOver(false);
     setIsVictory(false);
     setEarnedRewards(null);
-    setAllowance(getDailyGameAllowance(userId, 'cosmic_match'));
-    // The server owns the day's remaining plays; the local count is the instant answer.
+    setRewardNote(null);
+    // The server owns the day's remaining plays.
     void fetchGameAllowance('cosmic_match').then((serverAllowance) => {
-      if (serverAllowance) setAllowance(serverAllowance);
+      setAllowance(serverAllowance);
     });
   }, [userId]);
 
@@ -187,29 +182,34 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
       });
     } catch {}
 
-    // Rewards scale with the clock: the faster the board falls, the more it pays.
+    // The speed only decides the score; the database turns the score into coins
+    // and XP and pays them, so the numbers below are the ones it returned.
     const tier = speedTierFor(45 - timeLeft, 45);
     setSpeedTier(tier);
-    const rewards = { coins: speedScore(20, tier), xp: speedScore(30, tier) };
-    setEarnedRewards(rewards);
+    setEarnedRewards(null);
+    setRewardNote(null);
 
-    // Record session & decrement daily allowance
-    try {
-      recordGamePlay(userId, 'cosmic_match', finalScore);
-      const nextAllowance = getDailyGameAllowance(userId, 'cosmic_match');
-      setAllowance(nextAllowance);
-      void recordGamePlayServer('cosmic_match', finalScore).then((saved) => {
-        if (saved?.allowance) setAllowance(saved.allowance);
-      });
+    void claimGamePlay('cosmic_match', finalScore).then((outcome) => {
+      if (outcome.allowance) setAllowance(outcome.allowance);
+      if (outcome.ok) {
+        setEarnedRewards({ coins: outcome.coinsAwarded, xp: outcome.xpAwarded });
+        setRewardNote(null);
+      } else {
+        setEarnedRewards({ coins: 0, xp: 0 });
+        setRewardNote(playRefusalNote(outcome.reason));
+      }
+
       // Stars for the shared bank, one award per play of the day, three a win.
-      const playIndex = Math.max(1, DAILY_GAME_LIMITS.cosmic_match - nextAllowance.remainingPlays);
+      const playsToday = outcome.allowance
+        ? Math.max(1, outcome.allowance.maxDailyPlays - outcome.allowance.remainingPlays)
+        : 1;
       void import('../../lib/db')
-        .then((m) => m.awardGameStars('cosmic_match', playIndex, speedStars(tier)))
+        .then((m) => m.awardGameStars('cosmic_match', playsToday, speedStars(tier)))
         .catch(() => {});
-    } catch {}
+    });
 
     if (onComplete) {
-      onComplete(rewards);
+      onComplete({ coins: 0, xp: 0 });
     }
   };
 
@@ -339,7 +339,7 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
           <div>
             <div className="text-xs text-white/60">المحاولات اليومية</div>
             <div className="text-sm md:text-base font-bold font-mono text-[#FBDFC7]">
-              {allowance.remainingPlays} / {allowance.maxDailyPlays}
+              {allowance ? `${allowance.remainingPlays} / ${allowance.maxDailyPlays}` : 'جارٍ التحقق…'}
             </div>
           </div>
         </div>
@@ -438,7 +438,10 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
                 {speedSummary(speedTier)}
               </span>
               <span className="rounded-full bg-white/10 px-3 py-1 text-white/80" data-testid="cm-attempts">
-                محاولاتك النهارده: {DAILY_GAME_LIMITS.cosmic_match - allowance.remainingPlays} من {DAILY_GAME_LIMITS.cosmic_match}
+                محاولاتك النهارده:{' '}
+                {allowance
+                  ? `${allowance.maxDailyPlays - allowance.remainingPlays} من ${allowance.maxDailyPlays}`
+                  : 'جارٍ التحقق…'}
               </span>
             </div>
 
@@ -446,13 +449,21 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
             <div className="grid grid-cols-2 gap-3 mb-5">
               <div className="p-3 rounded-2xl bg-[#072424]/60 border border-[#2AC3BB]/40">
                 <div className="text-xs text-[#2AC3BB]">العملات المكتسبة</div>
-                <div className="text-xl font-bold text-amber-300 font-mono">+{earnedRewards?.coins ?? 0} عملة</div>
+                <div className="text-xl font-bold text-amber-300 font-mono">
+                  {earnedRewards ? `+${earnedRewards.coins} عملة` : '…'}
+                </div>
               </div>
               <div className="p-3 rounded-2xl bg-[#072424]/60 border border-[#2AC3BB]/40">
                 <div className="text-xs text-[#2AC3BB]">نقاط الخبرة</div>
-                <div className="text-xl font-bold text-[#2AC3BB] font-mono">+{earnedRewards?.xp ?? 0} XP</div>
+                <div className="text-xl font-bold text-[#2AC3BB] font-mono">
+                  {earnedRewards ? `+${earnedRewards.xp} XP` : '…'}
+                </div>
               </div>
             </div>
+
+            {rewardNote && (
+              <p className="mb-4 text-center text-[11px] font-bold text-[#FBDFC7]">{rewardNote}</p>
+            )}
 
             <div className="flex gap-2">
               <button

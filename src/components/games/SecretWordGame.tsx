@@ -2,15 +2,13 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
 import { Check, ChevronLeft, Clock, KeyRound, Lightbulb, Star, Trophy, X, Zap } from 'lucide-react';
-import { getDailyGameAllowance, recordGamePlay } from '../../lib/miniGamesEngine';
-import { fetchGameAllowance, recordGamePlayServer } from '../../lib/miniGamesServer';
+import { claimGamePlay, fetchGameAllowance, playRefusalNote, type GameAllowance } from '../../lib/miniGamesServer';
 import { SECRET_WORD_THEMES, themeById, type LevelPalette } from '../../data/gameLevels';
 import {
   buildSecretWordLevel,
   HINT_COST_POINTS,
   LEVEL_SECONDS,
   scoreSecretWordLevel,
-  summarizeSecretWordRun,
   wordBetween,
   wordCells,
   wordPoints,
@@ -142,15 +140,17 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [hintsUsed, setHintsUsed] = useState(0);
   const [revealed, setRevealed] = useState(0);
   const [wrongAttempt, setWrongAttempt] = useState(false);
+  // What the run paid, as the database paid it. Nothing is added on this side.
   const [rewards, setRewards] = useState<{ coins: number; xp: number } | null>(null);
-  const [allowance, setAllowance] = useState(() => getDailyGameAllowance(userId, 'secret_word'));
+  const [rewardNote, setRewardNote] = useState<string | null>(null);
+  const [allowance, setAllowance] = useState<GameAllowance | null>(null);
 
-  // The server knows how many plays are left today; the local counter is only
-  // the instant answer while that request is in flight.
+  // Plays left today come from the database, which is also the thing that
+  // refuses the fourth one.
   useEffect(() => {
     let alive = true;
     fetchGameAllowance('secret_word').then((serverAllowance) => {
-      if (alive && serverAllowance) setAllowance(serverAllowance);
+      if (alive) setAllowance(serverAllowance);
     });
     return () => {
       alive = false;
@@ -352,8 +352,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       setPhase('done');
       gatherLeftovers();
 
-      const summary = summarizeSecretWordRun(total, 1);
-      setRewards({ coins: summary.coins, xp: summary.xp });
+      setRewards(null);
+      setRewardNote(null);
 
       const earnedStars = speedStars(tier, hints);
       setLevelStars(earnedStars);
@@ -363,12 +363,18 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         .then((bank) => setStarBank(bank ? bank.totalStars : null))
         .catch(() => setStarBank(null));
       // A run of levels is one play: only the first level of the run spends one
-      // of the day's attempts.
+      // of the day's attempts. The database records the score, pays the coins
+      // and the XP, and says what is left for today.
       if (runScore === 0) {
-        recordGamePlay(userId, 'secret_word', summary.totalScore);
-        setAllowance(getDailyGameAllowance(userId, 'secret_word'));
-        void recordGamePlayServer('secret_word', summary.totalScore).then((saved) => {
-          if (saved?.allowance) setAllowance(saved.allowance);
+        void claimGamePlay('secret_word', total).then((outcome) => {
+          if (outcome.allowance) setAllowance(outcome.allowance);
+          if (outcome.ok) {
+            setRewards({ coins: outcome.coinsAwarded, xp: outcome.xpAwarded });
+            setRewardNote(null);
+          } else {
+            setRewards({ coins: 0, xp: 0 });
+            setRewardNote(playRefusalNote(outcome.reason));
+          }
         });
       }
 
@@ -840,7 +846,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         )}
 
         <div className="mt-2 flex items-center justify-between border-t border-[#2AC3BB]/25 pt-2 text-[11px] font-bold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
-          <span>محاولات النهارده: {allowance.remainingPlays} من {allowance.maxDailyPlays}</span>
+          <span>
+            محاولات النهارده: {allowance ? `${allowance.remainingPlays} من ${allowance.maxDailyPlays}` : 'جارٍ التحقق…'}
+          </span>
           <span>{allFound ? 'كلمة السر ظهرت' : 'دوس على أول حرف وآخر حرف للكلمة'}</span>
         </div>
       </div>
@@ -887,16 +895,20 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             <div className="flex-1 rounded-xl bg-[#0C3232] py-2.5 ring-1 ring-inset ring-[#2AC3BB]/25">
               <div className="text-[10px] font-bold text-[#8BAEAD]">عملات</div>
               <div className="font-mono text-[17px] font-black text-[#EE8361]" dir="ltr">
-                +{rewards?.coins ?? 0}
+                {rewards ? `+${rewards.coins}` : '…'}
               </div>
             </div>
             <div className="flex-1 rounded-xl bg-[#0C3232] py-2.5 ring-1 ring-inset ring-[#2AC3BB]/25">
               <div className="text-[10px] font-bold text-[#8BAEAD]">خبرة</div>
               <div className="font-mono text-[17px] font-black text-[#2AC3BB]" dir="ltr">
-                +{rewards?.xp ?? 0}
+                {rewards ? `+${rewards.xp}` : '…'}
               </div>
             </div>
           </div>
+
+          {rewardNote && (
+            <p className="mt-2 w-full max-w-[280px] text-center text-[11px] font-bold text-[#FBDFC7]">{rewardNote}</p>
+          )}
 
           {starBank !== null && (
             <div className="mt-3 w-full max-w-[280px] rounded-xl bg-[#0C3232] p-2 ring-1 ring-inset ring-[#2AC3BB]/25">

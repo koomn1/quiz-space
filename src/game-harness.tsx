@@ -20,7 +20,7 @@ const Harness = () => {
   return (
     <div className="min-h-screen w-full bg-[#031717] px-3 py-4">
       {game === 'room' ? (
-        <MysteryChestRoom userId="harness-player" isDailyClaimed={false} onBackToLobby={() => {}} onRewardClaimed={() => {}} streakDays={3} />
+        <MysteryChestRoom isDailyClaimed={false} onBackToLobby={() => {}} onRewardClaimed={() => {}} streakDays={3} />
       ) : game === 'hub' ? (
         <ArcadeHub userId="harness-player" onOpenStore={() => {}} />
       ) : game === 'cosmic' ? (

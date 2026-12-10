@@ -110,3 +110,67 @@ class LuckyWheelResult {
       );
 }
 
+
+/// Plays left today for one arcade game, as the database counts them.
+class MiniGameAllowance {
+  const MiniGameAllowance({required this.remainingPlays, required this.maxDailyPlays, required this.canPlay});
+
+  final int remainingPlays;
+  final int maxDailyPlays;
+  final bool canPlay;
+
+  factory MiniGameAllowance.fromMap(Map<String, dynamic> map) => MiniGameAllowance(
+        remainingPlays: (map['remainingPlays'] as num?)?.toInt() ?? 0,
+        maxDailyPlays: (map['maxDailyPlays'] as num?)?.toInt() ?? 0,
+        canPlay: map['canPlay'] == true,
+      );
+
+  static const empty = MiniGameAllowance(remainingPlays: 0, maxDailyPlays: 0, canPlay: false);
+}
+
+/// What the database did with a finished run: what it paid and what the balance
+/// is now. Nothing here is computed by the app.
+class MiniGamePlay {
+  const MiniGamePlay({
+    required this.ok,
+    required this.reason,
+    required this.coinsAwarded,
+    required this.xpAwarded,
+    required this.coins,
+    required this.xp,
+    required this.allowance,
+  });
+
+  final bool ok;
+  final String? reason;
+  final int coinsAwarded;
+  final int xpAwarded;
+  final int coins;
+  final int xp;
+  final MiniGameAllowance? allowance;
+
+  factory MiniGamePlay.fromMap(Map<String, dynamic> map) {
+    final allowance = map['allowance'];
+    return MiniGamePlay(
+      ok: map['ok'] == true,
+      reason: map['reason']?.toString(),
+      coinsAwarded: (map['coins_awarded'] as num?)?.toInt() ?? 0,
+      xpAwarded: (map['xp_awarded'] as num?)?.toInt() ?? 0,
+      coins: (map['coins'] as num?)?.toInt() ?? 0,
+      xp: (map['xp'] as num?)?.toInt() ?? 0,
+      allowance: allowance is Map ? MiniGameAllowance.fromMap(Map<String, dynamic>.from(allowance)) : null,
+    );
+  }
+
+  /// One short Arabic line for a run the database did not pay, or null when it did.
+  String? get refusalNote {
+    switch (reason) {
+      case 'daily_limit':
+        return 'خلصت محاولات النهارده من اللعبة دي.';
+      case 'unavailable':
+        return 'تعذّر تسجيل الجولة الآن، ولم يُضف شيء لحسابك.';
+      default:
+        return null;
+    }
+  }
+}

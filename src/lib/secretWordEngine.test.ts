@@ -8,7 +8,6 @@ import {
   packLevel,
   scoreSecretWordLevel,
   SECRET_WORD_CATEGORIES,
-  summarizeSecretWordRun,
   wordBetween,
   wordPoints,
 } from './secretWordEngine';
@@ -82,13 +81,6 @@ describe('secretWordEngine', () => {
     const hinted = scoreSecretWordLevel({ wordsFound: 10, secondsLeft: 40, hintsUsed: 2, solvedSecret: true });
     expect(clean - hinted).toBe(2 * HINT_COST_POINTS);
     expect(clean).toBeGreaterThan(150);
-  });
-
-  it('turns a run into coins and XP inside the arcade range', () => {
-    const summary = summarizeSecretWordRun(1200, 1);
-    expect(summary.coins).toBe(90);
-    expect(summary.xp).toBe(180);
-    expect(summarizeSecretWordRun(0, 0).coins).toBe(10);
   });
 
   it('packLevel refuses a board that cannot hold the secret', () => {
