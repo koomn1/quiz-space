@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase;
 
 import '../data/quizspace_repository.dart';
 import '../security/app_integrity.dart';
+import '../security/pinned_http.dart';
 import 'cosmo_attachments.dart';
 
 class MobileAiService {
@@ -35,11 +36,14 @@ class MobileAiService {
     final token = await user.getIdToken(true);
     if (token == null || token.isEmpty) throw const MobileSessionException('تعذر تأمين جلسة Cosmo. سجّل الدخول مرة أخرى.');
 
-    // Deliberately not pinned: this is a data API behind the account's own
-    // token, and its host is a build-time secret. Pinning a host we cannot name
-    // in the source risks the paid features for every subscriber, which is a
-    // worse trade than the interception this would prevent. See docs/SECURITY.md.
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    // Pinned like the rest: the client is built from the shared root bundle, so
+    // no host name enters the source and the pin holds even though the worker
+    // URL is a build-time secret. Cosmo carries the player's own questions and
+    // files, which is the last traffic that should be readable through a proxy
+    // CA on the phone. If the worker ever moves to a CA outside the bundle, the
+    // remote switch in lib/security/security_flags.dart turns pinning off
+    // without a new build. See docs/SECURITY.md.
+    final client = createPinnedHttpClient(connectionTimeout: const Duration(seconds: 8));
     try {
       final endpoint = Uri.parse('${workerUrl.replaceFirst(RegExp(r'/+$'), '')}/api/ai/chat');
       final request = await client.postUrl(endpoint).timeout(const Duration(seconds: 10));

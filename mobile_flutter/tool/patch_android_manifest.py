@@ -11,7 +11,47 @@ if application_start == -1 or application_end == -1:
     raise SystemExit('The application entry was not found in AndroidManifest.xml')
 application_tag = text[application_start:application_end + 1]
 application_tag = re.sub(r'android:label="[^"]*"', 'android:label="QuizSpace"', application_tag, count=1)
+
+# Hardening that belongs on the application element itself:
+#
+#   usesCleartextTraffic=false - no http:// anywhere in the app, whatever a
+#     plugin tries. The release manifest is generated fresh on every CI run, so
+#     this is the only place it can be stated once and stay true.
+#   allowBackup=false - account data stays on the device. The session lives in
+#     the keystore already, but preferences and cached quiz content would
+#     otherwise travel to a new phone through a backup nobody asked for.
+#   networkSecurityConfig - states the same rule for the Java/native TLS stack
+#     (Firebase, DownloadManager) that the Dart-side pinning does not cover.
+for attribute, value in (
+    ('android:usesCleartextTraffic', 'false'),
+    ('android:allowBackup', 'false'),
+    ('android:networkSecurityConfig', '@xml/network_security_config'),
+):
+    if attribute not in application_tag:
+        closing = '/>' if application_tag.endswith('/>') else '>'
+        body = application_tag[:-len(closing)].rstrip()
+        application_tag = f'{body}\n        {attribute}="{value}"{closing}'
+
 text = text[:application_start] + application_tag + text[application_end + 1:]
+
+# The network security config the attribute points at: cleartext refused for
+# every domain, with no user-added CA trusted. A proxy CA installed on the phone
+# is a user certificate, and this is what stops the platform TLS stack from
+# accepting one for our hosts.
+res_xml = path.parent / 'res' / 'xml'
+res_xml.mkdir(parents=True, exist_ok=True)
+(res_xml / 'network_security_config.xml').write_text(
+    '''<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
+''',
+    encoding='utf-8',
+)
 
 permissions = (
     'android.permission.POST_NOTIFICATIONS',

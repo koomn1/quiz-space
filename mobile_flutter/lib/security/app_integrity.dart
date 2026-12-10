@@ -120,7 +120,16 @@ Future<IntegrityReport> inspectAppIntegrity() async {
     signals = const <String, bool>{};
   }
 
-  final verdict = decideIntegrityVerdict(packageName: packageName, signatureSha256: digests);
+  // Two decisions, not one: the platform-side verdict is computed in compiled
+  // native code (see tool/prepare_native_permissions.py) and this side computes
+  // its own. Either saying "modified" is enough to block, so a patch that
+  // changes only the Dart rule leaves the native answer standing and the other
+  // way round. An absent native verdict is not evidence of tampering.
+  final nativeVerdict = (identity['verdict'] as String? ?? '').trim();
+  final verdict = combineVerdicts(
+    dartVerdict: decideIntegrityVerdict(packageName: packageName, signatureSha256: digests),
+    nativeVerdict: nativeVerdict,
+  );
   return IntegrityReport(
     verdict: verdict,
     signatureSha256: digests,
@@ -148,6 +157,21 @@ IntegrityVerdict decideIntegrityVerdict({
   }
   final matches = signatureSha256.every((digest) => digest.toLowerCase() == releaseSigningCertificateSha256);
   return matches ? IntegrityVerdict.genuine : IntegrityVerdict.modified;
+}
+
+/// Two verdicts, one answer. The native side decides the same question in
+/// compiled Kotlin (tool/prepare_native_permissions.py); this side decides it
+/// here. Either saying "modified" blocks the app, so patching one of them out
+/// leaves the other standing. A native answer that is missing or not understood
+/// never blocks on its own: that would be the false positive this design exists
+/// to avoid.
+IntegrityVerdict combineVerdicts({
+  required IntegrityVerdict dartVerdict,
+  required String nativeVerdict,
+}) {
+  if (dartVerdict == IntegrityVerdict.modified) return IntegrityVerdict.modified;
+  if (nativeVerdict.trim().toLowerCase() == 'modified') return IntegrityVerdict.modified;
+  return dartVerdict;
 }
 
 /// Thrown by the API layer when the app was started from a modified build.

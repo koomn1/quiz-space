@@ -18,6 +18,11 @@ package, shows a screen saying the copy was modified and offers the official
 releases page. It never reaches Firebase, Supabase or the worker, and it does not
 crash or exit silently.
 
+The verdict is computed twice, once in Dart and once in the generated Kotlin
+(`tool/prepare_native_permissions.py`), and either side saying "modified" is
+enough to block. Patching the check out of one of them leaves the other standing,
+so it takes edits in both the dex and the Dart snapshot rather than one function.
+
 Two deliberate choices:
 
 - **Debug and profile builds skip the check.** They are signed with the debug
@@ -64,23 +69,40 @@ renewal, which happens every few months, changes nothing here, because the new
 leaf still chains to a pinned root. Only a change of certificate authority
 touches the bundle, and that is what the kill switch below exists for.
 
-### The AI worker is deliberately not pinned
+### The AI worker is pinned too
 
 Cosmo and the whiteboard talk to the AI worker, whose URL arrives as a build-time
-secret rather than something the source can name. Pinning a host the code cannot
-name means a pin nobody can verify, and if that host were ever on another
-authority the paid features would refuse to connect for every Gold and Diamond
-subscriber, in a build that cannot be hotfixed. That is a worse trade than the
-interception it would prevent, so those two call sites use the platform trust
-store on purpose (`lib/services/mobile_ai_service.dart`,
-`lib/whiteboard/whiteboard_service.dart`). They are still protected by the
-account's own token and the worker's own auth. If the worker host ever becomes a
-fixed, named host in the source, it can be added to `HOSTS` in
-`tool/generate_pinned_roots.py` and pinned like the rest.
+secret rather than something the source can name. That used to be the reason to
+leave those calls on the platform trust store. It no longer is: the pinned client
+is built from a bundle of certificate authorities, not of host names, so pinning
+those calls names nothing and leaks nothing. The worker's chain terminates in GTS
+Root R4, which the bundle already holds for `quiz-space.live`, and
+`tool/verify_pinned_hosts.py` proves it on every CI run.
+
+This matters more than the rest of the API surface, not less: Cosmo carries the
+player's own questions and uploaded files, which is the last traffic that should
+be readable through a proxy CA on the phone.
+
+The trade-off is real and is covered by the kill switch below. If the worker ever
+moves to an authority outside the bundle, those calls refuse to connect and the
+fix is `config/security.json`, not a release.
 
 `tool/generate_pinned_roots.py` rebuilds the bundle: it fetches each host's
 chain, verifies it against the bundle it would write, and only writes when every
 host validates. Run it with `--check` to test whether the bundle is stale.
+
+One detail that bit once: a host can serve a chain that stops at a *cross-signed*
+copy of a CA rather than at its own root. GitHub's edges hand out Sectigo E46
+signed by USERTrust ECC, so a bundle holding only E46 validates under
+`openssl verify` but fails a real handshake, which is what a phone does. The
+script now completes such a chain to the self-signed root and then re-checks every
+host with a full `s_client` handshake before writing.
+
+`tool/verify_pinned_hosts.py` is the gate in CI. For every host it does two
+handshakes: one against the bundle, which must succeed, and one against a
+throwaway CA generated on the spot, which must fail. The second is the one that
+proves pinning works at all: it is exactly the mitmproxy or VPN-termination case,
+and a bundle that accepted it would be pinning nothing.
 
 ### The kill switch
 
@@ -123,6 +145,30 @@ If a host is added (a new API domain), add it to `HOSTS` in that script and
 regenerate. A host the bundle does not cover fails its handshake, which the app
 reports as a stopped secure connection rather than "no internet" - and the kill
 switch is the way out if that ever happens in the field.
+
+## The package itself
+
+The merged manifest is checked after the build, from the APK
+(`tool/verify_apk_manifest.py`), because a check on the generated source would
+pass even if a plugin merged in something else:
+
+- `android:debuggable` must be false.
+- `android:usesCleartextTraffic="false"`, so no `http://` call works anywhere in
+  the app, whatever a plugin tries.
+- `android:allowBackup="false"`, so app data and preferences do not travel to
+  another phone through a backup nobody asked for.
+- `android:networkSecurityConfig` points at a config that refuses cleartext for
+  every domain and trusts only system certificates. This is the layer that covers
+  the Java and native TLS stacks (Firebase, DownloadManager) which the Dart-side
+  pinning cannot reach.
+- The only exported components must be ours. The launcher activity has to be
+  exported for the app to have an icon to tap; anything else exported is a door
+  opened by a plugin and is reported by name.
+- No service-role key or private key may appear inside the package. The Supabase
+  anon key is public by design and is expected there; a service-role key never is.
+
+All of that is set by `tool/patch_android_manifest.py` on every CI run, since
+`android/` is generated rather than committed.
 
 ## Signing
 

@@ -63,6 +63,36 @@ void main() {
     });
   });
 
+  group('combineVerdicts', () {
+    test('either side saying modified blocks the app', () {
+      expect(
+        combineVerdicts(dartVerdict: IntegrityVerdict.genuine, nativeVerdict: 'modified'),
+        IntegrityVerdict.modified,
+      );
+      expect(
+        combineVerdicts(dartVerdict: IntegrityVerdict.modified, nativeVerdict: 'genuine'),
+        IntegrityVerdict.modified,
+      );
+    });
+
+    test('a native answer that is missing or unknown never blocks on its own', () {
+      for (final native in <String>['', 'unknown', 'something else']) {
+        expect(
+          combineVerdicts(dartVerdict: IntegrityVerdict.genuine, nativeVerdict: native),
+          IntegrityVerdict.genuine,
+          reason: 'native verdict "$native" must not block a genuine build',
+        );
+      }
+    });
+
+    test('the native side is compared without caring about case or spacing', () {
+      expect(
+        combineVerdicts(dartVerdict: IntegrityVerdict.genuine, nativeVerdict: ' Modified '),
+        IntegrityVerdict.modified,
+      );
+    });
+  });
+
   test('the pinned certificate constant is a lowercase sha256 digest', () {
     expect(releaseSigningCertificateSha256, matches(RegExp(r'^[0-9a-f]{64}$')));
     expect(releaseSigningCertificateSha256, release);

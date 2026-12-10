@@ -10,6 +10,13 @@ verified against the bundle this script would write, and the result is only
 written when every host validates. Existing anchors are kept and new ones are
 added, so a CA change shows up as an extra anchor rather than a silent swap.
 
+A served chain sometimes stops at a cross-signed copy of a CA rather than at the
+CA's own root: GitHub's edges hand out Sectigo E46 signed by USERTrust ECC, for
+instance. A bundle holding only the cross-signed copy validates under `openssl
+verify` but not under every TLS stack, so the chain is completed to the real
+self-signed root from the machine's CA store before it is trusted, and every host
+is then re-checked with a full `s_client` handshake.
+
 Rotation, in order: run this, review the diff, ship a release. Users on the old
 build keep working as long as their anchors still validate; that is why the old
 anchor is kept instead of replaced.
@@ -79,6 +86,76 @@ def verify(host, chain, anchors):
         if result.returncode != 0:
             raise SystemExit(f'{host} does not validate against the pinned bundle:\n{result.stdout}{result.stderr}')
 
+def s_client_verifies(host, anchors):
+    """A full handshake, the same question a phone's TLS stack asks.
+
+    `openssl verify` alone is not enough: it accepts a cross-signed copy of a CA
+    as a trust anchor, while a real handshake needs the chain to reach a root.
+    """
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ca = Path(tmp) / 'ca.pem'
+        ca.write_text('\n'.join(anchors) + '\n', encoding='utf-8')
+        result = subprocess.run(
+            ['openssl', 's_client', '-connect', f'{host}:443', '-servername', host,
+             '-CAfile', str(ca), '-verify_return_error'],
+            capture_output=True, text=True, input='', timeout=60,
+        )
+    output = result.stdout + result.stderr
+    if result.returncode != 0 or 'Verify return code: 0 (ok)' not in output:
+        line = next((row for row in output.splitlines() if 'Verify return code' in row), 'no verification line')
+        raise SystemExit(f'{host} fails a real handshake against the pinned bundle: {line}')
+
+
+def local_root_certificates():
+    """The machine's CA store, used only to complete a chain to its real root."""
+    paths = []
+    try:
+        import certifi  # noqa: PLC0415
+
+        paths.append(certifi.where())
+    except Exception:
+        pass
+    paths.append('/etc/ssl/certs/ca-certificates.crt')
+    pems = []
+    for path in paths:
+        try:
+            pems.extend(CERT.findall(Path(path).read_text(encoding='utf-8', errors='ignore')))
+        except Exception:
+            continue
+    return pems
+
+
+def _name(pem, field):
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / 'cert.pem'
+        path.write_text(pem + '\n', encoding='utf-8')
+        result = subprocess.run(
+            ['openssl', 'x509', '-in', str(path), '-noout', f'-{field}'],
+            capture_output=True, text=True,
+        )
+    text = result.stdout.strip()
+    # openssl prints 'subject=...' / 'issuer=...'; compare the names themselves.
+    return text.split('=', 1)[1].strip() if '=' in text else text
+
+
+def complete_to_root(chain, anchors, roots):
+    """Add the real self-signed root when a chain stops at a cross-signed CA."""
+    top = chain[-1]
+    for _ in range(3):
+        if _name(top, 'subject') == _name(top, 'issuer'):
+            return
+        issuer = _name(top, 'issuer')
+        match = next((root for root in roots if _name(root, 'subject') == issuer), None)
+        if match is None:
+            return
+        if match not in anchors:
+            anchors.append(match)
+        top = match
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -87,13 +164,16 @@ def main():
 
     existing = CERT.findall(TARGET.read_text(encoding='utf-8')) if TARGET.exists() else []
     anchors = list(existing)
+    roots = local_root_certificates()
 
     for host in HOSTS:
         chain = fetch_chain(host)
         top = chain[-1]
         if top not in anchors:
             anchors.append(top)
+        complete_to_root(chain, anchors, roots)
         verify(host, chain, anchors)
+        s_client_verifies(host, anchors)
 
     body = HEADER + '\n'.join(anchors) + '\n\'\'\';\n'
     current = TARGET.read_text(encoding='utf-8') if TARGET.exists() else ''

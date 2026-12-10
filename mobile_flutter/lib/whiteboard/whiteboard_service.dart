@@ -7,14 +7,16 @@ import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../security/app_integrity.dart';
+import '../security/pinned_http.dart';
 import 'whiteboard_models.dart';
 
 class WhiteboardService {
   static const _workerUrl = String.fromEnvironment('AI_WORKER_URL');
 
-  /// Worker calls are deliberately not pinned: the host is a build-time secret,
-  /// so a pin we cannot verify here could take the paid features down. See
-  /// docs/SECURITY.md.
+  /// Worker calls go through the same pinned client as everything else: the
+  /// bundle names certificate authorities, not hosts, so the build-time worker
+  /// URL stays out of the source. The remote switch can turn pinning off if the
+  /// worker's chain ever moves. See docs/SECURITY.md.
   static Future<String> _bearerToken() async {
     AppIntegrityGuard.ensureGenuine();
     final user = firebase.FirebaseAuth.instance.currentUser;
@@ -31,7 +33,7 @@ class WhiteboardService {
   static Future<WhiteboardLesson> generateLesson(String topic) async {
     if (_workerUrl.isEmpty) throw const HttpException('خدمة الذكاء الاصطناعي غير مهيأة.');
     final token = await _bearerToken();
-    final client = HttpClient();
+    final client = createPinnedHttpClient();
     try {
       final request = await client.postUrl(Uri.parse('$_workerUrl/api/ai/lesson-generate'));
       request.headers
@@ -69,7 +71,7 @@ class WhiteboardService {
   }) async {
     if (_workerUrl.isEmpty) throw const HttpException('خدمة الذكاء الاصطناعي غير مهيأة.');
     final token = await _bearerToken();
-    final client = HttpClient();
+    final client = createPinnedHttpClient();
     try {
       final request = await client.postUrl(Uri.parse('$_workerUrl/api/ai/lesson-followup'));
       request.headers
@@ -102,7 +104,7 @@ class WhiteboardService {
     if (_workerUrl.isEmpty || text.trim().length < 2) return null;
     try {
       final token = await _bearerToken();
-      final client = HttpClient();
+      final client = createPinnedHttpClient();
       try {
         final request = await client.postUrl(Uri.parse('$_workerUrl/api/ai/lesson-tts'));
         request.headers
@@ -143,7 +145,7 @@ extension WhiteboardLibraryApi on WhiteboardService {
     if (WhiteboardService._workerUrl.isEmpty) return (LibraryResult.failed, const <WhiteboardLessonMeta>[]);
     try {
       final token = await WhiteboardService._bearerToken();
-      final client = HttpClient();
+      final client = createPinnedHttpClient();
       try {
         final request = await client.getUrl(Uri.parse('${WhiteboardService._workerUrl}/api/ai/whiteboard-lessons'));
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -176,7 +178,7 @@ extension WhiteboardLibraryApi on WhiteboardService {
     if (WhiteboardService._workerUrl.isEmpty) return null;
     try {
       final token = await WhiteboardService._bearerToken();
-      final client = HttpClient();
+      final client = createPinnedHttpClient();
       try {
         final request = await client.getUrl(Uri.parse('${WhiteboardService._workerUrl}/api/ai/whiteboard-lessons/${Uri.encodeComponent(id)}'));
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
@@ -198,7 +200,7 @@ extension WhiteboardLibraryApi on WhiteboardService {
     if (WhiteboardService._workerUrl.isEmpty) return LibraryResult.failed;
     try {
       final token = await WhiteboardService._bearerToken();
-      final client = HttpClient();
+      final client = createPinnedHttpClient();
       try {
         final request = await client.putUrl(Uri.parse('${WhiteboardService._workerUrl}/api/ai/whiteboard-lessons/${Uri.encodeComponent(lesson.id)}'));
         request.headers
@@ -222,7 +224,7 @@ extension WhiteboardLibraryApi on WhiteboardService {
     if (WhiteboardService._workerUrl.isEmpty) return LibraryResult.failed;
     try {
       final token = await WhiteboardService._bearerToken();
-      final client = HttpClient();
+      final client = createPinnedHttpClient();
       try {
         final request = await client.deleteUrl(Uri.parse('${WhiteboardService._workerUrl}/api/ai/whiteboard-lessons/${Uri.encodeComponent(id)}'));
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');

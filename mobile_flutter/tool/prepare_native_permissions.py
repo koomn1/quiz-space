@@ -36,6 +36,13 @@ class MainActivity : FlutterActivity() {
     private var deepLinkEvents: EventChannel.EventSink? = null
     private var pendingDeepLink: String? = null
 
+    // The released build's identity. The verdict is decided here, in compiled
+    // native code, as well as in Dart: either side saying "modified" keeps the
+    // app off the backend, so defeating the check means patching both the dex
+    // and the Dart snapshot rather than one function.
+    private val releasePackageName = "com.quizspace.badawy"
+    private val releaseCertificateSha256 = "46cbd900618d6e387630bcf26d95229b9322e87d19e960b49138925c36995200"
+
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, permissionChannelName).setMethodCallHandler { call, result ->
@@ -120,10 +127,19 @@ class MainActivity : FlutterActivity() {
             // missing answer as proof of tampering, so a device whose package
             // manager refuses is not locked out.
         }
+        // "unknown" when the platform would not answer, which is not proof of
+        // tampering: a phone whose package manager refuses must still open the app.
+        val verdict = when {
+            digests.isEmpty() -> "unknown"
+            packageName != releasePackageName -> "modified"
+            digests.all { it == releaseCertificateSha256 } -> "genuine"
+            else -> "modified"
+        }
         return mapOf(
             "packageName" to packageName,
             "sha256" to digests,
             "subject" to subject,
+            "verdict" to verdict,
         )
     }
 

@@ -180,6 +180,17 @@ jobs:
           grep -Eq 'shrinkResources true|isShrinkResources = true' "$gradle_file"
           echo 'R8 minification and resource shrinking are enabled for release.'
 
+      # Runs before anything is built: a bundle that no longer covers a host is a
+      # release that would fail on a phone, and the second half of the check is
+      # the one that matters, a proxy CA being refused.
+      - name: Verify the pinned hosts and refuse a proxy certificate
+        env:
+          AI_WORKER_URL: ${{ secrets.VITE_AI_WORKER_URL }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+        run: |
+          set -euo pipefail
+          python3 tool/verify_pinned_hosts.py quiz-space.live api.github.com objects.githubusercontent.com --from-env SUPABASE_URL --from-env AI_WORKER_URL
+
       - name: Configure Android permissions and update deep link
         run: python3 tool/patch_android_manifest.py android/app/src/main/AndroidManifest.xml
 
@@ -290,6 +301,15 @@ jobs:
             exit 1
           fi
           echo "Android versionCode increases: current=$current_code previous=$previous_code"
+
+
+      # Facts about the bytes that would ship, read from the merged manifest
+      # inside the APK rather than the source that was supposed to produce it.
+      - name: Verify the release package itself
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tool/verify_apk_manifest.py build/app/outputs/flutter-apk/app-release.apk
 
       - name: Prepare release files
         id: release_files
