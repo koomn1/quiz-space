@@ -52,6 +52,21 @@ jobs:
           channel: stable
           cache: true
 
+      # The Kotlin and Gradle artifacts come from Maven Central, which throttles
+      # a busy IP with 429s and has already failed a run at this step. A warm
+      # cache turns that download into a hit, which is the cure rather than a
+      # retry into the same wall. Keyed on the gradle files and the lock file,
+      # so a dependency change still fetches what it needs.
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile_flutter/android/**/*.gradle*', 'mobile_flutter/android/gradle/wrapper/gradle-wrapper.properties', 'mobile_flutter/pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       # The emulator needs /dev/kvm. A GitHub-hosted runner has it, but the
       # device node is root-only until this rule is applied, and without it the
       # emulator falls back to software emulation and never finishes booting.
