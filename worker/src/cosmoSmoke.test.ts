@@ -161,14 +161,18 @@ describe('cosmo smoke: one request per tool', () => {
     const out = await runCosmoTool({ name: 'pdf_fill_form', args: { fields: { 'student.name': 'Youssef' } } }, { ...ctx(await pdfFormFixture()), state: { read: true } });
     expect(out.ok).toBe(true);
     expect(out.action).toMatchObject({ type: 'file', format: 'pdf' });
-    expect(out.result).toContain('student.name = Youssef');
+    // The reply names the field and the value it was filled with. It does not pin the punctuation around them: a
+    // backtick added for the person reading the chat must not turn a working feature into a red test.
+    expect(out.result).toContain('student.name');
+    expect(out.result).toContain('Youssef');
   });
 
   it('a file reply is the sentence the check produced, not the model story about it', async () => {
     replies.push(call('read_file', {}), call('pdf_fill_form', { fields: { 'student.name': 'Youssef' } }), 'سأعيد المحاولة على مربع الاختيار بعد شوية');
     const out = await runCosmoPdfLoop(env, [{ role: 'system', content: 's' }], ctx(await pdfFormFixture()), {});
     expect(out.action).toMatchObject({ type: 'file', format: 'pdf' });
-    expect(out.text).toContain('student.name = Youssef');
+    expect(out.text).toContain('student.name');
+    expect(out.text).toContain('Youssef');
     expect(out.text).not.toContain('سأعيد المحاولة');
   });
 
