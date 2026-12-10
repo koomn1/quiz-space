@@ -43,7 +43,7 @@ import { classifyPendingQuizzes, recordSweepRun } from './quizClassification';
 
 // Stamped into /healthz so the running worker can be identified from outside, without
 // trusting a deploy log: bump this when the sweep behaviour changes.
-const SWEEP_BUILD = 'sweep-instrumented-1';
+const SWEEP_BUILD = 'sweep-instrumented-2';
 import { handleQueueBatch } from './queueHandler';
 import { handleAdminAiRoutes } from './routes/adminAiRoutes';
 import { flushAiModelTelemetry } from './services/aiModelTelemetry';

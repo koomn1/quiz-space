@@ -275,7 +275,7 @@ async function finishSweepRun(env: Env, id: number | null, run: Omit<SweepRunRec
   }
   if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return;
   try {
-    await rest(env, `classification_sweep_runs?id=eq.${id}`, {
+    const response = await rest(env, `classification_sweep_runs?id=eq.${id}`, {
       method: 'PATCH',
       headers: { Prefer: 'return=minimal' },
       body: JSON.stringify({
@@ -285,9 +285,13 @@ async function finishSweepRun(env: Env, id: number | null, run: Omit<SweepRunRec
         failed: run.failed,
         remaining: run.remaining,
         stopped_reason: run.stoppedReason,
+        duration_ms: Math.max(0, Date.now() - Date.parse(run.startedAt)),
         error: run.error ? run.error.slice(0, 300) : null,
       }),
     });
+    // A close that did not land would leave the row reading 'running', which is the signal
+    // for a killed run. Write the summary separately rather than lose the run.
+    if (!response.ok) await recordSweepRun(env, { ...run });
   } catch {
     // Nothing to do: the run row still shows that it started.
   }
@@ -337,9 +341,20 @@ export async function classifyPendingQuizzes(
   const response = await rest(env, `quizzes?${query}`);
   if (!response.ok) throw new Error(`supabase ${response.status}`);
   const rows = (await response.json()) as CandidateRow[];
-  const runId = await startSweepRun(env, new Date().toISOString(), Array.isArray(rows) ? rows.length : 0);
+  const sweepStartedAt = new Date().toISOString();
+  const runId = await startSweepRun(env, sweepStartedAt, Array.isArray(rows) ? rows.length : 0);
   if (!Array.isArray(rows) || rows.length === 0) {
-    await recordSweepRun(env, { startedAt: new Date().toISOString(), candidates: 0, filed: 0, general: 0, failed: 0, remaining: 0, stoppedReason: 'no_candidates' });
+    // Close the row this run opened. Inserting a second row here left the first one saying
+    // 'running' for ever, which made a finished run look like a killed one.
+    await finishSweepRun(env, runId, {
+      startedAt: sweepStartedAt,
+      candidates: 0,
+      filed: 0,
+      general: 0,
+      failed: 0,
+      remaining: 0,
+      stoppedReason: 'no_candidates',
+    });
     return empty;
   }
 
