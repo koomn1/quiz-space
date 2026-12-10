@@ -115,6 +115,15 @@ describe('offers routes', () => {
     expect(resolveActiveTab(sp(), { pathname: '/', hash: '#/offer/ramadan-sale' })).toBe('offer');
     expect(resolveActiveTab(sp(), { pathname: '/offer/ramadan-sale', hash: '' })).toBe('offer');
   });
+
+  it('keeps the single offer screen when the app itself linked to it', () => {
+    // handleOpenOffer pushes #/offer/<slug> and sets tab=offer in the query, which is read first.
+    const appLink = new URLSearchParams('tab=offer');
+    expect(resolveActiveTab(appLink, { pathname: '/', hash: '#/offer/offer-s1ruhd' })).toBe('offer');
+    expect(resolveOfferSlug({ pathname: '/', hash: '#/offer/offer-s1ruhd' })).toBe('offer-s1ruhd');
+    // A bare tab=offer with no slug is the offers list, not the not-found screen.
+    expect(resolveActiveTab(appLink, { pathname: '/', hash: '' })).toBe('offer');
+  });
   it('reads and validates the offer slug', () => {
     expect(resolveOfferSlug({ pathname: '/', hash: '#/offer/Ramadan-Sale?x=1' })).toBe('ramadan-sale');
     expect(resolveOfferSlug({ pathname: '/quiz-space/offer/abc-1', hash: '' })).toBe('abc-1');

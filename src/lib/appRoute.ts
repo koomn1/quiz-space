@@ -10,8 +10,10 @@ type SearchParamsLike = { get(name: string): string | null };
 
 export const KNOWN_TABS = new Set(['landing', 'explore', 'categories', 'community', 'classrooms', 'bookmarks', 'achievements', 'leaderboard', 'analytics', 'billing', 'notifications', 'create', 'profile', 'customization', 'aichat', 'whiteboard', 'my-quizzes', 'settings', 'support', 'admin', 'store', 'rewards', 'offers']);
 // Routes that are not dashboard screens but are still real: the quiz resolver renders from the
-// quiz id, and not-found has its own screen.
-const INTERNAL_TABS = new Set(['quiz', 'not-found']);
+// quiz id, the single offer screen from its slug, and not-found has its own screen. The app's own
+// offer links carry `tab=offer` in the query, and the query is read before the hash, so leaving
+// offer out of this set sent every in-app offer link to the not-found screen.
+const INTERNAL_TABS = new Set(['quiz', 'offer', 'not-found']);
 
 // Names that reach the URL from places that are not dashboard screens: the sub-tabs inside the
 // profile and analytics pages, and older dashboard aliases. None of them has a screen of its own,
