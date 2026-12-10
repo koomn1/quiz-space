@@ -419,7 +419,15 @@ export default function QuizResolver({
   const gradeEssayAnswer = async (questionIndex: number, question: Question, answer: string) => {
     // If not explicit 'ai' grading mode, manual creator review is the default
     if (quiz?.essayGradingMode !== 'ai') {
-      setEssayAssessments(prev => ({ ...prev, [questionIndex]: false }));
+      // Manual review leaves no assessment at all: the answer is neither right nor wrong yet, and the
+      // report reads a missing entry as "pending". A false here would read as "wrong" and put a red
+      // badge on an essay nobody has graded.
+      setEssayAssessments(prev => {
+        if (prev[questionIndex] === undefined) return prev;
+        const next = { ...prev };
+        delete next[questionIndex];
+        return next;
+      });
       setEssayAssessed(null);
       if (quiz && questionIndex + 1 === quiz.questions.length) {
         setIsQuizCompleted(true);
