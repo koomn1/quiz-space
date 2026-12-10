@@ -12,9 +12,11 @@ permissions:
 # No workflow-level concurrency group, on purpose. A group holds one running and one pending run,
 # and GitHub cancels the pending one the moment a third push arrives. With several agents pushing,
 # pushes kept losing their run and the live site fell behind main by an unknown number of commits.
-# Every push now runs its own pipeline, and the deploy jobs are the only part that is serialized
-# (job group production-deploy): the tip check below lets the newest commit deploy and stops a
-# superseded run from landing an older tree on top of it.
+# Every push now runs its own pipeline, and only the deploy jobs are serialized: each deploy surface
+# has its own job group (deploy-github-pages, deploy-share-pages, deploy-app-pages, ios-release) with
+# cancel-in-progress off, so one runs at a time and the rest queue in arrival order. The tip check
+# below lets the newest commit deploy and stops a superseded run from landing an older tree on top
+# of it. A superseded run is not a lost push: its commits are in the newer tree that does deploy.
 
 jobs:
   tip:
@@ -30,14 +32,26 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
-          head=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${{ github.repository }}/commits/main" \
-            | python3 -c "import json,sys; print(json.load(sys.stdin)['sha'])")
-          echo "main: $head"
+          set -uo pipefail
+          head=""
+          for attempt in 1 2 3; do
+            head=$(curl -fsS --max-time 20 -H "Authorization: Bearer $GITHUB_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/commits/main" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin)['sha'])" 2>/dev/null)
+            [ -n "$head" ] && break
+            echo "attempt $attempt could not read main's head; retrying in $((attempt * 5))s"
+            sleep $((attempt * 5))
+          done
+          echo "main: ${head:-unreadable}"
           echo "this run: ${{ github.sha }}"
-          if [ "$head" = "${{ github.sha }}" ]; then
+          if [ -z "$head" ]; then
+            # The API did not answer, so we cannot tell whether this commit is still the tip. Deploy
+            # rather than skip: the deploy jobs queue in arrival order, so a newer run still lands
+            # last, while a skipped run would leave production on an older tree until the next push.
+            echo "::warning::Could not read main's head; deploying this run rather than dropping it."
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          elif [ "$head" = "${{ github.sha }}" ]; then
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
             echo "current=false" >> "$GITHUB_OUTPUT"
