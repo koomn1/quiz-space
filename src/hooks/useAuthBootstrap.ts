@@ -8,22 +8,20 @@ import { playNotificationSound } from '../lib/sound';
 import { pushNotificationsManager } from '../lib/pushNotifications';
 import { registerPushNotifications } from '../lib/pushManager';
 import { supabase } from '../lib/supabaseClient';
+import { withBootstrapTimeout } from '../lib/bootstrapTimeout';
 import type { UserStats } from '../types';
 
 const BOOTSTRAP_REQUEST_TIMEOUT_MS = 5_000;
 /** How long the first paint waits for the heavy stats read before filling it in later. */
 const STATS_BOOTSTRAP_BUDGET_MS = 800;
+/**
+ * The whole account bootstrap, from the auth event to the stats it fills in. Nothing may wait on it
+ * longer than this: past the deadline the shell shows an error with a retry instead of its skeleton.
+ */
+const STATS_BOOTSTRAP_DEADLINE_MS = 60_000;
 
 /** Stops one slow request from holding the loading screen; the request itself keeps running. */
-export function withBootstrapTimeout<T>(promise: PromiseLike<T>, ms = BOOTSTRAP_REQUEST_TIMEOUT_MS): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('BOOTSTRAP_REQUEST_TIMEOUT')), ms);
-    Promise.resolve(promise).then(
-      (v) => { clearTimeout(timer); resolve(v); },
-      (e) => { clearTimeout(timer); reject(e); },
-    );
-  });
-}
+export { withBootstrapTimeout };
 
 /**
  * Retries a read with backoff inside one total budget. A slow network is then slow, not
@@ -72,6 +70,8 @@ export interface AuthBootstrapOptions {
   setUserPlanName: (value: string) => void;
   setIsGuestSandbox: (value: boolean) => void;
   setIsStatsLoaded: (value: boolean) => void;
+  /** Called when the account bootstrap could not finish, so the shell can offer a retry. */
+  setStatsBootstrapError: (message: string | null) => void;
   setUserStats: (value: UserStats | null) => void;
   setCompletions: Setter<any[]>;
   setShowPushBanner: (value: boolean) => void;
@@ -84,12 +84,30 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
     lang, getAppBasePath, authRedirectQuizIdRef, loginRedirectTabRef, setLoginRedirectTab,
     setActiveTab, setUrlProfileId, setActiveQuizId, setAuthRedirectQuizId, setUserId, setUserName,
     setUserEmail, setUserPhoto, setUserCustomId, setIsUserPremium, setUserPlanName, setIsGuestSandbox,
-    setIsStatsLoaded, setUserStats, setCompletions, setShowPushBanner, setShowPostRegisterModal,
-    normalizeUserPhoto,
+    setIsStatsLoaded, setStatsBootstrapError, setUserStats, setCompletions, setShowPushBanner,
+    setShowPostRegisterModal, normalizeUserPhoto,
   } = options;
 
   // Sync Google Auth State changes
   useEffect(() => {
+    // Settling is one-way and idempotent: whichever path finishes first releases the shell, and the
+    // deadline below guarantees that something always does, even if no auth event ever arrives.
+    let statsSettled = false;
+    let statsDeadline = 0;
+    const settleStats = () => {
+      if (statsSettled) return;
+      statsSettled = true;
+      window.clearTimeout(statsDeadline);
+      setIsStatsLoaded(true);
+    };
+    setStatsBootstrapError(null);
+    statsDeadline = window.setTimeout(() => {
+      if (statsSettled) return;
+      console.error('[QuizSpace] the account bootstrap did not finish in time');
+      setStatsBootstrapError('stats');
+      settleStats();
+    }, STATS_BOOTSTRAP_DEADLINE_MS);
+
     const localUserId = localStorage.getItem('quiz_userId');
     const isLocalSandbox = localStorage.getItem('quiz_isLocalSandbox') === 'true';
     const localAuthToken = localStorage.getItem('local_auth_token');
@@ -134,7 +152,7 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
       }).catch(e => {
         console.warn('Error loading custom local stats:', e);
       }).finally(() => {
-        setIsStatsLoaded(true);
+        settleStats();
       });
       return;
     }
@@ -147,6 +165,7 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
       // to hang immediately after the Google account picker returns.
       window.setTimeout(() => {
         void (async () => {
+          try {
           if (generation !== authSyncGeneration) return;
           const user = session?.user as any;
       const isEmailIdentity = Boolean(
@@ -155,7 +174,7 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
       );
       if (user && !user.email_confirmed_at && isEmailIdentity) {
         await supabase.auth.signOut({ scope: 'local' });
-        setIsStatsLoaded(true);
+        settleStats();
         return;
       }
       if (user) {
@@ -325,7 +344,7 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
               setShowPushBanner(false);
             }
           });
-          setIsStatsLoaded(true);
+          settleStats();
           if (!onboarded) setShowPostRegisterModal(true);
         }
           } else {
@@ -348,11 +367,21 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
         }
             setUserId(storedUserId);
             setUserName(storedUserName);
-            setIsStatsLoaded(true);
+            settleStats();
+          }
+          } catch (error) {
+            // Anything that goes wrong in here used to leave the shell on its skeleton for good.
+            console.error('[QuizSpace] the account bootstrap failed', error instanceof Error ? error.message : 'unknown');
+            setStatsBootstrapError('stats');
+          } finally {
+            settleStats();
           }
         })();
             }, 0);
     });
-    return () => authListener.subscription.unsubscribe();
+    return () => {
+      window.clearTimeout(statsDeadline);
+      authListener.subscription.unsubscribe();
+    };
   }, []);  // Initialize Account and check URL routes on start
 }

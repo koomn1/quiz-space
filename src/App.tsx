@@ -2,6 +2,8 @@ import { useCommandPaletteShortcut, useXpRefresh } from './hooks/useAppGlobalLis
 import { markNavSeen } from './lib/navUnread';
 import { clearLocalSession, ownsCachedClassroom } from './lib/appSession';
 import CosmicLoader from "./components/CosmicLoader";
+import BootstrapErrorScreen from "./components/BootstrapErrorScreen";
+import { hardReload } from "./lib/chunkReload";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -97,6 +99,9 @@ export default function App() {
   const [userPlanName, setUserPlanName] = React.useState('');
   const [quizToEdit, setQuizToEdit] = React.useState<any | null>(null);
   const [isStatsLoaded, setIsStatsLoaded] = React.useState(false);
+  // Set when the account bootstrap could not finish. The shell shows this instead of a skeleton that
+  // waits forever, and its button starts the whole bootstrap again.
+  const [statsBootstrapError, setStatsBootstrapError] = React.useState<string | null>(null);
   const [userStats, setUserStats] = React.useState<UserStats | null>(null);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = React.useState(false);
   // The server-backed is_admin column is the only client-side signal used for
@@ -424,6 +429,7 @@ export default function App() {
     setUserPlanName,
     setIsGuestSandbox,
     setIsStatsLoaded,
+    setStatsBootstrapError,
     setUserStats,
     setCompletions,
     setShowPushBanner,
@@ -748,6 +754,12 @@ export default function App() {
     }
   };
 
+  const bootstrapError = authContext.bootstrapError || statsBootstrapError;
+  const bootstrapFailures = Math.max(authContext.bootstrapFailures, statsBootstrapError ? 1 : 0);
+  // The retry that actually recovers a stuck tab: drop the service worker and the app caches, then
+  // load again. Re-running the same bootstrap in a tab whose worker is still serving the stale shell
+  // would fail the same way twice.
+  const retryBootstrap = () => { void hardReload(); };
   const isBootstrapLoading = authContext.loading || !isStatsLoaded;
   const bootstrapMessage = authContext.loading
     ? (lang === 'ar' ? 'جارٍ التحقق من جلسة الدخول...' : 'Checking your session...')
@@ -759,7 +771,9 @@ export default function App() {
         <>
           <ToastHost />
           <SEO activeTab={activeTab} lang={lang} />
-          {isBootstrapLoading ? (
+          {bootstrapError ? (
+        <BootstrapErrorScreen lang={lang} failures={bootstrapFailures} onRetry={retryBootstrap} />
+      ) : isBootstrapLoading ? (
         <div className="fixed inset-0 z-[9999] flex min-h-screen items-center justify-center bg-slate-50/95 dark:bg-[#031717]/95 px-6 text-center backdrop-blur-xl" dir={lang === 'ar' ? 'rtl' : 'ltr'} role="status" aria-live="polite">
           <CosmicLoader size="lg" message={bootstrapMessage} />
         </div>

@@ -8,7 +8,7 @@ describe('withBootstrapTimeout', () => {
   it('rejects a hanging request', async () => {
     vi.useFakeTimers();
     const p = withBootstrapTimeout(new Promise(() => {}), 5000);
-    const assertion = expect(p).rejects.toThrow('BOOTSTRAP_REQUEST_TIMEOUT');
+    const assertion = expect(p).rejects.toThrow('BOOTSTRAP_TIMEOUT');
     await vi.advanceTimersByTimeAsync(5001);
     await assertion;
     vi.useRealTimers();

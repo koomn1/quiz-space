@@ -7,6 +7,7 @@ import { isStrongPassword, passwordRequirementMessage } from '../lib/passwordPol
 import { getAuthRedirectUrl } from '../lib/authRedirect';
 import { reloadOnceAfterSignIn } from '../lib/signInReload';
 import { SITE_URL } from '../lib/siteUrl';
+import { BOOTSTRAP_TIMEOUT_MS, withBootstrapTimeout } from '../lib/bootstrapTimeout';
 import { requestGoogleIdToken } from '../lib/googleIdentity';
 import { Capacitor } from '@capacitor/core';
 import { ErrorCode, GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
@@ -46,6 +47,13 @@ interface AuthContextType {
   session: Session | null;
   isAuthenticated: boolean;
   loading: boolean;
+  /**
+   * Set when the session check could not finish in time. Every page waits on that check, so this is
+   * what turns a dead request into a screen with a retry instead of a spinner that never ends.
+   */
+  bootstrapError: string | null;
+  /** How many session checks in a row have failed; the screen says more after the second. */
+  bootstrapFailures: number;
   // MFA (2FA) - uses Supabase's built-in TOTP MFA, not a hand-rolled implementation.
   mfaRequired: boolean;
   accountBlockedMessage: string | null;
@@ -212,6 +220,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [mfaRequired, setMfaRequired] = useState(false);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [accountBlockedMessage, setAccountBlockedMessage] = useState<string | null>(null);
+  const [bootstrapError, setBootstrapError] = useState<string | null>(null);
+  const [bootstrapFailures, setBootstrapFailures] = useState(0);
 
   useEffect(() => {
     let syncGeneration = 0;
@@ -312,12 +322,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     const initialUrl = window.location.href;
-    handleOAuthRedirectTokens(initialUrl).then(() => {
-      supabase.auth.getSession().then(async ({ data: { session } }) => {
-        await syncSession(session);
+    // The session check every page waits on. It gets a deadline, a catch and a finally that always
+    // releases the app: a request that never answers used to look exactly like a slow one, forever,
+    // and the only thing a person could do was reload into the same wait.
+    const runSessionBootstrap = async () => {
+      setBootstrapError(null);
+      setLoading(true);
+      try {
+        // A failed OAuth callback is not a reason to give up on the session below; it is best effort.
+        await withBootstrapTimeout(handleOAuthRedirectTokens(initialUrl), BOOTSTRAP_TIMEOUT_MS, 'oauth-redirect')
+          .catch((error) => console.warn('OAuth callback could not be completed in time', error));
+        const { data } = await withBootstrapTimeout(supabase.auth.getSession(), BOOTSTRAP_TIMEOUT_MS, 'get-session');
+        await withBootstrapTimeout(syncSession(data?.session ?? null), BOOTSTRAP_TIMEOUT_MS, 'sync-session');
+        setBootstrapFailures(0);
+      } catch (error) {
+        console.error('[QuizSpace] the session check did not finish', error instanceof Error ? error.message : 'unknown');
+        setBootstrapFailures((failures) => failures + 1);
+        setBootstrapError('session');
+      } finally {
         setLoading(false);
-      });
-    });
+      }
+    };
+    void runSessionBootstrap();
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (event === 'PASSWORD_RECOVERY') {
@@ -635,6 +661,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         passwordRecovery,
         clearPasswordRecovery,
         loading,
+        bootstrapError,
+        bootstrapFailures,
         mfaRequired,
         accountBlockedMessage,
         signUp,
