@@ -1467,7 +1467,10 @@ export async function getRewardsSummary(userId: string): Promise<RewardsSummary>
       points: giftRes.data?.points_reward ?? giftLedgerToday?.points,
       coins: giftRes.data?.coins_reward ?? giftLedgerToday?.coins,
     };
-    return { points, coins: Number(balanceRes.data?.coins || 0), level, dailyStreak: Number(balanceRes.data?.daily_streak || 0), lastDailyClaim: balanceRes.data?.last_daily_claim, vipTier: currentVip?.id || 'none', currentLevel: levels.find((l) => l.level === level), nextLevel: levels.find((l) => l.minPoints > points), currentVip, nextVip: vipTiers.find((v) => v.minPoints > points), badges, recentEntries, dailyGift, dailyChallenges };
+    // The computed coins, not the raw row: when the balance row is hidden and the fallback RPC
+    // supplied both numbers, re-reading the row here dropped the coins and printed a real points
+    // total next to a zero coin balance.
+    return { points, coins, level, dailyStreak: Number(balanceRes.data?.daily_streak || 0), lastDailyClaim: balanceRes.data?.last_daily_claim, vipTier: currentVip?.id || 'none', currentLevel: levels.find((l) => l.level === level), nextLevel: levels.find((l) => l.minPoints > points), currentVip, nextVip: vipTiers.find((v) => v.minPoints > points), badges, recentEntries, dailyGift, dailyChallenges };
   } catch (error) {
     console.warn('Rewards are not available yet:', error);
     // A failed read is not a zero balance. The caller has to be able to tell the two
