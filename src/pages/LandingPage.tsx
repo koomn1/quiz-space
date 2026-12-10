@@ -5,6 +5,7 @@ import { showAppMessage } from '../components/Toast';
  */
 
 import React from 'react';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -189,7 +190,7 @@ export default function LandingPage({
     [quizzes, currentUserId],
   );
   const dashboardStats = React.useMemo(() => {
-    const totalQuestions = ownedQuizzes.reduce((sum, quiz) => sum + (quiz.questions?.length || 0), 0);
+    const totalQuestions = ownedQuizzes.reduce((sum, quiz) => sum + quizQuestionCount(quiz), 0);
     const totalPlays = ownedQuizzes.reduce((sum, quiz) => sum + (quiz.totalPlays || 0), 0);
     const ratedQuizzes = ownedQuizzes.filter((quiz) => Number(quiz.avgRating) > 0);
     const averageRating = ratedQuizzes.length
@@ -700,7 +701,7 @@ export default function LandingPage({
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {filteredQuizzes.map((quiz) => {
-              const questionsCount = quiz.questions?.length || 10;
+              const questionsCount = quizQuestionCount(quiz) || 10;
               const isOwner = currentUserId && quiz.creatorId === currentUserId;
               const canManageQuiz = Boolean(currentUserId && (isOwner || isAdmin));
               const plays = quiz.totalPlays || 0;

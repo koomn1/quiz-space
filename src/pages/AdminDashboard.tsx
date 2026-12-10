@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 import { supabase } from '../lib/supabaseClient';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -736,7 +737,7 @@ export default function AdminDashboard({
                         <div className="flex items-start justify-between gap-2">
                           <h4 className="font-black text-sm text-slate-900 dark:text-white line-clamp-1">{quiz.title}</h4>
                           <span className="px-2 py-0.5 rounded-md text-xs font-black bg-[#007472]/10 text-[#007472] dark:bg-[#2AC3BB]/20 dark:text-[#2AC3BB] shrink-0">
-                            {quiz.questions?.length || 0} {isAr ? 'سؤال' : 'Q'}
+                            {quizQuestionCount(quiz)} {isAr ? 'سؤال' : 'Q'}
                           </span>
                         </div>
                         <p className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">

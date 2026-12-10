@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 import { Quiz, QuizCompletion } from '../types';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, PieChart, Pie
@@ -583,7 +584,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                       {myCreatedQuizzes.map((q) => (
                         <tr  className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30 transition-colors">
                           <td className="px-6 py-4.5 font-bold text-slate-800 dark:text-slate-200 max-w-[200px] truncate">{q.title}</td>
-                          <td className="px-6 py-4.5 font-mono text-slate-500 dark:text-slate-400 font-bold">{q.questions.length}</td>
+                          <td className="px-6 py-4.5 font-mono text-slate-500 dark:text-slate-400 font-bold">{quizQuestionCount(q)}</td>
                           <td className="px-6 py-4.5">
                             <span className="px-2 py-1 rounded-md bg-[#2AC3BB]/10 text-[#007472] dark:text-[#2AC3BB] font-black font-mono">{q.totalPlays || 0}</span>
                           </td>

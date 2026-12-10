@@ -1893,7 +1893,7 @@ export default function Classrooms({
                                         <div key={`${cq.id}-${row.studentId}`} className="flex items-center justify-between gap-2 text-xs">
                                           <span className="truncate text-slate-300">{row.studentName}</span>
                                           <span className={row.completed ? 'text-emerald-400' : 'text-slate-500'}>
-                                            {row.completed ? `${row.score ?? 0}/${row.totalQuestions ?? cq.questions?.length ?? 0}` : (isAr ? 'لم يحل' : 'Pending')}
+                                            {row.completed ? `${row.score ?? 0}/${row.totalQuestions ?? quizQuestionCount(cq)}` : (isAr ? 'لم يحل' : 'Pending')}
                                           </span>
                                         </div>
                                       ))}
