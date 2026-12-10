@@ -186,6 +186,20 @@ function cacheExtractionJobId(idempotencyKey: string, jobId: string): void {
   window.localStorage.setItem(`${EXTRACTION_IDEMPOTENCY_STORAGE_PREFIX}${idempotencyKey}`, jobId);
 }
 
+// Best-effort notice to the processing banner, so it can poll while a job is running and stay quiet
+// the rest of the time instead of asking the worker every 15 seconds all day. It must never be able to
+// fail a job that the worker has already created, and not every environment that defines `window` can
+// dispatch events, so every step is guarded.
+function announceExtractionJobCreated(jobId: string): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  if (typeof CustomEvent !== 'function') return;
+  try {
+    window.dispatchEvent(new CustomEvent('quizspace:extraction-job-created', { detail: { jobId } }));
+  } catch {
+    // A listener that throws must not turn a created job into a failed one.
+  }
+}
+
 export async function createExtractionJob(options: CreateExtractionJobOptions): Promise<ExtractionJob> {
   if (!options.file || options.file.size <= 0 || options.file.size > MAX_EXTRACTION_FILE_BYTES) {
     throw new Error('حجم الملف يجب أن يكون أقل من 12 ميجابايت.');
@@ -240,6 +254,7 @@ export async function createExtractionJob(options: CreateExtractionJobOptions): 
     });
     rememberPendingExtractionJob(response.job);
     cacheExtractionJobId(idempotencyKey, response.job.id);
+    announceExtractionJobCreated(response.job.id);
     return response.job;
   } catch (error) {
     await supabase.storage.from(EXTRACTION_UPLOAD_BUCKET).remove([storagePath]);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { Clock, Loader2, Star, RefreshCw, Crown } from 'lucide-react';
@@ -12,6 +12,7 @@ import {
   DailyQuizTier,
 } from '../lib/db';
 import { dailySlotBootstrapAction, shouldRecoverStalledDailyQuizRefresh } from '../lib/dailyQuizRecovery';
+import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { isGuestIdentity } from '../lib/guestIdentity';
 import { MainLogo } from './MainLogo';
 
@@ -239,8 +240,6 @@ export default function DailyQuizCard({ lang, userId, planName, isPremium, onSta
   useEffect(() => {
     slotBootstrapAttemptsRef.current = 0;
     if (isGuest) { setQuizId(null); setAnswered(false); setSecondsLeft(0); setIsGenerating(false); return; }
-    sync();
-    const pollId = window.setInterval(sync, 5000);
     const onDailyCompleted = (event: Event) => {
       const completedQuizId = (event as CustomEvent<{ quizId?: string }>).detail?.quizId;
       if (completedQuizId) {
@@ -254,10 +253,26 @@ export default function DailyQuizCard({ lang, userId, planName, isPremium, onSta
     };
     window.addEventListener('quizspace:daily-completed', onDailyCompleted);
     return () => {
-      window.clearInterval(pollId);
       window.removeEventListener('quizspace:daily-completed', onDailyCompleted);
     };
   }, [tier, userId, isGuest]);
+
+  // The slot only changes when a generation is running, so a five second read belongs to that
+  // window and nowhere else. Idle, one read every 45 s is enough to pick up a slot that changed
+  // somewhere else (another tab, another device), and nothing at all is asked for while the tab is
+  // hidden. This used to be a flat 5 s interval for as long as the card was mounted, which is 720
+  // slot reads and 720 auth calls an hour on a card that is usually showing a countdown.
+  const syncRef = useRef(sync);
+  const isGuestRef = useRef(isGuest);
+  useEffect(() => {
+    syncRef.current = sync;
+    isGuestRef.current = isGuest;
+  });
+  const pollSlot = useCallback(() => {
+    if (isGuestRef.current) return undefined;
+    return syncRef.current();
+  }, [userId, tier, isGuest]);
+  useVisibilityPolling(pollSlot, isGenerating ? 5_000 : 45_000);
 
   useEffect(() => {
     const id = window.setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);

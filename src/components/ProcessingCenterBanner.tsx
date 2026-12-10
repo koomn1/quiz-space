@@ -119,11 +119,30 @@ export default function ProcessingCenterBanner({ lang, enabled, onOpenCreator }:
     setClosing(false);
     void refresh();
     if (!enabled) return undefined;
-    const id = window.setInterval(() => void refresh(), 15_000);
     const focus = () => void refresh();
+    // A job created in this tab says so itself, so the banner does not need to ask on a timer to
+    // find out about its own work.
+    const onCreated = () => void refresh();
     window.addEventListener('focus', focus);
-    return () => { window.clearInterval(id); window.removeEventListener('focus', focus); };
+    window.addEventListener('quizspace:extraction-job-created', onCreated);
+    return () => {
+      window.removeEventListener('focus', focus);
+      window.removeEventListener('quizspace:extraction-job-created', onCreated);
+    };
   }, [enabled, refresh]);
+
+  // A running job is the only thing that can change this banner on its own, so the poll exists only
+  // while one is running. No job, no timer at all: this used to ask the worker every 15 seconds for
+  // as long as the app was open, which is 240 calls an hour from a banner that is usually empty.
+  const hasRunningJob = React.useMemo(
+    () => jobs.some((job) => job.status === 'pending' || job.status === 'processing'),
+    [jobs],
+  );
+  React.useEffect(() => {
+    if (!enabled || !hasRunningJob) return undefined;
+    const id = window.setInterval(() => { if (!document.hidden) void refresh(); }, 15_000);
+    return () => window.clearInterval(id);
+  }, [enabled, hasRunningJob, refresh]);
 
   const dismissJob = (targetJob: ExtractionJob) => {
     rememberJobDismissed(targetJob.id);
