@@ -210,21 +210,23 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
     >
       {/* ============ The field: one starfield behind the whole page ============ */}
       <div className="gl3-field" aria-hidden="true">
+        {!isDark && <div className="gl3-field__wash" aria-hidden="true" />}
         {fieldReady && (
           <React.Suspense fallback={null}>
             <LazyGalaxy
               className="gl3-field__canvas"
-              starColors={isDark ? ['#FCF6EE', '#2AC3BB', '#EE8361'] : ['#0f172a', '#007472', '#EE8361']}
+              starColors={isDark ? ['#FCF6EE', '#2AC3BB', '#EE8361'] : ['#08222A', '#007472', '#B4552F']}
               lightMode={!isDark}
               transparent
               dpr={narrow ? 1.5 : 2}
-              density={1}
+              density={isDark ? 1 : 1.4}
               layers={3}
-              starSize={0.8}
+              starSize={isDark ? 0.8 : 1.15}
               starSpeed={0.35}
               speed={1}
               twinkleIntensity={0.3}
-              glowIntensity={isDark ? 0.3 : 0.26}
+              glowIntensity={isDark ? 0.3 : 0.62}
+              flareIntensity={isDark ? 1 : 1.6}
               saturation={0.2}
               mouseRepulsion={false}
               rotationSpeed={0.02}

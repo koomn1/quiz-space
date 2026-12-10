@@ -3302,6 +3302,11 @@ html.dark .qs-coupon-toggle {
    where the footer starts. */
 .guest-landing.theme-page {
   background: transparent;
+  /* The page owns its own stacking context so the fixed field cannot paint over anything that comes
+     after the page in the document, such as the app's footer. */
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
 }
 
 .guest-landing > :not(.gl3-field) {
@@ -3312,9 +3317,25 @@ html.dark .qs-coupon-toggle {
 .gl3-field {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  /* Behind the page's own content but inside the page's stacking context, so anything after the page
+     in the document (the app's footer) still paints over the field. */
+  z-index: -1;
   overflow: hidden;
   pointer-events: none;
+}
+
+/* A soft nebula wash behind the stars, light theme only. On a cream page the shader's stars are dark
+   ink specks, so the field needs depth underneath them or it reads as a flat gradient: teal and coral
+   blooms at low alpha over the ivory surface, still light overall. */
+.gl3-field__wash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 32% at 50% 6%, rgba(42, 195, 187, 0.18), transparent 70%),
+    radial-gradient(52% 26% at 82% 54%, rgba(238, 131, 97, 0.12), transparent 72%),
+    radial-gradient(64% 34% at 14% 88%, rgba(0, 116, 114, 0.16), transparent 74%),
+    linear-gradient(180deg, #fcf6ee 0%, #f4f9f8 46%, #ecf5f3 100%);
 }
 
 .gl3-field__canvas {
@@ -3378,6 +3399,10 @@ html.dark .qs-coupon-toggle {
    stopping at a band. Scoped by :has(.guest-landing) on the body: with no guest landing in the
    document this rule matches nothing, so signed-in pages and the shell chrome are untouched. */
 body:has(.guest-landing) footer.theme-surface {
+  /* The page sits inside .app-shell-content at z-index 10, and the field is a fixed layer inside it,
+     so the footer has to clear that number to keep its text above the field rather than under it. */
+  position: relative;
+  z-index: 11;
   background: transparent !important;
   border-top-color: transparent !important;
 }
