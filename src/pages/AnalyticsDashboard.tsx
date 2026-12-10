@@ -35,11 +35,16 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
   // the leaderboard ranks on. This page used to average per-attempt percentages and to invent
   // 100 XP per solve, which is why it showed a third XP total for the same person.
   const canonical = summarizeCompletions(mySolvingCompletions);
-  const totalQuizzesSolved = canonical.solved;
+  // The two counts below are the server's when the server answered, exactly as accuracy and xp
+  // already are. The array this page receives can be one page of a longer history, so counting it
+  // is counting a page: that is why this page said "0 quizzes completed" next to a real accuracy.
+  // A failed read leaves both unknown, and an unknown number is a dash, never a zero.
+  const statsUnknown = Boolean(playerStats?.loadFailed);
+  const totalQuizzesSolved = playerStats?.solved ?? canonical.solved;
 
   const avgSolvingPercentage = playerStats?.accuracy ?? canonical.accuracy ?? 0;
 
-  const perfectCompletions = canonical.perfect;
+  const perfectCompletions = playerStats?.perfect ?? canonical.perfect;
   // XP is users.xp and nothing else. No page may add a formula of its own to it.
   const totalSolvedExp = playerStats?.xp ?? 0;
   const bestSolvingPercentage = totalQuizzesSolved > 0
@@ -213,13 +218,13 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                 },
                 {
                   label: isAr ? 'الاختبارات المنجزة' : 'Quizzes Completed',
-                  val: totalQuizzesSolved,
+                  val: statsUnknown ? '—' : totalQuizzesSolved,
                   icon: <CheckCircle2 className="w-5 h-5 text-emerald-500" />,
                   bg: 'bg-emerald-500/5 border-emerald-500/10'
                 },
                 {
                   label: isAr ? 'الدرجات الكاملة (100%)' : 'Perfect Matches',
-                  val: perfectCompletions,
+                  val: statsUnknown ? '—' : perfectCompletions,
                   icon: <Award className="w-5 h-5 text-amber-500" />,
                   bg: 'bg-amber-500/5 border-amber-500/10'
                 },
@@ -257,7 +262,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
             )}
 
             {/* CHARTS CONTAINER */}
-            {totalQuizzesSolved === 0 ? (
+            {!statsUnknown && totalQuizzesSolved === 0 ? (
               <div className="uipro-glass-surface text-center py-20 rounded-[32px] border border-slate-200/60 dark:border-slate-800 flex flex-col items-center justify-center space-y-4">
                 <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300">
                   <GraduationCap className="w-8 h-8" />

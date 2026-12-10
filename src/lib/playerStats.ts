@@ -52,6 +52,11 @@ export interface PlayerStats {
   created: number;
   /** False when the server had nothing for this player yet. */
   hasData: boolean;
+  /**
+   * True when the read failed, so every number here is unknown rather than zero. Screens show a
+   * dash and a retry instead of printing 0 next to a number that was never measured.
+   */
+  loadFailed?: boolean;
 }
 
 export interface CompletionSummary {
@@ -142,6 +147,7 @@ export function buildPlayerStats(input: {
   rewardLevel?: number | null;
   completions?: CompletionLike[] | null;
   created?: number | null;
+  loadFailed?: boolean;
 }): PlayerStats {
   const xp = toCount(input.xp);
   const levelInfo = getUserLevelInfo(xp);
@@ -160,6 +166,7 @@ export function buildPlayerStats(input: {
     best: summary.best,
     created: toCount(input.created),
     hasData: xp > 0 || summary.solved > 0 || toCount(input.points) > 0 || toCount(input.coins) > 0,
+    loadFailed: input.loadFailed === true,
   };
 }
 
@@ -174,6 +181,7 @@ export function playerStatsFromUserStats(stats: UserStats | null | undefined): P
     rewardLevel: stats.rewardLevel,
     completions: stats.completions,
     created: Array.isArray(stats.createdQuizzes) ? stats.createdQuizzes.length : 0,
+    loadFailed: stats.loadFailed === true,
   });
   // Whole-history counters from public.get_player_stats, when the database answered. Without
   // them the numbers above are computed from whatever attempt rows this client managed to load,
