@@ -120,6 +120,20 @@ async function renderAppShell(request, env) {
   return new Response(request.method === 'HEAD' ? null : shell.body, { status: 200, headers });
 }
 
+// A browser asking for a page sends Accept: text/html. A script, stylesheet, image or fetch call does not.
+// Only a document request may fall back to the app shell, so a missing chunk still fails loudly instead of
+// arriving as HTML that the browser cannot execute.
+function isDocumentRequest(request) {
+  const accept = request.headers.get('Accept') || '';
+  return accept.indexOf('text/html') !== -1;
+}
+
+// /games is a route; /assets/index-abc.js is a file. Only a path with no file extension can be a route.
+function looksLikeFile(path) {
+  const last = path.split('/').filter(Boolean).pop() || '';
+  return /\.[a-z0-9]+$/i.test(last);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -141,6 +155,14 @@ export default {
       if (isAppRoute(path)) {
         return renderAppShell(request, env);
       }
+      const asset = await env.ASSETS.fetch(request);
+      // A path that is not a real file and not in the route vocabulary is still one of the app's own
+      // routes, or a member's stale link. Serve the shell so the router can answer, instead of the
+      // dead redirect page. Missing files keep their 404.
+      if (asset.status === 404 && isDocumentRequest(request) && !looksLikeFile(path)) {
+        return renderAppShell(request, env);
+      }
+      return asset;
     }
     return env.ASSETS.fetch(request);
   },
