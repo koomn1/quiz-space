@@ -91,13 +91,18 @@ export default function QuizDetailedReport({
     return userAnswers[idx] === keyFor(q);
   };
 
+  // A written answer the creator has not graded yet is pending, never wrong.
+  const isPendingEssay = (q: Question, idx: number) =>
+    q.type === 'essay' && essayGradingMode !== 'ai' && essayAssessments[idx] === undefined;
+
   // Filtered list
   const filteredQuestions = questions.map((q, idx) => ({ q, originalIdx: idx })).filter(({ q, originalIdx }) => {
     if (activeFilter === 'correct') {
       return isCorrect(q, originalIdx);
     }
     if (activeFilter === 'incorrect') {
-      return !isCorrect(q, originalIdx);
+      // A pending essay is not a wrong answer, so it belongs to neither side.
+      return !isCorrect(q, originalIdx) && !isPendingEssay(q, originalIdx);
     }
     return true;
   });
@@ -177,6 +182,7 @@ export default function QuizDetailedReport({
             filteredQuestions.map(({ q, originalIdx }, qArrIdx) => {
               const qId = q.id || `q-${originalIdx}`;
               const answeredCorrectly = isCorrect(q, originalIdx);
+              const pendingEssay = isPendingEssay(q, originalIdx);
               const userAnswerIdx = userAnswers[originalIdx];
 
               return (
@@ -187,9 +193,11 @@ export default function QuizDetailedReport({
 
 
                   className={`p-5 rounded-2xl border transition-all duration-300 ${
-                    answeredCorrectly
-                      ? 'border-emerald-100 dark:border-emerald-900/30 bg-emerald-50/[0.01]'
-                      : 'border-rose-100 dark:border-rose-900/30 bg-rose-50/[0.01]'
+                    pendingEssay
+                      ? 'border-amber-200 dark:border-amber-900/40 bg-amber-50/[0.02]'
+                      : answeredCorrectly
+                        ? 'border-emerald-100 dark:border-emerald-900/30 bg-emerald-50/[0.01]'
+                        : 'border-rose-100 dark:border-rose-900/30 bg-rose-50/[0.01]'
                   }`}
                 >
                   {/* Top line with category / status */}
@@ -205,7 +213,12 @@ export default function QuizDetailedReport({
 
                     {/* Check or Cross symbol badge */}
                     <div className="flex-shrink-0">
-                      {answeredCorrectly ? (
+                      {pendingEssay ? (
+                        <div className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/50">
+                          <span aria-hidden>⏳</span>
+                          <span>{isAr ? 'بانتظار مراجعة المنشئ' : 'Pending creator review'}</span>
+                        </div>
+                      ) : answeredCorrectly ? (
                         <div className="flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/50">
                           <Check className="w-3.5 h-3.5" />
                           <span>{isAr ? 'إجابة صحيحة' : 'Correct'}</span>
