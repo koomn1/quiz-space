@@ -22,14 +22,23 @@ class AppUpdateInfo {
     required this.notes,
     required this.buildNumber,
     this.mandatory = true,
+    this.channel = ReleaseChannel.native,
+    this.versionCode = 0,
   });
+
+  final ReleaseChannel channel;
+  final int versionCode;
 
   /// True when the app must be updated before it can be used. A release read
   /// without its stored state (the GitHub fallback) is treated as mandatory.
   final bool mandatory;
 
   factory AppUpdateInfo.fromRow(NativeReleaseRow row, {required bool mandatory}) => AppUpdateInfo(
-        version: '${row.run}',
+        // A flutter release is shown by its version name (flutter-v3.2.0 reads 3.2.0);
+        // a native one by its CI run.
+        version: row.channel == ReleaseChannel.flutter ? row.tag.replaceFirst('flutter-v', '') : '${row.run}',
+        channel: row.channel,
+        versionCode: row.versionCode,
         tagName: row.tag,
         apkUrl: row.apkUrl,
         checksumUrl: row.checksumUrl,
@@ -46,6 +55,8 @@ class AppUpdateInfo {
         'checksum_url': checksumUrl,
         'release_url': releaseUrl,
         'notes': notes,
+        'channel': channel.name,
+        'version_code': versionCode,
       };
 
   final String version;
@@ -107,25 +118,29 @@ class AppUpdateService {
   // is never consulted, and its releases are never offered to this app.
   final _background = BackgroundUpdateDownloadService();
 
-  /// Run number baked into the installed APK's Android versionCode
-  /// (3000000 + CI run number; see mobile-native-ci.yml). 0 for dev builds.
-  ///
-  /// The flutter preview channel builds with 3001000 + its own run number, so a
-  /// preview always reads as newer than every native release and is never pushed
-  /// by the update check. Its number is not a native run; it only has to sort above.
-  Future<int> currentNativeRun() async {
+  /// The installed APK's Android versionCode. Native builds are 3000000 + their
+  /// CI run, flutter builds 3001000 + theirs. Below 3000000 is a dev build.
+  Future<int> currentVersionCode() async {
     final packageInfo = await PackageInfo.fromPlatform();
-    final code = int.tryParse(packageInfo.buildNumber) ?? 0;
+    return int.tryParse(packageInfo.buildNumber) ?? 0;
+  }
+
+  /// Run number of a native install (versionCode - 3000000). 0 for dev builds
+  /// and for flutter-channel builds. Kept for callers that only know native runs.
+  Future<int> currentNativeRun() async {
+    final code = await currentVersionCode();
+    if (channelOfVersionCode(code) != ReleaseChannel.native) return 0;
     final run = code - 3000000;
     return run > 0 ? run : 0;
   }
 
-  static const _cacheKey = 'native_update_pending_mandatory_v1';
+  static const _cacheKey = 'native_update_pending_mandatory_v2';
 
-  /// Decides what the user is told. Order of sources:
+  /// Decides what the user is told, for the installed build's own channel only.
+  /// Order of sources:
   /// 1. the release table (it carries each release's stored mandatory state);
-  /// 2. if the table cannot be read, GitHub's native tags, every one treated as
-  ///    mandatory because their stored state is unknown;
+  /// 2. if the table cannot be read, GitHub's tags for this channel, every one
+  ///    treated as mandatory because their stored state is unknown;
   /// 3. if neither answers, the last mandatory update this device was shown, so a
   ///    network failure never lets a forced build through. With nothing cached the
   ///    app opens: no source has said an update is waiting.
@@ -133,21 +148,21 @@ class AppUpdateService {
   /// no source answered and no forced update is known.
   Future<AppUpdateInfo?> checkForUpdate() async {
     if (!Platform.isAndroid) return null;
-    final current = await currentNativeRun();
-    if (current <= 0) return null;
+    final current = await currentVersionCode();
+    if (current < 3000000) return null; // a dev build has no channel
+    final channel = channelOfVersionCode(current);
 
-    List<NativeReleaseRow>? rows = await _readReleaseTable();
+    final rows = await _readReleaseTable();
     if (rows != null) {
-      final decision = decideUpdate(installedRun: current, releases: rows);
+      final decision = decideUpdate(installedVersionCode: current, releases: rows);
       return _finish(decision.latest, decision.kind, current);
     }
 
-    final fromGithub = await _readGithubNativeReleases(current);
+    final fromGithub = await _readGithubReleases(channel, current);
     if (fromGithub != null) {
-      final newer = fromGithub.where((row) => row.run > current).toList();
-      if (newer.isEmpty) return _finish(null, UpdateKind.none, current);
-      newer.sort((a, b) => a.run.compareTo(b.run));
-      return _finish(newer.last, UpdateKind.mandatory, current);
+      if (fromGithub.isEmpty) return _finish(null, UpdateKind.none, current);
+      fromGithub.sort((a, b) => a.versionCode.compareTo(b.versionCode));
+      return _finish(fromGithub.last, UpdateKind.mandatory, current);
     }
 
     return _cachedMandatory(current);
@@ -174,7 +189,7 @@ class AppUpdateService {
       final raw = prefs.getString(_cacheKey);
       if (raw == null) return null;
       final row = NativeReleaseRow.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      if (row.run <= current) {
+      if (row.channel != channelOfVersionCode(current) || row.versionCode <= current) {
         await prefs.remove(_cacheKey);
         return null;
       }
@@ -195,7 +210,7 @@ class AppUpdateService {
       } catch (_) {}
       final data = await client
           .from('app_releases')
-          .select('run,tag,seq,mandatory,apk_url,checksum_url,release_url,notes')
+          .select('run,tag,seq,mandatory,apk_url,checksum_url,release_url,notes,channel,version_code')
           .order('run', ascending: false)
           .limit(200)
           .timeout(const Duration(seconds: 10));
@@ -213,27 +228,64 @@ class AppUpdateService {
     }
   }
 
-  /// GitHub fallback. Uses the tag list, not the releases list: the releases
-  /// list is newest-first by date and the web wrapper's releases push every
-  /// native one off its first page. Returns null when GitHub cannot be read.
-  Future<List<NativeReleaseRow>?> _readGithubNativeReleases(int current) async {
+  /// GitHub fallback for the installed build's own channel. Uses the tag list, not
+  /// the releases list: that list is newest-first by date and the web wrapper's
+  /// releases push every other release off its first page. Returns the releases
+  /// newer than the install, or null when GitHub cannot be read.
+  Future<List<NativeReleaseRow>?> _readGithubReleases(ReleaseChannel channel, int current) async {
     try {
-      final refs = await _getJsonList('https://api.github.com/repos/koomn1/quiz-space/git/matching-refs/tags/native-uat-');
+      final prefix = channel == ReleaseChannel.flutter ? 'flutter-v' : 'native-uat-';
+      final refs = await _getJsonList('https://api.github.com/repos/koomn1/quiz-space/git/matching-refs/tags/$prefix');
       if (refs == null) return null;
+      final installedName = (await PackageInfo.fromPlatform()).version;
       final out = <NativeReleaseRow>[];
       for (final ref in refs) {
         if (ref is! Map<String, dynamic>) continue;
         final tag = (ref['ref'] as String? ?? '').replaceFirst('refs/tags/', '');
-        final run = AppUpdateInfo.parseRunFromTag(tag);
-        if (run == null || run <= current) continue;
-        final release = await _getJsonObject('https://api.github.com/repos/koomn1/quiz-space/releases/tags/$tag');
-        if (release == null || release['draft'] == true) continue;
-        try {
-          final info = AppUpdateInfo.fromNativeRelease(release);
-          out.add(NativeReleaseRow(run: run, tag: tag, seq: 0, mandatory: true, apkUrl: info.apkUrl, checksumUrl: info.checksumUrl, releaseUrl: info.releaseUrl, notes: info.notes));
-        } on FormatException {
-          continue;
+        NativeReleaseRow? row;
+        if (channel == ReleaseChannel.native) {
+          final run = AppUpdateInfo.parseRunFromTag(tag);
+          if (run == null || run <= current - 3000000) continue;
+          final release = await _getJsonObject('https://api.github.com/repos/koomn1/quiz-space/releases/tags/$tag');
+          if (release == null || release['draft'] == true) continue;
+          try {
+            final info = AppUpdateInfo.fromNativeRelease(release);
+            row = NativeReleaseRow(run: run, tag: tag, seq: 0, mandatory: true, apkUrl: info.apkUrl, checksumUrl: info.checksumUrl, releaseUrl: info.releaseUrl, notes: info.notes);
+          } on FormatException {
+            continue;
+          }
+        } else {
+          final name = RegExp(r'^flutter-v(\d+\.\d+\.\d+)$').firstMatch(tag)?.group(1);
+          if (name == null || compareVersions(name, installedName) <= 0) continue;
+          final release = await _getJsonObject('https://api.github.com/repos/koomn1/quiz-space/releases/tags/$tag');
+          if (release == null || release['draft'] == true) continue;
+          final assets = (release['assets'] as List<dynamic>? ?? const []).whereType<Map<String, dynamic>>();
+          String? asset(String n) {
+            for (final a in assets) {
+              if (a['name'] == n && a['browser_download_url'] is String) return a['browser_download_url'] as String;
+            }
+            return null;
+          }
+          final apk = asset('quizspace-flutter.apk');
+          final sum = asset('quizspace-flutter.apk.sha256');
+          if (apk == null || sum == null) continue;
+          final marker = RegExp(r'versionCode:\s*(\d{7})').firstMatch(release['body'] as String? ?? '');
+          // The version name decided it is newer; the code only has to sort above the install.
+          final code = int.tryParse(marker?.group(1) ?? '') ?? current + 1;
+          row = NativeReleaseRow(
+            run: code - 3000000,
+            tag: tag,
+            seq: 0,
+            mandatory: true,
+            apkUrl: apk,
+            checksumUrl: sum,
+            releaseUrl: release['html_url'] as String? ?? '',
+            notes: release['body'] as String? ?? '',
+            channel: ReleaseChannel.flutter,
+            versionCode: code > current ? code : current + 1,
+          );
         }
+        out.add(row);
       }
       return out;
     } catch (_) {

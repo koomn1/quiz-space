@@ -357,7 +357,9 @@ jobs:
         with:
           tag_name: ${{ steps.release_meta.outputs.release_tag }}
           name: QuizSpace Flutter ${{ steps.release_meta.outputs.version_name }}
-          # Kept off /releases/latest: that feed is the web wrapper's update channel.
+          # Kept off /releases/latest: that feed is the web wrapper's update channel. Keep
+          # every flutter and native-uat release a prerelease: a non-prerelease one becomes
+          # "latest" and the wrapper's update prompt then finds no wrapper APK on it.
           prerelease: true
           generate_release_notes: true
           files: |
@@ -370,8 +372,10 @@ jobs:
 
             الإصدار: `${{ steps.release_meta.outputs.version_name }}`.
 
-            التطبيق يفحص هذا الـRelease تلقائيًا. عند وجود إصدار أعلى، تظهر شاشة تحديث إجبارية وتُنزل APK داخل التطبيق، تتحقق من SHA-256، ثم تفتح مثبت Android لتثبيت النسخة فوق القديمة.
+            التطبيق يفحص هذا الـRelease تلقائيًا. عند وجود إصدار أعلى، يظهر تنبيه تحديث (اختياري أو إجباري حسب لوحة الإدارة)، ويُنزل APK داخل التطبيق، ويتحقق من SHA-256، ثم يفتح مثبت Android لتثبيت النسخة فوق القديمة.
 
             التثبيت الأول: نزّل `quizspace-flutter.apk` وافتحه بعد السماح بتثبيت التطبيقات من هذا المصدر.
 
             لا يتم حذف بيانات Firebase أو بيانات التطبيق أثناء التحديث. تحديث APK العادي يحتاج تأكيد مثبت Android من المستخدم؛ التثبيت الصامت غير متاح للتطبيقات العادية.
+
+            versionCode: ${{ steps.release_meta.outputs.version_code }}

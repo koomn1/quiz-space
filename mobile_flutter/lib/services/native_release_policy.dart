@@ -1,4 +1,15 @@
-/// One native release as stored in public.app_releases.
+/// The two release channels. They are separate apps' worth of builds: a build is
+/// only ever offered updates from its own channel.
+enum ReleaseChannel { native, flutter }
+
+/// First versionCode of the flutter preview channel (3001000 + its CI run).
+/// The native channel is 3000000 + its CI run, so below this is native.
+const flutterChannelFirstVersionCode = 3001000;
+
+ReleaseChannel channelOfVersionCode(int versionCode) =>
+    versionCode >= flutterChannelFirstVersionCode ? ReleaseChannel.flutter : ReleaseChannel.native;
+
+/// One release as stored in public.app_releases (either channel).
 class NativeReleaseRow {
   const NativeReleaseRow({
     required this.run,
@@ -9,7 +20,17 @@ class NativeReleaseRow {
     required this.checksumUrl,
     this.releaseUrl = '',
     this.notes = '',
-  });
+    this.channel = ReleaseChannel.native,
+    int? versionCode,
+  }) : versionCode = versionCode ?? 3000000 + run;
+
+  /// The channel this release belongs to. Rows from before the channel column
+  /// existed are native.
+  final ReleaseChannel channel;
+
+  /// The Android versionCode of the APK. Compared against the installed build,
+  /// within the same channel only.
+  final int versionCode;
 
   final int run;
   final String tag;
@@ -36,6 +57,8 @@ class NativeReleaseRow {
       checksumUrl: checksum,
       releaseUrl: json['release_url'] as String? ?? '',
       notes: json['notes'] as String? ?? '',
+      channel: json['channel'] == 'flutter' ? ReleaseChannel.flutter : ReleaseChannel.native,
+      versionCode: (json['version_code'] as num?)?.toInt(),
     );
   }
 }
@@ -60,15 +83,21 @@ const maxOptionalReleasesBehind = 2;
 
 /// The whole rule, in one place and free of I/O.
 ///
-/// Forced when ANY release newer than the install is marked mandatory (set by the admin,
-/// either way, per release; a new release starts optional), or when the install
-/// is three or more releases behind. Counting releases newer than the installed
-/// build needs no per-user state: updating resets it, a reinstall of the same
-/// build changes nothing, and skipping the forced release does not dodge it.
-UpdateDecision decideUpdate({required int installedRun, required List<NativeReleaseRow> releases}) {
-  if (installedRun <= 0) return const UpdateDecision(UpdateKind.none, null, 0);
-  final newer = releases.where((release) => release.run > installedRun).toList()
-    ..sort((a, b) => a.run.compareTo(b.run));
+/// Only releases of the installed build's own channel count: a native build is
+/// never compared with, or offered, a flutter release, and the other way round.
+///
+/// Forced when ANY newer release in that channel is marked mandatory (set by the
+/// admin, either way, per release; a new release starts optional), or when the
+/// install is three or more releases behind. Counting releases newer than the
+/// installed build needs no per-user state: updating resets it, a reinstall of
+/// the same build changes nothing, and skipping the forced release does not dodge it.
+UpdateDecision decideUpdate({required int installedVersionCode, required List<NativeReleaseRow> releases}) {
+  if (installedVersionCode <= 0) return const UpdateDecision(UpdateKind.none, null, 0);
+  final channel = channelOfVersionCode(installedVersionCode);
+  final newer = releases
+      .where((release) => release.channel == channel && release.versionCode > installedVersionCode)
+      .toList()
+    ..sort((a, b) => a.versionCode.compareTo(b.versionCode));
   if (newer.isEmpty) return const UpdateDecision(UpdateKind.none, null, 0);
   final forced = newer.any((release) => release.mandatory) || newer.length > maxOptionalReleasesBehind;
   return UpdateDecision(forced ? UpdateKind.mandatory : UpdateKind.optional, newer.last, newer.length);

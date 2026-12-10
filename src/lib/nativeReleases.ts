@@ -1,7 +1,11 @@
 import { supabase } from './supabaseClient';
 
+export type ReleaseChannel = 'native' | 'flutter';
+
 export type NativeRelease = {
   run: number;
+  channel: ReleaseChannel;
+  versionCode: number;
   tag: string;
   seq: number;
   mandatory: boolean;
@@ -36,12 +40,14 @@ export async function syncNativeReleases(): Promise<void> {
 export async function getNativeReleases(): Promise<NativeRelease[]> {
   const { data, error } = await supabase
     .from('app_releases')
-    .select('run,tag,seq,mandatory,backfilled,release_url,released_at,updated_by,updated_at')
-    .order('run', { ascending: false })
+    .select('run,tag,seq,mandatory,backfilled,release_url,released_at,updated_by,updated_at,channel,version_code')
+    .order('version_code', { ascending: false })
     .limit(200);
   if (error) throw new Error('Unable to load app updates.');
   return (data ?? []).map((row) => ({
     run: row.run,
+    channel: row.channel === 'flutter' ? 'flutter' : 'native',
+    versionCode: row.version_code ?? 3000000 + row.run,
     tag: row.tag,
     seq: row.seq,
     mandatory: row.mandatory === true,

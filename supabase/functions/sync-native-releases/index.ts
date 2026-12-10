@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-// Mirrors the native-uat-<run> releases on GitHub into public.app_releases so each one gets a stored
+// Mirrors the native-uat-<run> and flutter-vX.Y.Z releases on GitHub into public.app_releases so each one gets a stored
 // sequence number and the rule's default state. The source of truth is GitHub's public tag list, so the
 // caller sends nothing and cannot register anything GitHub does not show. Idempotent and throttled.
 
@@ -39,43 +39,62 @@ Deno.serve(async (req) => {
 
   try {
     const admin = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
-    const { data: known, error: knownError } = await admin.from('app_releases').select('run');
+    const { data: known, error: knownError } = await admin.from('app_releases').select('channel, version_code');
     if (knownError) throw knownError;
-    const have = new Set((known ?? []).map((row: { run: number }) => row.run));
-
-    const refsResponse = await gh('/git/matching-refs/tags/native-uat-');
-    if (!refsResponse.ok) throw new Error(`github_refs_${refsResponse.status}`);
-    const refs = (await refsResponse.json()) as Array<{ ref: string }>;
-    const runs = refs
-      .map((entry) => /^refs\/tags\/native-uat-(\d+)$/.exec(entry.ref)?.[1])
-      .filter((value): value is string => Boolean(value))
-      .map((value) => Number(value))
-      .filter((run) => !have.has(run))
-      .sort((a, b) => a - b);
+    const have = new Set((known ?? []).map((row: { channel: string; version_code: number }) => `${row.channel}:${row.version_code}`));
 
     let registered = 0;
-    const skipped: number[] = [];
-    // Ascending, so a batch lands in release order and the sequence follows it.
-    for (const run of runs) {
-      const releaseResponse = await gh(`/releases/tags/native-uat-${run}`);
-      if (!releaseResponse.ok) { skipped.push(run); continue; }
-      const release = await releaseResponse.json();
-      if (release.draft) { skipped.push(run); continue; }
-      const assets = (release.assets ?? []) as Array<{ name: string; browser_download_url: string }>;
-      const apk = assets.find((asset) => asset.name === `quizspace-native-uat-${run}.apk`)?.browser_download_url;
-      const checksum = assets.find((asset) => asset.name === `quizspace-native-uat-${run}.apk.sha256`)?.browser_download_url;
-      // A release without both files cannot be installed, so it is not offered and takes no sequence slot.
-      if (!apk || !checksum) { skipped.push(run); continue; }
-      const { error } = await admin.rpc('register_native_release', {
-        p_run: run,
-        p_tag: `native-uat-${run}`,
-        p_apk_url: apk,
-        p_checksum_url: checksum,
-        p_release_url: release.html_url ?? '',
-        p_released_at: release.published_at ?? null,
-      });
-      if (error) throw error;
-      registered += 1;
+    const skipped: string[] = [];
+    const channels = [
+      { channel: 'native', prefix: 'native-uat-' },
+      { channel: 'flutter', prefix: 'flutter-v' },
+    ] as const;
+
+    for (const { channel, prefix } of channels) {
+      const refsResponse = await gh(`/git/matching-refs/tags/${prefix}`);
+      if (!refsResponse.ok) throw new Error(`github_refs_${refsResponse.status}`);
+      const refs = (await refsResponse.json()) as Array<{ ref: string }>;
+      const tags = refs
+        .map((entry) => entry.ref.replace('refs/tags/', ''))
+        .filter((tag) => (channel === 'native' ? /^native-uat-\d+$/ : /^flutter-v\d+\.\d+\.\d+$/).test(tag));
+      // Native tags carry their versionCode in the name; a flutter release states it in its body.
+      const pending: Array<{ tag: string; order: number }> = [];
+      for (const tag of tags) {
+        const code = channel === 'native' ? 3000000 + Number(tag.replace('native-uat-', '')) : null;
+        if (code !== null && have.has(`native:${code}`)) continue;
+        pending.push({ tag, order: code ?? 0 });
+      }
+      pending.sort((a, b) => a.order - b.order || a.tag.localeCompare(b.tag, undefined, { numeric: true }));
+
+      for (const { tag } of pending) {
+        const releaseResponse = await gh(`/releases/tags/${tag}`);
+        if (!releaseResponse.ok) { skipped.push(tag); continue; }
+        const release = await releaseResponse.json();
+        if (release.draft) { skipped.push(tag); continue; }
+        const assets = (release.assets ?? []) as Array<{ name: string; browser_download_url: string }>;
+        const apkName = channel === 'native' ? `quizspace-native-uat-${tag.replace('native-uat-', '')}.apk` : 'quizspace-flutter.apk';
+        const apk = assets.find((asset) => asset.name === apkName)?.browser_download_url;
+        const checksum = assets.find((asset) => asset.name === `${apkName}.sha256`)?.browser_download_url;
+        // A release without both files cannot be installed, so it is not offered and takes no sequence slot.
+        if (!apk || !checksum) { skipped.push(tag); continue; }
+        const versionCode = channel === 'native'
+          ? 3000000 + Number(tag.replace('native-uat-', ''))
+          : Number(/versionCode:\s*(\d{7})/.exec(String(release.body ?? ''))?.[1] ?? NaN);
+        // A flutter release whose body does not state its versionCode cannot be compared, so it is not offered.
+        if (!Number.isInteger(versionCode) || have.has(`${channel}:${versionCode}`)) { if (!Number.isInteger(versionCode)) skipped.push(tag); continue; }
+        const { error } = await admin.rpc('register_app_release', {
+          p_channel: channel,
+          p_version_code: versionCode,
+          p_tag: tag,
+          p_apk_url: apk,
+          p_checksum_url: checksum,
+          p_release_url: release.html_url ?? '',
+          p_released_at: release.published_at ?? null,
+        });
+        if (error) throw error;
+        have.add(`${channel}:${versionCode}`);
+        registered += 1;
+      }
     }
     return json({ registered, skipped });
   } catch (error) {
