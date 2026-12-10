@@ -1691,12 +1691,23 @@ const PROFILE_STATS_TTL_MS = 8_000;
 const membershipReads = new Map<string, { at: number; promise: Promise<{ data: any; error: any }> }>();
 
 export function clearProfileStatsCache(userId?: string): void {
+  // A read that is still running is never stale, and dropping it does not make anything fresher:
+  // the caller that asked for it would just start the same bundle a second time. It is kept, and
+  // it stops counting as fresh the moment it settles, so the next caller after that window reads
+  // again. This is what a profile save used to do to every open profile on the page.
+  const dropRead = <T extends { at: number }>(map: Map<string, T>, key: string) => {
+    const entry = map.get(key);
+    if (!entry || entry.at !== 0) map.delete(key);
+  };
+  const dropAll = <T extends { at: number }>(map: Map<string, T>) => {
+    Array.from(map.keys()).forEach((key) => dropRead(map, key));
+  };
   if (userId) {
-    profileStatsInFlight.delete(userId);
-    membershipReads.delete(userId);
+    dropRead(profileStatsInFlight, userId);
+    dropRead(membershipReads, userId);
   } else {
-    profileStatsInFlight.clear();
-    membershipReads.clear();
+    dropAll(profileStatsInFlight);
+    dropAll(membershipReads);
   }
 }
 
@@ -1780,8 +1791,12 @@ export function getUserProfileStats(userId: string): Promise<UserStats> {
       return stats;
     })
     .catch((err) => {
-      // Never share a failure: the next caller retries instead of inheriting it.
-      if (profileStatsInFlight.get(userId) === entry) profileStatsInFlight.delete(userId);
+      // A failed read is still a read that happened. Keep the entry for the same window instead of
+      // deleting it, so the callers that arrive next - another auth event, the retry under the boot
+      // budget, a component mounting late - share this result instead of paying for the whole bundle
+      // again: enhanced profile, membership, badge, quizzes, completions and follows. After the
+      // window a caller starts a fresh read, which is what a retry after a real outage needs.
+      entry.at = Date.now();
       throw err;
     });
   profileStatsInFlight.set(userId, entry);

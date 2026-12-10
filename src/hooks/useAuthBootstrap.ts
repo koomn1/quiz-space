@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { getDefaultAvatar } from '../constants/profileAssets';
 import { getUserProfileStats, readCachedProfileStats, readMembershipOnce, saveUserProfile } from '../lib/db';
 import { generateCoolStudentName } from '../lib/nameGenerator';
@@ -79,6 +79,18 @@ export interface AuthBootstrapOptions {
   normalizeUserPhoto: (value: unknown) => string | null;
 }
 
+/**
+ * Whether an auth event should read the profile stats again.
+ *
+ * A cold load fires several auth events for the same signed-in account, and each one used to start
+ * the whole stats bundle again: enhanced profile, membership, badge, quizzes, completions, follows.
+ * The read belongs to the account, not to the event, so it runs once per page load per user id. A
+ * different id is a real identity change and still reads.
+ */
+export function shouldReadProfileStats(lastReadUserId: string | null, nextUserId: string | null | undefined): boolean {
+  return Boolean(nextUserId) && nextUserId !== lastReadUserId;
+}
+
 export function useAuthBootstrap(options: AuthBootstrapOptions) {
   const {
     lang, getAppBasePath, authRedirectQuizIdRef, loginRedirectTabRef, setLoginRedirectTab,
@@ -87,6 +99,10 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
     setIsStatsLoaded, setStatsBootstrapError, setUserStats, setCompletions, setShowPushBanner,
     setShowPostRegisterModal, normalizeUserPhoto,
   } = options;
+
+  // Which account the stats read has already been spent on this page load. A ref, not state: the
+  // guard must hold across the auth callbacks without causing a render.
+  const statsReadForUserRef = useRef<string | null>(null);
 
   // Sync Google Auth State changes
   useEffect(() => {
@@ -284,9 +300,19 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
           setUserPlanName(cachedStats.planName || '');
         }
 
+        const shouldReadStats = shouldReadProfileStats(statsReadForUserRef.current, user.id);
+
         try {
-          const stats = await withBootstrapTimeout(getUserProfileStats(user.id), STATS_BOOTSTRAP_BUDGET_MS);
+          const stats = shouldReadStats
+            ? await withBootstrapTimeout(getUserProfileStats(user.id), STATS_BOOTSTRAP_BUDGET_MS)
+            : null;
           if (stats) {
+            // Stamped only once a read came back with data. A read that threw or ran out of budget
+            // leaves the ref alone, so the next auth event tries again - and with the shared read and
+            // the kept failure entry that retry joins the read already in flight instead of paying
+            // for the bundle again. Stamping up front would turn one slow load into a page that shows
+            // empty stats until someone reloads.
+            statsReadForUserRef.current = user.id;
             setUserStats(stats);
             setIsUserPremium(!!stats.isPremium);
             setUserPlanName(stats.planName || '');
@@ -348,6 +374,9 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
           if (!onboarded) setShowPostRegisterModal(true);
         }
           } else {
+            // Signed out: forget which account the stats were read for, so signing back in during the
+            // same page load reads the profile again instead of showing what was left in memory.
+            statsReadForUserRef.current = null;
             setIsUserPremium(false);
             setUserPlanName('');
             setUserPhoto(null);
