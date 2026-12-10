@@ -21,3 +21,8 @@ create index if not exists classification_sweep_runs_started_at_idx
 
 -- Service role only: the worker writes it, nobody else needs it.
 alter table public.classification_sweep_runs enable row level security;
+
+-- The worker writes with the service role; without these the insert fails silently and
+-- the table stays empty, which is exactly the invisibility this table exists to remove.
+grant all on public.classification_sweep_runs to service_role;
+grant usage, select on sequence public.classification_sweep_runs_id_seq to service_role;
