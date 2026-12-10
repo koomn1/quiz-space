@@ -211,9 +211,10 @@ export default function AppRoutes(props: AppRoutesProps) {
                     const preservedScrollY = window.scrollY;
                     try {
                       await deleteQuiz(quizId);
+                      // The card has already collapsed out of the list; refetching here
+                      // would swap the whole library for a loading state under the reader.
                       removeQuizFromCatalog(quizId);
                       playNotificationSound('delete');
-                      void fetchQuizzesList();
                       showToast('success', lang === 'ar' ? 'تم حذف الاختبار بنجاح.' : 'Quiz deleted successfully.');
                       window.requestAnimationFrame(() => window.scrollTo({ top: preservedScrollY, behavior: 'instant' }));
                     } catch (e) {
@@ -263,9 +264,10 @@ export default function AppRoutes(props: AppRoutesProps) {
                     const preservedScrollY = window.scrollY;
                     try {
                       await deleteQuiz(quizId);
+                      // No refetch: the deleted card already left the list with its
+                      // collapse, and a refetch would reload the library under the reader.
                       removeQuizFromCatalog(quizId);
                       playNotificationSound('delete');
-                      void fetchQuizzesList();
                       window.requestAnimationFrame(() => window.scrollTo({ top: preservedScrollY, behavior: 'instant' }));
                     } catch (e) {
                       console.error(e);
@@ -570,8 +572,8 @@ export default function AppRoutes(props: AppRoutesProps) {
                       onEditQuiz={(quiz) => { setQuizToEdit(quiz); handleSetTab('create'); }}
                       onDeleteQuiz={async (quizId) => {
                         await deleteQuiz(quizId);
+                        // Drop the row locally; the admin list reads the same state.
                         removeQuizFromCatalog(quizId);
-                        void fetchQuizzesList();
                       }}
                       currentUserId={userId}
                       currentUserEmail={userEmail}

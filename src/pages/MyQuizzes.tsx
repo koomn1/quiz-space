@@ -16,6 +16,7 @@ import { printQuizPdfPro, quizPdfProBranding } from '../lib/quizPdfPro';
 import { QuizPdfExportDialog } from '../components/QuizPdfExportDialog';
 import ShinyText from '../components/ShinyText';
 import ElectricBorder from '../components/ElectricBorder';
+import { QuizSwipeDeleteRow } from '../components/QuizSwipeDeleteRow';
 
 interface MyQuizzesProps {
   quizzes: Quiz[];
@@ -46,7 +47,40 @@ export function MyQuizzes({
   const isAr = lang === 'ar';
   // The library is personal for every account, including the super admin.
   const myQuizzes = quizzes.filter(q => q.creatorId === userId);
-  const [quizToDelete, setQuizToDelete] = useState<string | null>(null);
+  // The card stays mounted while the React Bits row collapses, so the request
+  // remembers how it arrived: a swipe has already collapsed the row, the trash
+  // button still has to run the collapse once the confirmation is answered.
+  const [quizToDelete, setQuizToDelete] = useState<{ id: string; fromSwipe: boolean } | null>(null);
+  const [collapsingId, setCollapsingId] = useState<string | null>(null);
+  // Bumped to remount a row that has to come back (cancelled swipe, failed delete).
+  const [rowVersions, setRowVersions] = useState<Record<string, number>>({});
+  const myQuizIds = myQuizzes.map((quiz) => quiz.id).join('|');
+
+  const restoreRow = (quizId: string) => {
+    setRowVersions((prev) => ({ ...prev, [quizId]: (prev[quizId] || 0) + 1 }));
+  };
+
+  const requestDelete = (quizId: string, fromSwipe: boolean) => {
+    setQuizToDelete({ id: quizId, fromSwipe });
+  };
+
+  // A confirmed delete collapses the card first and removes it after, so the
+  // library never reloads under the reader. If the row collapsed but the quiz is
+  // still in the library, the delete failed: put the card back.
+  const handleRowCollapsed = (quizId: string) => {
+    if (collapsingId !== quizId) return;
+    onDeleteQuiz(quizId);
+    window.setTimeout(() => {
+      setCollapsingId((current) => (current === quizId ? null : current));
+      restoreRow(quizId);
+    }, 4000);
+  };
+
+  useEffect(() => {
+    if (!collapsingId) return;
+    if (!myQuizzes.some((quiz) => quiz.id === collapsingId)) setCollapsingId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapsingId, myQuizIds]);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [essayModalOpen, setEssayModalOpen] = useState(false);
   const [attemptsQuiz, setAttemptsQuiz] = useState<Quiz | null>(null);
@@ -153,16 +187,20 @@ export function MyQuizzes({
   };
 
   useGSAP(() => {
-    if (myQuizzes.length > 0 && containerRef.current) {
-      gsap.from(containerRef.current.querySelectorAll('.my-quiz-card-wrapper'), {
-        opacity: 0,
-        y: 16,
-        duration: 0.45,
-        stagger: 0.06,
-        ease: 'power2.out',
-        clearProps: 'all'
-      });
-    }
+    if (!containerRef.current) return;
+    // Only cards that have not been on screen yet animate in, so deleting one
+    // quiz does not replay the entrance over the whole library.
+    const fresh = containerRef.current.querySelectorAll('.my-quiz-card-wrapper:not([data-entered])');
+    if (fresh.length === 0) return;
+    gsap.from(fresh, {
+      opacity: 0,
+      y: 16,
+      duration: 0.45,
+      stagger: 0.06,
+      ease: 'power2.out',
+      clearProps: 'all',
+      onComplete: () => fresh.forEach((element) => element.setAttribute('data-entered', '')),
+    });
   }, { scope: containerRef, dependencies: [myQuizzes.length] });
 
   return (
@@ -268,7 +306,6 @@ export function MyQuizzes({
 
             const card = (
               <div
-                key={quiz.id}
                 className="my-quiz-card-wrapper group relative flex flex-col justify-between p-5 rounded-3xl bg-white/[0.6] dark:bg-slate-900/40 hover:bg-white/[0.9] dark:hover:bg-slate-900/70 border border-slate-200/80 dark:border-white/10 hover:border-sky-500/40 transition-all duration-300 shadow-sm hover:shadow-xl hover:-translate-y-1 text-right backdrop-blur-md"
               >
                 <div>
@@ -291,7 +328,7 @@ export function MyQuizzes({
                       <button type="button" onClick={() => onEditQuiz(quiz)} className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer" title={isAr ? 'تعديل الاختبار' : 'Edit Quiz'}>
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
-                      <button type="button" onClick={() => setQuizToDelete(quiz.id)} className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors cursor-pointer" title={isAr ? 'حذف الاختبار' : 'Delete Quiz'}>
+                      <button type="button" onClick={() => requestDelete(quiz.id, false)} className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-red-500 transition-colors cursor-pointer" title={isAr ? 'حذف الاختبار' : 'Delete Quiz'}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                       <button type="button" onClick={() => onShareQuiz(quiz.id, quiz.title, quiz.description)} className="w-7 h-7 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer" title={isAr ? 'مشاركة الاختبار' : 'Share Quiz'}>
@@ -358,11 +395,24 @@ export function MyQuizzes({
                 </div>
               </div>
             );
-            return quizIndex === 0 ? (
-              <ElectricBorder key={`featured-${quiz.id}`} color="#22d3ee" glowColor="#8b5cf6" speed={0.7} chaos={0.08} spread={0.7} intensity={0.7} glow={0.8} borderRadius={24} theme={document.documentElement.classList.contains('dark') ? 'dark' : 'light'} interactive>
+            const cardNode = quizIndex === 0 ? (
+              <ElectricBorder color="#22d3ee" glowColor="#8b5cf6" speed={0.7} chaos={0.08} spread={0.7} intensity={0.7} glow={0.8} borderRadius={24} theme={document.documentElement.classList.contains('dark') ? 'dark' : 'light'} interactive>
                 {card}
               </ElectricBorder>
             ) : card;
+
+            return (
+              <QuizSwipeDeleteRow
+                key={`${quiz.id}-${rowVersions[quiz.id] || 0}`}
+                quizId={quiz.id}
+                lang={lang}
+                collapse={collapsingId === quiz.id}
+                onRequestDelete={(id) => requestDelete(id, true)}
+                onCollapsed={handleRowCollapsed}
+              >
+                {cardNode}
+              </QuizSwipeDeleteRow>
+            );
           })}
         </div>
       )}
@@ -377,10 +427,10 @@ export function MyQuizzes({
               {isAr ? 'هل أنت متأكد من حذف هذا الاختبار نهائياً؟ لا يمكن التراجع عن هذا الإجراء.' : 'Are you sure you want to permanently delete this quiz? This action cannot be undone.'}
             </p>
             <div className="flex justify-start gap-3">
-              <button type="button" onClick={() => setQuizToDelete(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
+              <button type="button" onClick={() => { if (quizToDelete?.fromSwipe) restoreRow(quizToDelete.id); setQuizToDelete(null); }} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800">
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
-              <button type="button" onClick={() => { const id = quizToDelete; setQuizToDelete(null); onDeleteQuiz(id); }} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700">
+              <button type="button" onClick={() => { const target = quizToDelete; setQuizToDelete(null); if (!target) return; if (target.fromSwipe) onDeleteQuiz(target.id); else setCollapsingId(target.id); }} className="rounded-xl bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700">
                 {isAr ? 'حذف نهائياً' : 'Delete permanently'}
               </button>
             </div>
