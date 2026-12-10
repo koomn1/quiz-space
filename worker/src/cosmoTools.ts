@@ -140,12 +140,12 @@ export const COSMO_FILE_PREPARING_TEXT = 'الملف بيتجهّز دلوقتي
  * looking for a download button that does not exist yet.
  */
 export function fileDeliveryText(action: CosmoAction): string {
-  if (action.type !== 'file') return COSMO_FILE_DONE_TEXT;
-  // A file the server built is already stored, so it is ready whatever its format; only a file the browser still has
-  // to draw is being prepared.
-  const builtInBrowser = !('link' in action) && (action.format === 'pdf' || action.format === 'txt' || action.format === 'md' || action.format === 'csv');
-  return builtInBrowser ? COSMO_FILE_PREPARING_TEXT : COSMO_FILE_DONE_TEXT;
+  // One caption for every format. The card and its download button are on screen in the same message he is reading,
+  // so telling him the button will appear "when the file is ready" describes a moment that has already passed.
+  return COSMO_FILE_DONE_TEXT;
 }
+/** A file the browser says it attached but sent with no bytes: say so instead of answering about a file we do not have. */
+export const COSMO_EMPTY_ATTACHMENT_TEXT = 'الملف وصلني فاضي، جرّب ترفعه تاني.';
 export const COSMO_FILE_FAILED_TEXT = 'ما قدرتش أجهّز الملف، ومفيش ملف اتعمل. اللي محتاجه عشان أعمله: موضوع الملف والمحتوى اللي عايزه جواه — ابعتهولي وأنا أجهّزه كامل.';
 
 /**
@@ -166,11 +166,14 @@ export function isClarifyingQuestion(text: string): boolean {
 }
 
 /** A success claim must be earned: without a real file action the reply may not say a file was made. */
-export function enforceFileTruth(text: string, madeFile: boolean, attemptedDelivery: boolean): string {
+export function enforceFileTruth(text: string, madeFile: boolean, attemptedDelivery: boolean, toolErrored = false): string {
   const clean = sanitizeCosmoText(text);
   if (madeFile) return clean;
   // A clarifying question stands on its own: it asks for what the file needs and promises nothing.
   if (isClarifyingQuestion(clean)) return clean;
+  // He asked for a file, no file was made, and nothing technical broke: the turn ends by asking him for the one
+  // thing the file still needs. The failure notice is kept for a tool or provider error, which is a different thing.
+  if (attemptedDelivery && !toolErrored) return COSMO_ASK_TOPIC_TEXT;
   return attemptedDelivery || FILE_CLAIM.test(clean) ? COSMO_FILE_FAILED_TEXT : clean;
 }
 
@@ -641,7 +644,13 @@ export const COSMO_PDF_INSTRUCTION = `
 export const COSMO_PDF_FAILED_TEXT = 'ما قدرتش أجهّز ملف الـPDF المرة دي، ومفيش ملف جديد اتعمل. الملف الأصلي زي ما هو.';
 export const COSMO_PDF_LIMIT_TEXT = `وصلت للحد الأقصى (${COSMO_MAX_TOOL_ROUNDS} خطوات) قبل ما تكتمل العملية، ومفيش ملف جديد اتعمل. جرّب تطلب خطوة أصغر.`;
 
-const PDF_OP_VERB = /(استخرج|استخراج|اطلع|طلّع|طلع|افصل|فصل|اقسم|قسّم|قسم|اشيل|شيل|احذف|امسح|ادمج|دمج|أدمج|ضم|اضم|أضم|عبّي|عبي|املأ|املا|فورم|نموذج|صفحات|صفحة|pages?|merge|split|extract|combine|fill)/i;
+/**
+ * The verbs of a real page operation. A page word on its own is not one: "إيه اللي مكتوب في الصفحة الرابعة" is a
+ * question about the attached PDF, and treating it as a page operation sent it into the PDF tool loop, failed, and
+ * replaced the answer with the PDF failure notice. The page words are covered by the verbs that act on them
+ * (استخرج، افصل، احذف، ادمج).
+ */
+const PDF_OP_VERB = /(استخرج|استخراج|اطلع|طلّع|طلع|افصل|فصل|اقسم|قسّم|قسم|اشيل|شيل|احذف|امسح|ادمج|دمج|أدمج|ضم|اضم|أضم|عبّي|عبي|املأ|املا|فورم|نموذج|merge|split|extract|combine|fill)/i;
 
 /**
  * Sent back when a file turn ended with no tool call. A file operation is a call, not a sentence about a call: the

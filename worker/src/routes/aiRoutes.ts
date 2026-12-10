@@ -28,7 +28,7 @@ import { COSMO_LIMIT_UPLOAD_TEXT, checkCosmoQuota, uploadTooLarge } from '../cos
 import { canReadQuizForEssayGrade } from '../essayGradeAccess';
 import { checkAiDailyCap } from '../aiDailyCaps';
 import { latestCosmoFile } from '../cosmoFiles';
-import { COSMO_CONVERT_INSTRUCTION, COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectConvertIntent, detectPdfIntent, runCosmoEditLoop, runCosmoConvertLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, COSMO_ASK_TOPIC_TEXT, parseToolCall, runCosmoTool } from '../cosmoTools';
+import { COSMO_CONVERT_INSTRUCTION, COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectConvertIntent, detectPdfIntent, runCosmoEditLoop, runCosmoConvertLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, COSMO_EMPTY_ATTACHMENT_TEXT, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1183,6 +1183,15 @@ ${extraInstruction}`;
     messages.push(...history);
     const hasAttachment = hasCosmoAttachment(body);
     const attachmentInputs = cosmoAttachmentList(body);
+    // The browser can attach a file it has not finished reading: the name arrives and the bytes do not. Answering
+    // about a file we never received is the failure he reported, so say what happened and ask for the upload again.
+    const namedAttachment = Boolean(
+      (body?.attachment && typeof body.attachment.name === 'string' && body.attachment.name.trim()) ||
+        (Array.isArray(body?.attachments) && body.attachments.some((item: any) => item && typeof item.name === 'string' && item.name.trim())),
+    );
+    if (!attachmentInputs.length && namedAttachment && !body?.image) {
+      return json({ text: COSMO_EMPTY_ATTACHMENT_TEXT }, 200, headers);
+    }
     // Caps: one account cannot spend the day's allowance or post an unbounded file. The 10 MB ceiling is the message's
     // files together, so a second upload cannot slip another 10 MB past it.
     const attachmentB64Length = attachmentInputs.reduce((sum, item) => sum + item.data.length, 0);
@@ -1304,7 +1313,7 @@ ${extraInstruction}`;
     let cosmoAction: unknown;
     let cosmoTool: unknown;
     let madeFile = false;
-    let askTopic = false;
+    let toolErrored = false;
     const askedFile = !isAnswerReview && detectFileIntent(typeof body.prompt === 'string' ? body.prompt : '', hasAttachment);
     if (askedFile) {
       const toolCtx = { env, request, userId: String(userId), isGuest: userId === 'guest' || userId === 'placeholder-user' };
@@ -1312,7 +1321,8 @@ ${extraInstruction}`;
       const delivered = own?.name === 'create_file'
         ? { outcome: await runCosmoTool(own, toolCtx) }
         : await deliverFileViaTool(env, messages, text, toolCtx, { reasoning_effort, preferInception: true });
-      if (delivered?.outcome.askTopic) askTopic = true;
+      const outcome: any = delivered?.outcome;
+      if (outcome && outcome.ok === false && !outcome.askTopic) toolErrored = true;
       if (delivered?.outcome.action) {
         cosmoTool = { name: 'create_file', status: 'done', label: delivered.outcome.label };
         cosmoAction = delivered.outcome.action;
@@ -1320,7 +1330,7 @@ ${extraInstruction}`;
         text = fileDeliveryText(delivered.outcome.action);
       }
     }
-    if (!isAnswerReview) text = askedFile && !madeFile && askTopic ? COSMO_ASK_TOPIC_TEXT : enforceFileTruth(text, madeFile, askedFile);
+    if (!isAnswerReview) text = enforceFileTruth(text, madeFile, askedFile, toolErrored);
     if (!isAnswerReview && !madeFile) {
       const intent = detectQuizIntent(typeof body.prompt === 'string' ? body.prompt : '');
       if (intent) {
@@ -1379,7 +1389,7 @@ ${extraInstruction}`;
           let rounds = 0;
           let startedQuiz = false;
           let madeFile = false;
-          let askTopic = false;
+          let toolErrored = false;
           const used: string[] = [];
           for (;;) {
             const call = parseToolCall(result.text);
@@ -1395,7 +1405,7 @@ ${extraInstruction}`;
             const outcome = await runCosmoTool(call, { env, request, userId: String(userId), isGuest });
             used.push(call.name);
             send({ cosmo_tool: { name: call.name, status: outcome.ok ? 'done' : 'error', label: outcome.label } });
-            if (outcome.askTopic) askTopic = true;
+            if (outcome.ok === false && !outcome.askTopic) toolErrored = true;
             if (outcome.action) {
               if (outcome.action.type === 'generate_quiz') startedQuiz = true;
               if (outcome.action.type === 'file') madeFile = true;
@@ -1412,7 +1422,8 @@ ${extraInstruction}`;
           const askedFile = !startedQuiz && detectFileIntent(typeof body.prompt === 'string' ? body.prompt : '', hasCosmoAttachment(body));
           if (askedFile && !madeFile) {
             const delivered = await deliverFileViaTool(env, work, result.text, { env, request, userId: String(userId), isGuest }, { reasoning_effort, preferInception: true });
-            if (delivered?.outcome.askTopic) askTopic = true;
+            const retryOutcome: any = delivered?.outcome;
+            if (retryOutcome && retryOutcome.ok === false && !retryOutcome.askTopic) toolErrored = true;
             if (delivered?.outcome.action) {
               send({ cosmo_tool: { name: 'create_file', status: 'done', label: delivered.outcome.label } });
               send({ cosmo_action: delivered.outcome.action });
@@ -1422,7 +1433,7 @@ ${extraInstruction}`;
           }
           // A refusal that says the request itself is missing what the file needs ends the turn as a question, not as
           // a failure notice: the person answers it in one line and the next message makes the file.
-          result = { ...result, text: askedFile && !madeFile && askTopic ? COSMO_ASK_TOPIC_TEXT : enforceFileTruth(result.text, madeFile, askedFile) };
+          result = { ...result, text: enforceFileTruth(result.text, madeFile, askedFile, toolErrored) };
           // Safety net: a clear "make me a quiz" request must always start the real generation pipeline, even when
           // the model answers with narration instead of the tool block. Same tool, same arguments, same client path.
           const forcedQuiz = startedQuiz ? null : detectQuizIntent(typeof body.prompt === 'string' ? body.prompt : '');

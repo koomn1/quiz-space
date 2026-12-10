@@ -56,7 +56,7 @@ describe('detectFileIntent', () => {
   });
 });
 
-import { enforceFileTruth, sanitizeCosmoText, COSMO_FILE_FAILED_TEXT } from './cosmoTools';
+import { enforceFileTruth, sanitizeCosmoText, COSMO_FILE_FAILED_TEXT, COSMO_ASK_TOPIC_TEXT } from './cosmoTools';
 describe('file truth', () => {
   it('strips invented tool tags but keeps ordinary text', () => {
     const raw = 'دلوقتي هأنشئ ملف\n<create_file>\nfilename="a.pdf"\ncontent=""\n</create_file>\nتم';
@@ -64,9 +64,10 @@ describe('file truth', () => {
     expect(sanitizeCosmoText('<made_up_tool x="1">abc={1}</made_up_tool> ok')).toBe('ok');
     expect(sanitizeCosmoText('اكتب <user_id> هنا')).toContain('<user_id>');
   });
-  it('does not call a file ready while the browser still has to draw it', () => {
-    expect(fileDeliveryText({ type: 'file', format: 'pdf', title: 'x', content: 'y' })).toBe(COSMO_FILE_PREPARING_TEXT);
-    expect(fileDeliveryText({ type: 'file', format: 'csv', title: 'x', content: 'y' })).toBe(COSMO_FILE_PREPARING_TEXT);
+  it('describes the card that is on screen, whatever draws the bytes', () => {
+    // The card and its download button are already under the reply he is reading.
+    expect(fileDeliveryText({ type: 'file', format: 'pdf', title: 'x', content: 'y' })).toBe(COSMO_FILE_DONE_TEXT);
+    expect(fileDeliveryText({ type: 'file', format: 'csv', title: 'x', content: 'y' })).toBe(COSMO_FILE_DONE_TEXT);
     // A Word or Excel edit is built on the server, so it really is ready.
     expect(fileDeliveryText({ type: 'file', format: 'docx', title: 'x', link: { url: 'u', path: 'p', expiresAt: 'e' } })).toBe(COSMO_FILE_DONE_TEXT);
     // So is a PDF the server built (pages extracted, merged, a form filled): it has a link, not text to draw.
@@ -75,7 +76,11 @@ describe('file truth', () => {
     expect(COSMO_FILE_PREPARING_TEXT).not.toMatch(/جاهز|جهّزت/);
   });
   it('never lets a reply claim a file that was not produced', () => {
-    expect(enforceFileTruth('تم إنشاء الملف بنجاح ✅', false, true)).toBe(COSMO_FILE_FAILED_TEXT);
+    // Asked for a file, none made, nothing broke: the turn ends by asking for the topic, not with a failure notice.
+    expect(enforceFileTruth('تم إنشاء الملف بنجاح ✅', false, true)).toBe(COSMO_ASK_TOPIC_TEXT);
+    expect(enforceFileTruth('هجهزلك الملف حالًا', false, true)).toBe(COSMO_ASK_TOPIC_TEXT);
+    // A tool or provider error is the one case that still gets the failure notice.
+    expect(enforceFileTruth('تم إنشاء الملف بنجاح ✅', false, true, true)).toBe(COSMO_FILE_FAILED_TEXT);
     expect(enforceFileTruth('الملف جاهز، زر التنزيل تحت', false, false)).toBe(COSMO_FILE_FAILED_TEXT);
     expect(enforceFileTruth('اشرح لي الخلية', false, false)).toBe('اشرح لي الخلية');
     expect(enforceFileTruth('الملف جاهز', true, true)).toBe('الملف جاهز');
