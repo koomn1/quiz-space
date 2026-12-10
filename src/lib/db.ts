@@ -1781,12 +1781,12 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
   }
 }
 
-// Real progression lives in users.xp, and the public profile list RPC does not
-// expose it, so the leaderboard reads each user's public stats through
-// get_enhanced_public_profile and ranks on real XP. Accuracy and solved counts
-// come from each user's own real completions - never invented.
+// The board is one call to public.get_leaderboard: it ranks on the same users.xp the
+// profile and every submit path write, and it returns each user's real accuracy and
+// solved count from their own completions - never invented, never assembled client-side.
 const LEADERBOARD_CACHE_KEY = 'quiz_space_leaderboard_v2';
-const LEADERBOARD_CACHE_TTL = 10 * 60 * 1000;
+// Short: one cheap call, so the board can be fresh instead of ten minutes stale.
+const LEADERBOARD_CACHE_TTL = 60 * 1000;
 
 function summarizeCompletions(rows: any[]): { solved: number | null; accuracy: number | null } {
   if (!rows.length) return { solved: null, accuracy: null };
@@ -1807,39 +1807,6 @@ function summarizeCompletions(rows: any[]): { solved: number | null; accuracy: n
   return { solved, accuracy };
 }
 
-async function loadEnhancedProfiles(uids: string[]): Promise<Map<string, any>> {
-  const out = new Map<string, any>();
-  // One parallel burst: the API multiplexes these, so the board loads in a single round trip.
-  const rows = await Promise.all(uids.map(async (uid) => {
-    try {
-      const { data } = await supabase.rpc('get_enhanced_public_profile', { p_user_id: uid });
-      const row = Array.isArray(data) ? data[0] : null;
-      return row && row.uid ? row : null;
-    } catch {
-      return null;
-    }
-  }));
-  rows.forEach((row) => { if (row?.uid) out.set(row.uid, row); });
-  return out;
-}
-
-async function loadUserCompletions(uid: string): Promise<any[]> {
-  try {
-    const { data } = await supabase.rpc('get_public_completions_by_user', { p_user_id: uid });
-    return (data as any[]) || [];
-  } catch {
-    return [];
-  }
-}
-
-async function loadUserStats(uids: string[]): Promise<Map<string, { solved: number | null; accuracy: number | null }>> {
-  const out = new Map<string, { solved: number | null; accuracy: number | null }>();
-  await Promise.all(uids.map(async (uid) => {
-    out.set(uid, summarizeCompletions(await loadUserCompletions(uid)));
-  }));
-  return out;
-}
-
 export async function getGlobalLeaderboard(limitCount = 25): Promise<GlobalLeaderboardUser[]> {
   if (!isSupabaseConfigured) return [];
   try {
@@ -1855,10 +1822,14 @@ export async function getGlobalLeaderboard(limitCount = 25): Promise<GlobalLeade
       }
     } catch { /* cache is best effort */ }
 
-    const rosterRes = await supabase.rpc('get_public_profiles');
-    const roster: any[] = (rosterRes.data as any[]) || [];
+    // One call returns the whole board, already ranked by the database, with the same
+    // per-user numbers this page used to assemble from a roster call plus one profile
+    // call and one completions call for every user on the platform.
+    const { data: boardData, error: boardError } = await supabase.rpc('get_leaderboard', { p_limit: safeLimit });
+    if (boardError) throw boardError;
+    const board: any[] = (boardData as any[]) || [];
 
-    if (roster.length === 0) {
+    if (board.length === 0) {
       const recent = (await getRecentCompletions(safeLimit)) as any[];
       return recent.map((c, i) => {
         const xp = Math.max(0, Number(c.score || 0)) * 15;
@@ -1881,44 +1852,26 @@ export async function getGlobalLeaderboard(limitCount = 25): Promise<GlobalLeade
       });
     }
 
-    const uids = roster.map((r) => r.uid).filter(Boolean) as string[];
-    const enhanced = await loadEnhancedProfiles(uids);
-
-    const users: GlobalLeaderboardUser[] = roster.map((row) => {
-      const extra = enhanced.get(row.uid) || {};
-      const xp = Math.max(0, Number(extra.xp ?? row.xp ?? 0) || 0);
-      const photo = extra.photo_url || row.photo_url || '';
+    const users: GlobalLeaderboardUser[] = board.map((row, index) => {
+      const xp = Math.max(0, Number(row.xp ?? 0) || 0);
+      const photo = row.photo_url || '';
       return {
         userId: row.uid,
-        customId: extra.custom_id || row.custom_id || '',
-        name: extra.name || row.name || 'طالب متميز',
+        customId: row.custom_id || '',
+        name: row.name || 'طالب متميز',
         photoUrl: photo ? resolveProfileImageUrl(photo) : '',
         xp,
         level: calculateUserLevel(xp),
-        accuracy: null,
-        quizzesSolved: null,
+        accuracy: row.accuracy === null || row.accuracy === undefined ? null : Number(row.accuracy),
+        quizzesSolved: row.quizzes_solved === null || row.quizzes_solved === undefined ? null : Number(row.quizzes_solved),
         quizzesCreated: 0,
-        isPremium: Boolean(extra.is_premium ?? row.is_premium),
-        badgeTier: extra.badge_tier || row.badge_tier || 'none',
-        activeFrameId: extra.active_frame_id || row.active_frame_id || '',
-        coverUrl: extra.cover_url || row.cover_url || '',
-        rank: 0,
+        isPremium: Boolean(row.is_premium),
+        badgeTier: row.badge_tier || 'none',
+        activeFrameId: row.active_frame_id || '',
+        coverUrl: row.cover_url || '',
+        rank: Number(row.rank) || index + 1,
       };
     });
-
-    users.sort((a, b) => (b.xp - a.xp) || a.name.localeCompare(b.name, 'ar'));
-
-    // Only users with real progression have quiz history worth reading.
-    const withXp = users.filter((u) => u.xp > 0).map((u) => u.userId);
-    const stats = await loadUserStats(withXp);
-    users.forEach((user) => {
-      const summary = stats.get(user.userId);
-      if (!summary) return;
-      user.accuracy = summary.accuracy;
-      user.quizzesSolved = summary.solved;
-    });
-
-    users.forEach((user, index) => { user.rank = index + 1; });
 
     try {
       sessionStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify({ at: Date.now(), users }));
