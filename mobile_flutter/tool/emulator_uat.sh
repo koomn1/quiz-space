@@ -80,16 +80,54 @@ flutter drive \
 # The cheapest repackaging attack there is: change nothing, sign it again. The
 # app's own launch check has to catch it before a window appears.
 
+# A slow emulator raises "isn't responding" dialogs that land on top of a
+# screenshot and make the evidence unreadable. Ask the system to close them
+# before every capture; a no-op on a device that has none.
+dismiss_system_dialogs() {
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+}
+
 echo "== the published release APK opens =="
-release_url='https://github.com/koomn1/quiz-space/releases/download/flutter-v3.2.1/quizspace-flutter.apk'
+# The anchor is the newest flutter row in public.app_releases: the same table the
+# app itself reads to decide what to offer, whose apk_url is the release asset.
+# Pinning a version here would keep this test passing against a file the world
+# has moved past, so it follows whatever is actually shipped and fails loudly if
+# the table and the APK ever disagree.
+release_row=$(curl -fsS "$SUPABASE_URL/rest/v1/app_releases?channel=eq.flutter&select=version_code,tag,apk_url&order=version_code.desc&limit=1" \
+  -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+release_url=$(printf '%s' "$release_row" | jq -r '.[0].apk_url // empty')
+release_code=$(printf '%s' "$release_row" | jq -r '.[0].version_code // empty')
+release_tag=$(printf '%s' "$release_row" | jq -r '.[0].tag // empty')
+if [ -z "$release_url" ] || [ -z "$release_code" ]; then
+  echo '::error::app_releases has no flutter row: the update table is empty'
+  exit 1
+fi
+echo "anchor: $release_tag versionCode=$release_code $release_url" | tee logs/tamper-anchor.txt
 curl -fsSL "$release_url" -o /tmp/quizspace-release.apk
-sha256sum /tmp/quizspace-release.apk | tee logs/release-apk-sha256.txt
+sha256sum /tmp/quizspace-release.apk | tee -a logs/tamper-anchor.txt
+
+# The downloaded file has to be the build the table says it is, or this test is
+# exercising something other than what users are being offered.
+aapt_path=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)
+test -x "$aapt_path"
+apk_code=$("$aapt_path" dump badging /tmp/quizspace-release.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n1)
+if [ "$apk_code" != "$release_code" ]; then
+  echo "::error::the APK behind $release_tag is versionCode $apk_code, the table says $release_code"
+  exit 1
+fi
+echo "APK versionCode $apk_code matches the app_releases row for $release_tag" | tee -a logs/tamper-anchor.txt
+
+# The debug run's log is kept before the tampered launch clears logcat, so the
+# crash check at the end still covers the whole session.
+adb logcat -d -v time > logs/logcat-before-tamper.txt 2>&1 || true
 
 adb uninstall "$PACKAGE" >/dev/null 2>&1 || true
 adb install -r /tmp/quizspace-release.apk
 adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
 sleep 35
-release_pid=$(adb shell pidof "$PACKAGE" | tr -d '\r')
+release_pid=$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)
+dismiss_system_dialogs
+adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tee logs/tamper-release-window.txt || true
 shoot 10-release-opens
 if [ -z "$release_pid" ]; then
   echo '::error::the published release APK did not stay running on the emulator'
@@ -116,30 +154,40 @@ adb install /tmp/tampered.apk
 adb logcat -c
 adb shell am start -W -n "$PACKAGE/.MainActivity" > logs/tamper-launch.txt 2>&1 || true
 sleep 10
+# pidof exits non-zero when nothing matches. Under set -e that would end the
+# script at exactly the moment the tamper check worked, and "no process" is the
+# answer here, not an error.
+tampered_pid=$(adb shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)
+dismiss_system_dialogs
 shoot 11-tampered-does-not-open
-tampered_pid=$(adb shell pidof "$PACKAGE" | tr -d '\r')
+adb shell dumpsys activity activities > logs/tamper-activities.txt 2>&1 || true
+adb logcat -d -v time > logs/tamper-logcat.txt 2>&1 || true
 if [ -n "$tampered_pid" ]; then
   echo "::error::the re-signed APK is still running (pid $tampered_pid): the tamper check did not fire"
-  adb shell dumpsys activity activities | grep -i "$PACKAGE" || true
-  adb logcat -d -v time | tail -n 200
+  grep -i "$PACKAGE" logs/tamper-activities.txt || true
+  tail -n 200 logs/tamper-logcat.txt
   exit 1
 fi
 {
   echo 'the re-signed APK is not running after launch: the launch check fired'
   cat logs/tamper-launch.txt
-  adb shell dumpsys activity activities | grep -i "$PACKAGE" || echo 'no activity of ours in the activity stack'
+  grep -i "$PACKAGE" logs/tamper-activities.txt || echo 'no activity of ours in the activity stack'
+  grep -iE "com.quizspace.badawy" logs/tamper-logcat.txt | tail -n 20 || true
 } | tee logs/tamper-verdict.txt
 
 # Leave the shipped build installed, so anything that runs afterwards sees the
-# real app rather than the throwaway-signed copy.
+# real app rather than the throwaway-signed copy, and start the crash check from
+# a log that does not contain the deliberate death of the tampered process.
 adb uninstall "$PACKAGE" >/dev/null 2>&1 || true
 adb install -r /tmp/quizspace-release.apk
+adb logcat -c
 
 echo "== crash check =="
-adb logcat -d -v time > logs/logcat.txt
-if grep -q "Process: $PACKAGE" logs/logcat.txt; then
+adb logcat -d -v time > logs/logcat.txt 2>&1 || true
+cat logs/logcat-before-tamper.txt logs/logcat.txt > logs/logcat-session.txt
+if grep -q "Process: $PACKAGE" logs/logcat-session.txt; then
   echo "::error::the app crashed on the emulator"
-  grep -B2 -A25 "Process: $PACKAGE" logs/logcat.txt
+  grep -B2 -A25 "Process: $PACKAGE" logs/logcat-session.txt
   exit 1
 fi
 echo "no crash in logcat"
