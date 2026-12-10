@@ -13,7 +13,14 @@ import { withBootstrapTimeout } from '../lib/bootstrapTimeout';
 import type { UserStats } from '../types';
 
 const BOOTSTRAP_REQUEST_TIMEOUT_MS = 5_000;
-/** How long the first paint waits for the heavy stats read before filling it in later. */
+/**
+ * How long the first paint waits for the heavy stats read before releasing the shell.
+ *
+ * This is a paint budget, not a read deadline: the read itself keeps running and paints when it
+ * lands (see the catch below). A cold bundle on this page takes five to nine seconds, so 800 ms
+ * could never be the read's deadline - treating it as one threw away numbers that arrived a
+ * second later and left the profile on dashes for three loads in a row.
+ */
 const STATS_BOOTSTRAP_BUDGET_MS = 800;
 /**
  * The whole account bootstrap, from the auth event to the stats it fills in. Nothing may wait on it
@@ -314,9 +321,11 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
 
         const shouldReadStats = shouldReadProfileStats(statsReadForUserRef.current, user.id);
 
+        // Started once, outside the race, so the read that misses the paint budget can still paint.
+        const statsRead = shouldReadStats ? getUserProfileStats(user.id) : null;
         try {
-          const stats = shouldReadStats
-            ? await withBootstrapTimeout(getUserProfileStats(user.id), STATS_BOOTSTRAP_BUDGET_MS)
+          const stats = statsRead
+            ? await withBootstrapTimeout(statsRead, STATS_BOOTSTRAP_BUDGET_MS, 'profile-stats')
             : null;
           if (stats) {
             // Stamped only once a read came back with data. A read that threw or ran out of budget
@@ -351,9 +360,29 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
           }
         } catch (e) {
           console.error("Error getting user profile stats: ", e);
-          // The full stats load is heavy and can miss the 5 s limit on a slow network. Without a plan the app
-          // would treat a paying user as Free for the whole session, so read the plan on its own (one light
-          // call, no short limit) and keep loading the full stats in the background.
+          // The read missed the paint budget; it is still running. Paint it when it lands instead of
+          // asking for it again: a second call inside the single-flight's failure backoff is answered
+          // with the previous rejection, which is how a retry ladder here could never recover.
+          if (statsRead) {
+            void statsRead.then((late) => {
+              // A newer auth event owns the screen now. Its numbers are fresher than this promise's,
+              // so the older result loses: generation is the counter the callback took at entry and
+              // every later event increments it.
+              if (!late || generation !== authSyncGeneration) return;
+              statsReadForUserRef.current = user.id;
+              setUserStats(late);
+              setIsUserPremium(!!late.isPremium);
+              setUserPlanName(late.planName || '');
+              if (late.completions) setCompletions(late.completions);
+              if (late.photoURL) {
+                const normalizedPhoto = normalizeUserPhoto(late.photoURL);
+                setUserPhoto(normalizedPhoto);
+                if (normalizedPhoto) localStorage.setItem('quiz_userPhoto', normalizedPhoto);
+              }
+            }).catch(() => { /* the dashes and the next auth event's read still stand */ });
+          }
+          // The plan is one light call and decides what a paying member sees, so it is worth asking
+          // for on its own rather than waiting for the heavy bundle.
           void (async () => {
             try {
               const { data: membershipData } = await readMembershipOnce(user.id);
@@ -362,16 +391,7 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
                 setIsUserPremium(!!membership.is_premium);
                 setUserPlanName(membership.plan_name || '');
               }
-            } catch { /* the full stats retry below still applies */ }
-            try {
-              const late = await withRetryBudget(() => getUserProfileStats(user.id));
-              if (late) {
-                setUserStats(late);
-                setIsUserPremium(!!late.isPremium);
-                setUserPlanName(late.planName || '');
-                if (late.completions) setCompletions(late.completions);
-              }
-            } catch { /* leave the lightweight plan in place */ }
+            } catch { /* the late paint above still applies */ }
           })();
         } finally {
           registerPushNotifications(user.id).then((permission) => {
