@@ -233,8 +233,8 @@ export const AvatarCustomizerModal: React.FC<AvatarCustomizerModalProps> = ({
               </h2>
               <p className="text-xs text-[#8BAEAD]">
                 {isAr
-                  ? 'تخصيص فاخر بالعملات فقط • لا يمس نقاط الخبرة (XP)'
-                  : 'Luxury frames with Coins only • Never deducts XP'}
+                  ? 'تخصيص فاخر بالعملات فقط • لا يمس نقاط الخبرة'
+                  : 'Luxury frames with Coins only • Never deducts knowledge XP'}
               </p>
             </div>
           </div>

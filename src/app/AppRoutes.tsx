@@ -3,6 +3,7 @@ import { Bot, PenTool, Star } from 'lucide-react';
 import { AVATAR_PRESETS } from '../constants/profileAssets';
 import { getUserProfileStats, deleteQuiz } from '../lib/db';
 import { getUserRoleAndPlan } from '../types';
+import { playerStatsFromUserStats, type PlayerStats } from '../lib/playerStats';
 import { playNotificationSound } from '../lib/sound';
 import CosmicLoader from '../components/CosmicLoader';
 import {showToast, showAppMessage} from '../components/Toast';
@@ -62,6 +63,8 @@ export interface AppRoutesProps {
   quizzes: any[];
   completions: any[];
   userStats: any;
+  /** The canonical XP/level/points/coins/accuracy summary, computed once by App. */
+  playerStats?: PlayerStats | null;
   urlProfileId: string | null;
   viewMode: 'grid' | 'list';
   lang: 'ar' | 'en';
@@ -97,7 +100,7 @@ export default function AppRoutes(props: AppRoutesProps) {
   const {
     mainContainerRef, activeQuizId, activeTab, userId, userName, quizToEdit, userEmail, userPhoto, userPlanName,
     isUserPremium, isAdminUser, isGuestSandbox, isGuestCreateRoute,
-    isCosmoTab, isNotFoundTab, offerSlug, handleOpenOffer, usesSharedFrame, isLoadingQuizzes, navKey, quizzes, completions, userStats,
+    isCosmoTab, isNotFoundTab, offerSlug, handleOpenOffer, usesSharedFrame, isLoadingQuizzes, navKey, quizzes, completions, userStats, playerStats: playerStatsProp,
     urlProfileId, viewMode, lang, darkMode, colorTheme, hasActiveMembership, hasWhiteboardAccess, authIsAuthenticated, handleSetTab,
     handleStartQuiz, handleExitQuiz, handleShareQuiz, handleToggleViewMode, fetchQuizzesList, removeQuizFromCatalog, setIsQuizLocked,
     setQuizToEdit, setAuthModalMode, setIsAuthModalOpen, setLoginRedirectTab, setColorTheme, setDarkMode, setUserName, setUserPhoto, setUserCustomId,
@@ -108,6 +111,8 @@ export default function AppRoutes(props: AppRoutesProps) {
   const planSource = userStats?.planName && userStats.planName !== 'Free'
     ? userStats
     : (userPlanName ? ({ ...(userStats || {}), planName: userPlanName } as any) : userStats);
+  // One summary object for every screen that shows XP, level, points, coins, solved or accuracy.
+  const playerStats = playerStatsProp ?? playerStatsFromUserStats(userStats);
 
   return (
     <main id="main-content" ref={mainContainerRef} tabIndex={-1} className={`${isCosmoTab ? 'theme-page flex-1 w-full p-0 overflow-hidden min-h-0' : (isNotFoundTab ? 'flex-1 w-full min-h-0 p-0 relative z-10' : (usesSharedFrame ? 'page-ground flex-1 w-full px-0 pb-8 pt-2 relative z-10' : 'flex-1 w-full min-h-[100dvh] p-0 relative z-10'))}`}>
@@ -266,6 +271,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                   lang={lang}
                   onStartQuiz={handleStartQuiz}
                   isLoading={isLoadingQuizzes}
+                  playerStats={playerStats}
                 />
               )}
 
@@ -491,7 +497,7 @@ export default function AppRoutes(props: AppRoutesProps) {
               )}
 
               {activeTab === 'achievements' && (
-                <LazyAchievementsSection lang={lang} completions={completions} quizzes={quizzes} userId={userId} isPremium={isUserPremium} />
+                <LazyAchievementsSection lang={lang} completions={completions} quizzes={quizzes} userId={userId} isPremium={isUserPremium} playerStats={playerStats} />
               )}
 
               {activeTab === 'rewards' && (
