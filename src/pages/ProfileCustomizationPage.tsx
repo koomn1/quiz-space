@@ -12,6 +12,8 @@ import {
   saveUserProfile,
 } from '../lib/db';
 import { showToast } from '../components/Toast';
+import { SnowGlobeFrame } from '../components/rewards/SnowGlobeFrame';
+import { isSnowGlobeFrame } from '../lib/snowGlobeFrame';
 
 interface Props {
   userId: string;
@@ -171,6 +173,15 @@ export default function ProfileCustomizationPage({
             </h3>
             {/* Circular Avatar + Frame Overlay */}
             <div className="relative mx-auto flex h-44 w-44 items-center justify-center">
+              {isSnowGlobeFrame(activeFrame) ? (
+                <SnowGlobeFrame
+                  className="h-44 w-44"
+                  photoUrl={photo}
+                  initial={userName?.[0]?.toUpperCase() || 'U'}
+                  label={userName}
+                />
+              ) : (
+                <>
               <div className="relative h-32 w-32 overflow-hidden rounded-full border-2 border-slate-200 bg-slate-100 shadow-inner dark:border-slate-800 dark:bg-slate-900">
                 {photo ? (
                   <img src={photo} alt={userName} className="h-full w-full object-cover" />
@@ -187,6 +198,8 @@ export default function ProfileCustomizationPage({
                   alt="Active frame"
                   className="pointer-events-none absolute inset-0 h-full w-full object-contain scale-125"
                 />
+              )}
+                </>
               )}
             </div>
 
@@ -340,12 +353,22 @@ export default function ProfileCustomizationPage({
                       }`}
                     >
                       <div className="relative aspect-square w-full p-2">
+                        {isSnowGlobeFrame(frame.id) ? (
+                          <SnowGlobeFrame
+                            variant="tile"
+                            photoUrl={photo}
+                            initial={userName?.[0]?.toUpperCase() || 'U'}
+                            label={frameName || 'Frame'}
+                            className="h-full w-full"
+                          />
+                        ) : (
                         <img
                           src={resolveFrameAsset(frame as any)}
                           alt={frameName || 'Frame'}
                           className="h-full w-full object-contain"
                           loading="lazy"
                         />
+                        )}
                         {isSelected && (
                           <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
                             <Check className="h-3.5 w-3.5 stroke-[3]" />

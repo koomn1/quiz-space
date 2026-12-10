@@ -14,6 +14,8 @@ import {
 } from '../lib/db';
 import { getStoreBundleBenefitLabel, getStorePaymentMode, isStoreItemActionAvailable } from '../lib/storePricing';
 import { CountUp, MagneticButton, ShinyText } from './reactbits';
+import { SnowGlobeFrame } from './rewards/SnowGlobeFrame';
+import { isSnowGlobeFrame } from '../lib/snowGlobeFrame';
 
 export type StoreRewards = {
   points: number;
@@ -76,7 +78,16 @@ const FRAME_ART = /(frame-|ring|orbit|trail|halo|comet|crown|glacier|emerald|dra
 const isFrameArt = (item: Pick<StoreItem, 'item_type'>, image: string) =>
   item.item_type === 'frame' || FRAME_ART.test(image.split('/').pop() || '');
 
-function StoreArt({ item, image, imgClassName }: { item: Pick<StoreItem, 'item_type'>; image: string; imgClassName: string }) {
+function StoreArt({ item, image, imgClassName }: { item: Pick<StoreItem, 'item_type' | 'id'>; image: string; imgClassName: string }) {
+  // The snow globe is not a picture of a frame: it is the frame, drawn around the same
+  // sample photo every other tile is sold on. A still image of it would undersell it.
+  if (isSnowGlobeFrame(item.id)) {
+    return (
+      <div className="relative flex h-full w-full items-center justify-center">
+        <SnowGlobeFrame variant="tile" photoUrl={SAMPLE_AVATAR} className="h-full w-full" />
+      </div>
+    );
+  }
   if (!isFrameArt(item, image)) {
     return <img src={image} alt="" loading="lazy" className={imgClassName} onError={(event) => { event.currentTarget.style.opacity = '0'; }} />;
   }
@@ -334,7 +345,12 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
       <div key={item.id} data-testid="store-item-card" className="group flex flex-col overflow-hidden rounded-[26px] border border-slate-200/90 bg-white p-5 shadow-[0_8px_30px_rgba(15,23,42,0.06)] backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:border-[#2AC3BB]/60 hover:shadow-[0_16px_36px_rgba(0,116,114,0.12)] dark:border-slate-800 dark:bg-slate-900/85 dark:hover:border-[#2AC3BB]/50">
         <div className={`relative mb-4 flex h-36 items-center justify-center overflow-hidden rounded-[22px] bg-gradient-to-br ${item.css_class === 'frame-fire' ? 'from-[#EE8361] to-rose-600' : item.css_class === 'frame-crystal-luxe' ? 'from-[#2AC3BB] to-[#007472]' : item.css_class === 'frame-star-crown' ? 'from-amber-400 to-[#EE8361]' : item.css_class === 'frame-diamond-comet' || item.css_class === 'frame-diamond-crown' ? 'from-[#2AC3BB] to-[#007472]' : 'from-[#007472] to-[#2AC3BB]'} shadow-inner`}>
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(255,255,255,.42),transparent_35%)] opacity-80 transition duration-500 group-hover:scale-125" />
-          {/* Avatar demo silhouette with frame overlay */}
+          {/* Avatar demo: the frame is always shown around the sample photo it is sold with */}
+          {isSnowGlobeFrame(item.id) ? (
+            <div className="relative z-10 h-36 w-36">
+              <SnowGlobeFrame variant="tile" photoUrl={SAMPLE_AVATAR} className="h-full w-full" />
+            </div>
+          ) : (
           <div className="relative z-10 flex h-20 w-20 items-center justify-center">
             <div className="h-16 w-16 rounded-full overflow-hidden bg-white/20 backdrop-blur-sm border-2 border-white/40 flex items-center justify-center shadow-md">
               <img src={SAMPLE_AVATAR} alt="" aria-hidden="true" loading="lazy" className="h-full w-full object-cover" />
@@ -353,6 +369,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
               />
             )}
           </div>
+          )}
           {locked && <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-950/60 text-white backdrop-blur-[2px]"><Lock className="h-7 w-7 text-amber-400" /></div>}
         </div>
         <div className="flex-1">
@@ -551,10 +568,16 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
     {detailsItem && <OverlayPortal><div className="fixed inset-0 z-[115] flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/65 p-4 backdrop-blur-md" onClick={() => setDetailsItem(null)}><div className="my-auto w-full max-w-xl overflow-hidden rounded-[30px] border border-white/20 bg-white shadow-2xl dark:bg-slate-900" onClick={(event) => event.stopPropagation()}><div className="relative h-44 overflow-hidden bg-gradient-to-br from-[#007472] via-[#005e5c] to-[#2AC3BB]"><div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_15%,rgba(255,255,255,.38),transparent_34%)]" /><button type="button" data-testid="details-modal-close" onClick={() => setDetailsItem(null)} className="absolute end-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950/25 text-white backdrop-blur transition hover:bg-slate-950/45 cursor-pointer" aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}><X className="h-5 w-5" /></button>        <div className="absolute inset-0 flex items-center justify-center">
           {detailsItem.item_type === 'frame' ? (
             <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-[28px] border-4 border-white/80 bg-slate-950/30 shadow-[0_0_0_8px_rgba(255,255,255,.14)]">
+              {isSnowGlobeFrame(detailsItem.id) ? (
+                <SnowGlobeFrame variant="tile" photoUrl={SAMPLE_AVATAR} className="h-full w-full" />
+              ) : (
+                <>
               <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-800/80 text-white/60 text-2xl font-bold shadow-inner">
                 <User className="h-10 w-10 text-[#8BAEAD]" aria-hidden="true" />
               </div>
               <img src={getStoreItemImage(detailsItem)} alt="" className="absolute inset-0 h-full w-full object-contain scale-110 drop-shadow-md" onError={(event) => { const img = event.currentTarget; if (img.dataset.fallback) return; img.dataset.fallback = '1'; img.src = fallbackStoreImage(detailsItem); }} />
+                </>
+              )}
             </div>
           ) : (
             <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-[28px] border-4 border-white/80 bg-slate-950/25 shadow-[0_0_0_8px_rgba(255,255,255,.14)]">

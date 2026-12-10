@@ -44,6 +44,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { SnowGlobeFrame } from '../components/rewards/SnowGlobeFrame';
+import { isSnowGlobeFrame } from '../lib/snowGlobeFrame';
 import {
   QuizSpacePointsToken,
   QuizSpaceCoinsToken,
@@ -194,6 +196,7 @@ export default function UserProfile({
   const [isRoadmapOpen, setIsRoadmapOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('quizzes');
   const [activeFrameUrl, setActiveFrameUrl] = useState<string>('');
+  const [activeSnowGlobe, setActiveSnowGlobe] = useState(false);
   const [ownedFrames, setOwnedFrames] = useState<any[]>([]);
 
   // Edit Profile Form States
@@ -355,6 +358,10 @@ export default function UserProfile({
         }
       }
       setActiveFrameUrl(resolvedFrameUrl);
+      // The globe is drawn only while its catalog row is live. An inactive row never reaches
+      // allCatalogFrames, so a profile that still carries the id shows the plain photo, not a
+      // frame the owner has not revealed yet.
+      setActiveSnowGlobe(isSnowGlobeFrame(activeId) && allCatalogFrames.some((f: any) => f.id === activeId));
     } catch (err) {
       console.error('[UserProfile] Failed to load profile stats:', err);
       setStatsError(true);
@@ -713,6 +720,9 @@ export default function UserProfile({
   const effectivePoints = playerStats?.points ?? 0;
   const effectiveCoins = playerStats?.coins ?? 0;
   const displayLocation = getDisplayLocation(profileData?.location);
+  const avatarSource = profileData?.photoURL || (isOwnProfile ? currentUserPhoto : '');
+  const avatarPhotoSrc = avatarSource ? resolveProfileImageUrl(avatarSource as string) : '';
+  const avatarInitial = profileData?.name?.[0]?.toUpperCase() || 'U';
 
   return (
     <div ref={containerRef} dir={isAr ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 space-y-6">
@@ -794,28 +804,39 @@ export default function UserProfile({
                   <span aria-hidden="true" className="ms-12 text-xl font-black leading-none text-[#EE8361]">↓</span>
                 </div>
               )}
-              <div className="relative h-24 w-24 sm:h-32 sm:w-32 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl dark:border-[#031717] dark:bg-[#072424]">
-                {(profileData?.photoURL || (isOwnProfile ? currentUserPhoto : '')) ? (
-                  <img
-                    src={resolveProfileImageUrl((profileData?.photoURL || currentUserPhoto) as string)}
-                    alt={profileData?.name || currentUserName || 'Profile'}
-                    onError={handleProfileImageError}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-[#007472]/15 text-3xl sm:text-4xl font-black text-[#007472] dark:text-[#2AC3BB]">
-                    {profileData?.name?.[0]?.toUpperCase() || 'U'}
-                  </div>
-                )}
-              </div>
-
-              {/* Overlaid Active Frame */}
-              {activeFrameUrl && (
-                <img
-                  src={activeFrameUrl}
-                  alt="Active Frame"
-                  className="pointer-events-none absolute inset-0 h-full w-full object-contain scale-125"
+              {activeSnowGlobe ? (
+                <SnowGlobeFrame
+                  className="absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 sm:h-56 sm:w-56"
+                  photoUrl={avatarPhotoSrc}
+                  initial={avatarInitial}
+                  label={profileData?.name || currentUserName || 'Profile'}
                 />
+              ) : (
+                <>
+                  <div className="relative h-24 w-24 sm:h-32 sm:w-32 overflow-hidden rounded-full border-4 border-white bg-slate-100 shadow-xl dark:border-[#031717] dark:bg-[#072424]">
+                    {(profileData?.photoURL || (isOwnProfile ? currentUserPhoto : '')) ? (
+                      <img
+                        src={resolveProfileImageUrl((profileData?.photoURL || currentUserPhoto) as string)}
+                        alt={profileData?.name || currentUserName || 'Profile'}
+                        onError={handleProfileImageError}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-[#007472]/15 text-3xl sm:text-4xl font-black text-[#007472] dark:text-[#2AC3BB]">
+                        {profileData?.name?.[0]?.toUpperCase() || 'U'}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Overlaid Active Frame */}
+                  {activeFrameUrl && (
+                    <img
+                      src={activeFrameUrl}
+                      alt="Active Frame"
+                      className="pointer-events-none absolute inset-0 h-full w-full object-contain scale-125"
+                    />
+                  )}
+                </>
               )}
 
               {/* Level badge */}
