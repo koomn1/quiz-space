@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 
 import '../arcade/arcade_engine.dart';
 import '../data/quizspace_repository.dart';
-import '../models/reward_models.dart';
 import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
