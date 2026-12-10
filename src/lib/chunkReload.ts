@@ -57,27 +57,20 @@ export async function recoverFromChunkFailure(deployedBuildId?: string | null): 
 }
 
 /**
- * A preload or prefetch failure is not a reason to throw the page away, and it is not a reason to
- * hide it either.
+ * A preload or prefetch failure is not a reason to throw the page away.
  *
  * This used to reload the tab into the deployed build, which meant every deploy could pull the page
- * out from under whoever was using it, once per deploy. So it stopped reloading and started calling
- * preventDefault() on the failure. That was worse than it looked: Vite's preload helper hands the
- * failure to this handler as the catch of the import (`import().catch(handler)`), so a prevented
- * error made the import promise resolve with the handler's return value, which is undefined. The
- * route then got an undefined module and died on "Cannot read properties of undefined (reading
- * 'ExploreSection')" (or "... (reading 'default')"), a TypeError that no part of the app recognised
- * as a missing chunk: nothing moved to the deployed build, and the retry button re-threw the same
- * cached error.
- *
- * Leaving the event alone keeps the real chunk error, which the route's own recovery recognises and
- * acts on. A preload nobody is waiting for still only reaches the console.
+ * out from under whoever was using it, once per deploy, because the guard was keyed to the build.
+ * A preload only says the page is one deploy behind; the code it wanted is either optional or will
+ * be asked for again by the route that really needs it, and that route owns the decision to reload
+ * (once per session, in routeLoadRecovery). So this handler now only keeps the failure from
+ * surfacing as an unhandled error.
  */
 export function installChunkReloadHandler(): void {
   window.addEventListener('vite:preloadError', event => {
     if (!isChunkLoadError((event as unknown as { payload?: unknown }).payload)) return;
-    // Never preventDefault here: see above. The route that needs this code decides what to do.
-    console.warn('A preloaded chunk was gone; the screen that needs it will reload or retry.');
+    event.preventDefault();
+    console.warn('A preloaded chunk was gone; leaving the page alone.');
   });
   window.addEventListener('unhandledrejection', event => {
     if (!isChunkLoadError(event.reason)) return;
