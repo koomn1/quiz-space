@@ -363,14 +363,16 @@ class QuizSpaceRepository {
     return rows.map(TakerModel.fromMap).toList(growable: false);
   }
 
-  /// The web's global leaderboard read. get_public_profiles is granted to anon
-  /// and authenticated in the migrations, so the app's anon key is enough.
+  /// The ranked board, computed on the server. get_leaderboard orders by the
+  /// same public.users.xp the profile and the points system read, so the app
+  /// never sorts or invents a ranking of its own. The roster call it replaces
+  /// returned no points column at all, which is why every row used to read 0.
   Future<List<LeaderboardUser>> loadGlobalLeaderboard({int limit = 35}) async {
     AppIntegrityGuard.ensureGenuine();
     if (supabaseUrl.trim().isEmpty || supabaseAnonKey.trim().isEmpty) {
       throw const MobileSessionException('إعداد التطبيق غير مكتمل.');
     }
-    final endpoint = Uri.parse('${supabaseUrl.replaceFirst(RegExp(r'/+$'), '')}/rest/v1/rpc/get_public_profiles');
+    final endpoint = Uri.parse('${supabaseUrl.replaceFirst(RegExp(r'/+$'), '')}/rest/v1/rpc/get_leaderboard');
     final httpClient = createPinnedHttpClient(connectionTimeout: const Duration(seconds: 8));
     try {
       final request = await httpClient.postUrl(endpoint).timeout(const Duration(seconds: 12));
@@ -379,7 +381,7 @@ class QuizSpaceRepository {
         ..set(HttpHeaders.acceptHeader, 'application/json')
         ..set('apikey', supabaseAnonKey)
         ..set(HttpHeaders.authorizationHeader, 'Bearer $supabaseAnonKey');
-      request.add(utf8.encode('{}'));
+      request.add(utf8.encode(jsonEncode({'p_limit': limit})));
       final httpResponse = await request.close().timeout(const Duration(seconds: 18));
       final rawBody = await httpResponse.transform(utf8.decoder).join().timeout(const Duration(seconds: 8));
       if (httpResponse.statusCode < 200 || httpResponse.statusCode >= 300) {

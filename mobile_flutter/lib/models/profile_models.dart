@@ -172,7 +172,7 @@ int _asInt(dynamic value) {
   return int.tryParse(value?.toString() ?? '') ?? 0;
 }
 
-/// One row of the web's global leaderboard (get_public_profiles).
+/// One row of the global leaderboard (public.get_leaderboard).
 class LeaderboardUser {
   const LeaderboardUser({
     required this.userId,
@@ -197,7 +197,7 @@ class LeaderboardUser {
   static int _int(dynamic v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
 
   factory LeaderboardUser.fromMap(Map<String, dynamic> map) => LeaderboardUser(
-        userId: '${map['user_id'] ?? map['userId'] ?? map['id'] ?? ''}',
+        userId: '${map['user_id'] ?? map['userId'] ?? map['uid'] ?? map['id'] ?? ''}',
         name: '${map['name'] ?? map['display_name'] ?? ''}'.trim(),
         customId: '${map['custom_id'] ?? map['customId'] ?? ''}',
         photoUrl: '${map['photo_url'] ?? map['photoUrl'] ?? ''}',

@@ -1,6 +1,6 @@
 // «لوحة المتصدرين» — the web's LeaderboardSection (src/components/ExtraFeatures.tsx)
 // on the tokens: three sort criteria, a top-three podium and the rest of the
-// list. The data comes from the web's own read, get_public_profiles.
+// list. The data comes from public.get_leaderboard, which ranks on the server.
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
