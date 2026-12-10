@@ -168,6 +168,20 @@ export default function QuizResolver({
     return map;
   }, [quiz?.questions]);
   const [userAnswers, setUserAnswers] = React.useState<number[]>([]);
+  // Whether a pick was right, asked in this order: the server verdict, then the
+  // answer in the payload. A guest's payload carries no answer once the quiz is
+  // served without one, so the verdict is the only thing that knows there.
+  // null means "cannot tell", and the review screens show that as neither.
+  const answerCorrectness = React.useCallback((index: number): boolean | null => {
+    const verdict = answerVerdicts[index];
+    if (verdict && !verdict.pending && !verdict.failed) return verdict.correct;
+    const question = quiz?.questions[index];
+    if (!question || question.type === 'essay') return null;
+    if (!Number.isInteger(question.correctIndex) || question.correctIndex < 0) return null;
+    const selected = userAnswers[index];
+    if (typeof selected !== 'number' || selected < 0) return null;
+    return selected === question.correctIndex;
+  }, [answerVerdicts, quiz, userAnswers]);
   const [essayAnswers, setEssayAnswers] = React.useState<string[]>([]);
   const [essayAnswerText, setEssayAnswerText] = React.useState('');
   const [essayAssessed, setEssayAssessed] = React.useState<boolean | null>(null);
@@ -552,7 +566,7 @@ export default function QuizResolver({
     const failedQuestions = quiz.questions.flatMap((question, index) => {
       const isCorrect = question.type === 'essay'
         ? essayAssessments[index] === true
-        : userAnswers[index] === question.correctIndex;
+        : answerCorrectness(index) === true;
       return isCorrect ? [] : [{ question, index }];
     });
     await Promise.all(failedQuestions.map(({ question, index }) => upsertQuizErrorBankItem({
@@ -735,13 +749,13 @@ export default function QuizResolver({
       }
 
       try {
-        let data = await getQuizById(quizId);
+        let data = await getQuizById(quizId, { play: isGuest });
         // Private daily quizzes live only in sessionStorage, and the card's
         // sync poll (5s) may not have stored the payload yet when the route
         // lands here immediately after pressing "ابدأ الآن". Retry once after
         // a short delay before declaring the link broken.
         if (!data && String(quizId).startsWith('daily-')) {
-          data = await new Promise((resolve) => window.setTimeout(() => resolve(getQuizById(quizId)), 1500));
+          data = await new Promise((resolve) => window.setTimeout(() => resolve(getQuizById(quizId, { play: isGuest })), 1500));
         }
         if (!data) {
           throw new Error('لم يتم العثور على هذا الاختبار!');
@@ -870,9 +884,11 @@ export default function QuizResolver({
     if (!quiz) return 0;
     return quiz.questions.reduce((total, question, index) => {
       if (question.type === 'essay') return total;
+      const verdict = answerVerdicts[index];
+      if (verdict && !verdict.pending && !verdict.failed) return total + (verdict.correct ? 1 : 0);
       return total + (answers[index] === question.correctIndex ? 1 : 0);
     }, 0);
-  }, [quiz]);
+  }, [quiz, answerVerdicts]);
 
   // Next question navigation
   const handleNextQuestion = React.useCallback(() => {
@@ -969,12 +985,22 @@ export default function QuizResolver({
         ...previous,
         [askedIndex]: { correct: false, correctIndex: null, pending: true, failed: false },
       }));
-      void supabase
-        .rpc('check_quiz_answer', {
-          p_quiz_id: quizId,
-          p_question_index: askedIndex,
-          p_selected_index: idx,
-        })
+      // A guest has no session, so the signed-in check would fail for them and
+      // leave every question unverified. The guest endpoint answers the same
+      // question for a public quiz, budgeted per guest id.
+      const verdictRequest = isGuest
+        ? supabase.rpc('check_guest_quiz_answer', {
+            p_quiz_id: quizId,
+            p_question_index: askedIndex,
+            p_selected_index: idx,
+            p_guest_id: String(userId || ''),
+          })
+        : supabase.rpc('check_quiz_answer', {
+            p_quiz_id: quizId,
+            p_question_index: askedIndex,
+            p_selected_index: idx,
+          });
+      void verdictRequest
         .then(({ data, error }) => {
           const payload = data as { correct?: unknown; correct_index?: unknown } | null;
           if (error || !payload || typeof payload.correct !== 'boolean') {
@@ -2640,7 +2666,7 @@ export default function QuizResolver({
               {quiz.questions.map((q, qIdx) => {
                 const userAnswerIdx = userAnswers[qIdx];
                 const isEssayCorrect = essayAssessments[qIdx] === true;
-                const isCorrect = q.type === 'essay' ? isEssayCorrect : userAnswerIdx === q.correctIndex;
+                const isCorrect = q.type === 'essay' ? isEssayCorrect : answerCorrectness(qIdx) === true;
 
                 return (
                   <div  className="border border-slate-200 rounded-2xl p-5 space-y-4 shadow-2xs break-inside-avoid text-right" dir="rtl">
@@ -2821,7 +2847,9 @@ export default function QuizResolver({
               {quiz.questions.map((_, i) => {
                 const isAnswered = i in userAnswers || (essayAnswers[i] && essayAnswers[i].trim().length > 0);
                 const isCurrent = i === currentIdx;
-                const isCorrect = userAnswers[i] === quiz.questions[i].correctIndex;
+                // Exact parity with the old rule when nothing better is known: an essay
+                // has no verdict and no key, so it keeps the neutral-and-uncoloured path.
+                const isCorrect = answerCorrectness(i) ?? (userAnswers[i] === quiz.questions[i].correctIndex);
 
                 let badgeClass = 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-500 hover:border-slate-400';
                 if (isCurrent) {

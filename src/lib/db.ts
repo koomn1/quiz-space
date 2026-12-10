@@ -888,13 +888,33 @@ export async function getQuizQuestions(quizId: string): Promise<Question[]> {
   return mapQuizQuestions((data as any)?.questions);
 }
 
-export async function getQuizById(id: string): Promise<Quiz | null> {
+/**
+ * The quiz as a player is served it: the same row, with the answers taken out on the
+ * server. A guest has no session and must not receive the key, and this is the only way
+ * to send the questions without it, because the answers live inside the questions column.
+ * Returns null when the endpoint is absent or refuses the quiz, so the caller can fall back.
+ */
+export async function getQuizPlay(id: string): Promise<Quiz | null> {
+  if (!id || !isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('get_quiz_play', { p_quiz_id: id });
+  if (error || !data) return null;
+  return mapQuizRow(Array.isArray(data) ? data[0] : data);
+}
+
+export async function getQuizById(id: string, options?: { play?: boolean }): Promise<Quiz | null> {
   if (!id) return null;
 
   // Daily quizzes are private payloads. Never query public.quizzes for a daily id,
   // otherwise an old published row can win before the current session snapshot.
   const isPrivateDailyQuiz = String(id).startsWith('daily-');
   if (isSupabaseConfigured && !isPrivateDailyQuiz) {
+    // A player who is not the owner gets the server's play payload, which carries no
+    // answer. If that endpoint is not deployed yet the read falls through to the table,
+    // so this is safe before and after the server change.
+    if (options?.play) {
+      const playable = await getQuizPlay(id);
+      if (playable) return playable;
+    }
     // Owners receive their answer key through an owner-checked RPC. Everyone
     // else falls through to the sanitized public question payload.
     const { data: ownedQuiz, error: ownedQuizError } = await supabase.rpc('get_owned_quiz_with_answers', {
