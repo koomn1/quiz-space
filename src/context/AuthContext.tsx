@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { clearCachedProfileStats, readMembershipOnce, removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
 import { getDefaultAvatar } from '../constants/profileAssets';
@@ -11,6 +11,7 @@ import { BOOTSTRAP_TIMEOUT_MS, withBootstrapTimeout } from '../lib/bootstrapTime
 import { requestGoogleIdToken } from '../lib/googleIdentity';
 import { Capacitor } from '@capacitor/core';
 import { ErrorCode, GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
+import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 
 // The suspension flag is polled on an interval and on every visibility change, and each
 // poll is a full round trip to a slow endpoint. Share one request per user for a short
@@ -224,6 +225,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [bootstrapFailures, setBootstrapFailures] = useState(0);
 
+  // A suspended account has to be caught while someone is using the app, and the read that catches it
+  // is two round trips: the session, then the users row. It used to run on a bare 30 second interval
+  // that never stopped, so a tab left in the background kept asking all night. It now runs on the same
+  // visibility-aware poll the rest of the app uses: every 30 seconds while the tab is visible, nothing
+  // at all while it is hidden, and once immediately when it becomes visible again, because the hook
+  // fires on the visibility change itself rather than on the next tick. A suspended account is
+  // therefore caught as the app comes back to the foreground, not up to 30 seconds later.
+  const runSuspensionCheck = useCallback(async () => {
+    const { data: { session: activeSession } } = await supabase.auth.getSession();
+    const activeUserId = activeSession?.user?.id;
+    if (!activeUserId) return;
+    const suspended = await fetchSuspensionFlag(activeUserId);
+    if (suspended) {
+      setAccountBlockedMessage(ACCOUNT_SUSPENDED_MESSAGE);
+      await supabase.auth.signOut({ scope: 'local' });
+      setSession(null);
+      setUser(null);
+    }
+  }, []);
+  useVisibilityPolling(runSuspensionCheck, 30_000);
+
   useEffect(() => {
     let syncGeneration = 0;
     // A completed sign-in gets one full reload, because the first paint after it can settle at the phone
@@ -367,29 +389,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.setTimeout(() => { void syncSession(nextSession); }, 0);
     });
 
-    const runSuspensionCheck = async () => {
-      const { data: { session: activeSession } } = await supabase.auth.getSession();
-      const activeUserId = activeSession?.user?.id;
-      if (!activeUserId) return;
-      const suspended = await fetchSuspensionFlag(activeUserId);
-      if (suspended) {
-        setAccountBlockedMessage(ACCOUNT_SUSPENDED_MESSAGE);
-        await supabase.auth.signOut({ scope: 'local' });
-        setSession(null);
-        setUser(null);
-      }
-    };
-    const suspensionCheck = window.setInterval(() => { void runSuspensionCheck(); }, 30_000);
-    // Also check the moment the user comes back to the tab/app, so a suspension bites immediately.
-    const onVisible = () => { if (document.visibilityState === 'visible') void runSuspensionCheck(); };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
+    // The check itself is declared above, next to the polling hook that runs it. Window focus still
+    // triggers one, for the desktop case where two windows are both visible and no visibility change
+    // fires at all.
+    const onFocus = () => { if (document.visibilityState === 'visible') void runSuspensionCheck(); };
+    window.addEventListener('focus', onFocus);
 
     return () => {
       void listener.subscription.unsubscribe();
-      window.clearInterval(suspensionCheck);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
