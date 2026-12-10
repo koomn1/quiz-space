@@ -1782,6 +1782,23 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
     let userRow: any = null;
     let userError: any = null;
 
+    // Everything below is keyed by this user's id and needs nothing else, so on the user's own row it
+    // goes out together with the profile read instead of queueing behind it: the boot path drops from
+    // 6-8 round trips to 2. Anyone else's profile keeps its created quizzes and completions after the
+    // row, because those are keyed by the resolved id, which a custom_id in the URL can change.
+    // settle() keeps a promise that ends up unused from becoming an unhandled rejection.
+    const settle = <T,>(work: PromiseLike<T> | null): Promise<T> | null =>
+      (work ? Promise.resolve(work).catch(() => ({ data: null, error: null } as unknown as T)) : null);
+    const isOwnProfileRequest = Boolean(authUser && authUser.id === userId);
+    const earlyOwnRow = isOwnProfileRequest
+      ? settle(supabase.from('users').select(profileColumns).or(`uid.eq.${userId},custom_id.eq.${userId}`).maybeSingle())
+      : null;
+    const earlyCreatedQuizzes = isOwnProfileRequest
+      ? settle(supabase.from('quizzes').select(QUIZ_LIST_COLUMNS).eq('creator_id', userId).order('created_at', { ascending: false }))
+      : null;
+    const earlyMembership = isOwnProfileRequest ? settle(supabase.rpc('get_my_membership_status')) : null;
+    const earlyBadge = isOwnProfileRequest ? getPublicVerificationBadge(userId) : null;
+
     // 1. First priority: Call get_enhanced_public_profile which has SECURITY DEFINER and returns true stats, xp, points, coins, frame for any user
     try {
       const { data: enhancedData, error: enhancedErr } = await supabase.rpc('get_enhanced_public_profile', { p_user_id: userId });
@@ -1796,11 +1813,13 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
 
     // 2. If current session matches requested userId, merge with direct users table (for private fields like email/phone)
     if (authUser && (authUser.id === userId || (userRow && authUser.id === userRow.uid))) {
-      const ownProfile = await supabase
-        .from('users')
-        .select(profileColumns)
-        .or(`uid.eq.${userId},custom_id.eq.${userId}`)
-        .maybeSingle();
+      const ownProfile = earlyOwnRow
+        ? await earlyOwnRow
+        : await supabase
+          .from('users')
+          .select(profileColumns)
+          .or(`uid.eq.${userId},custom_id.eq.${userId}`)
+          .maybeSingle();
       if (ownProfile.data) {
         userRow = { ...userRow, ...ownProfile.data };
         userError = ownProfile.error || userError;
@@ -1845,10 +1864,12 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
 
     const resolvedUserId = userRow?.uid || userId;
     const isOwnProfile = authUser?.id === resolvedUserId;
-    const verificationBadge = await getPublicVerificationBadge(resolvedUserId);
+    const verificationBadge = earlyBadge ? await earlyBadge : await getPublicVerificationBadge(resolvedUserId);
 
     if (isOwnProfile && !userError) {
-      const { data: membershipData } = await supabase.rpc('get_my_membership_status');
+      const { data: membershipData } = earlyMembership
+        ? await earlyMembership
+        : await supabase.rpc('get_my_membership_status');
       const membership = Array.isArray(membershipData) ? membershipData[0] : membershipData;
       if (membership) {
         userRow = { ...userRow, is_premium: membership.is_premium, plan_name: membership.plan_name, membership_status: membership.membership_status, is_membership_expired: membership.is_expired };
@@ -1857,17 +1878,22 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
 
     // A profile only lists titles and counts; the questions array would be the
     // whole payload for every quiz that person made.
-    const { data: createdQuizzes } = await supabase
-      .from('quizzes')
-      .select(QUIZ_LIST_COLUMNS)
-      .eq('creator_id', resolvedUserId)
-      .order('created_at', { ascending: false });
+    const { data: createdQuizzes } = earlyCreatedQuizzes
+      ? await earlyCreatedQuizzes
+      : await supabase
+        .from('quizzes')
+        .select(QUIZ_LIST_COLUMNS)
+        .eq('creator_id', resolvedUserId)
+        .order('created_at', { ascending: false });
 
     // The whole attempt history in bounded pages. One unbounded select('*') over a few thousand
     // attempts was the request that could fail outright, and when it did every counter on the
     // profile fell back to zero next to a header that was still showing the real numbers.
     let completions: any[] = [];
     if (isOwnProfile) {
+      // Paged and bounded: one unbounded select('*') here was the request that could fail outright.
+      // It stays sequential rather than joining the batch above, because its cost is now a few
+      // bounded pages rather than one heavy read, and the paging has to start after the id is known.
       const ownCompletions = await fetchOwnCompletionsPaged(resolvedUserId);
       completions = ownCompletions.map(mapCompletionRow);
     } else {
