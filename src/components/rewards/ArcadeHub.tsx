@@ -68,8 +68,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
       if (cancelled) return;
       const stats = profileResult.status === 'fulfilled' ? profileResult.value : null;
       const sum = summaryResult.status === 'fulfilled' ? summaryResult.value : null;
+      // A read that came back without the three numbers is not a balance of zero. The profile row
+      // can answer for the name and the avatar while the balances it carries are missing, and a HUD
+      // that prints 0 there is showing a number nobody measured (live: Lv.1 / 0 / 0 on an account
+      // holding 2,009 points and 260 coins). Those three stay unknown until a read actually carries
+      // them, and the retry appears meanwhile.
       const known = Boolean(stats) && !stats?.loadFailed;
-      if (known && stats) {
+      const carriesBalances = typeof stats?.points === 'number' && typeof stats?.coins === 'number';
+      if (known && stats && carriesBalances) {
         const canonical = playerStatsFromUserStats(stats);
         if (canonical) {
           setUserPoints(canonical.points);
@@ -77,7 +83,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
           setUserLevel(canonical.level);
         }
       }
-      setStatsFailed(!known);
+      setStatsFailed(!known || !carriesBalances);
       if (sum && !sum.loadFailed) {
         setSummary(sum);
         setIsDailyClaimed(Boolean(sum.dailyGift?.claimed));

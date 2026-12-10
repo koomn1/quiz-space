@@ -1162,7 +1162,11 @@ export default function UserProfile({
         >
           <div className="flex items-center gap-2 text-[#2AC3BB]">
             <CheckCircle2 className="h-4 w-4" />
-            <span className="text-xs font-black uppercase text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'الاختبارات المحلولة' : 'Solved Quizzes'}</span>
+            {/* The number under this tile is attempts, not distinct quizzes: playerStats.solved is
+                get_player_stats.attempts (126 for an account with 29 distinct quizzes solved), and
+                the analytics page already calls the same number "الاختبارات المنجزة". The tile says
+                what it counts. */}
+            <span className="text-xs font-black uppercase text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'الاختبارات المنجزة' : 'Quizzes Completed'}</span>
           </div>
           <p className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{solvedLabel}</p>
         </SpotlightCard>

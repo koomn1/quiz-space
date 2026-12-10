@@ -191,6 +191,8 @@ export function playerStatsFromUserStats(stats: UserStats | null | undefined): P
   if (!counters) return built;
   return {
     ...built,
+    // Attempts, not distinct quizzes solved: this field is what the profile tiles and the board
+    // print, so anything labelling it has to say attempts ("الاختبارات المنجزة"), never "solved".
     solved: counters.attempts,
     accuracy: counters.accuracy,
     perfect: counters.perfect,

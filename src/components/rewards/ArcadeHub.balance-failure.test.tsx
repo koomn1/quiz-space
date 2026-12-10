@@ -22,7 +22,14 @@ describe('the games HUD never paints a balance it did not read', () => {
   it('offers a retry when the read failed instead of leaving three dashes', () => {
     expect(source).toContain('data-testid="games-stats-retry"');
     expect(source).toMatch(/onClick=\{\(\) => setStatsAttempt\(\(n\) => n \+ 1\)\}/);
-    expect(source).toContain('setStatsFailed(!known)');
+    // The retry condition grew a second half: a read that succeeds but comes back without the
+    // balances is just as unknown as a failed one, so it keeps the dashes and offers the retry too.
+    expect(source).toContain('setStatsFailed(!known || !carriesBalances)');
+  });
+
+  it('treats a read without the balances as unknown, not as a balance of zero', () => {
+    expect(source).toContain("const carriesBalances = typeof stats?.points === 'number' && typeof stats?.coins === 'number'");
+    expect(source).toMatch(/if \(known && stats && carriesBalances\)/);
   });
 
   it('takes the three pills from the one profile read, not from the reward summary', () => {
