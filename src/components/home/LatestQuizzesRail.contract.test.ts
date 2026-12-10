@@ -13,11 +13,31 @@ describe('home newest-quizzes rail contract', () => {
   });
 
   it('moves by swipe on touch and by arrow on a pointer', () => {
-    expect(rail).toContain('snap-x snap-mandatory');
     expect(rail).toContain('overflow-x-auto');
     expect(rail).toContain('hidden shrink-0 items-center gap-2 sm:flex');
     expect(rail).toContain('track.scrollBy(');
     expect(rail).toContain('railDirectionSign(rtl, direction)');
+    // Snapping would fight the drift, so the row moves without it.
+    expect(rail).not.toContain('snap-mandatory');
+  });
+
+  it('drifts on its own and loops through two copies of the cards', () => {
+    expect(rail).toContain('requestAnimationFrame(tick)');
+    expect(rail).toContain('railAdvance(driftRef.current, delta, setWidth)');
+    // The drift keeps its own fractional position, so slow frames do not round the row to a stop.
+    expect(rail).toContain('driftRef.current = railAdvance(');
+    expect(rail).toContain('if (Math.abs(actual - driftRef.current) > 2) driftRef.current = actual;');
+    expect(rail).toContain('[...newest, ...newest]');
+    expect(rail).toContain('aria-hidden={isClone || undefined}');
+  });
+
+  it('pauses for a finger, a pointer and reduced motion, then picks up where it was left', () => {
+    expect(rail).toContain('usePrefersReducedMotion');
+    expect(rail).toContain('if (reducedMotion || newest.length < 2) return undefined;');
+    expect(rail).toContain('heldRef.current = true');
+    expect(rail).toContain('pauseAfterInteraction()');
+    expect(rail).toContain('resumeAtRef.current');
+    expect(rail).toContain('visibleRef.current');
   });
 
   it('lets each title set its own direction, so an English title clamps at its end', () => {

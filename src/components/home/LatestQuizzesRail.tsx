@@ -13,7 +13,15 @@ import {
 } from 'lucide-react';
 import type { Quiz } from '../../types';
 import { quizQuestionCount } from '../../lib/quizQuestionCount';
-import { railCanScroll, railDirectionSign, railScrollState, railStep } from '../../lib/quizRail';
+import {
+  RAIL_RESUME_DELAY_MS,
+  RAIL_SPEED_PX_PER_SECOND,
+  railAdvance,
+  railCanScroll,
+  railDirectionSign,
+  railScrollState,
+  railStep,
+} from '../../lib/quizRail';
 
 /** How many of the newest quizzes ride the row. The rest are a swipe away on the explore page. */
 const RAIL_LIMIT = 10;
@@ -37,9 +45,18 @@ function subjectOf(quiz: Quiz) {
   return { icon: BookOpen, label: 'General' };
 }
 
-function prefersReducedMotion(): boolean {
-  if (typeof window === 'undefined' || !window.matchMedia) return false;
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = React.useState(
+    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches),
+  );
+  React.useEffect(() => {
+    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!query) return undefined;
+    const onChange = () => setReduced(query.matches);
+    query.addEventListener?.('change', onChange);
+    return () => query.removeEventListener?.('change', onChange);
+  }, []);
+  return reduced;
 }
 
 export interface LatestQuizzesRailProps {
@@ -54,10 +71,23 @@ export interface LatestQuizzesRailProps {
   onExplore: () => void;
 }
 
-/** The newest quizzes in one rotating row: three across a phone, four from the desktop width up. */
+/**
+ * The newest quizzes in one row that drifts on its own: three across a phone, four from the desktop
+ * width up. A finger swipes it, a pointer gets arrows, and the drift pauses for both.
+ */
 export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore }: LatestQuizzesRailProps) {
   const trackRef = React.useRef<HTMLDivElement>(null);
   const [edges, setEdges] = React.useState({ start: false, end: false });
+  const reducedMotion = usePrefersReducedMotion();
+
+  // Motion state lives in refs: the drift runs every frame and must never re-render the page.
+  const heldRef = React.useRef(false);
+  const resumeAtRef = React.useRef(0);
+  const visibleRef = React.useRef(true);
+  // The browser rounds scrollLeft to whole pixels, so the drift keeps its own fractional position
+  // and writes the rounded value; without this, small per-frame steps would round away to nothing.
+  const driftRef = React.useRef(0);
+  const metricsRef = React.useRef({ step: 0, setWidth: 0, viewport: 0, rtl: false });
 
   const newest = React.useMemo(() => {
     const stamp = (quiz: Quiz) => {
@@ -67,24 +97,104 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
     return [...quizzes].sort((a, b) => stamp(b) - stamp(a)).slice(0, RAIL_LIMIT);
   }, [quizzes]);
 
+  // Two copies of the same cards: the drift passes one set's width and lands on identical pixels.
+  const items = React.useMemo(
+    () => (newest.length > 1 ? [...newest, ...newest] : newest),
+    [newest],
+  );
+
+  const measure = React.useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const card = track.querySelector<HTMLElement>('[data-rail-card]');
+    const gap = Number.parseFloat(getComputedStyle(track).columnGap || '0') || 0;
+    const step = railStep(card?.offsetWidth ?? 0, gap);
+    metricsRef.current = {
+      step,
+      setWidth: step * newest.length,
+      viewport: track.clientWidth,
+      rtl: getComputedStyle(track).direction === 'rtl',
+    };
+  }, [newest.length]);
+
   const readEdges = React.useCallback(() => {
     const track = trackRef.current;
     if (!track) return;
     const state = railScrollState(track.scrollLeft, track.scrollWidth, track.clientWidth);
-    setEdges({ start: railCanScroll(state, 'start'), end: railCanScroll(state, 'end') });
+    const next = { start: railCanScroll(state, 'start'), end: railCanScroll(state, 'end') };
+    // Identical edges must not schedule a render: the drift would turn that into a render per frame.
+    setEdges((previous) => (previous.start === next.start && previous.end === next.end ? previous : next));
   }, []);
 
   React.useEffect(() => {
-    readEdges();
     const track = trackRef.current;
     if (!track) return undefined;
-    track.addEventListener('scroll', readEdges, { passive: true });
-    window.addEventListener('resize', readEdges);
-    return () => {
-      track.removeEventListener('scroll', readEdges);
-      window.removeEventListener('resize', readEdges);
+    measure();
+    readEdges();
+
+    let queued = false;
+    const onScroll = () => {
+      if (queued) return;
+      queued = true;
+      window.requestAnimationFrame(() => {
+        queued = false;
+        readEdges();
+      });
     };
-  }, [readEdges, newest.length]);
+    const onResize = () => {
+      measure();
+      readEdges();
+    };
+
+    track.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize);
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(
+      ([entry]) => { visibleRef.current = entry.isIntersecting; },
+      { rootMargin: '120px' },
+    );
+    observer?.observe(track);
+
+    return () => {
+      track.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
+  }, [measure, readEdges]);
+
+  // The drift itself: the track's own scroll offset moves one frame at a time, so nothing is
+  // resized or re-laid-out and the page keeps its layout. It stops for reduced motion, for a
+  // finger or a pointer on the row, and while the row is off screen.
+  React.useEffect(() => {
+    if (reducedMotion || newest.length < 2) return undefined;
+    let frame = 0;
+    let last = 0;
+    const tick = (now: number) => {
+      frame = window.requestAnimationFrame(tick);
+      if (!last) {
+        last = now;
+        return;
+      }
+      const elapsed = Math.min(now - last, 64);
+      last = now;
+      const track = trackRef.current;
+      if (!track || heldRef.current || document.hidden || !visibleRef.current) return;
+      if (now < resumeAtRef.current) return;
+      const { setWidth, viewport, rtl } = metricsRef.current;
+      if (!setWidth || setWidth <= viewport + 8) return;
+      const delta = ((rtl ? -1 : 1) * RAIL_SPEED_PX_PER_SECOND * elapsed) / 1000;
+      const actual = track.scrollLeft;
+      // Someone else moved the track (a swipe, an arrow): carry on from where they left it.
+      if (Math.abs(actual - driftRef.current) > 2) driftRef.current = actual;
+      driftRef.current = railAdvance(driftRef.current, delta, setWidth);
+      if (Math.round(driftRef.current) !== Math.round(actual)) track.scrollLeft = driftRef.current;
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [reducedMotion, newest.length]);
+
+  const pauseAfterInteraction = (delay = RAIL_RESUME_DELAY_MS) => {
+    resumeAtRef.current = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + delay;
+  };
 
   const shift = (direction: 1 | -1) => {
     const track = trackRef.current;
@@ -93,15 +203,14 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
     const gap = Number.parseFloat(getComputedStyle(track).columnGap || '0') || 0;
     const step = railStep(card?.offsetWidth ?? track.clientWidth / 3, gap);
     const rtl = getComputedStyle(track).direction === 'rtl';
-    track.scrollBy({ left: railDirectionSign(rtl, direction) * step, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    pauseAfterInteraction(RAIL_RESUME_DELAY_MS + 400);
+    track.scrollBy({ left: railDirectionSign(rtl, direction) * step, behavior: reducedMotion ? 'auto' : 'smooth' });
   };
 
   if (newest.length === 0) return null;
 
-  const previousIcon = isAr ? ChevronRight : ChevronLeft;
-  const nextIcon = isAr ? ChevronLeft : ChevronRight;
-  const PreviousIcon = previousIcon;
-  const NextIcon = nextIcon;
+  const PreviousIcon = isAr ? ChevronRight : ChevronLeft;
+  const NextIcon = isAr ? ChevronLeft : ChevronRight;
 
   return (
     <section className="mx-auto mb-10 max-w-5xl px-4 sm:px-6 lg:px-8" aria-labelledby="home-latest-quizzes">
@@ -143,22 +252,35 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
         ref={trackRef}
         role="group"
         aria-label={isAr ? 'أحدث الاختبارات' : 'Newest quizzes'}
-        className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-4"
+        onPointerEnter={(event) => { if (event.pointerType === 'mouse') heldRef.current = true; }}
+        onPointerLeave={() => { heldRef.current = false; pauseAfterInteraction(); }}
+        onPointerDown={() => { heldRef.current = true; }}
+        onPointerUp={() => { heldRef.current = false; pauseAfterInteraction(); }}
+        onPointerCancel={() => { heldRef.current = false; pauseAfterInteraction(); }}
+        onTouchStart={() => { heldRef.current = true; }}
+        onTouchEnd={() => { heldRef.current = false; pauseAfterInteraction(); }}
+        onWheel={() => pauseAfterInteraction(900)}
+        onFocus={() => { heldRef.current = true; }}
+        onBlur={() => { heldRef.current = false; pauseAfterInteraction(); }}
+        className="flex gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-4"
       >
-        {newest.map((quiz, index) => {
+        {items.map((quiz, index) => {
           const subject = subjectOf(quiz);
           const SubjectIcon = subject.icon;
           const questions = quizQuestionCount(quiz);
           const plays = quiz.totalPlays || 0;
-          const look = CARD_LOOKS[index % CARD_LOOKS.length];
+          const look = CARD_LOOKS[(index % newest.length) % CARD_LOOKS.length];
+          const isClone = index >= newest.length;
           return (
             <button
-              key={quiz.id}
+              key={`${quiz.id}-${index}`}
               type="button"
               data-rail-card
               onClick={() => onOpenQuiz(quiz.id)}
+              aria-hidden={isClone || undefined}
+              tabIndex={isClone ? -1 : undefined}
               aria-label={`${quiz.title}${questions ? (isAr ? ` — ${questions} سؤالاً` : ` — ${questions} questions`) : ''}`}
-              className="group relative flex aspect-[4/5] w-[calc((100%-1.5rem)/3)] shrink-0 snap-start flex-col items-start overflow-hidden rounded-[22px] p-2.5 text-start shadow-[0_10px_26px_rgba(15,23,42,0.14)] ring-1 ring-white/15 transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(15,23,42,0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2AC3BB] sm:rounded-[26px] sm:p-3 md:aspect-[4/3] md:w-[calc((100%-3rem)/4)]"
+              className="group relative flex aspect-[4/5] w-[calc((100%-1.5rem)/3)] shrink-0 flex-col items-start overflow-hidden rounded-[22px] p-2.5 text-start shadow-[0_10px_26px_rgba(15,23,42,0.14)] ring-1 ring-white/15 transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(15,23,42,0.22)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2AC3BB] sm:rounded-[26px] sm:p-3 md:aspect-[4/3] md:w-[calc((100%-3rem)/4)]"
               style={{ background: look.background }}
             >
               <span aria-hidden="true" className="pointer-events-none absolute -end-6 -top-8 h-20 w-20 rounded-full bg-white/15 blur-xl" />

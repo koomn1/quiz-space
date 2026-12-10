@@ -37,3 +37,24 @@ export function railStep(cardWidth: number, gap: number): number {
 export function railDirectionSign(rtl: boolean, direction: 1 | -1): number {
   return (rtl ? -1 : 1) * direction;
 }
+
+/** How fast the row drifts on its own, in CSS pixels per second. */
+export const RAIL_SPEED_PX_PER_SECOND = 26;
+
+/** The pause after a touch, a drag or an arrow press before the drift picks up again. */
+export const RAIL_RESUME_DELAY_MS = 1400;
+
+/**
+ * One step of the drift, wrapped so the row loops instead of running out.
+ *
+ * The track holds two copies of the same cards, so passing one set's width lands on pixels
+ * identical to the start: subtracting that width is invisible and the loop is seamless.
+ * `scrollLeft` is negative in a right-to-left track, which is why both ends are handled.
+ */
+export function railAdvance(scrollLeft: number, delta: number, setWidth: number): number {
+  if (!(setWidth > 0) || !Number.isFinite(delta)) return scrollLeft;
+  let next = scrollLeft + delta;
+  if (next <= -setWidth) next += setWidth;
+  else if (next >= setWidth) next -= setWidth;
+  return next;
+}

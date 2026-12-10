@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { railCanScroll, railDirectionSign, railScrollState, railStep } from './quizRail';
+import { railAdvance, railCanScroll, railDirectionSign, railScrollState, railStep } from './quizRail';
 
 describe('quiz rail scroll maths', () => {
   it('reads a right-to-left track the same way as a left-to-right one', () => {
@@ -36,5 +36,25 @@ describe('quiz rail scroll maths', () => {
     expect(railDirectionSign(false, 1)).toBe(1);
     expect(railDirectionSign(true, 1)).toBe(-1);
     expect(railDirectionSign(true, -1)).toBe(1);
+  });
+});
+
+describe('quiz rail drift', () => {
+  it('moves the track by the frame delta', () => {
+    expect(railAdvance(0, -6, 500)).toBe(-6);
+    expect(railAdvance(0, 6, 500)).toBe(6);
+  });
+
+  it('loops a right-to-left track back to the matching pixel instead of running out', () => {
+    expect(railAdvance(-498, -6, 500)).toBe(-4);
+  });
+
+  it('loops a left-to-right track the same way', () => {
+    expect(railAdvance(498, 6, 500)).toBe(4);
+  });
+
+  it('stays put when there is no set to wrap on', () => {
+    expect(railAdvance(120, -6, 0)).toBe(120);
+    expect(railAdvance(120, Number.NaN, 500)).toBe(120);
   });
 });
