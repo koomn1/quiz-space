@@ -267,11 +267,12 @@ async function startSweepRun(env: Env, startedAt: string, candidates: number): P
 }
 
 async function finishSweepRun(env: Env, id: number | null, run: Omit<SweepRunRecord, 'startedAt'> & { startedAt: string }): Promise<void> {
-  // Written as its own row because an insert is the one write this worker has never failed
-  // to land. The row opened at the start still shows 'running' if this line is never reached,
-  // which is how a killed run is told apart from a finished one.
-  await recordSweepRun(env, { ...run });
-  if (id == null) return;
+  // The row opened at the start is closed here. If this line is never reached the row still
+  // says 'running', which is how a killed run is told apart from a finished one.
+  if (id == null) {
+    await recordSweepRun(env, { ...run });
+    return;
+  }
   if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return;
   try {
     await rest(env, `classification_sweep_runs?id=eq.${id}`, {
