@@ -150,6 +150,10 @@ export default function QuizResolver({
   // or wrong. A failed check still shows the pick, with an honest state, rather
   // than freezing the question.
   const [answerVerdicts, setAnswerVerdicts] = React.useState<Record<number, { correct: boolean; correctIndex: number | null; pending: boolean; failed: boolean }>>({});
+  // The right answers for the review, released by the server only once an
+  // attempt is stored. Keyed by question id, so a payload without the key still
+  // renders a truthful report.
+  const [reviewAnswerKey, setReviewAnswerKey] = React.useState<Record<string, number>>({});
   const [userAnswers, setUserAnswers] = React.useState<number[]>([]);
   const [essayAnswers, setEssayAnswers] = React.useState<string[]>([]);
   const [essayAnswerText, setEssayAnswerText] = React.useState('');
@@ -519,10 +523,40 @@ export default function QuizResolver({
     return question.options?.[selected] || String(selected + 1);
   }, [essayAnswers, userAnswers]);
 
+  const correctIndexForQuestion = React.useCallback((question: Question): number => {
+    const fromServer = question.id ? reviewAnswerKey[question.id] : undefined;
+    return typeof fromServer === 'number' ? fromServer : question.correctIndex;
+  }, [reviewAnswerKey]);
+
   const correctTextForQuestion = React.useCallback((question: Question): string => {
     if (question.type === 'essay') return (question.correctAnswer || '').trim();
-    return question.options?.[question.correctIndex] || String(question.correctIndex + 1);
-  }, []);
+    const index = correctIndexForQuestion(question);
+    return question.options?.[index] || String(index + 1);
+  }, [correctIndexForQuestion]);
+
+  const loadReviewAnswerKey = React.useCallback(async () => {
+    if (!quizId) return;
+    try {
+      const { data, error } = await supabase.rpc('get_quiz_review', {
+        p_quiz_id: quizId,
+        p_attempt_id: isGuest ? (savedCompletionId ?? null) : null,
+      });
+      if (error || !data) return;
+      const rows = (data as { questions?: Array<{ question_id?: string; correct_index?: number | null }> }).questions ?? [];
+      const next: Record<string, number> = {};
+      for (const row of rows) {
+        if (row.question_id && typeof row.correct_index === 'number') next[row.question_id] = row.correct_index;
+      }
+      setReviewAnswerKey(next);
+    } catch {
+      // The review still shows the pick and the score; the key stays unknown
+      // rather than being invented from a payload that no longer carries it.
+    }
+  }, [quizId, isGuest, savedCompletionId]);
+
+  React.useEffect(() => {
+    if (savedCompletionId) void loadReviewAnswerKey();
+  }, [savedCompletionId, loadReviewAnswerKey]);
 
   const persistIncorrectAnswers = React.useCallback(async () => {
     if (!userId || isGuest || isDailyQuiz || !quiz) return;
@@ -2472,6 +2506,7 @@ export default function QuizResolver({
 
           {/* Interactive Detailed Academic Answers Report */}
           <QuizDetailedReport
+            answerKey={reviewAnswerKey}
             questions={quiz.questions}
             userAnswers={userAnswers}
             essayAnswers={essayAnswers}

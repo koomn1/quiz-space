@@ -13,6 +13,7 @@ interface QuizDetailedReportProps {
   essayAssessments: Record<number, boolean>;
   essayGradingMode?: 'manual' | 'ai';
   lang?: 'ar' | 'en';
+  answerKey?: Record<string, number>;
   questionRatings: Record<string, 'like' | 'dislike'>;
   questionRatingErrors: Record<string, string>;
   onRateQuestion: (qId: string, qText: string, rating: 'like' | 'dislike') => void;
@@ -25,11 +26,19 @@ export default function QuizDetailedReport({
   essayAssessments,
   essayGradingMode = 'manual',
   lang = 'ar',
+  answerKey,
   questionRatings,
   questionRatingErrors,
   onRateQuestion
 }: QuizDetailedReportProps) {
   const isAr = lang === 'ar';
+  // The right answer comes from the server's review payload once the attempt is
+  // stored. q.correctIndex is only a fallback for a payload that still carries
+  // it; after the cutover it will not, and the map is the only source.
+  const keyFor = (q: Question): number => {
+    const fromServer = q.id && answerKey ? answerKey[q.id] : undefined;
+    return typeof fromServer === 'number' ? fromServer : q.correctIndex;
+  };
   const [activeFilter, setActiveFilter] = useState<'all' | 'correct' | 'incorrect'>('all');
   const [aiExplanations, setAiExplanations] = useState<Record<string, string>>({});
   const [aiLoading, setAiLoading] = useState<Record<string, boolean>>({});
@@ -51,9 +60,10 @@ export default function QuizDetailedReport({
       if (q.type === 'essay') {
         correctAnswer = q.correctAnswer || '';
       } else {
+        const correctIdx = keyFor(q);
         correctAnswer = q.type === 'mcq'
-          ? q.options[q.correctIndex]
-          : (q.correctIndex === 0 ? (isAr ? 'صح' : 'True') : (isAr ? 'خطأ' : 'False'));
+          ? q.options[correctIdx]
+          : (correctIdx === 0 ? (isAr ? 'صح' : 'True') : (isAr ? 'خطأ' : 'False'));
       }
 
       const { explanation } = await explainQuestionWithAI(
@@ -78,7 +88,7 @@ export default function QuizDetailedReport({
     if (q.type === 'essay') {
       return essayAssessments[idx] === true;
     }
-    return userAnswers[idx] === q.correctIndex;
+    return userAnswers[idx] === keyFor(q);
   };
 
   // Filtered list
@@ -259,7 +269,7 @@ export default function QuizDetailedReport({
                   ) : q.type === 'mcq' ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                       {q.options.map((option, oIdx) => {
-                        const isThisCorrect = oIdx === q.correctIndex;
+                        const isThisCorrect = oIdx === keyFor(q);
                         const isUserSelected = userAnswerIdx === oIdx;
 
                         let styleClass = 'border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/30 text-slate-600 dark:text-slate-400';
@@ -289,7 +299,7 @@ export default function QuizDetailedReport({
                     <div className="grid grid-cols-2 gap-3 pt-1">
                       {[0, 1].map((oIdx) => {
                         const label = oIdx === 0 ? (isAr ? 'صح' : 'True') : (isAr ? 'خطأ' : 'False');
-                        const isThisCorrect = oIdx === q.correctIndex;
+                        const isThisCorrect = oIdx === keyFor(q);
                         const isUserSelected = userAnswerIdx === oIdx;
 
                         let styleClass = 'border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/30 text-slate-600 dark:text-slate-400';
