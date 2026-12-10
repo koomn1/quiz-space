@@ -256,7 +256,11 @@ jobs:
           # The Flutter channel has its own asset name, so its predecessor is the newest
           # release carrying quizspace-flutter.apk. /releases/latest is the web wrapper's
           # channel and is never consulted here.
-          latest_url=$(curl -fsSL -H 'Accept: application/vnd.github+json' 'https://api.github.com/repos/koomn1/quiz-space/releases?per_page=30' | jq -r '[.[] | .assets[]? | select(.name == "quizspace-flutter.apk") | .browser_download_url] | first // empty')
+          # Unauthenticated api.github.com calls share a 60/hour limit per IP, and a
+          # shared runner IP hits it: that failed a release on 10 Dec with a 403
+          # after the build and signature checks had already passed. The workflow
+          # token lifts the limit and reads nothing the job cannot already see.
+          latest_url=$(curl -fsSL -H 'Accept: application/vnd.github+json' -H "Authorization: Bearer ${{ github.token }}" 'https://api.github.com/repos/koomn1/quiz-space/releases?per_page=30' | jq -r '[.[] | .assets[]? | select(.name == "quizspace-flutter.apk") | .browser_download_url] | first // empty')
           if [ -z "$latest_url" ] || [ "$latest_url" = "null" ]; then
             echo 'No previous APK release found; skipping continuity check.'
             exit 0
