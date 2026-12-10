@@ -25,6 +25,7 @@ import { CosmicMatchGame } from '../games/CosmicMatchGame';
 import { VipLeaderboardPodium } from './VipLeaderboardPodium';
 import { LevelProgressRail } from './LevelProgressRail';
 import { getRewardsSummary, getUserProfileStats } from '../../lib/db';
+import { getUserLevelInfo } from '../../lib/levelingSystem';
 import { RewardsSummary } from '../../types';
 
 export type ArcadeRoom = 'lobby' | 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard';
@@ -66,7 +67,9 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
       const effectivePts = Number(sum?.points || stats?.points || 0);
       const effectiveCoins = Number(sum?.coins || stats?.coins || 0);
       const effectiveXp = Number(stats?.xp || 0);
-      const effectiveLvl = Number(sum?.level || stats?.rewardLevel || 1);
+      // The pill is the XP level, the same 1-100 ladder as the profile and the board. The rewards
+      // ladder is a different scale and is shown by its own name on the rewards rail.
+      const effectiveLvl = getUserLevelInfo(effectiveXp).level;
 
       setUserPoints(effectivePts);
       setUserCoins(effectiveCoins);

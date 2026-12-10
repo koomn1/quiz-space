@@ -121,7 +121,7 @@ export const WeeklyTasksBoard: React.FC<WeeklyTasksBoardProps> = ({
                   <div className="mb-2.5 flex items-center justify-between text-xs font-black">
                     <span className="flex items-center gap-1 text-[#2AC3BB]">
                       <Star className="h-3 w-3" />
-                      +{task.pointsReward} XP
+                      +{task.pointsReward} {isAr ? 'نقطة' : 'points'}
                     </span>
                     <span className="flex items-center gap-1 text-[#FBDFC7]">
                       <Coins className="h-3 w-3 text-[#EE8361]" />

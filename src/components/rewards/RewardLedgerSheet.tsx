@@ -229,7 +229,7 @@ export const RewardLedgerSheet: React.FC<RewardLedgerSheetProps> = ({
                       }`}
                     >
                       {positive ? '+' : ''}
-                      {entry.points.toLocaleString('en-US')} {isAr ? 'XP' : 'XP'}
+                      {entry.points.toLocaleString('en-US')} {isAr ? 'نقطة' : 'pts'}
                     </p>
                     {entry.coins ? (
                       <p className="mt-0.5 flex items-center justify-end gap-1 font-mono text-xs font-black text-[#FBDFC7]">

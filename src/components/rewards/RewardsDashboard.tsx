@@ -137,8 +137,8 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
       setActionMessage(
         result.claimed
           ? isAr
-            ? `مبروك! حصلت على ${result.points || 0} نقطة XP و${result.coins || 0} عملة كويز`
-            : `Congratulations! Received ${result.points || 0} XP and ${result.coins || 0} Coins`
+            ? `مبروك! حصلت على ${result.points || 0} نقطة و${result.coins || 0} عملة كويز`
+            : `Congratulations! Received ${result.points || 0} points and ${result.coins || 0} Coins`
           : isAr
           ? 'تم جمع هدية اليوم مسبقاً'
           : 'Today’s gift already claimed'
@@ -161,8 +161,8 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
       setActionMessage(
         result.claimed
           ? isAr
-            ? `تم استلام مكافأة التحدي: +${result.points || 0} XP و+${result.coins || 0} عملة`
-            : `Challenge reward claimed: +${result.points || 0} XP and +${result.coins || 0} Coins`
+            ? `تم استلام مكافأة التحدي: +${result.points || 0} نقطة و+${result.coins || 0} عملة`
+            : `Challenge reward claimed: +${result.points || 0} points and +${result.coins || 0} Coins`
           : isAr
           ? 'تم جمع مكافأة هذا التحدي مسبقاً'
           : 'This challenge reward is already claimed'
@@ -185,8 +185,8 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
       setActionMessage(
         result.claimed
           ? isAr
-            ? `تم استلام جائزة المهمة الأسبوعية: +${result.points || 0} XP و+${result.coins || 0} عملة`
-            : `Weekly task reward claimed: +${result.points || 0} XP and +${result.coins || 0} Coins`
+            ? `تم استلام جائزة المهمة الأسبوعية: +${result.points || 0} نقطة و+${result.coins || 0} عملة`
+            : `Weekly task reward claimed: +${result.points || 0} points and +${result.coins || 0} Coins`
           : isAr
           ? 'المهمة مكتملة أو تم استلامها مسبقاً'
           : 'Task already claimed or not complete'
@@ -350,7 +350,7 @@ export const RewardsDashboard: React.FC<RewardsDashboardProps> = ({
             message={
               isAr
                 ? 'مرحباً يا بطل! أضفنا ألعاب ألغاز جديدة في أركيد الألعاب لتحدي ذاكرتك وجمع المزيد من العملات والنقاط، هل ترغب في تجربتها؟'
-                : 'Welcome champion! We added exciting new puzzle games in the Arcade Hub to test your skills and earn extra coins and XP. Want to check it out?'
+                : 'Welcome champion! We added exciting new puzzle games in the Arcade Hub to test your skills and earn extra coins and points. Want to check it out?'
             }
             actionLabel={isAr ? 'خدني هناك' : 'Take me there'}
             dismissLabel={isAr ? 'لاحقاً' : 'Later'}

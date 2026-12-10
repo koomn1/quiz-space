@@ -55,6 +55,7 @@ import ThreeDIcon from './ThreeDIcon';
 import ParallaxTiltCard from './ParallaxTiltCard';
 import { UserBadge } from './UserBadge';
 import { playChimeSound } from '../lib/chime';
+import type { PlayerStats } from '../lib/playerStats';
 import { useTheme } from '../context/ThemeContext';
 import { InteractiveQuizCard } from './InteractiveQuizCard';
 import {showToast, showAppMessage} from './Toast';
@@ -1710,12 +1711,13 @@ export function BookmarksSection({ quizzes, onStartQuiz, lang, onViewProfile, us
 // ----------------------------------------------------
 // ACHIEVEMENTS / REWARDS SECTION
 // ----------------------------------------------------
-export function AchievementsSection({ lang, completions, quizzes, userId, isPremium }: { lang: 'ar' | 'en', completions: QuizCompletion[], quizzes: Quiz[], userId: string, isPremium: boolean }) {
+export function AchievementsSection({ lang, completions, quizzes, userId, isPremium, playerStats = null }: { lang: 'ar' | 'en', completions: QuizCompletion[], quizzes: Quiz[], userId: string, isPremium: boolean, playerStats?: PlayerStats | null }) {
   const isAr = lang === 'ar';
   const hasPrem = isPremium;
 
-  // Compute Achievements stats
-  const totalSolved = completions.length;
+  // Compute Achievements stats. The counts and the XP below come from the canonical player stats,
+  // so a badge list can never add up to a different XP total than the profile or the board.
+  const totalSolved = playerStats?.solved ?? completions.length;
   const totalCreations = quizzes.filter(q => q.creatorId === userId).length;
   const maxScore = completions.length > 0 ? Math.max(...completions.map(c => c.score)) : 0;
   const maxStreak = Math.min(totalSolved * 3, 100); // simulation or calculation
@@ -1780,11 +1782,13 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
 
   const [celebrationMedal, setCelebrationMedal] = useState<any | null>(null);
 
-  // Level ladder derived from the same XP the stats row shows (500 XP per level)
-  const totalXp = achievementsList.filter(a => a.unlocked).reduce((sum, a) => sum + parseInt(a.rewardText), 0) + totalSolved * 10;
-  const LEVEL_STEP = 500;
-  const level = Math.floor(totalXp / LEVEL_STEP) + 1;
-  const xpIntoLevel = totalXp % LEVEL_STEP;
+  // Level and XP are the same 1-100 progression every other screen shows. A badge's reward text
+  // is a description of what it is worth, not a second XP ledger.
+  const totalXp = playerStats?.xp ?? 0;
+  const levelInfo = playerStats?.levelInfo;
+  const level = playerStats?.level ?? 1;
+  const LEVEL_STEP = levelInfo?.xpRequiredForNext || 500;
+  const xpIntoLevel = levelInfo?.xpInLevel ?? 0;
 
   // Stagger animation definitions
   const containerVariants = {
@@ -1850,7 +1854,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
       {/* Visual Stats Row with Scale-in Animations */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: isAr ? 'إجمالي النقاط المكتسبة' : 'Total Knowledge XP', val: `${achievementsList.filter(a => a.unlocked).reduce((sum, a) => sum + parseInt(a.rewardText), 0) + (totalSolved * 10)} XP`, color: 'text-amber-500 dark:text-amber-400', icon: Gem },
+          { label: isAr ? 'نقاط الخبرة (XP)' : 'Knowledge XP', val: `${totalXp.toLocaleString('en-US')} XP`, color: 'text-amber-500 dark:text-amber-400', icon: Gem },
           { label: isAr ? 'أعلى علامة مسجلة' : 'Max Score Level', val: `${maxScore}%`, color: 'text-[#2AC3BB] dark:text-[#2AC3BB]', icon: Trophy },
           { label: isAr ? 'سرعة الحل المعتمدة' : 'Performance Speed', val: `${maxStreak}%`, color: 'text-emerald-500 dark:text-emerald-400', icon: Zap },
           { label: isAr ? 'الشارات المفتوحة' : 'Platinum Trophies', val: `${achievementsList.filter(a => a.unlocked).length} / ${achievementsList.length}`, color: 'text-amber-600 dark:text-amber-300', icon: Award }
@@ -1881,11 +1885,15 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
             <div>
               <div className="text-xs font-black text-slate-700 dark:text-slate-200">{isAr ? 'المستوى الحالي' : 'Current Level'}</div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
-                {isAr ? `${xpIntoLevel} / ${LEVEL_STEP} XP للمستوى ${level + 1}` : `${xpIntoLevel} / ${LEVEL_STEP} XP to level ${level + 1}`}
+                {levelInfo?.isMaxLevel
+                  ? (isAr ? 'وصلت للحد الأقصى (100)' : 'Max level reached (100)')
+                  : (isAr
+                      ? `${xpIntoLevel.toLocaleString('en-US')} / ${LEVEL_STEP.toLocaleString('en-US')} XP للمستوى ${level + 1}`
+                      : `${xpIntoLevel.toLocaleString('en-US')} / ${LEVEL_STEP.toLocaleString('en-US')} XP to level ${level + 1}`)}
               </div>
             </div>
           </div>
-          <span className="text-xs font-black text-amber-700 dark:text-amber-200 shrink-0">{totalXp} XP</span>
+          <span className="text-xs font-black text-amber-700 dark:text-amber-200 shrink-0">{totalXp.toLocaleString('en-US')} XP</span>
         </div>
         <div className="mt-3 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
           <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.round((xpIntoLevel / LEVEL_STEP) * 100)}%` }} />

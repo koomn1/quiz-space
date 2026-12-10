@@ -83,22 +83,6 @@ export default function Header({
     return () => window.removeEventListener('quizspace-rewards-updated', handleRewardsUpdated);
   }, [refreshRewards]);
 
-  const [userLevel, setUserLevel] = React.useState(() => {
-    return Number(localStorage.getItem('quiz_user_level') || '4');
-  });
-
-  React.useEffect(() => {
-    const handleUpdate = () => {
-      setUserLevel(Number(localStorage.getItem('quiz_user_level') || '4'));
-    };
-    window.addEventListener('storage', handleUpdate);
-    const interval = setInterval(handleUpdate, 2000);
-    return () => {
-      window.removeEventListener('storage', handleUpdate);
-      clearInterval(interval);
-    };
-  }, []);
-
   const t = translations[lang];
 
   const formatLargeNumber = (num: number) => {

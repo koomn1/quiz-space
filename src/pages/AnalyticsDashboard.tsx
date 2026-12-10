@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { quizQuestionCount } from '../lib/quizQuestionCount';
+import { summarizeCompletions, type PlayerStats } from '../lib/playerStats';
 import { Quiz, QuizCompletion } from '../types';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, PieChart, Pie
@@ -15,9 +16,11 @@ interface AnalyticsDashboardProps {
   lang: 'ar' | 'en';
   onStartQuiz?: (quizId: string) => void;
   isLoading?: boolean;
+  /** Canonical XP, level and accuracy. Analytics may not compute its own version of them. */
+  playerStats?: PlayerStats | null;
 }
 
-export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStartQuiz, isLoading = false }: AnalyticsDashboardProps) {
+export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStartQuiz, isLoading = false, playerStats = null }: AnalyticsDashboardProps) {
   const isAr = lang === 'ar';
   const [activeTab, setActiveTab] = useState<'solving' | 'creating'>('solving');
 
@@ -28,16 +31,17 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
     .filter(c => c.takerId === userId)
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
-  const totalQuizzesSolved = mySolvingCompletions.length;
+  // One definition for the whole app: solved = attempts recorded, accuracy = the weighted score
+  // the leaderboard ranks on. This page used to average per-attempt percentages and to invent
+  // 100 XP per solve, which is why it showed a third XP total for the same person.
+  const canonical = summarizeCompletions(mySolvingCompletions);
+  const totalQuizzesSolved = canonical.solved;
 
-  const avgSolvingPercentage = totalQuizzesSolved > 0
-    ? Math.round(
-        (mySolvingCompletions.reduce((acc, c) => acc + (c.totalQuestions > 0 ? (c.score / c.totalQuestions) : 0), 0) / totalQuizzesSolved) * 100
-      )
-    : 0;
+  const avgSolvingPercentage = playerStats?.accuracy ?? canonical.accuracy ?? 0;
 
-  const perfectCompletions = mySolvingCompletions.filter(c => c.score === c.totalQuestions && c.totalQuestions > 0).length;
-  const totalSolvedExp = totalQuizzesSolved * 100 + perfectCompletions * 50;
+  const perfectCompletions = canonical.perfect;
+  // XP is users.xp and nothing else. No page may add a formula of its own to it.
+  const totalSolvedExp = playerStats?.xp ?? 0;
   const bestSolvingPercentage = totalQuizzesSolved > 0
     ? Math.max(...mySolvingCompletions.map((completion) => completion.totalQuestions > 0 ? Math.round((completion.score / completion.totalQuestions) * 100) : 0))
     : 0;
@@ -220,8 +224,8 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                   bg: 'bg-amber-500/5 border-amber-500/10'
                 },
                 {
-                  label: isAr ? 'خبرة الكوزمو المتراكمة' : 'Accumulated EXP',
-                  val: `${totalSolvedExp} XP`,
+                  label: isAr ? 'نقاط الخبرة (XP)' : 'Knowledge XP',
+                  val: `${totalSolvedExp.toLocaleString('en-US')} XP`,
                   icon: <Gem className="w-5 h-5 text-[#EE8361]" />,
                   bg: 'bg-[#EE8361]/5 border-[#EE8361]/10'
                 }

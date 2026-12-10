@@ -1723,6 +1723,34 @@ export function getUserProfileStats(userId: string): Promise<UserStats> {
   return promise;
 }
 
+const COMPLETIONS_PAGE_SIZE = 500;
+const COMPLETIONS_MAX_PAGES = 40;
+
+/**
+ * Every attempt this player recorded, read in pages so no single request has to carry the whole
+ * history. A failure part-way keeps the pages already read instead of throwing the list away.
+ */
+async function fetchOwnCompletionsPaged(userId: string): Promise<any[]> {
+  const rows: any[] = [];
+  for (let page = 0; page < COMPLETIONS_MAX_PAGES; page += 1) {
+    const from = page * COMPLETIONS_PAGE_SIZE;
+    const { data, error } = await supabase
+      .from('completions')
+      .select('*')
+      .eq('taker_id', userId)
+      .order('created_at', { ascending: false })
+      .range(from, from + COMPLETIONS_PAGE_SIZE - 1);
+    if (error) {
+      if (rows.length === 0) throw error;
+      break;
+    }
+    const batch = data || [];
+    rows.push(...batch);
+    if (batch.length < COMPLETIONS_PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
   const empty: UserStats = {
     userId: userId || '',
@@ -1835,14 +1863,13 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
       .eq('creator_id', resolvedUserId)
       .order('created_at', { ascending: false });
 
+    // The whole attempt history in bounded pages. One unbounded select('*') over a few thousand
+    // attempts was the request that could fail outright, and when it did every counter on the
+    // profile fell back to zero next to a header that was still showing the real numbers.
     let completions: any[] = [];
     if (isOwnProfile) {
-      const ownCompletions = await supabase
-        .from('completions')
-        .select('*')
-        .eq('taker_id', resolvedUserId)
-        .order('created_at', { ascending: false });
-      completions = (ownCompletions.data || []).map(mapCompletionRow);
+      const ownCompletions = await fetchOwnCompletionsPaged(resolvedUserId);
+      completions = ownCompletions.map(mapCompletionRow);
     } else {
       const publicCompletions = await supabase.rpc('get_public_completions_by_user', { p_user_id: resolvedUserId });
       if (publicCompletions.data && (publicCompletions.data as any[]).length > 0) {
@@ -4978,6 +5005,27 @@ export async function createRewardPointsOrder(itemId: string, paymentMethod: 'vo
   });
   if (error) return { success: false, message: error.message };
   return data;
+}
+
+/**
+ * The four overview counters, each from its own count query on the table that owns the number.
+ * They used to be derived from arrays loaded for other purposes (the quiz catalogue prop, the
+ * profile list), so a slow or failed load anywhere left the overview reading zero while the tabs
+ * next to it showed the real totals.
+ */
+export async function getAdminOverviewCounts(): Promise<{ users: number; premiumUsers: number; publishedQuizzes: number }> {
+  const [usersRes, premiumRes, quizzesRes] = await Promise.all([
+    supabase.from('users').select('uid', { count: 'exact', head: true }),
+    supabase.from('users').select('uid', { count: 'exact', head: true }).eq('is_premium', true),
+    supabase.from('quizzes').select('id', { count: 'exact', head: true }),
+  ]);
+  const failed = [usersRes, premiumRes, quizzesRes].find((r) => r.error);
+  if (failed?.error) throw failed.error;
+  return {
+    users: usersRes.count || 0,
+    premiumUsers: premiumRes.count || 0,
+    publishedQuizzes: quizzesRes.count || 0,
+  };
 }
 
 export async function getAdminOverviewSnapshot() {
