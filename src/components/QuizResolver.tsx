@@ -1948,6 +1948,16 @@ export default function QuizResolver({
                   const isSelected = selectedIdx === oIdx;
                   const isCorrect = oIdx === revealedCorrectIndex;
                   const showFeedback = isAnswersFrozen && !verdictFailed;
+                  // The verdict is still in flight. The pick is kept and
+                  // highlighted, but nothing is claimed about it yet: rose here
+                  // told the learner "wrong" for the moment before the server
+                  // answered, and a cross is a verdict the server has not given.
+                  const isPending = currentVerdict?.pending === true;
+                  const letterBadge = (
+                    <span className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold border border-slate-100 dark:border-slate-700/50 transition-colors group-hover:border-primary group-hover:text-primary">
+                      {optionLabel(oIdx, isAr)}
+                    </span>
+                  );
 
                   let optClass = 'border-2 border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 hover:bg-white dark:hover:bg-slate-800/80 text-slate-950 dark:text-white hover:border-[#007472] dark:hover:border-[#2AC3BB] shadow-xs';
 
@@ -1956,6 +1966,10 @@ export default function QuizResolver({
                       // Daily quizzes keep the answer key private until the
                       // server verifies the submission. Do not label the
                       // selected option as wrong while correctIndex is -1.
+                      optClass = isSelected
+                        ? 'border-primary bg-primary/10 text-primary dark:border-primary/70 dark:bg-primary/20 dark:text-primary-light border-2 backdrop-blur-md shadow-md shadow-primary/10'
+                        : 'opacity-40 border-slate-100 bg-transparent text-slate-400 dark:border-slate-800 border';
+                    } else if (isPending) {
                       optClass = isSelected
                         ? 'border-primary bg-primary/10 text-primary dark:border-primary/70 dark:bg-primary/20 dark:text-primary-light border-2 backdrop-blur-md shadow-md shadow-primary/10'
                         : 'opacity-40 border-slate-100 bg-transparent text-slate-400 dark:border-slate-800 border';
@@ -1992,14 +2006,14 @@ export default function QuizResolver({
                           <>
                             {isDailyQuiz && !isDailyResultVerified && isSelected
                               ? <Loader2 className="w-5 h-5 animate-spin text-primary" />
-                              : isCorrect
-                                ? <CheckCircle2 className="w-5 h-5 text-emerald-500 animate-bounce" />
-                                : isSelected && <XCircle className="w-5 h-5 text-rose-500 shadow-sm" />}
+                              : isPending
+                                ? isSelected && letterBadge
+                                : isCorrect
+                                  ? <CheckCircle2 className="w-5 h-5 text-emerald-500 animate-bounce" />
+                                  : isSelected && <XCircle className="w-5 h-5 text-rose-500 shadow-sm" />}
                           </>
                         ) : (
-                          <span className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 dark:text-slate-500 text-xs font-bold border border-slate-100 dark:border-slate-700/50 transition-colors group-hover:border-primary group-hover:text-primary">
-                            {optionLabel(oIdx, isAr)}
-                          </span>
+                          letterBadge
                         )}
                       </div>
                     </button>
