@@ -467,6 +467,117 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
 // ----------------------------------------------------
 // CATEGORIES SECTION
 // ----------------------------------------------------
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduced(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return reduced;
+}
+
+const CATEGORY_DRIFT_SPEED = 26; // px per second: slow enough to read a card while it moves
+const CATEGORY_CARD_WIDTH = 'w-[15.5rem]';
+
+/**
+ * One row of subject cards. On wide screens the row drifts sideways at a constant
+ * speed, alternating direction row by row, and pauses while someone hovers or
+ * focuses a card. The row is duplicated just enough to stay full while one set
+ * slides out, so the loop has no seam and no horizontal scrollbar. Narrow screens,
+ * reduced-motion users and short rows keep the plain grid.
+ */
+function CategoryDriftRow({
+  cards,
+  direction,
+  drift,
+  gridClassName,
+}: {
+  cards: React.ReactNode[];
+  direction: 1 | -1;
+  drift: boolean;
+  gridClassName: string;
+}) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const tweenRef = useRef<gsap.core.Tween | null>(null);
+  const [copies, setCopies] = useState(2);
+  const reducedMotion = usePrefersReducedMotion();
+  const animate = drift && !reducedMotion && cards.length > 0;
+
+  // Enough copies that the viewport never runs out of cards mid-loop.
+  useEffect(() => {
+    if (!animate) return;
+    const viewport = viewportRef.current;
+    const track = trackRef.current;
+    if (!viewport || !track) return;
+    const setWidth = track.scrollWidth / copies;
+    if (!setWidth) return;
+    const needed = Math.ceil(viewport.clientWidth / setWidth) + 1;
+    if (needed > copies) setCopies(needed);
+  }, [animate, copies, cards.length]);
+
+  useGSAP(() => {
+    if (!animate) return;
+    const track = trackRef.current;
+    if (!track) return;
+    const setWidth = track.scrollWidth / copies;
+    if (!setWidth) return;
+    gsap.set(track, { x: direction === 1 ? -setWidth : 0 });
+    tweenRef.current = gsap.to(track, {
+      x: direction === 1 ? 0 : -setWidth,
+      duration: setWidth / CATEGORY_DRIFT_SPEED,
+      ease: 'none',
+      repeat: -1,
+    });
+    return () => {
+      tweenRef.current?.kill();
+      tweenRef.current = null;
+    };
+  }, { dependencies: [animate, direction, copies, cards.length], scope: viewportRef });
+
+  const pause = () => tweenRef.current?.pause();
+  const resume = () => tweenRef.current?.resume();
+
+  if (!animate) {
+    return <div className={gridClassName}>{cards}</div>;
+  }
+
+  return (
+    <div
+      ref={viewportRef}
+      className="overflow-hidden"
+      onMouseEnter={pause}
+      onMouseLeave={resume}
+      onFocusCapture={pause}
+      onBlurCapture={resume}
+    >
+      <div ref={trackRef} className="flex w-max gap-4 will-change-transform">
+        {Array.from({ length: copies }).map((_, copyIndex) => (
+          <div
+            key={`set-${copyIndex}`}
+            className="flex shrink-0 gap-4"
+            aria-hidden={copyIndex > 0 ? true : undefined}
+            style={copyIndex > 0 ? { pointerEvents: 'none' } : undefined}
+          >
+            {cards.map((card, cardIndex) => (
+              <div key={`${copyIndex}-${cardIndex}`} className={`${CATEGORY_CARD_WIDTH} shrink-0`}>
+                {card}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void }) {
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -479,6 +590,18 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
       if (!cancelled) setCurrentUserId(data.session?.user?.id || null);
     }).catch(() => {});
     return () => { cancelled = true; };
+  }, []);
+
+  // The rows only drift where there is room for them to drift: on a narrow screen a
+  // single card sliding sideways is harder to tap, so those widths keep the grid.
+  const [isWide, setIsWide] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const query = window.matchMedia('(min-width: 1024px)');
+    const update = () => setIsWide(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
   }, []);
 
   // One card per subject that actually holds quizzes. The subject is the stored
@@ -504,6 +627,48 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
   const activeCategoryQuizzes = selectedCat ? getFilteredQuizzes(selectedCat) : publicQuizzes;
   const activeCategoryObj = categories.find(c => c.id === selectedCat);
 
+  const renderCategoryCard = (cat: typeof categories[number], idx: number) => {
+    const matchedCount = getFilteredQuizzes(cat.id).length;
+    const isSelected = selectedCat === cat.id;
+    return (
+      <ParallaxTiltCard key={cat.id}
+        idx={idx}
+        onClick={() => { playChimeSound('click'); setSelectedCat(isSelected ? null : cat.id); }}
+        className={`uipro-clay-card relative overflow-hidden p-5 rounded-[26px] cursor-pointer border transition-all ${
+          isSelected
+            ? 'bg-gradient-to-br from-primary/15 via-[#2AC3BB]/10 to-[#EE8361]/10 border-primary shadow-xl ring-2 ring-primary/40'
+            : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-primary/40'
+        }`}
+      >
+        <div className="space-y-3.5">
+          <div className={`w-11 h-11 rounded-2xl bg-gradient-to-tr ${cat.color} flex items-center justify-center text-white font-bold shadow-md shadow-primary/20`}>
+            <ThreeDIcon name={cat.iconName} className="w-6 h-6 text-white" />
+          </div>
+          <div className="space-y-1 text-right" style={{ textAlign: isAr ? 'right' : 'left' }}>
+            <h3 className={`font-display font-black text-sm leading-tight ${isSelected ? 'text-primary dark:text-white' : 'text-slate-900 dark:text-slate-100'}`}>
+              {isAr ? cat.titleAr : cat.titleEn}
+            </h3>
+            <span className="uipro-pill-badge bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs">
+              {matchedCount} {isAr ? 'اختبار' : 'quizzes'}
+            </span>
+          </div>
+        </div>
+      </ParallaxTiltCard>
+    );
+  };
+
+  // Five cards to a row on wide screens, the same count the grid used to show.
+  const categoryRows: Array<typeof categories> = [];
+  if (categories.length) {
+    if (isWide) {
+      for (let index = 0; index < categories.length; index += 5) {
+        categoryRows.push(categories.slice(index, index + 5));
+      }
+    } else {
+      categoryRows.push(categories);
+    }
+  }
+
   return (
     // pt-6: same clip as the community heading - the first line sat flush against the panel's top edge.
     <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
@@ -524,38 +689,17 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
         </p>
       </div>
 
-      {/* Categories Bento Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        {categories.map((cat, idx) => {
-          const matchedCount = getFilteredQuizzes(cat.id).length;
-          const isSelected = selectedCat === cat.id;
-
-          return (
-            <ParallaxTiltCard key={cat.id}
-              idx={idx}
-              onClick={() => { playChimeSound('click'); setSelectedCat(isSelected ? null : cat.id); }}
-              className={`uipro-clay-card relative overflow-hidden p-5 rounded-[26px] cursor-pointer border transition-all ${
-                isSelected
-                  ? 'bg-gradient-to-br from-primary/15 via-[#2AC3BB]/10 to-[#EE8361]/10 border-primary shadow-xl ring-2 ring-primary/40'
-                  : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-primary/40'
-              }`}
-            >
-              <div className="space-y-3.5">
-                <div className={`w-11 h-11 rounded-2xl bg-gradient-to-tr ${cat.color} flex items-center justify-center text-white font-bold shadow-md shadow-primary/20`}>
-                  <ThreeDIcon name={cat.iconName} className="w-6 h-6 text-white" />
-                </div>
-                <div className="space-y-1 text-right" style={{ textAlign: isAr ? 'right' : 'left' }}>
-                  <h3 className={`font-display font-black text-sm leading-tight ${isSelected ? 'text-primary dark:text-white' : 'text-slate-900 dark:text-slate-100'}`}>
-                    {isAr ? cat.titleAr : cat.titleEn}
-                  </h3>
-                  <span className="uipro-pill-badge bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs">
-                    {matchedCount} {isAr ? 'اختبار' : 'quizzes'}
-                  </span>
-                </div>
-              </div>
-            </ParallaxTiltCard>
-          );
-        })}
+      {/* Subject rows: each row drifts at a constant speed, alternating direction */}
+      <div className="space-y-4">
+        {categoryRows.map((row, rowIndex) => (
+          <CategoryDriftRow
+            key={`category-row-${rowIndex}`}
+            direction={rowIndex % 2 === 0 ? 1 : -1}
+            drift={isWide}
+            gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"
+            cards={row.map((cat, idx) => renderCategoryCard(cat, rowIndex * 5 + idx))}
+          />
+        ))}
       </div>
 
       {/* Category Quizzes Details */}
