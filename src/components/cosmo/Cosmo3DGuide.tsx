@@ -26,7 +26,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
 
   // Auto-adapt prompt based on state
   const target = isDailyClaimed ? 'secret' : targetRoom;
-  const actionText = isDailyClaimed ? 'العب مصفوفة الكلمات الذكية' : suggestedActionTitleAr;
+  const actionText = isDailyClaimed ? 'العب كلمة السر' : suggestedActionTitleAr;
 
   const handleActionClick = () => {
     setIsCelebrating(true);
@@ -97,7 +97,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
 
         <p className="text-sm font-bold leading-snug text-[#FCF6EE]">
           {isDailyClaimed
-            ? 'أحسنت يا بطل! فتحت هدية اليوم، يلا نلعب مصفوفة الكلمات ونجمع نقاط أكثر؟'
+            ? 'أحسنت يا بطل! فتحت هدية اليوم، يلا نلعب كلمة السر ونجمع نقاط أكثر؟'
             : 'فيه حاجة جديدة النهاردة، نروح نشوفها مع بعض؟'}
         </p>
 
