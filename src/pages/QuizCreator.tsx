@@ -2757,8 +2757,9 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[140px] bg-[linear-gradient(to_bottom,#f8fafc_0%,#f8fafc_60px,rgba(248,250,252,0)_140px)] dark:bg-[linear-gradient(to_bottom,#031717_0%,#031717_60px,rgba(3,23,23,0)_140px)]"
         />
 
-      {/* Visual Title Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      {/* Visual Title Header — starts below the fixed header scrim so the page
+          title and its line are never washed out at the top of the screen. */}
+      <div className="flex flex-col gap-4 pt-16 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h2 className="font-display font-black text-2xl sm:text-3xl text-slate-900 dark:text-[#FCF6EE] tracking-tight">
             {quizToEdit ? 'تعديل وتحديث الاختبار الحالي' : 'استوديو صياغة الأسئلة والاختبارات'}
