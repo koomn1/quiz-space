@@ -20,6 +20,10 @@ import { claimGamePlay, fetchGameAllowance, playRefusalNote, type GameAllowance 
 import { speedStars, speedSummary, speedTier as speedTierFor, type SpeedTier } from '../../lib/speedScore';
 import { playNotificationSound } from '../../lib/sound';
 
+// A read that never answers must not leave the attempts tile on a verifying label for a whole
+// round. Eight seconds is well past a healthy round trip and short enough to correct inside one.
+const ALLOWANCE_READ_TIMEOUT_MS = 8000;
+
 export interface CosmicMatchGameProps {
   onClose?: () => void;
   onComplete?: (rewards: { coins: number; xp: number }) => void;
@@ -53,8 +57,10 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
   const [isVictory, setIsVictory] = useState(false);
   const timerRef = useRef<any>(null);
 
-  // Plays left today, as the database counts them.
+  // Plays left today, as the database counts them. A null allowance is not enough to render:
+  // "still reading" and "could not read" are different screens, so the read carries its own state.
   const [allowance, setAllowance] = useState<GameAllowance | null>(null);
+  const [allowanceRead, setAllowanceRead] = useState<'loading' | 'ready' | 'failed'>('loading');
 
   // Rewards state: what the database paid for the run, nothing computed here.
   const [earnedRewards, setEarnedRewards] = useState<{ coins: number; xp: number } | null>(null);
@@ -91,6 +97,31 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
     };
   }, [isVictory, isGameOver]);
 
+  // The server owns the day's remaining plays. The read answers with the number, or it gives up and
+  // says it could not read them; it never sits on a verifying label for the length of a round. It
+  // runs on mount as well as on a restart, because the first round a player sees is the one that
+  // used to show the verifying label for its whole forty-five seconds.
+  const readAllowance = useCallback(() => {
+    let live = true;
+    const settle = (serverAllowance: GameAllowance | null) => {
+      if (!live) return;
+      setAllowance(serverAllowance);
+      setAllowanceRead(serverAllowance ? 'ready' : 'failed');
+    };
+    setAllowanceRead('loading');
+    const giveUp = window.setTimeout(() => settle(null), ALLOWANCE_READ_TIMEOUT_MS);
+    void fetchGameAllowance('cosmic_match')
+      .then(settle)
+      .catch(() => settle(null))
+      .finally(() => window.clearTimeout(giveUp));
+    return () => {
+      live = false;
+      window.clearTimeout(giveUp);
+    };
+  }, []);
+
+  useEffect(() => readAllowance(), [readAllowance]);
+
   // Restart game
   const handleRestart = useCallback(() => {
     setCards(generateMemoryCards());
@@ -106,11 +137,8 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
     setIsVictory(false);
     setEarnedRewards(null);
     setRewardNote(null);
-    // The server owns the day's remaining plays.
-    void fetchGameAllowance('cosmic_match').then((serverAllowance) => {
-      setAllowance(serverAllowance);
-    });
-  }, [userId]);
+    readAllowance();
+  }, [userId, readAllowance]);
 
   // Handle card click
   const handleCardClick = (index: number) => {
@@ -190,7 +218,10 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
     setRewardNote(null);
 
     void claimGamePlay('cosmic_match', finalScore).then((outcome) => {
-      if (outcome.allowance) setAllowance(outcome.allowance);
+      if (outcome.allowance) {
+        setAllowance(outcome.allowance);
+        setAllowanceRead('ready');
+      }
       if (outcome.ok) {
         setEarnedRewards({ coins: outcome.coinsAwarded, xp: outcome.xpAwarded });
         setRewardNote(null);
@@ -349,6 +380,8 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
                 <span className="font-mono tabular-nums" dir="ltr">
                   {allowance.remainingPlays} / {allowance.maxDailyPlays}
                 </span>
+              ) : allowanceRead === 'failed' ? (
+                <span data-testid="cm-allowance-unread" className="text-[#EE8361]">تعذر التحقق</span>
               ) : (
                 'جارٍ التحقق…'
               )}
@@ -453,7 +486,9 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
                 محاولاتك النهارده:{' '}
                 {allowance
                   ? `${allowance.maxDailyPlays - allowance.remainingPlays} من ${allowance.maxDailyPlays}`
-                  : 'جارٍ التحقق…'}
+                  : allowanceRead === 'failed'
+                    ? 'تعذر التحقق'
+                    : 'جارٍ التحقق…'}
               </span>
             </div>
 
