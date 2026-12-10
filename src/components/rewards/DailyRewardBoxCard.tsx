@@ -6,6 +6,7 @@ import {
   claimDailyRewardBox,
   getDailyRewardBoxOdds,
   getDailyRewardBoxStatus,
+  syncRewardEntitlements,
   type DailyRewardBoxOdds,
   type RewardRarity,
 } from '../../lib/db';
@@ -149,6 +150,10 @@ export const DailyRewardBoxCard: React.FC<DailyRewardBoxCardProps> = ({ userId, 
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
+
+    // Clear anything that ran out first, so the state read below is the truth after
+    // a week or a rental ended, without a reload.
+    syncRewardEntitlements();
 
     getDailyRewardBoxOdds()
       .then((value) => { if (!cancelled) setOdds(value); })

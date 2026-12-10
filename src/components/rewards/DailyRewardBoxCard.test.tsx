@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const claimDailyRewardBox = vi.fn();
 const getDailyRewardBoxStatus = vi.fn();
 const getDailyRewardBoxOdds = vi.fn();
+const syncRewardEntitlements = vi.fn();
 const confetti = vi.fn();
 const onBalanceChange = vi.fn();
 
@@ -17,6 +18,7 @@ vi.mock('../../lib/db', () => ({
   claimDailyRewardBox: (...args: unknown[]) => claimDailyRewardBox(...args),
   getDailyRewardBoxStatus: (...args: unknown[]) => getDailyRewardBoxStatus(...args),
   getDailyRewardBoxOdds: (...args: unknown[]) => getDailyRewardBoxOdds(...args),
+  syncRewardEntitlements: (...args: unknown[]) => syncRewardEntitlements(...args),
 }));
 
 vi.mock('canvas-confetti', () => ({ default: (...args: unknown[]) => confetti(...args) }));
@@ -69,6 +71,7 @@ beforeEach(() => {
   claimDailyRewardBox.mockReset();
   getDailyRewardBoxStatus.mockReset();
   getDailyRewardBoxOdds.mockReset();
+  syncRewardEntitlements.mockReset();
   confetti.mockReset();
   onBalanceChange.mockReset();
   getDailyRewardBoxOdds.mockResolvedValue(odds);
@@ -87,6 +90,12 @@ afterEach(() => {
 });
 
 describe('the home box', () => {
+  it('clears what has expired before it reads the state', async () => {
+    render(<DailyRewardBoxCard userId="user-1" />);
+    await waitFor(() => expect(getDailyRewardBoxStatus).toHaveBeenCalled());
+    expect(syncRewardEntitlements).toHaveBeenCalledTimes(1);
+  });
+
   it('prints the odds the database computed, not a number of its own', async () => {
     render(<DailyRewardBoxCard userId="user-1" />);
 

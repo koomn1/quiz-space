@@ -184,6 +184,7 @@ DECLARE
   v_day INTEGER;
   v_plan TEXT;
   v_is_diamond BOOLEAN := false;
+  v_has_paid BOOLEAN := false;
   v_inserted INTEGER := 0;
   v_bonus INTEGER := 0;
   v_rarity TEXT;
@@ -231,6 +232,13 @@ BEGIN
   v_day := ((v_streak - 1) % 7) + 1;
 
   SELECT plan_id INTO v_plan FROM public.users WHERE uid = v_user_id;
+  -- Active paid access at draw time. The week of Diamond is only for a member who
+  -- has none: a paying member's own expiry is never rewritten or extended by a box.
+  v_has_paid := EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.uid = v_user_id
+      AND public.effective_membership_active(u.is_premium, u.is_lifetime, u.is_founder, u.renewal_date)
+  );
   v_is_diamond := lower(coalesce(v_plan, '')) = 'diamond'
     AND EXISTS (
       SELECT 1 FROM public.users u
@@ -261,13 +269,15 @@ BEGIN
   SELECT random() * sum((p ->> 'weight')::numeric)
   INTO v_target
   FROM jsonb_array_elements(public.daily_reward_box_prizes()) AS t(p)
-  WHERE p ->> 'rarity' = v_rarity;
+  WHERE p ->> 'rarity' = v_rarity
+    AND NOT (v_has_paid AND (p ->> 'id') = 'membership_7d');
 
   SELECT p INTO v_prize
   FROM (
     SELECT p, sum((p ->> 'weight')::numeric) OVER (ORDER BY ord) AS running
     FROM jsonb_array_elements(public.daily_reward_box_prizes()) WITH ORDINALITY AS t(p, ord)
     WHERE p ->> 'rarity' = v_rarity
+      AND NOT (v_has_paid AND (p ->> 'id') = 'membership_7d')
   ) AS weighted
   WHERE weighted.running >= v_target
   ORDER BY weighted.running
@@ -285,6 +295,12 @@ BEGIN
     v_label := 'كيس عملات: ' || v_coins::text;
   ELSIF v_type = 'points' THEN
     v_points := (v_prize ->> 'amount')::integer;
+    v_amount := v_points;
+    v_label := 'نقاط: ' || v_points::text;
+  ELSIF v_type = 'membership' AND v_has_paid THEN
+    -- Belt and braces: the roll above already excludes it for a paying member.
+    v_type := 'points';
+    v_points := 1500;
     v_amount := v_points;
     v_label := 'نقاط: ' || v_points::text;
   ELSIF v_type = 'membership' THEN
@@ -437,9 +453,26 @@ GRANT EXECUTE ON FUNCTION public.claim_daily_reward_box() TO authenticated;
 --    the component, so a member is told the same number the draw uses.
 CREATE OR REPLACE FUNCTION public.daily_reward_box_odds()
 RETURNS JSONB
-LANGUAGE sql
+LANGUAGE plpgsql
 STABLE
+SECURITY DEFINER
+SET search_path = public
 AS $$
+DECLARE
+  v_user_id TEXT := auth.uid()::text;
+  v_has_paid BOOLEAN := false;
+BEGIN
+  -- The odds a member is shown are the odds the draw uses for them, and the week
+  -- of Diamond is not in a paying member's draw at all.
+  IF v_user_id IS NOT NULL AND v_user_id <> '' THEN
+    SELECT EXISTS (
+      SELECT 1 FROM public.users u
+      WHERE u.uid = v_user_id
+        AND public.effective_membership_active(u.is_premium, u.is_lifetime, u.is_founder, u.renewal_date)
+    ) INTO v_has_paid;
+  END IF;
+
+  RETURN (
   WITH rarities AS (
     SELECT (r ->> 'rarity') AS rarity, (r ->> 'weight')::numeric AS weight
     FROM jsonb_array_elements(public.daily_reward_box_rarity_weights()) AS r
@@ -454,6 +487,7 @@ AS $$
       (p ->> 'type') AS type,
       (p ->> 'weight')::numeric AS weight
     FROM jsonb_array_elements(public.daily_reward_box_prizes()) AS p
+    WHERE NOT (v_has_paid AND (p ->> 'id') = 'membership_7d')
   ),
   prize_total AS (
     SELECT rarity, sum(weight) AS total FROM prizes GROUP BY rarity
@@ -488,7 +522,9 @@ AS $$
       JOIN prize_total ON prize_total.rarity = prizes.rarity
       CROSS JOIN rarity_total
     )
+  )
   );
+END;
 $$;
 
 REVOKE ALL ON FUNCTION public.daily_reward_box_odds() FROM PUBLIC, anon;
