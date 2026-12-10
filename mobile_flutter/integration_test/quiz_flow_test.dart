@@ -45,6 +45,21 @@ class OfflineRepository extends QuizSpaceRepository {
         ],
       });
 
+  /// The screen asks the server for the verdict on each committed answer, so
+  /// offline this stands in for it, answering from the same fixture the save
+  /// scores with. Without it the call cannot land and the question stays
+  /// unmarked, which is what the drive exists to catch.
+  @override
+  Future<bool?> checkAnswer({
+    required String quizId,
+    required int questionIndex,
+    required int selectedIndex,
+  }) async {
+    final quiz = await loadQuizDetails(quizId);
+    if (questionIndex < 0 || questionIndex >= quiz.questions.length) return null;
+    return quiz.questions[questionIndex].isCorrectOption(selectedIndex);
+  }
+
   @override
   Future<Map<String, dynamic>> submitQuizAttempt({
     required String quizId,

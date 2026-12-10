@@ -39,6 +39,10 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
   // right and wrong come from check_answer, one question at a time.
   final Map<int, bool> _verdicts = <int, bool>{};
   final Set<int> _checking = <int>{};
+  // Questions whose verdict never arrived. The answer stays frozen and the
+  // screen says it could not check, with a retry, instead of leaving the learner
+  // looking at "your answer was recorded" with no right or wrong.
+  final Set<int> _checkFailed = <int>{};
 
   @override
   void initState() {
@@ -110,20 +114,42 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
   /// attempt still scores on the server.
   Future<void> _checkAnswer(int page, int selectedIndex) async {
     if (_checking.contains(page)) return;
-    setState(() => _checking.add(page));
+    setState(() {
+      _checking.add(page);
+      _checkFailed.remove(page);
+    });
+    var answered = false;
     try {
       final verdict = await widget.repository.checkAnswer(
         quizId: widget.quizId,
         questionIndex: page,
         selectedIndex: selectedIndex,
       );
-      if (!mounted) return;
-      if (verdict != null) setState(() => _verdicts[page] = verdict);
+      if (verdict != null) {
+        answered = true;
+        if (mounted) setState(() => _verdicts[page] = verdict);
+      }
     } catch (_) {
-      // Leave it unmarked.
+      // A refusal or a failure is not a verdict. Say so below rather than
+      // guessing right, and never guess wrong.
     } finally {
-      if (mounted) setState(() => _checking.remove(page));
+      if (mounted) {
+        setState(() {
+          _checking.remove(page);
+          if (!answered) _checkFailed.add(page);
+        });
+      }
     }
+  }
+
+  /// Asks again for a verdict on an answer that was committed but never marked.
+  Future<void> _retryCheck(int page) async {
+    final question = _quiz?.questions[page];
+    final answer = page < _answers.length ? _answers[page] : null;
+    if (question == null || answer == null) return;
+    final selectedIndex = question.options.indexOf(answer);
+    if (selectedIndex < 0) return;
+    await _checkAnswer(page, selectedIndex);
   }
 
   Future<void> _next() async {
@@ -230,11 +256,13 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
       answers: _answers,
       verdicts: _verdicts,
       checking: _checking,
+      failedChecks: _checkFailed,
       remainingSeconds: _remainingSeconds,
       submitting: _submitting,
       onSelect: _selectAnswer,
       onNext: _next,
       onPrevious: _previous,
+      onRetryCheck: _retryCheck,
       onExit: () => Navigator.of(context).pop(),
     );
   }
@@ -249,11 +277,13 @@ class QuizSolveView extends StatelessWidget {
     required this.answers,
     required this.verdicts,
     required this.checking,
+    this.failedChecks = const <int>{},
     required this.remainingSeconds,
     required this.onSelect,
     required this.onNext,
     required this.onPrevious,
     required this.onExit,
+    this.onRetryCheck,
     this.submitting = false,
   });
 
@@ -263,6 +293,10 @@ class QuizSolveView extends StatelessWidget {
   /// Server verdict per question page; empty until check_answer answers.
   final Map<int, bool> verdicts;
   final Set<int> checking;
+  /// Questions where the verdict never arrived, so the screen can say so.
+  final Set<int> failedChecks;
+  /// Asks the server again for an answer that was committed but never marked.
+  final ValueChanged<int>? onRetryCheck;
   final int remainingSeconds;
   final ValueChanged<String> onSelect;
   final Future<void> Function() onNext;
@@ -288,6 +322,17 @@ class QuizSolveView extends StatelessWidget {
     final verdict = verdicts[page];
     final revealed = selectedIndex >= 0 && !isDaily && verdict != null;
     final pickedRight = verdict == true;
+    final checking = this.checking.contains(page);
+    final checkFailed = selectedIndex >= 0 && !isDaily && verdict == null && failedChecks.contains(page);
+    final status = selected == null
+        ? 'بانتظار إجابتك'
+        : revealed
+            ? (pickedRight ? 'الإجابة صحيحة' : 'الإجابة خاطئة')
+            : checking
+                ? 'جارٍ التحقق من إجابتك…'
+                : checkFailed
+                    ? 'تعذر التحقق من الإجابة الآن، اختيارك محفوظ'
+                    : 'تم تسجيل إجابتك';
 
     return Scaffold(
       backgroundColor: t.canvas,
@@ -395,19 +440,41 @@ class QuizSolveView extends StatelessWidget {
                         const SizedBox(height: QsSpace.sm),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
-                          child: Text(
-                            selected == null
-                                ? 'بانتظار إجابتك'
-                                : !revealed
-                                    ? 'تم تسجيل إجابتك'
-                                    : pickedRight
-                                        ? 'الإجابة صحيحة'
-                                        : 'الإجابة خاطئة',
-                            style: QsType.micro(t).copyWith(
-                              color: revealed ? (pickedRight ? const Color(0xFF059669) : const Color(0xFFE11D48)) : t.primary,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                status,
+                                style: QsType.micro(t).copyWith(
+                                  color: revealed
+                                      ? (pickedRight ? const Color(0xFF059669) : const Color(0xFFE11D48))
+                                      : checkFailed
+                                          ? const Color(0xFFE11D48)
+                                          : t.primary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              if (checkFailed) ...[
+                                const SizedBox(width: 6),
+                                QsPressable(
+                                  borderRadius: QsRadius.chip,
+                                  onTap: () => onRetryCheck?.call(page),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: t.surfaceStrong,
+                                      borderRadius: BorderRadius.circular(QsRadius.chip),
+                                      border: Border.all(color: t.border),
+                                    ),
+                                    child: Text(
+                                      'جرّب تاني',
+                                      style: QsType.micro(t).copyWith(color: t.text, fontSize: 11.5, fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                         const SizedBox(height: QsSpace.sm),
@@ -424,6 +491,7 @@ class QuizSolveView extends StatelessWidget {
                               letter: i < _letters.length ? _letters[i] : '${i + 1}',
                               label: question.options[i],
                               selected: i == selectedIndex,
+                              unverified: checkFailed && i == selectedIndex,
                               correct: revealed && i == selectedIndex && verdict == true,
                               wrong: revealed && i == selectedIndex && verdict == false,
                               dimmed: revealed && i != selectedIndex,
@@ -593,6 +661,7 @@ class _OptionTile extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
+    this.unverified = false,
     this.correct = false,
     this.wrong = false,
     this.dimmed = false,
@@ -601,6 +670,9 @@ class _OptionTile extends StatelessWidget {
   final String letter;
   final String label;
   final bool selected;
+  /// Picked, but the server never said whether it is right. Drawn neutral, the
+  /// way the site draws it: the pick is kept and nothing is claimed about it.
+  final bool unverified;
   final VoidCallback onTap;
   final bool correct;
   final bool wrong;
@@ -612,7 +684,8 @@ class _OptionTile extends StatelessWidget {
     const right = Color(0xFF059669);
     const miss = Color(0xFFE11D48);
     final accent = correct ? right : (wrong ? miss : t.primary);
-    final marked = correct || wrong || selected;
+    final marked = correct || wrong || (selected && !unverified);
+    const unknown = Color(0xFF94A3B8);
     return QsPressable(
       borderRadius: QsRadius.tile,
       onTap: onTap,
@@ -625,11 +698,13 @@ class _OptionTile extends StatelessWidget {
               ? right.withValues(alpha: .1)
               : wrong
                   ? miss.withValues(alpha: .1)
-                  : selected
-                      ? t.primary.withValues(alpha: .08)
-                      : t.surface,
+                  : unverified
+                      ? t.surfaceStrong
+                      : selected
+                          ? t.primary.withValues(alpha: .08)
+                          : t.surface,
           borderRadius: BorderRadius.circular(QsRadius.tile),
-          border: Border.all(color: marked ? accent : t.border, width: marked ? 1.5 : 1),
+          border: Border.all(color: unverified ? unknown : (marked ? accent : t.border), width: marked || unverified ? 1.5 : 1),
         ),
         child: Opacity(
           opacity: dimmed ? .45 : 1,
@@ -660,12 +735,12 @@ class _OptionTile extends StatelessWidget {
                   style: QsType.body(t).copyWith(fontWeight: marked ? FontWeight.w800 : FontWeight.w600, fontSize: 14.5),
                 ),
               ),
+              // Only a verdict draws a mark. A pick that has not been checked,
+              // or could not be, keeps its letter so nothing reads as correct.
               if (correct)
                 const Icon(Icons.check_circle_rounded, size: 19, color: right)
               else if (wrong)
-                const Icon(Icons.cancel_rounded, size: 19, color: miss)
-              else if (selected)
-                Icon(Icons.check_circle_rounded, size: 19, color: t.primary),
+                const Icon(Icons.cancel_rounded, size: 19, color: miss),
             ],
           ),
         ),
