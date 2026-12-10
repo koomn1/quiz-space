@@ -37,6 +37,8 @@ export interface Quiz {
   ratingsCount: number;
   timeLimit?: number; // Optional countdown timer duration in seconds
   category?: string;
+  /** Short topic tags from the classifier, for finding related quizzes. */
+  tags?: string[];
   distributionRouting?: 'public' | 'classroom' | 'community';
   classroomId?: string;
   essayGradingMode?: 'manual' | 'ai';

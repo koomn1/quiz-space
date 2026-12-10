@@ -20,6 +20,7 @@ import {
 } from './questionMedia';
 import { formatChatCode } from '../utils/chatCode';
 import { normalizeArabicText } from './arabicText';
+import { requestQuizClassification } from '../services/aiWorkerClient';
 import type { VerificationBadgeData } from '../components/VerificationBadge';
 
 // System/bot pseudo-accounts (AI AI, admin broadcasts). Every row in
@@ -668,6 +669,7 @@ function mapQuizRow(row: any): Quiz {
     timeLimit: row.time_limit,
     createdAt: row.created_at,
     category: row.category,
+    tags: Array.isArray(row.tags) ? row.tags : [],
     classroomId: row.classroom_id || undefined,
     essayGradingMode: row.essay_grading_mode || 'manual',
   } as Quiz;
@@ -787,6 +789,7 @@ const QUIZ_LIST_COLUMNS = [
   'time_limit',
   'created_at',
   'category',
+  'tags',
   'classroom_id',
   'essay_grading_mode',
 ].join(',');
@@ -968,6 +971,7 @@ export async function createQuiz(quiz: Omit<Quiz, 'id' | 'createdAt' | 'totalPla
     creator_name_color: creatorNameColor,
     time_limit: quiz.timeLimit || 0,
     category: quiz.category || 'عام',
+    tags: Array.isArray(quiz.tags) ? quiz.tags.slice(0, 6) : [],
     classroom_id: quiz.classroomId || null,
     distribution_routing: quiz.classroomId ? 'classroom' : 'public',
     essay_grading_mode: quiz.essayGradingMode || 'manual',
@@ -990,6 +994,10 @@ export async function createQuiz(quiz: Omit<Quiz, 'id' | 'createdAt' | 'totalPla
   // Notify every follower of the creator about the newly published quiz.
   // Followers get a targeted notification row; the creator never receives one.
   void notifyFollowersAboutNewQuiz(finalId, creatorId, creatorName, quiz.title);
+
+  // File it under a subject now instead of waiting for the next sweep. The sweep
+  // still runs, so a failure here costs a few minutes and nothing else.
+  void requestQuizClassification(finalId);
 
   return mapQuizRow(data);
 }

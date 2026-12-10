@@ -22,6 +22,7 @@ import MockExamPanel from './MockExamPanel';
 import WhiteboardLessonCard from './whiteboard/WhiteboardLessonCard';
 import { EMPTY_SIGNALS, ForYouSignals, buildSubjectAffinity, rankForYou } from '../lib/forYouFeed';
 import { quizSubject, UNCATEGORIZED } from '../lib/mockExam';
+import { categoryLabel, categoryLook, orderCategories } from '../lib/quizCategories';
 import { translations } from '../lib/i18n';
 import { THEME_PRESETS } from '../lib/themePresets';
 import {
@@ -264,18 +265,24 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
     .map(quizSubject)
     .filter(s => s !== UNCATEGORIZED)));
 
-  const tags = isAr
-    ? ['الذكاء الاصطناعي', 'تطوير الويب', 'الفيزياء', 'التاريخ', 'برمجة']
-    : ['AI', 'Web Dev', 'Physics', 'History', 'Programming'];
+  // Tags come from the quizzes themselves (the classifier writes them), most used first,
+  // so the chips can never offer a tag no quiz carries.
+  const tags = Array.from(
+    quizzes
+      .filter(q => !q.distributionRouting || q.distributionRouting === 'public')
+      .flatMap(q => (q.tags || []))
+      .reduce((counts, tag) => counts.set(tag, (counts.get(tag) || 0) + 1), new Map<string, number>()),
+  )
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'ar'))
+    .slice(0, 10)
+    .map(([tag]) => tag);
 
   const filtered = quizzes.filter(q => {
     const isPublic = !q.distributionRouting || q.distributionRouting === 'public';
     if (!isPublic) return false;
     const matchesSearch = q.title.toLowerCase().includes(search.toLowerCase()) ||
                           (q.description || '').toLowerCase().includes(search.toLowerCase());
-    const matchesTag = !selectedTag ||
-                       q.title.toLowerCase().includes(selectedTag.toLowerCase()) ||
-                       (q.description || '').toLowerCase().includes(selectedTag.toLowerCase());
+    const matchesTag = !selectedTag || (q.tags || []).includes(selectedTag);
     const matchesSubject = !selectedSubject || quizSubject(q) === selectedSubject;
     return matchesSearch && matchesTag && matchesSubject;
   });
@@ -473,28 +480,25 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
     return () => { cancelled = true; };
   }, []);
 
-  const categories = [
-    { id: 'ai', titleAr: 'الذكاء الاصطناعي', titleEn: 'AI & Data Science', iconName: 'support', color: 'from-[#007472] to-[#2AC3BB]', keywords: ['ai', 'intelligence', 'artificial', 'gpt', 'ذكاء'] },
-    { id: 'web', titleAr: 'تطوير الويب وبرمجة المواقع', titleEn: 'Web Development', iconName: 'explore', color: 'from-[#0f766e] to-[#5eead4]', keywords: ['web', 'html', 'css', 'javascript', 'ويب', 'برمجة'] },
-    { id: 'physics', titleAr: 'الفيزياء وعالم الفلك', titleEn: 'Physics & Astronomy', iconName: 'fire', color: 'from-[#EE8361] to-[#F3B79B]', keywords: ['physics', 'space', 'astrophysics', 'فيزياء', 'فلك', 'أكاديمي'] },
-    { id: 'history', titleAr: 'التاريخ والثقافة العامة', titleEn: 'History & Culture', iconName: 'leaderboard', color: 'from-amber-500 to-orange-600', keywords: ['history', 'dates', 'culture', 'تاريخ', 'ثقافة'] },
-    { id: 'general', titleAr: 'أسئلة عامة ومتنوعة', titleEn: 'General Trivia', iconName: 'info', color: 'from-teal-500 to-emerald-600', keywords: [] }
-  ];
+  // One card per subject that actually holds quizzes. The subject is the stored
+  // category the classifier assigned, not a guess from the title: the old keyword
+  // matching filed a quiz under "AI" whenever the word appeared anywhere in it.
+  const categoryCounts = new Map<string, number>();
+  for (const quiz of publicQuizzes) {
+    const label = (quiz.category || '').trim();
+    if (!label) continue;
+    categoryCounts.set(label, (categoryCounts.get(label) || 0) + 1);
+  }
+  const categories = orderCategories(Array.from(categoryCounts.keys())).map(label => ({
+    id: label,
+    titleAr: categoryLabel(label, 'ar'),
+    titleEn: categoryLabel(label, 'en'),
+    iconName: categoryLook(label).iconName,
+    color: categoryLook(label).color,
+  }));
 
-  const getFilteredQuizzes = (catId: string) => {
-    const catObj = categories.find(c => c.id === catId);
-    if (!catObj) return publicQuizzes;
-    if (catId === 'general') {
-      return publicQuizzes.filter(q => {
-        const titleStr = q.title.toLowerCase() + ' ' + (q.description || '').toLowerCase();
-        return !categories.slice(0, 4).some(c => c.keywords.some(kw => titleStr.includes(kw)));
-      });
-    }
-    return publicQuizzes.filter(q => {
-      const titleStr = q.title.toLowerCase() + ' ' + (q.description || '').toLowerCase();
-      return catObj.keywords.some(kw => titleStr.includes(kw));
-    });
-  };
+  const getFilteredQuizzes = (catId: string) =>
+    publicQuizzes.filter(quiz => (quiz.category || '').trim() === catId);
 
   const activeCategoryQuizzes = selectedCat ? getFilteredQuizzes(selectedCat) : publicQuizzes;
   const activeCategoryObj = categories.find(c => c.id === selectedCat);
@@ -514,8 +518,8 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
         </p>
         <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
           {isAr
-            ? 'المسارات دي بتتجمّع من موضوع كل اختبار (عنوانه ووصفه)، فالاختبار ممكن يظهر في أكتر من مسار. اضغط على مسار تشوف اختباراته.'
-            : 'Tracks are grouped from each quiz topic (title and description), so one quiz can appear in more than one track. Tap a track to see its quizzes.'}
+            ? 'كل اختبار بيتحط في مسار واحد حسب مادته، والذكاء الاصطناعي هو اللي بيحدده وقت الإنشاء أو الاستخراج. اضغط على مسار تشوف اختباراته.'
+            : 'Each quiz is filed under one subject, chosen by the AI when the quiz is created or extracted. Tap a track to see its quizzes.'}
         </p>
       </div>
 

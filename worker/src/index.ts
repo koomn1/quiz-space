@@ -35,6 +35,8 @@ import {
 import { handleAuthRoutes } from './authRoutes';
 import { handleCosmoRoutes } from './cosmoRoutes';
 import { handleExtractionRoutes } from './extractionRoutes';
+import { handleQuizClassifyRoutes } from './routes/quizClassifyRoutes';
+import { classifyPendingQuizzes } from './quizClassification';
 import { handleQueueBatch } from './queueHandler';
 import { handleAdminAiRoutes } from './routes/adminAiRoutes';
 import { flushAiModelTelemetry } from './services/aiModelTelemetry';
@@ -248,6 +250,8 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
     if (authRouteResponse) return authRouteResponse;
     const extractionRouteResponse = await handleExtractionRoutes(routeContext);
     if (extractionRouteResponse) return extractionRouteResponse;
+    const classifyRouteResponse = await handleQuizClassifyRoutes(routeContext);
+    if (classifyRouteResponse) return classifyRouteResponse;
     const cosmoRouteResponse = await handleCosmoRoutes(routeContext);
     if (cosmoRouteResponse) return cosmoRouteResponse;
 
@@ -425,6 +429,8 @@ export default {
     ctx.waitUntil(sendOfferEmails(env).catch(error => console.error('Offer emails failed', error)));
     ctx.waitUntil(deleteExpiredCosmoFiles(env).catch(error => console.error('Cosmo file cleanup failed', error)));
     ctx.waitUntil(expireLapsedSubscriptions(env).catch(error => console.error('Subscription expiry sweep failed', error)));
+    // Every quiz that is still filed as عام gets a real subject here, whichever path created it.
+    ctx.waitUntil(classifyPendingQuizzes(env).catch(error => console.error('Quiz classification sweep failed', error)));
   },
   async queue(
     batch: {

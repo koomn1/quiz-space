@@ -51,6 +51,23 @@ async function workerRequest<T>(path: string, body: unknown, timeoutMs = AI_REQU
   }
 }
 
+/**
+ * Ask the worker to file a freshly created quiz under a subject. Best effort by
+ * design: the worker's scheduled sweep classifies anything this misses, so a
+ * failure here is never shown to the creator.
+ */
+export async function requestQuizClassification(quizId: string): Promise<void> {
+  try {
+    await fetchWithAuth(getApiUrl('/api/ai/classify-quiz'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quizId }),
+    });
+  } catch {
+    /* the sweep is the guarantee */
+  }
+}
+
 export type LessonTtsResult =
   | { ok: true; audio: ArrayBuffer }
   | { ok: false; status: number };

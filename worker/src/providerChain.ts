@@ -16,6 +16,11 @@ export type ProviderOptions = {
   preferInception?: boolean;
   /** Ask the provider not to spend the token budget on reasoning (needed for long structured JSON such as lessons). */
   noReasoning?: boolean;
+  /**
+   * Background work (the quiz classification sweep) tries the free tiers first and keeps the metered
+   * providers as the last resort, so a housekeeping job never eats a student's generation quota.
+   */
+  preferFree?: boolean;
 };
 
 export const INCEPTION_MODEL = 'mercury-3';
@@ -357,6 +362,16 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
     [callZaiText, 'zai', ZAI_TEXT_MODEL],
     [callWorkersAiText, 'workers-ai-text', WORKERS_AI_TEXT_MODEL],
   );
+  // Free first for housekeeping work. The order only changes, never the set: a deployment without free keys
+  // behaves exactly as it did before.
+  if (options.preferFree) {
+    const freeOrder = ['groq', 'zai', 'workers-ai-text', 'xkiro', 'inception'];
+    const rank = (provider: string) => {
+      const index = freeOrder.indexOf(provider);
+      return index < 0 ? freeOrder.length : index;
+    };
+    attempts.sort((left, right) => rank(left[1]) - rank(right[1]));
+  }
   // Skip providers that have no key, so a missing one is not reported as a failure.
   const configured = attempts.filter(([, provider]) => hasCredentials(env, provider));
   // Shared health, not isolate memory: a provider the probe has parked is skipped without being called at all.
