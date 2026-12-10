@@ -27,13 +27,13 @@ export default function AdminGuard({ userId, children }: AdminGuardProps) {
           return;
         }
 
-        const { data, error } = await supabase
-          .from('users')
-          .select('is_admin')
-          .eq('uid', userId)
-          .maybeSingle();
+        // One authority for the admin flag: the same server check every privileged RPC
+        // runs (current_user_is_admin reads users.is_admin). Reading the table from the
+        // client duplicated that rule and broke for the legacy row whose users.uid is not
+        // its auth id.
+        const { data, error } = await supabase.rpc('current_user_is_admin');
 
-        if (isCurrent) setIsAuthorized(!error && data?.is_admin === true);
+        if (isCurrent) setIsAuthorized(!error && data === true);
       } catch {
         if (isCurrent) setIsAuthorized(false);
       } finally {
