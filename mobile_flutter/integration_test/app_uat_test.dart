@@ -8,6 +8,8 @@
 // sign-in screen and says so; nothing is created, changed or deleted on the
 // site, and no credential ever lives in the repository.
 
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -48,6 +50,13 @@ void main() {
     );
 
     await tester.pump(const Duration(seconds: 1));
+    // The screenshot API refuses until the surface has been converted, and the
+    // app animates continuously, so this waits a fixed frame rather than
+    // pumpAndSettle, which would never return.
+    if (Platform.isAndroid) {
+      await binding.convertFlutterSurfaceToImage();
+      await tester.pump(const Duration(seconds: 1));
+    }
     await binding.takeScreenshot('01-sign-in');
 
     // Arabic labels, not placeholders.

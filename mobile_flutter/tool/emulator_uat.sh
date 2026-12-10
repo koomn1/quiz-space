@@ -70,9 +70,34 @@ flutter drive \
 # app's own launch check has to catch it before a window appears.
 
 echo "== the published release APK opens =="
-release_url='https://github.com/koomn1/quiz-space/releases/download/flutter-v3.2.1/quizspace-flutter.apk'
+# The anchor is the newest flutter row in public.app_releases: the same table the
+# app itself reads to decide what to offer, whose apk_url is the release asset.
+# Pinning a version here would keep the test passing against a file the world has
+# moved past; this way it follows whatever is actually shipped, and it fails
+# loudly if the table and the APK ever disagree.
+release_row=$(curl -fsS "$SUPABASE_URL/rest/v1/app_releases?channel=eq.flutter&select=version_code,tag,apk_url&order=version_code.desc&limit=1" \
+  -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+release_url=$(printf '%s' "$release_row" | jq -r '.[0].apk_url // empty')
+release_code=$(printf '%s' "$release_row" | jq -r '.[0].version_code // empty')
+release_tag=$(printf '%s' "$release_row" | jq -r '.[0].tag // empty')
+if [ -z "$release_url" ] || [ -z "$release_code" ]; then
+  echo '::error::app_releases has no flutter row: the update table is empty'
+  exit 1
+fi
+echo "anchor: $release_tag versionCode=$release_code $release_url" | tee logs/tamper-anchor.txt
 curl -fsSL "$release_url" -o /tmp/quizspace-release.apk
-sha256sum /tmp/quizspace-release.apk | tee logs/release-apk-sha256.txt
+sha256sum /tmp/quizspace-release.apk | tee -a logs/tamper-anchor.txt
+
+# The downloaded file has to be the build the table says it is, or this test is
+# exercising something other than what users are being offered.
+aapt_path=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)
+test -x "$aapt_path"
+apk_code=$("$aapt_path" dump badging /tmp/quizspace-release.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n1)
+if [ "$apk_code" != "$release_code" ]; then
+  echo "::error::the APK behind $release_tag is versionCode $apk_code, the table says $release_code"
+  exit 1
+fi
+echo "APK versionCode $apk_code matches the app_releases row for $release_tag" | tee -a logs/tamper-anchor.txt
 
 adb uninstall "$PACKAGE" >/dev/null 2>&1 || true
 adb install -r /tmp/quizspace-release.apk
