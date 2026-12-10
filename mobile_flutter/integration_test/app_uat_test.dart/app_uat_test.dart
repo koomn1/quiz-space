@@ -1,0 +1,118 @@
+// Runs on a real Android emulator, against the real backend, from the debug
+// APK the workflow builds. It answers the questions that matter on a phone:
+// does the app open, does the Arabic sign-in screen render right to left, does
+// anything crash, and (when an account is supplied) do the signed-in screens
+// and their Arabic layout actually open.
+//
+// The account is optional. Without UAT_EMAIL and UAT_PASSWORD this stops at the
+// sign-in screen and says so; nothing is created, changed or deleted on the
+// site, and no credential ever lives in the repository.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:quizspace_mobile/main.dart' as app;
+import 'package:quizspace_mobile/screens/auth_screen.dart';
+import 'package:quizspace_mobile/screens/native_app_shell.dart';
+
+const String _uatEmail = String.fromEnvironment('UAT_EMAIL');
+const String _uatPassword = String.fromEnvironment('UAT_PASSWORD');
+
+/// Pumps until [finder] matches, or the deadline passes. The app animates
+/// continuously, so pumpAndSettle would never return.
+Future<bool> pumpUntil(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 90),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isNotEmpty) return true;
+  }
+  return false;
+}
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  testWidgets('the app opens on the Arabic sign-in screen, right to left', (tester) async {
+    app.main();
+
+    final opened = await pumpUntil(tester, find.byType(AuthScreen));
+    expect(
+      opened,
+      isTrue,
+      reason: 'the app never reached the sign-in screen: it crashed or stayed on a loading screen',
+    );
+
+    await tester.pump(const Duration(seconds: 1));
+    await binding.takeScreenshot('01-sign-in');
+
+    // Arabic labels, not placeholders.
+    expect(find.text('البريد الإلكتروني'), findsWidgets);
+    expect(find.text('كلمة المرور'), findsWidgets);
+
+    // Right to left, read from the widget tree instead of guessed from pixels.
+    final emailField = find.byType(TextFormField).first;
+    expect(emailField, findsOneWidget);
+    expect(Directionality.of(tester.element(emailField)), TextDirection.rtl);
+
+    if (_uatEmail.isEmpty || _uatPassword.isEmpty) {
+      debugPrint('UAT: no UAT_EMAIL/UAT_PASSWORD secret supplied, so the signed-in screens were not opened.');
+      return;
+    }
+
+    await tester.enterText(find.byType(TextFormField).at(0), _uatEmail);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.enterText(find.byType(TextFormField).at(1), _uatPassword);
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final signInButton = find.widgetWithText(FilledButton, 'تسجيل الدخول');
+    expect(signInButton, findsWidgets, reason: 'the sign-in button was not found on the sign-in screen');
+    await tester.tap(signInButton.first);
+
+    final signedIn = await pumpUntil(tester, find.byType(NativeAppShell), timeout: const Duration(seconds: 150));
+    expect(signedIn, isTrue, reason: 'signing in did not reach the app shell');
+
+    await tester.pump(const Duration(seconds: 4));
+    await binding.takeScreenshot('02-home');
+
+    // The shell paints right to left and the home tab is the Arabic home.
+    expect(Directionality.of(tester.element(find.byType(NativeAppShell))), TextDirection.rtl);
+
+    // The drawer is the app's navigation, the way the web's sidebar is. Open it
+    // with the shell's own state so the test does not depend on an icon.
+    Future<void> openDrawer() async {
+      final scaffold = tester.state<ScaffoldState>(find.byType(Scaffold).first);
+      scaffold.openDrawer();
+      await tester.pump(const Duration(milliseconds: 800));
+    }
+
+    await openDrawer();
+    await binding.takeScreenshot('03-drawer');
+
+    const tabs = <String, String>{
+      'استكشاف': '04-explore',
+      'التصنيفات': '05-categories',
+      'اختباراتي': '06-my-quizzes',
+      'الملف': '07-profile',
+    };
+    for (final entry in tabs.entries) {
+      final label = find.text(entry.key);
+      if (label.evaluate().isEmpty) {
+        debugPrint('UAT: drawer item "${entry.key}" was not in the drawer, skipped.');
+        continue;
+      }
+      await tester.tap(label.first);
+      await tester.pump(const Duration(seconds: 3));
+      await binding.takeScreenshot(entry.value);
+      await openDrawer();
+    }
+
+    // Close the drawer so the run ends on a screen, not a menu.
+    Navigator.of(tester.element(find.byType(NativeAppShell))).pop();
+    await tester.pump(const Duration(milliseconds: 800));
+  });
+}
