@@ -287,6 +287,8 @@ void main() {
       tester,
       'native-03-quiz-taking',
       QuizSolveView(
+        verdicts: const <int, bool>{0: true},
+        checking: const <int>{},
         quiz: detail,
         page: 0,
         answers: const [null, null, null],
@@ -304,6 +306,8 @@ void main() {
       tester,
       'native-03b-quiz-answered-wrong',
       QuizSolveView(
+        verdicts: const <int, bool>{0: true},
+        checking: const <int>{},
         quiz: detail,
         page: 0,
         answers: const ['جون ماكارتي', null, null],
@@ -324,6 +328,7 @@ void main() {
       QuizResultView(
         quiz: detail,
         answers: const ['آلان تورينج (Alan Turing)', 'Large Language Model (نموذج لغوي ضخم)', 'أواخر عام 2022'],
+        verdicts: const <int, bool>{0: true, 1: true, 2: true},
         result: const {'score': 3, 'total_questions': 3},
         onExit: () {},
       ),

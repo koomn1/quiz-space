@@ -99,6 +99,27 @@ class QuizSpaceRepository {
     return AdminOverview.fromMap(overview);
   }
 
+  /// The server's verdict on one committed answer. The answer key never reaches
+  /// the phone: check_quiz_answer decides and returns right or wrong only, so
+  /// the app can colour the pick without carrying the answer sheet.
+  Future<bool?> checkAnswer({
+    required String quizId,
+    required int questionIndex,
+    required int selectedIndex,
+  }) async {
+    final payload = await _invokeMobileSession(
+      action: 'check_answer',
+      extra: {
+        'quiz_id': quizId.trim(),
+        'question_index': questionIndex,
+        'selected_index': selectedIndex,
+      },
+    );
+    final check = _asMap(payload['check']);
+    final correct = check?['correct'];
+    return correct is bool ? correct : null;
+  }
+
   /// Objective questions in the bank whose answer key the server could not
   /// resolve. The app shows these as a worklist, because a keyless question is
   /// a human fix, not something the client should guess at.

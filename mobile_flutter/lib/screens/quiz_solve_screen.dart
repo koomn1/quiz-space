@@ -35,6 +35,10 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
   // landed on the server but timed out here returns the stored completion
   // instead of writing a second one and paying the points twice.
   final String _attemptKey = newQuizAttemptKey();
+  // The server's verdict per question page. The key is not in the payload, so
+  // right and wrong come from check_answer, one question at a time.
+  final Map<int, bool> _verdicts = <int, bool>{};
+  final Set<int> _checking = <int>{};
 
   @override
   void initState() {
@@ -93,7 +97,33 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
     // tap cannot change either. Daily quizzes are the exception on the site and
     // are handled where the option colours are drawn.
     if (_answers[_page] != null) return;
+    final question = _quiz?.questions[_page];
     setState(() => _answers[_page] = answer);
+    if (question == null) return;
+    final selectedIndex = question.options.indexOf(answer);
+    if (selectedIndex < 0) return;
+    _checkAnswer(_page, selectedIndex);
+  }
+
+  /// Asks the server whether one committed answer is right. A refusal or a
+  /// failure leaves the question unmarked rather than guessing, and the stored
+  /// attempt still scores on the server.
+  Future<void> _checkAnswer(int page, int selectedIndex) async {
+    if (_checking.contains(page)) return;
+    setState(() => _checking.add(page));
+    try {
+      final verdict = await widget.repository.checkAnswer(
+        quizId: widget.quizId,
+        questionIndex: page,
+        selectedIndex: selectedIndex,
+      );
+      if (!mounted) return;
+      if (verdict != null) setState(() => _verdicts[page] = verdict);
+    } catch (_) {
+      // Leave it unmarked.
+    } finally {
+      if (mounted) setState(() => _checking.remove(page));
+    }
   }
 
   Future<void> _next() async {
@@ -181,6 +211,7 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
       return QuizResultView(
         quiz: quiz,
         answers: _answers,
+        verdicts: _verdicts,
         result: _result!,
         onExit: () => Navigator.of(context).pop(),
       );
@@ -197,6 +228,8 @@ class _QuizSolveScreenState extends State<QuizSolveScreen> {
       quiz: quiz,
       page: _page,
       answers: _answers,
+      verdicts: _verdicts,
+      checking: _checking,
       remainingSeconds: _remainingSeconds,
       submitting: _submitting,
       onSelect: _selectAnswer,
@@ -214,6 +247,8 @@ class QuizSolveView extends StatelessWidget {
     required this.quiz,
     required this.page,
     required this.answers,
+    required this.verdicts,
+    required this.checking,
     required this.remainingSeconds,
     required this.onSelect,
     required this.onNext,
@@ -225,6 +260,9 @@ class QuizSolveView extends StatelessWidget {
   final QuizDetailModel quiz;
   final int page;
   final List<String?> answers;
+  /// Server verdict per question page; empty until check_answer answers.
+  final Map<int, bool> verdicts;
+  final Set<int> checking;
   final int remainingSeconds;
   final ValueChanged<String> onSelect;
   final Future<void> Function() onNext;
@@ -247,8 +285,9 @@ class QuizSolveView extends StatelessWidget {
     // has verified the submission, so the pick is highlighted and nothing is
     // revealed. Essays are graded after submit and never reach this path.
     final isDaily = quiz.id.trim().toLowerCase().startsWith('daily-');
-    final revealed = selectedIndex >= 0 && !isDaily;
-    final pickedRight = revealed && question.isCorrectOption(selectedIndex);
+    final verdict = verdicts[page];
+    final revealed = selectedIndex >= 0 && !isDaily && verdict != null;
+    final pickedRight = verdict == true;
 
     return Scaffold(
       backgroundColor: t.canvas,
@@ -385,9 +424,9 @@ class QuizSolveView extends StatelessWidget {
                               letter: i < _letters.length ? _letters[i] : '${i + 1}',
                               label: question.options[i],
                               selected: i == selectedIndex,
-                              correct: revealed && question.isCorrectOption(i),
-                              wrong: revealed && i == selectedIndex && !question.isCorrectOption(i),
-                              dimmed: revealed && i != selectedIndex && !question.isCorrectOption(i),
+                              correct: revealed && i == selectedIndex && verdict == true,
+                              wrong: revealed && i == selectedIndex && verdict == false,
+                              dimmed: revealed && i != selectedIndex,
                               onTap: () => onSelect(question.options[i]),
                             ),
                           ),
@@ -642,12 +681,14 @@ class QuizResultView extends StatefulWidget {
     super.key,
     required this.quiz,
     required this.answers,
+    required this.verdicts,
     required this.result,
     required this.onExit,
   });
 
   final QuizDetailModel quiz;
   final List<String?> answers;
+  final Map<int, bool> verdicts;
   final Map<String, dynamic> result;
   final VoidCallback onExit;
 
@@ -737,6 +778,7 @@ class _QuizResultViewState extends State<QuizResultView> {
                       index: i,
                       question: widget.quiz.questions[i],
                       answer: i < widget.answers.length ? widget.answers[i] : null,
+                      verdict: widget.verdicts[i],
                     ),
                   ),
                 ),
@@ -749,18 +791,22 @@ class _QuizResultViewState extends State<QuizResultView> {
 }
 
 class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.index, required this.question, required this.answer});
+  const _ReviewCard({required this.index, required this.question, required this.answer, this.verdict});
 
   final int index;
   final QuizQuestionModel question;
   final String? answer;
+
+  /// The server's verdict for this question, or null when the check did not
+  /// answer. Null means unmarked, never "wrong".
+  final bool? verdict;
 
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
     final chosen = answer;
     final correctIndex = chosen == null ? -1 : question.options.indexOf(chosen);
-    final correct = correctIndex >= 0 && question.isCorrectOption(correctIndex);
+    final correct = verdict == true;
     return QsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -787,25 +833,21 @@ class _ReviewCard extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    question.isCorrectOption(i)
-                        ? Icons.check_rounded
-                        : question.options[i] == answer
-                            ? Icons.close_rounded
-                            : Icons.remove_rounded,
+                    verdict != null && i == correctIndex
+                        ? (verdict == true ? Icons.check_rounded : Icons.close_rounded)
+                        : Icons.remove_rounded,
                     size: 15,
-                    color: question.isCorrectOption(i)
-                        ? t.success
-                        : question.options[i] == answer
-                            ? t.danger
-                            : t.muted.withValues(alpha: .5),
+                    color: verdict != null && i == correctIndex
+                        ? (verdict == true ? t.success : t.danger)
+                        : t.muted.withValues(alpha: .5),
                   ),
                   const SizedBox(width: 7),
                   Expanded(
                     child: Text(
                       question.options[i],
                       style: QsType.small(t).copyWith(
-                        color: question.isCorrectOption(i) ? t.text : t.muted,
-                        fontWeight: question.isCorrectOption(i) ? FontWeight.w800 : FontWeight.w600,
+                        color: verdict != null && i == correctIndex ? t.text : t.muted,
+                        fontWeight: verdict != null && i == correctIndex ? FontWeight.w800 : FontWeight.w600,
                       ),
                     ),
                   ),
