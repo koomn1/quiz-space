@@ -32,7 +32,8 @@ describe('home newest-quizzes rail contract', () => {
   });
 
   it('fades the cards at the content edge instead of cutting them at the screen edge', () => {
-    expect(rail).toContain('[--rail-fade:1.5rem]');
+    expect(rail).toContain('[--rail-fade:8px]');
+    expect(rail).toContain('md:[--rail-fade:12px]');
     expect(rail).toContain('[mask-image:linear-gradient(to_right,transparent_0,black_var(--rail-fade)');
     // The row keeps the page content width: nothing pulls it out to the screen edge.
     expect(rail).not.toContain('-mx-');

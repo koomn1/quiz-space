@@ -263,7 +263,7 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
         onFocus={() => { heldRef.current = true; }}
         onBlur={() => { heldRef.current = false; pauseAfterInteraction(); }}
         data-rail-track
-        className="flex gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-4 [--rail-fade:1.5rem] md:[--rail-fade:2rem] [mask-image:linear-gradient(to_right,transparent_0,black_var(--rail-fade),black_calc(100%_-_var(--rail-fade)),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,black_var(--rail-fade),black_calc(100%_-_var(--rail-fade)),transparent_100%)]"
+        className="flex gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-4 [--rail-fade:8px] md:[--rail-fade:12px] [mask-image:linear-gradient(to_right,transparent_0,black_var(--rail-fade),black_calc(100%_-_var(--rail-fade)),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,black_var(--rail-fade),black_calc(100%_-_var(--rail-fade)),transparent_100%)]"
       >
         {items.map((quiz, index) => {
           const subject = subjectOf(quiz);
