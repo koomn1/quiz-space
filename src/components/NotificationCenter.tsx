@@ -176,7 +176,8 @@ export default function NotificationCenter({ userId, lang }: NotificationCenterP
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-[#007472] dark:text-[#2AC3BB]"><Bell className="h-5 w-5" /><span className="text-xs font-black uppercase tracking-widest">{isAr ? 'مركز التنبيهات' : 'Notification center'}</span></div>
-          <h1 className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{isAr ? 'الإشعارات الفورية' : 'Push notifications'} {unread > 0 && <span className="text-[#007472] dark:text-[#2AC3BB]">({unread})</span>}</h1>
+          {/* text-xl at phone width keeps the count on the title's line instead of dropping it below. */}
+          <h1 className="mt-2 text-xl font-black text-slate-900 dark:text-[#FCF6EE] sm:text-2xl">{isAr ? 'الإشعارات الفورية' : 'Push notifications'} {unread > 0 && <span className="whitespace-nowrap text-[#007472] dark:text-[#2AC3BB]">({unread})</span>}</h1>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void load()} className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer transition shadow-xs" aria-label={isAr ? 'تحديث الإشعارات' : 'Refresh notifications'}><RefreshCw className="h-4 w-4" /></button>
