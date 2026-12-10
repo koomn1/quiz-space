@@ -6,8 +6,6 @@ import {
   MessageCircle,
   Phone,
 } from 'lucide-react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { MainLogo } from '../components/MainLogo';
 import BlurText from '../components/reactbits/BlurText';
 import DecryptedText from '../components/reactbits/DecryptedText';
@@ -18,8 +16,6 @@ import CircularText from '../components/reactbits/CircularText';
 import LevelsJourneyShowcase from '../components/LevelsJourneyShowcase';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { lazyWithChunkRecovery } from '../lib/lazyChunk';
-
-gsap.registerPlugin(ScrollTrigger);
 
 // The signup landing page is what a logged-out visitor gets first, so its own weight is the first
 // thing anyone pays for. The three React Bits pieces it needs are separate chunks:
@@ -124,21 +120,39 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
     return () => observer.disconnect();
   }, []);
 
-  React.useEffect(() => {
-    if (reducedMotion) return;
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => {
-        gsap.from(el, {
-          y: 56,
-          opacity: 0,
-          duration: 0.85,
-          ease: 'power3.out',
-          clearProps: 'transform,opacity',
-          scrollTrigger: { trigger: el, start: 'top 88%', once: true },
-        });
+  // Scroll reveal: a marked block rises and fades in once, the first time it comes into view. A
+  // scroll sweep adds the class and CSS runs the transition, so the reveal always reaches full
+  // strength: a block already on screen at mount, a fast jump past it, or a resize all reveal it. The
+  // previous version was a scroll-linked GSAP tween and it could stop half-way, leaving a card faded.
+  React.useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const nodes = Array.from(root.querySelectorAll<HTMLElement>('[data-reveal]'));
+    if (!nodes.length) return undefined;
+    if (reducedMotion) {
+      nodes.forEach((el) => el.classList.add('is-revealed'));
+      return undefined;
+    }
+    let frame = 0;
+    const sweep = () => {
+      frame = 0;
+      const limit = window.innerHeight * 0.94;
+      nodes.forEach((el) => {
+        if (el.classList.contains('is-revealed')) return;
+        if (el.getBoundingClientRect().top < limit) el.classList.add('is-revealed');
       });
-    }, rootRef);
-    return () => ctx.revert();
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(sweep);
+    };
+    sweep();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
   }, [reducedMotion]);
 
   const displayFont = isAr ? 'gl2-display-ar' : 'gl2-display-en';
