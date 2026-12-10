@@ -1565,6 +1565,143 @@ export async function claimDailyGift(): Promise<DailyGiftStatus> {
   return { claimed: Boolean(data?.claimed), claimDate: data?.claim_date, dayNumber: data?.day_number, streak: Number(data?.streak || 0), points: Number(data?.points || 0), coins: Number(data?.coins || 0) };
 }
 
+// ---------------- DAILY REWARD BOX ----------------
+
+export type RewardRarity = 'ordinary' | 'gold' | 'diamond';
+
+export interface DailyRewardBoxPrize {
+  id: string;
+  type: 'coins' | 'points' | 'frame' | 'membership';
+  points: number;
+  coins: number;
+  itemId?: string | null;
+  itemName?: string | null;
+  durationDays?: number | null;
+  label: string;
+}
+
+export interface DailyRewardBoxStatus {
+  claimedToday: boolean;
+  streak: number;
+  planId?: string;
+  nextAvailableAt?: string;
+  rarity?: RewardRarity | null;
+  prize?: Partial<DailyRewardBoxPrize> | null;
+}
+
+export interface DailyRewardBoxClaim {
+  claimed: boolean;
+  streak: number;
+  dayNumber?: number;
+  rarity?: RewardRarity;
+  prize?: DailyRewardBoxPrize | null;
+  balance?: { points: number; coins: number; level: number };
+  nextAvailableAt?: string;
+}
+
+const toPrize = (raw: any): DailyRewardBoxPrize | null => {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    id: String(raw.id || ''),
+    type: String(raw.type || 'points') as DailyRewardBoxPrize['type'],
+    points: Number(raw.points || 0),
+    coins: Number(raw.coins || 0),
+    itemId: raw.item_id ?? null,
+    itemName: raw.item_name ?? null,
+    durationDays: raw.duration_days ?? null,
+    label: String(raw.label || ''),
+  };
+};
+
+/**
+ * Today's box, as the database sees it: whether it is spent, what it paid, and
+ * when the next one opens. The countdown on a fresh visit reads this, not the
+ * clock in the browser, so a phone with the wrong date cannot open a box early.
+ */
+export async function getDailyRewardBoxStatus(): Promise<DailyRewardBoxStatus> {
+  const { data, error } = await supabase.rpc('daily_reward_box_status');
+  if (error) throw error;
+  const prize = (data?.prize || null) as any;
+  return {
+    claimedToday: Boolean(data?.claimed_today),
+    streak: Number(data?.streak || 0),
+    planId: data?.plan_id || undefined,
+    nextAvailableAt: data?.next_available_at || undefined,
+    rarity: (prize?.rarity || null) as RewardRarity | null,
+    prize: prize
+      ? {
+          points: Number(prize.points || 0),
+          coins: Number(prize.coins || 0),
+          itemId: prize.item_id ?? null,
+          durationDays: prize.duration_days ?? null,
+        }
+      : null,
+  };
+}
+
+/**
+ * The draw. The prize is whatever the database rolled; nothing here chooses it,
+ * and a refusal is the database saying today is spent.
+ */
+export async function claimDailyRewardBox(): Promise<DailyRewardBoxClaim> {
+  const { data, error } = await supabase.rpc('claim_daily_reward_box');
+  if (error) throw error;
+  // The claim changed the balance, so the cached profile read is out of date by definition.
+  invalidateProfileStats();
+  const balance = data?.balance || null;
+  return {
+    claimed: Boolean(data?.claimed),
+    streak: Number(data?.streak || 0),
+    dayNumber: data?.day_number,
+    rarity: (data?.rarity || undefined) as RewardRarity | undefined,
+    prize: toPrize(data?.prize),
+    balance: balance
+      ? { points: Number(balance.points || 0), coins: Number(balance.coins || 0), level: Number(balance.level || 1) }
+      : undefined,
+    nextAvailableAt: data?.next_available_at || undefined,
+  };
+}
+
+export interface DailyRewardBoxOdds {
+  rarities: { rarity: RewardRarity; percent: number }[];
+  prizes: { id: string; rarity: RewardRarity; type: string; percent: number }[];
+}
+
+/**
+ * The odds the box prints, computed by the database from the same weights the
+ * draw rolls. Nothing in the UI types a percentage of its own.
+ */
+export async function getDailyRewardBoxOdds(): Promise<DailyRewardBoxOdds> {
+  const { data, error } = await supabase.rpc('daily_reward_box_odds');
+  if (error) throw error;
+  return {
+    rarities: ((data?.rarities || []) as any[]).map((row) => ({
+      rarity: String(row.rarity) as RewardRarity,
+      percent: Number(row.percent || 0),
+    })),
+    prizes: ((data?.prizes || []) as any[]).map((row) => ({
+      id: String(row.id || ''),
+      rarity: String(row.rarity) as RewardRarity,
+      type: String(row.type || ''),
+      percent: Number(row.percent || 0),
+    })),
+  };
+}
+
+/**
+ * Drops rentals that have run out and clears a frame or a plan that came from a
+ * box and has expired. Safe to call on every load; a failure here must never
+ * block the page, so it is swallowed.
+ */
+export async function syncRewardEntitlements(): Promise<void> {
+  try {
+    await supabase.rpc('sync_my_frame_entitlements');
+    await supabase.rpc('sync_my_membership_entitlements');
+  } catch (error) {
+    console.warn('Reward entitlement sync skipped:', error);
+  }
+}
+
 export async function claimDailyChallenge(challengeId: string): Promise<{ claimed: boolean; points?: number; coins?: number; totalPoints?: number }> {
   const { data, error } = await supabase.rpc('claim_daily_challenge', { p_challenge_id: challengeId });
   if (error) throw error;

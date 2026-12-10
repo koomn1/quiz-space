@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Two paths are covered, because the room has two: the real box (WebGL available, scene chunk
 // loads) and the drawn fallback that has to hold the stage when WebGL is refused.
 
-const claimDailyGift = vi.fn();
+const claimDailyRewardBox = vi.fn();
 const confetti = vi.fn();
 const opened = vi.fn();
 const receivedProps = vi.fn();
@@ -20,8 +20,35 @@ const receivedProps = vi.fn();
 let revealOnOpen = true;
 
 vi.mock('../../lib/db', () => ({
-  claimDailyGift: (...args: unknown[]) => claimDailyGift(...args),
+  claimDailyRewardBox: (...args: unknown[]) => claimDailyRewardBox(...args),
 }));
+
+// The claim's shape, as the database returns it: the prize is the draw's answer, not the room's.
+const boxClaim = (over: {
+  claimed?: boolean;
+  points?: number;
+  coins?: number;
+  rarity?: 'ordinary' | 'gold' | 'diamond';
+  label?: string;
+  itemName?: string | null;
+  durationDays?: number | null;
+}) => ({
+  claimed: over.claimed ?? true,
+  streak: 4,
+  rarity: over.rarity ?? ('ordinary' as const),
+  prize:
+    over.claimed === false
+      ? null
+      : {
+          id: 'test-prize',
+          type: 'points' as const,
+          points: over.points ?? 0,
+          coins: over.coins ?? 0,
+          itemName: over.itemName ?? null,
+          durationDays: over.durationDays ?? null,
+          label: over.label ?? 'جائزة اختبار',
+        },
+});
 
 vi.mock('canvas-confetti', () => ({ default: (...args: unknown[]) => confetti(...args) }));
 
@@ -69,7 +96,7 @@ function renderRoom(props: Partial<React.ComponentProps<typeof MysteryChestRoom>
 }
 
 beforeEach(() => {
-  claimDailyGift.mockReset();
+  claimDailyRewardBox.mockReset();
   confetti.mockReset();
   opened.mockReset();
   receivedProps.mockReset();
@@ -94,7 +121,7 @@ describe('the chest room opens the site gift box instead of the old model', () =
   });
 
   it('claims once, opens the box on the answer, and shows the reward the database returned', async () => {
-    claimDailyGift.mockResolvedValue({ claimed: true, points: 12, coins: 7, streak: 4 });
+    claimDailyRewardBox.mockResolvedValue(boxClaim({ claimed: true, points: 12, coins: 7 }));
     renderRoom();
 
     expect(screen.queryByTestId('chest-model')).toBeNull();
@@ -102,7 +129,7 @@ describe('the chest room opens the site gift box instead of the old model', () =
     fireEvent.click(screen.getByText('افتح الصندوق الآن!'));
 
     await waitFor(() => expect(screen.getByText(/\+12 نقطة/)).toBeTruthy());
-    expect(claimDailyGift).toHaveBeenCalledTimes(1);
+    expect(claimDailyRewardBox).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
     expect(screen.getByText(/\+7 عملة/)).toBeTruthy();
     // The burst belongs to the reveal, so it fires when the gift is on screen, not before it. The
@@ -112,7 +139,7 @@ describe('the chest room opens the site gift box instead of the old model', () =
   });
 
   it('paints the box in the site palette, not the React Bits default', async () => {
-    claimDailyGift.mockResolvedValue({ claimed: true, points: 1, coins: 1, streak: 4 });
+    claimDailyRewardBox.mockResolvedValue(boxClaim({ claimed: true, points: 1, coins: 1 }));
     renderRoom();
 
     // The scene chunk is a dynamic import, so the box mounts a tick after the room does.
@@ -127,7 +154,7 @@ describe('the chest room opens the site gift box instead of the old model', () =
 
   it('shows the reward at the cap when the box never finishes opening', async () => {
     revealOnOpen = false;
-    claimDailyGift.mockResolvedValue({ claimed: true, points: 21, coins: 4, streak: 4 });
+    claimDailyRewardBox.mockResolvedValue(boxClaim({ claimed: true, points: 21, coins: 4 }));
     vi.useFakeTimers();
     try {
       renderRoom();
@@ -137,7 +164,7 @@ describe('the chest room opens the site gift box instead of the old model', () =
       await act(async () => {
         await Promise.resolve();
       });
-      expect(claimDailyGift).toHaveBeenCalledTimes(1);
+      expect(claimDailyRewardBox).toHaveBeenCalledTimes(1);
       expect(screen.queryByText(/\+21 نقطة/)).toBeNull();
 
       await act(async () => {
@@ -158,12 +185,12 @@ describe('the chest room opens the site gift box instead of the old model', () =
   });
 
   it('leaves the box shut and shows nothing to celebrate when the claim is refused', async () => {
-    claimDailyGift.mockResolvedValue({ claimed: false, points: 0, coins: 0, streak: 4 });
+    claimDailyRewardBox.mockResolvedValue(boxClaim({ claimed: false }));
     renderRoom();
 
     fireEvent.click(screen.getByText('افتح الصندوق الآن!'));
 
-    await waitFor(() => expect(screen.getByText(/استلمت هدية اليوم بالفعل/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/استلمت هدية اليوم/)).toBeTruthy());
     expect(opened).not.toHaveBeenCalled();
     expect(confetti).not.toHaveBeenCalled();
     expect(screen.queryByText(/نقطة/)).toBeNull();
@@ -187,13 +214,13 @@ describe('with WebGL refused the room still has a box and still pays out', () =>
   });
 
   it('shows the reward and celebrates even though no box could be drawn', async () => {
-    claimDailyGift.mockResolvedValue({ claimed: true, points: 30, coins: 3, streak: 4 });
+    claimDailyRewardBox.mockResolvedValue(boxClaim({ claimed: true, points: 30, coins: 3 }));
     renderRoom();
 
     fireEvent.click(screen.getByText('افتح الصندوق الآن!'));
 
     await waitFor(() => expect(screen.getByText(/\+30 نقطة/)).toBeTruthy());
-    expect(claimDailyGift).toHaveBeenCalledTimes(1);
+    expect(claimDailyRewardBox).toHaveBeenCalledTimes(1);
     // The cap must not swallow this path's report: it fires here, and it fires once.
     await waitFor(() => expect(confetti).toHaveBeenCalledTimes(1));
     await act(async () => {
@@ -203,7 +230,7 @@ describe('with WebGL refused the room still has a box and still pays out', () =>
   });
 
   it('does not download three.js for a day that was already claimed', () => {
-    claimDailyGift.mockResolvedValue({ claimed: false, points: 0, coins: 0, streak: 4 });
+    claimDailyRewardBox.mockResolvedValue(boxClaim({ claimed: false }));
     renderRoom({ isDailyClaimed: true, claimedReward: { points: 9, coins: 2 } });
 
     expect(screen.getByText(/\+9 نقطة/)).toBeTruthy();

@@ -3,7 +3,7 @@ import confetti from 'canvas-confetti';
 import gsap from 'gsap';
 import { ArrowLeft, Clock, CheckCircle2, Gift, Star, Trophy } from 'lucide-react';
 import { QuizSpacePointsToken, QuizSpaceCoinsToken, QuizSpaceChestToken } from '../brand/QuizSpaceTokens';
-import { claimDailyGift } from '../../lib/db';
+import { claimDailyRewardBox, type RewardRarity } from '../../lib/db';
 import { QuizGiftBox } from './QuizGiftBox';
 
 interface MysteryChestRoomProps {
@@ -12,7 +12,14 @@ interface MysteryChestRoomProps {
   onRewardClaimed: () => void;
   streakDays?: number;
   /** What today's claim already paid, from the server, when it is already spent. */
-  claimedReward?: { points: number; coins: number } | null;
+  claimedReward?: {
+    points: number;
+    coins: number;
+    rarity?: RewardRarity | null;
+    label?: string;
+    itemName?: string | null;
+    durationDays?: number | null;
+  } | null;
 }
 
 /**
@@ -61,6 +68,12 @@ const ChestStill: React.FC<{ className?: string }> = ({ className = '' }) => (
   </svg>
 );
 
+const RARITY_STYLE: Record<string, { ring: string; chip: string; name: string }> = {
+  ordinary: { ring: 'border-[#2AC3BB]', chip: 'bg-[#2AC3BB]/20 text-[#2AC3BB]', name: 'عادي' },
+  gold: { ring: 'border-amber-400', chip: 'bg-amber-400/20 text-amber-300', name: 'ذهبي' },
+  diamond: { ring: 'border-[#FCF6EE]', chip: 'bg-[#FCF6EE]/15 text-[#FCF6EE]', name: 'ماسي' },
+};
+
 export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
   isDailyClaimed: initialClaimed,
   onBackToLobby,
@@ -73,11 +86,32 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
   const [claimError, setClaimError] = useState<string | null>(null);
   // Only what claim_daily_gift returned. The chest used to print a reward it
   // worked out itself, which is not what the balance received.
-  const [wonReward, setWonReward] = useState<{ points: number; coins: number; itemTitle: string } | null>(
+  const [wonReward, setWonReward] = useState<{
+    points: number;
+    coins: number;
+    rarity: RewardRarity | null;
+    label: string;
+    itemName?: string | null;
+    durationDays?: number | null;
+  } | null>(
     initialClaimed && claimedReward
-      ? { points: claimedReward.points, coins: claimedReward.coins, itemTitle: 'مكافأة الحضور اليومي المستمر' }
+      ? {
+          points: claimedReward.points,
+          coins: claimedReward.coins,
+          rarity: claimedReward.rarity ?? null,
+          label: claimedReward.label || 'مكافأة الحضور اليومي المستمر',
+          itemName: claimedReward.itemName ?? null,
+          durationDays: claimedReward.durationDays ?? null,
+        }
       : null
   );
+  // The day can be spent without this box ever opening: another device opened it, or the
+  // server refuses. The countdown has to show for that too, so it is its own state.
+  const [isSpentToday, setIsSpentToday] = useState(initialClaimed);
+  // A locked box still answers a tap: it turns three times and settles back. That is the
+  // refusal, and it costs no server call, because we already know the answer.
+  const [isRefusing, setIsRefusing] = useState(false);
+  const [refusalNotice, setRefusalNotice] = useState<string | null>(null);
   const [timeRemaining, setTimeRemaining] = useState<string>('');
 
   const chestRef = useRef<HTMLDivElement>(null);
@@ -117,6 +151,32 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
     });
   };
 
+  /** Three turns and back to where it started. The locked box's refusal. */
+  const playLockedSpin = () => {
+    const node = chestRef.current;
+    const settle = () => {
+      if (node && typeof gsap.set === 'function') gsap.set(node, { rotate: 0 });
+      setIsRefusing(false);
+      setRefusalNotice('استلمت هدية اليوم. الصندوق يفتح تاني بعد ما العداد يخلص.');
+    };
+
+    if (isRefusing) return;
+    setIsRefusing(true);
+    setRefusalNotice(null);
+
+    if (!node) {
+      settle();
+      return;
+    }
+
+    gsap.to(node, {
+      rotate: 1080,
+      duration: 1.05,
+      ease: 'power2.inOut',
+      onComplete: settle,
+    });
+  };
+
   const handleOpenChest = async () => {
     if (isOpen || isOpening) return;
     setIsOpening(true);
@@ -124,7 +184,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
 
     // The claim is the chest. It is asked for first, and the chest only opens on
     // what it answers: the day's points and coins as the database paid them.
-    const claim = claimDailyGift().catch((err) => {
+    const claim = claimDailyRewardBox().catch((err) => {
       console.warn('Daily gift claim failed:', err);
       return null;
     });
@@ -138,22 +198,31 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
         duration: 0.08,
         onComplete: async () => {
           const result = await claim;
-          if (!result || !result.claimed) {
+          if (!result) {
             setIsOpening(false);
-            setClaimError(
-              result
-                ? 'استلمت هدية اليوم بالفعل. موعدنا غداً بصندوق جديد.'
-                : 'تعذّر الوصول إلى الخادم الآن، ولم يُسجّل شيء. حاول مرة أخرى.',
-            );
+            setClaimError('تعذّر الوصول إلى الخادم الآن، ولم يُسجّل شيء. حاول مرة أخرى.');
+            return;
+          }
+
+          if (!result.claimed) {
+            // Today is spent. The box refuses the way it was asked to refuse.
+            setIsOpening(false);
+            setIsSpentToday(true);
+            playLockedSpin();
             return;
           }
 
           // 2. Open chest & trigger light rays
           setIsOpen(true);
+          setIsSpentToday(true);
+          setRefusalNotice(null);
           setWonReward({
-            points: result.points || 0,
-            coins: result.coins || 0,
-            itemTitle: `حزمة مكافأة اليوم (${result.streak || streakDays} أيام متواصلة)`,
+            points: result.prize?.points || 0,
+            coins: result.prize?.coins || 0,
+            rarity: result.rarity || null,
+            label: result.prize?.label || 'مكافأة اليوم',
+            itemName: result.prize?.itemName ?? null,
+            durationDays: result.prize?.durationDays ?? null,
           });
           onRewardClaimed();
 
@@ -194,8 +263,8 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
         </h2>
         <p className="text-xs sm:text-sm font-semibold text-slate-300 max-w-md mx-auto">
           {isOpen
-            ? 'مبروك! تمت إضافة الجوائز إلى رصيدك. تعال غداً لفتح الصندوق الجديد.'
-            : 'كل يوم صندوق مميز يحتوي على نقاط، عملات ذهبية، ومفاجآت حصرية.'}
+            ? 'مبروك! الجائزة اتضافت لرصيدك. الصندوق الجديد يفتح بكرة.'
+            : 'صندوق كل يوم بجائزة عشوائية: عادي، ذهبي، أو ماسي.'}
         </p>
       </div>
 
@@ -217,7 +286,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
             returned it, and the drawn chest holds the stage until the scene can run. */}
         <div
           ref={chestRef}
-          onClick={!isOpen ? handleOpenChest : undefined}
+          onClick={isOpen || isSpentToday ? playLockedSpin : handleOpenChest}
           className={`relative z-20 aspect-square w-[clamp(15rem,45%,28rem)] transition-transform duration-300 ${
             !isOpen ? 'cursor-pointer hover:scale-105 active:scale-95' : ''
           }`}
@@ -230,17 +299,36 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
             onReveal={burstConfetti}
           >
             {wonReward && (
-              <div className="flex flex-col items-center gap-2 rounded-3xl border border-[#2AC3BB] bg-[#031717]/95 p-4 shadow-2xl backdrop-blur-xl">
-                <span className="text-xs font-black text-[#2AC3BB]">{wonReward.itemTitle}</span>
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-1.5 rounded-xl bg-[#2AC3BB]/20 px-3 py-1 text-xs font-black text-[#2AC3BB]">
-                    <QuizSpacePointsToken className="h-4 w-4" />
-                    <span>+{wonReward.points.toLocaleString('en-US')} نقطة</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1 text-xs font-black text-amber-300">
-                    <QuizSpaceCoinsToken className="h-4 w-4" />
-                    <span>+{wonReward.coins.toLocaleString('en-US')} عملة</span>
-                  </div>
+              <div
+                data-testid="box-prize"
+                className={`flex flex-col items-center gap-2 rounded-3xl border-2 bg-[#031717]/95 p-4 shadow-2xl backdrop-blur-xl ${
+                  (RARITY_STYLE[wonReward.rarity || 'ordinary'] || RARITY_STYLE.ordinary).ring
+                }`}
+              >
+                <span
+                  data-testid="box-rarity"
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-black ${
+                    (RARITY_STYLE[wonReward.rarity || 'ordinary'] || RARITY_STYLE.ordinary).chip
+                  }`}
+                >
+                  {(RARITY_STYLE[wonReward.rarity || 'ordinary'] || RARITY_STYLE.ordinary).name}
+                </span>
+                <span data-testid="box-prize-label" className="text-sm font-black text-[#FCF6EE]">
+                  {wonReward.label}
+                </span>
+                <div className="flex items-center gap-2">
+                  {wonReward.points > 0 && (
+                    <div className="flex items-center gap-1.5 rounded-xl bg-[#2AC3BB]/20 px-3 py-1 text-xs font-black text-[#2AC3BB]">
+                      <QuizSpacePointsToken className="h-4 w-4" />
+                      <span>+{wonReward.points.toLocaleString('en-US')} نقطة</span>
+                    </div>
+                  )}
+                  {wonReward.coins > 0 && (
+                    <div className="flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1 text-xs font-black text-amber-300">
+                      <QuizSpaceCoinsToken className="h-4 w-4" />
+                      <span>+{wonReward.coins.toLocaleString('en-US')} عملة</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -255,7 +343,15 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
             {claimError}
           </div>
         )}
-        {!isOpen ? (
+        {refusalNotice && (
+          <div
+            data-testid="box-refusal"
+            className="rounded-2xl border border-[#EE8361]/50 bg-[#EE8361]/15 px-4 py-2.5 text-center text-xs font-bold text-[#FBDFC7]"
+          >
+            {refusalNotice}
+          </div>
+        )}
+        {!isOpen && !isSpentToday ? (
           <button
             onClick={handleOpenChest}
             disabled={isOpening}
@@ -265,19 +361,24 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
             <span>{isOpening ? 'جاري الفتح...' : 'افتح الصندوق الآن!'}</span>
           </button>
         ) : (
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#072424]/80 px-6 py-4 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={playLockedSpin}
+            data-testid="box-countdown"
+            className="flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-[#072424]/80 px-6 py-4 backdrop-blur-md transition hover:border-[#EE8361]/50 active:scale-95 cursor-pointer"
+          >
             <div className="flex items-center gap-2 text-xs font-bold text-[#2AC3BB]">
               <CheckCircle2 className="h-4 w-4" />
-              <span>تم فتح الصندوق واستلام جوائز اليوم</span>
+              <span>{isOpen ? 'تم فتح الصندوق واستلام جائزة اليوم' : 'صندوق اليوم مستلم بالفعل'}</span>
             </div>
             <div className="flex items-center gap-2 text-xs text-slate-300">
               <Clock className="h-4 w-4 text-[#EE8361]" />
-              <span>تعال غداً لفتح الصندوق الجديد خلال:</span>
+              <span>الصندوق الجديد يفتح خلال:</span>
               <span className="font-mono text-sm font-black text-[#FCF6EE] tracking-wider">
                 {timeRemaining}
               </span>
             </div>
-          </div>
+          </button>
         )}
       </div>
     </div>

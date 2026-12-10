@@ -25,6 +25,7 @@ import SpotlightCard from '../components/SpotlightCard';
 import MagneticButton from '../components/reactbits/MagneticButton';
 import LatestQuizzesRail from '../components/home/LatestQuizzesRail';
 import HomeStorySections from '../components/home/HomeStorySections';
+import { DailyRewardBoxCard } from '../components/rewards/DailyRewardBoxCard';
 
 gsap.registerPlugin(useGSAP);
 
@@ -170,6 +171,14 @@ export default function LandingPage({
 
   return (
     <div className="w-full min-h-dvh pb-32 select-none theme-page" dir={isAr ? 'rtl' : 'ltr'}>
+      {/* The daily box pays once a day, so it sits above the fold for a member who is signed in.
+          Signed out, it is not rendered at all: there is no member to pay. */}
+      {currentUserId && (
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-2">
+          <DailyRewardBoxCard userId={currentUserId} lang={lang} onBalanceChange={onRefresh} />
+        </div>
+      )}
+
       {/* Today's challenge leads the signed-in dashboard: a customer opening the app should see
           the thing they can do right now, not the marketing hero. */}
       {/* Tier-aware private daily challenge — rotates from the bank per plan window. */}
