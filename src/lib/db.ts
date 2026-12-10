@@ -1670,13 +1670,55 @@ export async function exchangeStarsForCoins(
 
 // The profile screen (and the shell around it) asks for the same profile row from several
 // places at once; on a slow link each copy costs tens of seconds and they all block the
-// first paint. Share one in-flight request per user for a short window.
+// first paint. Share one read per user id.
+//
+// Freshness is measured from when a read settled, not from when it started. A chain on this
+// site takes five to nine seconds, so an entry that expired while it was still running made
+// the next caller start a second full chain - which is how one page load ended up asking for
+// the enhanced profile four times and the membership status five times.
 const profileStatsInFlight = new Map<string, { at: number; promise: Promise<UserStats> }>();
 const PROFILE_STATS_TTL_MS = 8_000;
+const membershipReads = new Map<string, { at: number; promise: Promise<{ data: any; error: any }> }>();
 
 export function clearProfileStatsCache(userId?: string): void {
-  if (userId) profileStatsInFlight.delete(userId);
-  else profileStatsInFlight.clear();
+  if (userId) {
+    profileStatsInFlight.delete(userId);
+    membershipReads.delete(userId);
+  } else {
+    profileStatsInFlight.clear();
+    membershipReads.clear();
+  }
+}
+
+/**
+ * The membership RPC is asked for from four different places on one page load - the profile
+ * chain, the auth bootstrap, the premium check and the billing screen - and they all want the
+ * same row for the same signed-in user. One read serves them all, with the same rule as the
+ * profile read: a read that is still running is never stale, and freshness counts from when
+ * it settled.
+ */
+export function readMembershipOnce(userId: string): Promise<{ data: any; error: any }> {
+  const key = userId || 'signed-out';
+  const existing = membershipReads.get(key);
+  if (existing && (existing.at === 0 || Date.now() - existing.at < PROFILE_STATS_TTL_MS)) {
+    return existing.promise;
+  }
+  const entry: { at: number; promise: Promise<{ data: any; error: any }> } = {
+    at: 0,
+    promise: Promise.resolve({ data: null, error: null }),
+  };
+  entry.promise = Promise.resolve(supabase.rpc('get_my_membership_status'))
+    .then((res: any) => {
+      entry.at = Date.now();
+      return { data: res?.data ?? null, error: res?.error ?? null };
+    })
+    .catch((err: any) => {
+      // A failed read is not shared: the next caller gets its own try.
+      if (membershipReads.get(key) === entry) membershipReads.delete(key);
+      return { data: null, error: err };
+    });
+  membershipReads.set(key, entry);
+  return entry.promise;
 }
 
 const PROFILE_CACHE_PREFIX = 'quiz_profileStats:';
@@ -1710,17 +1752,30 @@ function writeCachedProfileStats(userId: string, stats: UserStats): void {
 }
 
 export function getUserProfileStats(userId: string): Promise<UserStats> {
-  const now = Date.now();
-  const hit = profileStatsInFlight.get(userId);
-  if (hit && now - hit.at < PROFILE_STATS_TTL_MS) return hit.promise;
-  const promise = getUserProfileStatsUncached(userId)
-    .then((stats) => { writeCachedProfileStats(userId, stats); return stats; })
+  const existing = profileStatsInFlight.get(userId);
+  if (existing) {
+    // `at` is 0 while the read is running: join it whatever its age. Once it settled, the
+    // window counts from that moment.
+    if (existing.at === 0 || Date.now() - existing.at < PROFILE_STATS_TTL_MS) return existing.promise;
+    profileStatsInFlight.delete(userId);
+  }
+  const entry: { at: number; promise: Promise<UserStats> } = {
+    at: 0,
+    promise: Promise.resolve({} as UserStats),
+  };
+  entry.promise = getUserProfileStatsUncached(userId)
+    .then((stats) => {
+      writeCachedProfileStats(userId, stats);
+      entry.at = Date.now();
+      return stats;
+    })
     .catch((err) => {
-      profileStatsInFlight.delete(userId);
+      // Never share a failure: the next caller retries instead of inheriting it.
+      if (profileStatsInFlight.get(userId) === entry) profileStatsInFlight.delete(userId);
       throw err;
     });
-  profileStatsInFlight.set(userId, { at: now, promise });
-  return promise;
+  profileStatsInFlight.set(userId, entry);
+  return entry.promise;
 }
 
 const COMPLETIONS_PAGE_SIZE = 500;
@@ -1796,7 +1851,7 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
     const earlyCreatedQuizzes = isOwnProfileRequest
       ? settle(supabase.from('quizzes').select(QUIZ_LIST_COLUMNS).eq('creator_id', userId).order('created_at', { ascending: false }))
       : null;
-    const earlyMembership = isOwnProfileRequest ? settle(supabase.rpc('get_my_membership_status')) : null;
+    const earlyMembership = isOwnProfileRequest ? settle(readMembershipOnce(userId)) : null;
     const earlyBadge = isOwnProfileRequest ? getPublicVerificationBadge(userId) : null;
 
     // 1. First priority: Call get_enhanced_public_profile which has SECURITY DEFINER and returns true stats, xp, points, coins, frame for any user
@@ -1869,7 +1924,7 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
     if (isOwnProfile && !userError) {
       const { data: membershipData } = earlyMembership
         ? await earlyMembership
-        : await supabase.rpc('get_my_membership_status');
+        : await readMembershipOnce(resolvedUserId);
       const membership = Array.isArray(membershipData) ? membershipData[0] : membershipData;
       if (membership) {
         userRow = { ...userRow, is_premium: membership.is_premium, plan_name: membership.plan_name, membership_status: membership.membership_status, is_membership_expired: membership.is_expired };
@@ -2710,7 +2765,7 @@ export async function checkUserPremiumStatus(userId: string): Promise<boolean> {
   try {
     const { data: authData } = await supabase.auth.getUser();
     if (authData.user?.id !== userId) return false;
-    const { data, error } = await supabase.rpc('get_my_membership_status');
+    const { data, error } = await readMembershipOnce(userId);
     if (error) {
       console.error('Error checking premium status:', error);
       return false;
@@ -2741,7 +2796,7 @@ export async function getMyMembershipStatus(): Promise<MyMembershipStatus | null
   // "permission denied for function" console error on the public pricing page.
   const { data: authData } = await supabase.auth.getUser();
   if (!authData?.user) return null;
-  const { data, error } = await supabase.rpc('get_my_membership_status');
+  const { data, error } = await readMembershipOnce(authData.user.id);
   if (error) {
     console.error('Error loading current membership details:', error.message);
     throw error;

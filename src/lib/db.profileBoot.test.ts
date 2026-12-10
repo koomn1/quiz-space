@@ -31,6 +31,7 @@ const builderFor = (table: string, payload: unknown) => {
     or: () => builder,
     order: () => builder,
     limit: () => builder,
+    range: () => builder,
     in: () => builder,
     neq: () => builder,
     maybeSingle: () => Promise.resolve(result),
@@ -103,12 +104,14 @@ describe('own-profile boot reads go out together', () => {
     });
   });
 
-  it('issues the quizzes and completions reads before the enhanced profile comes back', async () => {
+  it('issues the own-row and quizzes reads before the enhanced profile comes back', async () => {
     const pending = getUserProfileStats('user-1');
     await Promise.resolve();
 
     expect(state.events).toContain('from:quizzes');
-    expect(state.events).toContain('from:completions');
+    // Completions stay sequential: they are read in bounded pages now, so they wait for the id
+    // rather than joining the batch, and this test pins that they are not fired early.
+    expect(state.events).not.toContain('from:completions');
 
     let settled = false;
     void pending.then(() => { settled = true; });

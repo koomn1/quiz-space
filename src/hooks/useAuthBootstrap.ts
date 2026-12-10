@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect } from 'react';
 import { getDefaultAvatar } from '../constants/profileAssets';
-import { getUserProfileStats, readCachedProfileStats, saveUserProfile } from '../lib/db';
+import { getUserProfileStats, readCachedProfileStats, readMembershipOnce, saveUserProfile } from '../lib/db';
 import { generateCoolStudentName } from '../lib/nameGenerator';
 import { getOrCreateGuestIdentity } from '../lib/guestIdentity';
 import { playNotificationSound } from '../lib/sound';
@@ -320,7 +320,7 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
           // call, no short limit) and keep loading the full stats in the background.
           void (async () => {
             try {
-              const { data: membershipData } = await supabase.rpc('get_my_membership_status');
+              const { data: membershipData } = await readMembershipOnce(user.id);
               const membership = Array.isArray(membershipData) ? membershipData[0] : membershipData;
               if (membership && !membership.is_expired) {
                 setIsUserPremium(!!membership.is_premium);

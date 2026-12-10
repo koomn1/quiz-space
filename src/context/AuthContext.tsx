@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { clearCachedProfileStats, removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
+import { clearCachedProfileStats, readMembershipOnce, removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
 import { getDefaultAvatar } from '../constants/profileAssets';
 import type { Session, User } from '@supabase/supabase-js';
@@ -170,7 +170,8 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
     }
   }
 
-  const { data: membershipData } = await supabase.rpc('get_my_membership_status');
+  // Shared with the profile chain and the bootstrap: one membership read per user per page load.
+  const { data: membershipData } = await readMembershipOnce(authUser.id);
   const membership = Array.isArray(membershipData) ? membershipData[0] : membershipData;
   const fallbackMembershipActive = Boolean(data?.is_premium) && (!data?.renewal_date || new Date(data.renewal_date).getTime() > Date.now());
 

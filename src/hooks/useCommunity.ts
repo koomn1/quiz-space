@@ -12,9 +12,11 @@ export function useCommunity(userId?: string) {
   const { data: posts = [], refetch: refetchPosts } = useQuery<any[]>({
     queryKey: ['communityPosts'],
     queryFn: getCommunityPosts,
-    staleTime: 0,
+    // No timer. Live conversation does not need a five second poll to feel live, and a poll
+    // that runs while the tab is open is data the person never asked to spend.
+    staleTime: 60_000,
     refetchOnWindowFocus: true,
-    refetchInterval: 5000, // Poll posts every 5 seconds for live conversation
+    refetchInterval: false,
   });
 
   // 2. Fetch direct messages
@@ -22,18 +24,18 @@ export function useCommunity(userId?: string) {
     queryKey: ['directMessages', userId],
     queryFn: () => getDirectMessages(userId || ''),
     enabled: !!userId,
-    staleTime: 0,
+    staleTime: 30_000,
     refetchOnWindowFocus: true,
-    refetchInterval: 4000, // Message polling every 4 seconds
+    refetchInterval: false,
   });
 
   // 3. Fetch general notifications
   const { data: systemNotifications = [], refetch: refetchNotifications } = useQuery<any[]>({
     queryKey: ['notifications'],
     queryFn: getNotifications,
-    staleTime: 0,
+    staleTime: 30_000,
     refetchOnWindowFocus: true,
-    refetchInterval: 8000, // Poll alerts every 8 seconds
+    refetchInterval: false,
   });
 
   // Mutations for Community Posts
