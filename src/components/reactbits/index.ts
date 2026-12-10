@@ -2,6 +2,7 @@ export { default as SplitText } from './SplitText';
 export { default as DecryptedText } from './DecryptedText';
 export { default as MagneticButton } from './MagneticButton';
 export { default as SpotlightCard } from './SpotlightCard';
+export { default as ThoughtLine } from './ThoughtLine';
 export { default as ShinyText } from './ShinyText';
 export { default as CountUp } from './CountUp';
 export { default as TrueFocus } from './TrueFocus';

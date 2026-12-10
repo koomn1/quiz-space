@@ -1571,7 +1571,7 @@ export default function AIChat({
                   )}
                   {streamingText ? (
                     <StreamingRow text={streamingText} theme={theme} onReveal={handleReveal} />
-                  ) : liveTools.length > 0 ? null : (
+                  ) : (
                     <ThinkingRow isAr={isAr} theme={theme} state={activityState} />
                   )}
                   <AgentPlanRow steps={agentSteps} isAr={isAr} theme={theme} />

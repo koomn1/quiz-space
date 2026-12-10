@@ -1,6 +1,7 @@
 import React from 'react';
 import { Layers } from 'lucide-react';
-import { ThinkingOrb as LibraryThinkingOrb, type OrbState } from 'thinking-orbs';
+import { type OrbState } from 'thinking-orbs';
+import ThoughtLine from '../reactbits/ThoughtLine';
 import { CosmoPalette } from './CosmoPalette';
 import { AssistantAvatar } from './CosmoAvatar';
 import { FormattedText } from './CosmoMarkdown';
@@ -53,48 +54,39 @@ export function ThinkingRow({
   theme: CosmoPalette;
   state?: OrbState;
 }) {
+  // One line, in Cosmo's voice. The wait is a thought, not a system status: what it is doing
+  // right now, and nothing it would have to take back when the answer lands.
   const labels: Record<OrbState, { ar: string; en: string }> = {
-    working: { ar: 'كوزمو بيشتغل على طلبك...', en: 'Cosmo is working on your request...' },
-    searching: { ar: 'كوزمو يبحث في الويب والمصادر الحية...', en: 'Cosmo is searching the web...' },
-    solving: { ar: 'كوزمو يحلل ويستنتج الإجابة...', en: 'Cosmo is solving and reasoning...' },
-    listening: { ar: 'كوزمو بيسمع سؤالك...', en: 'Cosmo is listening...' },
-    connecting: { ar: 'كوزمو يربط المفاهيم التعليمية...', en: 'Cosmo is connecting ideas...' },
-    weaving: { ar: 'كوزمو يصيغ الشرح المناسب...', en: 'Cosmo is weaving the answer...' },
-    composing: { ar: 'كوزمو يكتب الرد الآن...', en: 'Cosmo is composing the reply...' },
-    breathing: { ar: 'كوزمو يراجع دقة المعلومات...', en: 'Cosmo is reviewing the reply...' },
-    shaping: { ar: 'كوزمو ينسق المخرجات...', en: 'Cosmo is shaping the answer...' },
+    working: { ar: 'كوزمو بيفكر…', en: 'Cosmo is thinking…' },
+    searching: { ar: 'كوزمو بيدوّر على مصادر…', en: 'Cosmo is searching…' },
+    solving: { ar: 'كوزمو بيحلل السؤال…', en: 'Cosmo is analyzing…' },
+    listening: { ar: 'كوزمو بيسمع سؤالك…', en: 'Cosmo is listening…' },
+    connecting: { ar: 'كوزمو بيربط الأفكار…', en: 'Cosmo is connecting ideas…' },
+    weaving: { ar: 'كوزمو بيصيغ الشرح…', en: 'Cosmo is shaping the answer…' },
+    composing: { ar: 'كوزمو بيكتب الرد…', en: 'Cosmo is writing…' },
+    breathing: { ar: 'كوزمو بيراجع الرد…', en: 'Cosmo is checking…' },
+    shaping: { ar: 'كوزمو بينسّق الإجابة…', en: 'Cosmo is laying it out…' },
   };
 
   return (
     <div className="flex items-start gap-4 max-w-3xl">
       <AssistantAvatar />
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold mb-2" style={{ color: theme.FG }}>
           {ASSISTANT_NAME_AR}
         </p>
-        <div
-          className="flex items-center gap-3 p-4 rounded-2xl border"
-          style={{ background: theme.SURFACE, borderColor: `${ACCENT}40` }}
-        >
-          <div
-            className="flex items-center justify-center rounded-xl"
-            style={{ width: 64, height: 64, flexShrink: 0, background: theme.CARD }}
-          >
-            <LibraryThinkingOrb
-              state={state}
-              size={64}
-              theme={theme.IS_DARK ? 'dark' : 'light'}
-              aria-label="Cosmo thinking"
-            />
-          </div>
-          <div className="flex flex-col gap-0.5">
-            <span className="text-sm font-bold" style={{ color: ACCENT }}>
-              {isAr ? labels[state].ar : labels[state].en}
-            </span>
-            <span className="text-xs" style={{ color: theme.SUBTLE_TEXT }}>
-              {isAr ? 'يعالج السياق التعليمي لتقديم إجابة موثوقة' : 'Processing context for maximum accuracy…'}
-            </span>
-          </div>
+        <div className="pb-1">
+          <ThoughtLine
+            label={isAr ? labels[state].ar : labels[state].en}
+            glyph="dot"
+            // A real colour, not `currentColor`: the shimmer paints the text with a gradient
+            // built from --tl-color, and currentColor there resolves to the transparent the
+            // shimmer itself sets, which leaves the line invisible.
+            color={theme.IS_DARK ? ACCENT_CYAN : ACCENT}
+            collapsible={false}
+            fontSize={14}
+            working
+          />
         </div>
       </div>
     </div>
