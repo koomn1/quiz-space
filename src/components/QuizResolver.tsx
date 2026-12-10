@@ -97,6 +97,18 @@ interface QuizResolverProps {
   isPremium?: boolean;
 }
 
+/**
+ * A line of English inside an Arabic page takes the paragraph direction with it, which
+ * pushes its question mark or full stop to the front ("?What is ..."). Each question and
+ * option therefore follows the script it is written in.
+ */
+function textDir(value: string | undefined | null): 'rtl' | 'ltr' {
+  const text = value || '';
+  const latin = (text.match(/[A-Za-z]/g) || []).length;
+  const arabic = (text.match(/[\u0600-\u06FF]/g) || []).length;
+  return latin > arabic ? 'ltr' : 'rtl';
+}
+
 export default function QuizResolver({
   quizId,
   userId,
@@ -1757,7 +1769,11 @@ export default function QuizResolver({
               )}
             </div>
 
-            <h3 className="font-display font-black text-xl sm:text-3xl text-slate-950 dark:text-white leading-[1.4] sm:leading-[1.6] text-right md:text-center z-10 relative tracking-tight selection:bg-[#007472]/20">
+            <h3
+              dir={textDir(currentQuestion.text)}
+              style={textDir(currentQuestion.text) === 'ltr' ? { textAlign: 'left' } : undefined}
+              className="font-display font-black text-xl sm:text-3xl text-slate-950 dark:text-white leading-[1.4] sm:leading-[1.6] text-right md:text-center z-10 relative tracking-tight selection:bg-[#007472]/20"
+            >
               {currentQuestion.text}
             </h3>
 
@@ -1877,7 +1893,11 @@ export default function QuizResolver({
                       onClick={() => handleSelectOption(oIdx)}
                       className={`group relative flex min-h-12 items-center p-3 sm:p-4 rounded-2xl text-sm font-semibold text-right transition-all duration-200 cursor-pointer ${optClass} overflow-hidden shadow-2xs hover:shadow-xs active:scale-[0.99]`}
                     >
-                      <div className="flex-1 pr-1 pl-10 leading-relaxed font-semibold">
+                      <div
+                        dir={textDir(option)}
+                        style={textDir(option) === 'ltr' ? { textAlign: 'left' } : undefined}
+                        className="flex-1 pr-1 pl-10 leading-relaxed font-semibold"
+                      >
                         {option}
                       </div>
 
