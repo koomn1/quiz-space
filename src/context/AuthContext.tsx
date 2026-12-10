@@ -11,7 +11,7 @@ import { BOOTSTRAP_TIMEOUT_MS, withBootstrapTimeout } from '../lib/bootstrapTime
 import { requestGoogleIdToken } from '../lib/googleIdentity';
 import { Capacitor } from '@capacitor/core';
 import { ErrorCode, GoogleSignIn } from '@capawesome/capacitor-google-sign-in';
-import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
+import { useSessionPulse } from '../hooks/useSessionPulse';
 
 // The suspension flag is polled on an interval and on every visibility change, and each
 // poll is a full round trip to a slow endpoint. Share one request per user for a short
@@ -257,7 +257,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
     }
   }, []);
-  useVisibilityPolling(runSuspensionCheck, 30_000);
+  // A suspended member is caught by the shared heartbeat: immediately when the tab comes back, then
+  // 30 s while they are interacting and slower once the tab is quiet. The database refuses a
+  // suspended account's writes in the meantime, so this only decides how soon they see the message.
+  useSessionPulse(runSuspensionCheck);
 
   useEffect(() => {
     let syncGeneration = 0;

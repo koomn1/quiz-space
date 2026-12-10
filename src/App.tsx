@@ -54,7 +54,7 @@ import { useAppUiEffects } from './hooks/useAppUiEffects';
 import { useAdminPaymentAlerts } from './hooks/useAdminPaymentAlerts';
 import { AdminPaymentNotificationToast } from './components/AdminPaymentNotificationToast';
 
-import { useVisibilityPolling } from './hooks/useVisibilityPolling';
+import { useSessionPulse } from './hooks/useSessionPulse';
 import AppRoutes from './app/AppRoutes';
 import AppShell from './app/AppShell';
 import SEO from './components/SEO';
@@ -339,7 +339,9 @@ export default function App() {
     const settings = await getPlatformSettings();
     setPlatformMaintenanceActive(settings.maintenanceMode);
   }, []);
-  useVisibilityPolling(refreshPlatformSettings, 30000);
+  // Maintenance mode reaches an open tab on the shared heartbeat: at once when the tab returns, then
+  // 30 s while it is being used, 2 minutes after a minute of quiet and 5 minutes after five.
+  useSessionPulse(refreshPlatformSettings);
 
   // A membership is active when the profile is marked premium or carries a paid plan.
   // Keep this check centralized so navigation, direct links, and rendering agree.

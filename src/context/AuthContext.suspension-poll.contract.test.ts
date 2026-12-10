@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// The suspension check asks the database who this account is every 30 seconds, and it used to do it
-// from a bare interval that never stopped: a tab left in the background kept asking all night. It
-// now runs through the app's visibility-aware poll, so it stops while the tab is hidden and fires on
-// the visibility change when it comes back. This is a source contract because mounting AuthProvider
-// in a unit test would mean faking a live Supabase session, and a fake session would not tell us
-// anything about what the real boot does.
+// The suspension check asks the database who this account is, and it used to do it from a bare
+// interval that never stopped: a tab left in the background kept asking all night. It moved to the
+// visibility-aware poll, and now to the shared session heartbeat, which stops while the tab is
+// hidden, fires immediately when it comes back, runs at 30 s while the person is interacting and
+// slows to 2 then 5 minutes once the tab is quiet. Slowing it is safe because the database refuses a
+// suspended account's writes; this check only decides how soon the message appears. This is a source
+// contract because mounting AuthProvider in a unit test would mean faking a live Supabase session,
+// and a fake session would not tell us anything about what the real boot does.
 const source = readFileSync(new URL('./AuthContext.tsx', import.meta.url), 'utf8');
 
 describe('the suspension check polling', () => {
@@ -15,9 +17,10 @@ describe('the suspension check polling', () => {
     expect(source).not.toMatch(/const suspensionCheck = window\.setInterval/);
   });
 
-  it('runs through useVisibilityPolling at 30 seconds', () => {
-    expect(source).toContain("import { useVisibilityPolling } from '../hooks/useVisibilityPolling';");
-    expect(source).toContain('useVisibilityPolling(runSuspensionCheck, 30_000)');
+  it('runs on the shared session heartbeat, not on its own timer', () => {
+    expect(source).toContain("import { useSessionPulse } from '../hooks/useSessionPulse';");
+    expect(source).toContain('useSessionPulse(runSuspensionCheck)');
+    expect(source).not.toContain('useVisibilityPolling(runSuspensionCheck');
   });
 
   it('keeps a focus check for the case where no visibility change fires', () => {
