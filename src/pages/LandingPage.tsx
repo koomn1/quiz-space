@@ -26,6 +26,9 @@ import MagneticButton from '../components/reactbits/MagneticButton';
 import LatestQuizzesRail from '../components/home/LatestQuizzesRail';
 import HomeStorySections from '../components/home/HomeStorySections';
 import { DailyRewardBoxCard } from '../components/rewards/DailyRewardBoxCard';
+import { CouponBar } from '../components/rewards/CouponBar';
+import { getActiveDisplayCoupon, type DisplayCoupon } from '../lib/couponDisplay';
+import { useCouponBarVisibility } from '../lib/useCouponBarVisibility';
 
 gsap.registerPlugin(useGSAP);
 
@@ -83,6 +86,22 @@ export default function LandingPage({
   dailyQuiz,
 }: LandingPageProps) {
   const isAr = lang === 'ar';
+  const couponLang = lang === 'en' ? 'en' : 'ar';
+  // The same ticker the games page carries, here in the home flow. It reads the coupon
+  // table, obeys the coupon section's switch, and renders nothing when no coupon can
+  // still be redeemed.
+  const [homeCoupon, setHomeCoupon] = React.useState<DisplayCoupon | null>(null);
+  const [couponBarVisible] = useCouponBarVisibility();
+
+  React.useEffect(() => {
+    let active = true;
+    void getActiveDisplayCoupon(couponLang).then((row) => {
+      if (active) setHomeCoupon(row);
+    });
+    return () => {
+      active = false;
+    };
+  }, [couponLang]);
   const ownedQuizzes = React.useMemo(
     () => quizzes.filter((quiz) => Boolean(currentUserId && quiz.creatorId === currentUserId)),
     [quizzes, currentUserId],
@@ -236,6 +255,21 @@ export default function LandingPage({
           </button>
         </div>}
       </section>
+
+      {/* The discount bar sits between the daily challenge and the interactive tests space,
+          the same bar the games page carries. Full width on a phone, aligned with the
+          column above it on wider screens, and absent entirely when no coupon is live. */}
+      {currentUserId && (
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 mb-8">
+          <CouponBar
+            coupon={homeCoupon}
+            lang={couponLang}
+            visible={couponBarVisible}
+            onOpenBilling={() => onNavigateTab('billing')}
+            className="-mx-4 sm:mx-0"
+          />
+        </div>
+      )}
 
       {/* Hero Atmosphere — Modern, Balanced & Elevated Canvas */}
       <section className="relative px-4 sm:px-6 lg:px-8 pt-6 sm:pt-12 pb-10 max-w-5xl mx-auto text-center">
