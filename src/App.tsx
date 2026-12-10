@@ -57,6 +57,7 @@ import { AdminPaymentNotificationToast } from './components/AdminPaymentNotifica
 import { useSessionPulse } from './hooks/useSessionPulse';
 import AppRoutes from './app/AppRoutes';
 import AppShell from './app/AppShell';
+import { DailyBoxWidget } from './components/rewards/DailyBoxWidget';
 import SEO from './components/SEO';
 import { decideTabAccess } from './lib/tabAccess';
 import { hasWhiteboardAccess } from './lib/whiteboard/access';
@@ -756,6 +757,23 @@ export default function App() {
     }
   };
 
+  // The daily box floats over the app, not in the home feed. It is only there for a
+  // signed-in member, never on the games page where the old chest lived, never over a
+  // quiz in progress, and never on the auth screens.
+  const showDailyBoxWidget = Boolean(
+    userId && authContext.isAuthenticated && !activeQuizId && activeTab !== 'rewards' && !isAuthModalOpen,
+  );
+
+  const refreshAfterBoxClaim = React.useCallback(async () => {
+    if (!userId) return;
+    try {
+      const stats = await getUserProfileStats(userId);
+      if (stats) setUserStats(stats);
+    } catch (error) {
+      console.debug('Handled box balance refresh error:', error);
+    }
+  }, [userId]);
+
   const bootstrapError = authContext.bootstrapError || statsBootstrapError;
   const bootstrapFailures = Math.max(authContext.bootstrapFailures, statsBootstrapError ? 1 : 0);
   // The retry that actually recovers a stuck tab: drop the service worker and the app caches, then
@@ -878,6 +896,14 @@ export default function App() {
           setUserPlanName={setUserPlanName}
           normalizeUserPhoto={normalizeUserPhoto}
         />
+          {/* The widget floats over the page, so the page gets one strip of clearance at
+              its end: the last button on a long screen can scroll clear of the box. */}
+          {showDailyBoxWidget && <div aria-hidden="true" className="h-24 w-full" />}
+          <DailyBoxWidget
+            userId={showDailyBoxWidget ? userId : null}
+            lang={lang}
+            onBalanceChange={refreshAfterBoxClaim}
+          />
         </AppShell>
 
       {/* One-time offer popup: once per published offer per device */}

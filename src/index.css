@@ -3582,3 +3582,11 @@ html.dark .gl3-stack-card__kicker {
   background: var(--app-surface, #ffffff);
   box-shadow: 0 18px 40px -30px rgba(15, 23, 42, 0.5);
 }
+
+
+/* The floating daily box breathes while today's box is unopened. Motion is
+   opt-out: the glow only runs under prefers-reduced-motion: no-preference. */
+@keyframes boxGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(42, 195, 187, 0.45), 0 14px 30px -12px rgba(3, 23, 23, 0.75); }
+  50% { box-shadow: 0 0 0 8px rgba(42, 195, 187, 0), 0 14px 30px -12px rgba(3, 23, 23, 0.75); }
+}

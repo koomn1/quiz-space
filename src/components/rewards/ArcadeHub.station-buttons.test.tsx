@@ -8,7 +8,6 @@ import { ArcadeHub } from './ArcadeHub';
 // keyboard or announced by a screen reader. Each station now ends in a real
 // button, and the card stays clickable for the mouse.
 const STATIONS = [
-  { label: 'ادخل غرفة الصندوق', guide: 'games-chest' },
   { label: 'ابدأ التدوير الآن', guide: 'games-wheel' },
   { label: 'العب كلمة السر', guide: 'games-secret' },
   { label: 'العب الذاكرة', guide: 'games-memory' },
@@ -37,5 +36,23 @@ describe('the arcade hub starts every station from a real button', () => {
     for (const { guide } of STATIONS) {
       expect(html).toContain(`data-guide="${guide}"`);
     }
+  });
+});
+
+describe('the games page carries no gift box', () => {
+  const html = renderToStaticMarkup(<ArcadeHub userId="" />);
+
+  it('renders no mystery chest card', () => {
+    expect(html).not.toContain('صندوق الغموض اليومي');
+    expect(html).not.toContain('ادخل غرفة الصندوق');
+    expect(source).not.toContain('صندوق الغموض اليومي');
+  });
+
+  it('still has one way into the chest room: the guide that opens it', () => {
+    // The card is gone but the room is not orphaned: the guide keeps its anchor
+    // and still navigates to the chest room, so the tour step and the room both
+    // survive the card's removal.
+    expect(html).toContain('data-guide="games-chest"');
+    expect(source).toContain("targetRoom=\"chest\"");
   });
 });

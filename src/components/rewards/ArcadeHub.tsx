@@ -2,7 +2,6 @@ import React, { useCallback, useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import {
   Gamepad2,
-  Gift,
   RotateCw,
   Brain,
   KeyRound,
@@ -216,63 +215,19 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
         {currentRoom === 'lobby' && (
           <div className="space-y-4 sm:space-y-6">
             {/* 3D Cosmo Character Guide */}
-            <Cosmo3DGuide
-              onNavigateToTarget={(target) => navigateToRoom(target)}
-              targetRoom="chest"
-              isDailyClaimed={isDailyClaimed !== false}
-            />
+            {/* The chest room is entered from the guide. Its own card is gone from the
+                hub: a gift box on the games page is exactly what the coupon spec rules out. */}
+            <div data-guide="games-chest">
+              <Cosmo3DGuide
+                onNavigateToTarget={(target) => navigateToRoom(target)}
+                targetRoom="chest"
+                isDailyClaimed={isDailyClaimed !== false}
+              />
+            </div>
 
             {/* Game Station Portals (Arcade Machines) */}
             <div className="grid grid-cols-1 gap-5 pt-5 sm:grid-cols-2 sm:pt-0 lg:grid-cols-3">
-              {/* Station 1: Daily Mystery Chest */}
-              <div
-                onClick={() => navigateToRoom('chest')}
-                data-guide="games-chest"
-                className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424] to-[#031717] p-4 sm:p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2AC3BB]/30 to-[#007472]/40 text-[#2AC3BB] group-hover:scale-110 transition-transform">
-                    <Gift className="h-7 w-7 text-[#2AC3BB]" />
-                  </div>
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-black ${
-                      isDailyClaimed === null
-                        ? 'bg-slate-800 text-slate-400'
-                        : isDailyClaimed
-                          ? 'bg-slate-800 text-slate-400'
-                          : 'bg-[#2AC3BB]/20 text-[#2AC3BB] animate-pulse'
-                    }`}
-                  >
-                    {isDailyClaimed === null ? 'جارٍ التحقق…' : isDailyClaimed ? 'تم الفتح اليوم' : 'متاح الآن!'}
-                  </span>
-                </div>
-
-                <div className="mt-3 space-y-1.5 sm:mt-5">
-                  <h3 className="text-xl font-black text-[#FCF6EE]">صندوق الغموض اليومي</h3>
-                  <p className="text-xs font-semibold text-slate-300 leading-relaxed">
-                    افتح صندوق اليوم لكسب نقاط وعملات إضافية بضربات متتالية.
-                  </p>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between pt-2 border-t border-white/10 sm:mt-6 sm:pt-3">
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      navigateToRoom('chest');
-                    }}
-                    className="cursor-pointer text-xs font-bold text-[#007472] group-hover:translate-x-1 transition-transform dark:text-[#2AC3BB]"
-                  >
-                    ادخل غرفة الصندوق
-                  </button>
-                  <div className="flex items-center gap-1 text-xs text-amber-300 font-mono">
-                    <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
-                    <span dir="ltr" className="inline-block">20 ~ 150</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Station 2: Cosmic Spin Wheel */}
+              {/* Station 1: Cosmic Spin Wheel */}
               <div
                 onClick={() => navigateToRoom('spin')}
                 data-guide="games-wheel"
@@ -312,7 +267,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
               </div>
 
-              {/* Station 3: كلمة السر — build the word from a box of scrambled letters */}
+              {/* Station 2: كلمة السر — build the word from a box of scrambled letters */}
               <div
                 onClick={() => navigateToRoom('secret')}
                 data-guide="games-secret"
@@ -352,7 +307,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
               </div>
 
-              {/* Station 4: Cosmic Memory Match */}
+              {/* Station 3: Cosmic Memory Match */}
               <div
                 onClick={() => navigateToRoom('memory')}
                 data-guide="games-memory"
@@ -392,7 +347,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 </div>
               </div>
 
-              {/* Station 5: VIP Leaderboard & Levels */}
+              {/* Station 4: VIP Leaderboard & Levels */}
               <div
                 onClick={() => navigateToRoom('leaderboard')}
                 data-guide="games-leaderboard"

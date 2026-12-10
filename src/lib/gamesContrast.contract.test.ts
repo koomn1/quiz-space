@@ -31,7 +31,9 @@ describe('arcade room cards paint an opaque surface', () => {
   const cards = classNames(hub).filter((value) => value.includes('group qs-light-card'));
 
   it('finds the room cards', () => {
-    expect(cards.length).toBeGreaterThanOrEqual(5);
+    // Four stations: wheel, secret word, memory, leaderboard. The daily mystery
+    // chest card was removed from the hub, so there is no gift box on this page.
+    expect(cards.length).toBeGreaterThanOrEqual(4);
   });
 
   it('leaves no gradient stop translucent', () => {
@@ -57,7 +59,7 @@ describe('labels pair a light and a dark ink', () => {
 
   it('the room card footer links ink teal-700 on the light page and their accent on the dark panel', () => {
     const links = classNames(hub).filter((value) => value.includes('group-hover:translate-x-1'));
-    expect(links.length).toBe(5);
+    expect(links.length).toBe(4);
     for (const link of links) {
       // Teal-700 reads on the light page; the accent stays for the dark panel. The
       // memory room's link is amber, which clears both, so it keeps its accent alone.
