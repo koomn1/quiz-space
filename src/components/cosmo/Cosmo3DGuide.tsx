@@ -85,7 +85,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
         {/* Guide Speech */}
         <div className="min-w-0 flex-1 text-start space-y-1.5 sm:space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#2AC3BB]/20 px-2.5 py-0.5 text-xs font-black text-[#2AC3BB]">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#031717]/55 px-2.5 py-0.5 text-xs font-black text-[#2AC3BB]">
             <span className="h-2 w-2 rounded-full bg-[#2AC3BB] animate-ping" />
             <span>مرشد الألعاب</span>
           </div>
@@ -111,7 +111,7 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
       <div className="flex w-full items-center justify-start gap-2 sm:w-auto sm:pt-0">
           <button
             onClick={handleActionClick}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#2AC3BB] to-[#007472] px-4 py-2 text-xs font-black text-[#031717] shadow-lg shadow-[#2AC3BB]/25 transition hover:brightness-110 active:scale-95 cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#2AC3BB] px-4 py-2 text-xs font-black text-[#031717] shadow-lg shadow-[#2AC3BB]/25 transition hover:brightness-110 active:scale-95 cursor-pointer"
           >
             <span>{actionText}</span>
             <ArrowLeft className="h-4 w-4" />

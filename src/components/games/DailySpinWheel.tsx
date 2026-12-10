@@ -394,7 +394,7 @@ export const DailySpinWheel: React.FC<DailySpinWheelProps> = ({
             <button
               onClick={handleSpin}
               disabled={isSpinning || claimedToday || !statusLoaded}
-              className={`w-20 h-20 rounded-full flex flex-col items-center justify-center font-bold text-xs text-[#FCF6EE] transition-all transform active:scale-95 border-3 border-[#FCF6EE] ${
+              className={`w-20 h-20 rounded-full flex flex-col items-center justify-center font-bold text-xs text-[#031717] transition-all transform active:scale-95 border-3 border-[#FCF6EE] ${
                 claimedToday && !isSpinning
                   ? 'bg-[#004847] opacity-75 cursor-not-allowed shadow-inner'
                   : isSpinning

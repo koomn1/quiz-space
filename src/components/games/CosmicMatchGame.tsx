@@ -370,12 +370,12 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
                 {/* Card Back (Petrol #007472 background) */}
                 <div
                   className="absolute inset-0 w-full h-full rounded-2xl border-2 border-[#2AC3BB]/55 flex flex-col items-center justify-center p-2 shadow-[0_6px_16px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] hover:border-[#2AC3BB] hover:shadow-[0_0_15px_rgba(42,195,187,0.3)] transition-all"
-                  style={{ backfaceVisibility: 'hidden', background: 'linear-gradient(150deg, #0a8a84 0%, #007472 55%, #00534f 100%)' }}
+                  style={{ backfaceVisibility: 'hidden', background: 'linear-gradient(150deg, #007472 0%, #005E5C 55%, #00534f 100%)' }}
                 >
                   <div className="w-10 h-10 rounded-xl bg-[#072424]/40 border border-[#2AC3BB]/30 flex items-center justify-center text-[#2AC3BB]">
                     <Gem className="w-5 h-5 text-[#2AC3BB]/80" />
                   </div>
-                  <span className="text-xs text-[#FBDFC7] font-medium mt-1">كويز سبيس</span>
+                  <span className="text-xs text-[#FCF6EE] font-medium mt-1">كويز سبيس</span>
                 </div>
 
                 {/* Card Front (Ivory #FCF6EE front with Bright Teal #2AC3BB border) */}

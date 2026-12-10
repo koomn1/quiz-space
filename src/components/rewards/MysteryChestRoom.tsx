@@ -259,7 +259,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
           <button
             onClick={handleOpenChest}
             disabled={isOpening}
-            className="inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#2AC3BB] via-[#007472] to-[#EE8361] px-8 py-3.5 text-base font-black text-[#FCF6EE] shadow-xl shadow-[#2AC3BB]/30 transition hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#2AC3BB] to-[#EE8361] px-8 py-3.5 text-base font-black text-[#031717] shadow-xl shadow-[#2AC3BB]/30 transition hover:scale-105 active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             <Gift className="h-5 w-5" />
             <span>{isOpening ? 'جاري الفتح...' : 'افتح الصندوق الآن!'}</span>
