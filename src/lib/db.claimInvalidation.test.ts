@@ -32,8 +32,8 @@ describe('a reward claim invalidates the cached profile read', () => {
   it('clears both the in-flight entry and the stored snapshot', () => {
     const start = source.indexOf('export function invalidateProfileStats');
     const body = source.slice(start, source.indexOf('\n}', start));
-    expect(body).toContain('profileStatsInFlight.delete(userId)');
+    expect(body).toContain('profileStatsFlights.delete(userId)');
     expect(body).toContain('localStorage.removeItem(PROFILE_CACHE_PREFIX + userId)');
-    expect(body).toContain('profileStatsInFlight.clear()');
+    expect(body).toContain('profileStatsFlights.clear()');
   });
 });

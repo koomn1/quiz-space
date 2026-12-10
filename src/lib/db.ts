@@ -8,6 +8,7 @@ import { isFirstAttemptNumber } from './attemptNumber';
 import { Quiz, QuizCompletion, UserStats, Question, QuestionRating, Promotion, Coupon, SubscriptionPlan, AccountCategory, CouponUsage, Season, SeasonMember, RewardsSummary, RewardLevel, RewardBadge, RewardLedgerEntry, RewardLedgerPage, PdfExportRecord, VipTier, RewardChallenge, DailyGiftStatus, WeeklyTask, WeeklyVipLeaderboardEntry, MotivationUsageSummary, MotivationUsageTab, PendingEssayReview, GlobalLeaderboardUser, PlayerCounters } from '../types';
 import { calculateUserLevel } from './levelingSystem';
 import { summarizeCompletions, PLAYER_STATS_UPDATED } from './playerStats';
+import { createSingleFlight } from './singleFlight';
 import { availableBadgeTiers, availableBadgeColors, availableNameColors, normalizeBadgeColor, normalizeBadgeTier, normalizeNameColor, BadgeTier, NameColorKey, BadgeColorKey } from '../components/PremiumNameTag';
 import { normalizeKnowledgeDuelPayload, normalizeLearningSeasonPayload, normalizeMotivationUsageSummary, normalizePersonalLearningImprovement, normalizeSmartReviewPayload } from './motivationData';
 import { resolveProfileImageUrl } from '../constants/profileAssets';
@@ -1713,8 +1714,23 @@ export async function exchangeStarsForCoins(
 // site takes five to nine seconds, so an entry that expired while it was still running made
 // the next caller start a second full chain - which is how one page load ended up asking for
 // the enhanced profile four times and the membership status five times.
-const profileStatsInFlight = new Map<string, { at: number; promise: Promise<UserStats> }>();
 const PROFILE_STATS_TTL_MS = 8_000;
+
+/**
+ * How long the next read is refused after one failed.
+ *
+ * A healthy read answers in well under a second, so a failure means the network or the session is
+ * in trouble; asking again faster than every few seconds adds requests without adding information.
+ * Three seconds keeps a broken page to at most about twenty reads a minute from this path while
+ * still recovering on the first attempt after a blip. It is deliberately shorter than the success
+ * TTL: a failure should not be held as long as a good answer.
+ */
+const PROFILE_STATS_FAILURE_BACKOFF_MS = 3_000;
+
+const profileStatsFlights = createSingleFlight<UserStats>({
+  ttlMs: PROFILE_STATS_TTL_MS,
+  failureBackoffMs: PROFILE_STATS_FAILURE_BACKOFF_MS,
+});
 const membershipReads = new Map<string, { at: number; promise: Promise<{ data: any; error: any }> }>();
 
 export function clearProfileStatsCache(userId?: string): void {
@@ -1730,10 +1746,10 @@ export function clearProfileStatsCache(userId?: string): void {
     Array.from(map.keys()).forEach((key) => dropRead(map, key));
   };
   if (userId) {
-    dropRead(profileStatsInFlight, userId);
+    profileStatsFlights.invalidate(userId);
     dropRead(membershipReads, userId);
   } else {
-    dropAll(profileStatsInFlight);
+    profileStatsFlights.invalidateAll();
     dropAll(membershipReads);
   }
 }
@@ -1783,10 +1799,12 @@ const PROFILE_CACHE_PREFIX = 'quiz_profileStats:';
 export function invalidateProfileStats(userId?: string): void {
   try {
     if (userId) {
-      profileStatsInFlight.delete(userId);
+      // A write is the one caller that must not be served a running read: the read in flight was
+      // started before the balance changed. Drop it outright.
+      profileStatsFlights.delete(userId);
       localStorage.removeItem(PROFILE_CACHE_PREFIX + userId);
     } else {
-      profileStatsInFlight.clear();
+      profileStatsFlights.clear();
     }
   } catch { /* storage unavailable: the in-memory entry is already gone */ }
 }
@@ -1820,34 +1838,15 @@ function writeCachedProfileStats(userId: string, stats: UserStats): void {
 }
 
 export function getUserProfileStats(userId: string): Promise<UserStats> {
-  const existing = profileStatsInFlight.get(userId);
-  if (existing) {
-    // `at` is 0 while the read is running: join it whatever its age. Once it settled, the
-    // window counts from that moment.
-    if (existing.at === 0 || Date.now() - existing.at < PROFILE_STATS_TTL_MS) return existing.promise;
-    profileStatsInFlight.delete(userId);
-  }
-  const entry: { at: number; promise: Promise<UserStats> } = {
-    at: 0,
-    promise: Promise.resolve({} as UserStats),
-  };
-  entry.promise = getUserProfileStatsUncached(userId)
-    .then((stats) => {
-      writeCachedProfileStats(userId, stats);
-      entry.at = Date.now();
-      return stats;
-    })
-    .catch((err) => {
-      // A failed read is still a read that happened. Keep the entry for the same window instead of
-      // deleting it, so the callers that arrive next - another auth event, the retry under the boot
-      // budget, a component mounting late - share this result instead of paying for the whole bundle
-      // again: enhanced profile, membership, badge, quizzes, completions and follows. After the
-      // window a caller starts a fresh read, which is what a retry after a real outage needs.
-      entry.at = Date.now();
-      throw err;
-    });
-  profileStatsInFlight.set(userId, entry);
-  return entry.promise;
+  // One read per member, shared by every caller, including a failure: the callers that arrive
+  // while it is running or inside the failure backoff get that same result instead of each
+  // paying for the whole bundle again (enhanced profile, membership, badge, quizzes, completions,
+  // follows). A success is held for the TTL; a failure only for the shorter backoff.
+  return profileStatsFlights.get(userId, async () => {
+    const stats = await getUserProfileStatsUncached(userId);
+    writeCachedProfileStats(userId, stats);
+    return stats;
+  });
 }
 
 const COMPLETIONS_PAGE_SIZE = 500;
