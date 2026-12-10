@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/quizspace_repository.dart';
 import 'design/qs_overlay.dart';
+import 'design/theme_pref.dart';
 import 'design/qs_splash.dart';
 import 'design/qs_tokens.dart';
 import 'design/qs_widgets.dart';
@@ -29,6 +30,10 @@ Future<void> main() async {
   // Which icons sit on it is decided per theme by QsOverlay, below.
   await QsOverlay.enableEdgeToEdge();
 
+  // The theme the person chose last time. Read before the first frame so the
+  // app never opens light and then flips to dark under them.
+  final themePref = await ThemePref.load();
+
   // Before anything talks to the backend: is this the APK we signed? A definite
   // mismatch ends the process here, before the first frame is drawn, so there is
   // no screen a repackager could patch out and nothing left running.
@@ -49,7 +54,7 @@ Future<void> main() async {
   const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
   if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
-    runApp(const QuizSpaceApp(configurationMissing: true));
+    runApp(QuizSpaceApp(configurationMissing: true, themePref: themePref));
     return;
   }
 
@@ -66,16 +71,20 @@ Future<void> main() async {
         localStorage: SecureSessionStorage(persistSessionKey: 'sb-${Uri.parse(supabaseUrl).host.split('.').first}-auth-token'),
       ),
     );
-    runApp(const QuizSpaceApp());
+    runApp(QuizSpaceApp(themePref: themePref));
   } catch (_) {
-    runApp(const QuizSpaceApp(configurationMissing: true));
+    runApp(QuizSpaceApp(configurationMissing: true, themePref: themePref));
   }
 }
 
 class QuizSpaceApp extends StatelessWidget {
-  const QuizSpaceApp({super.key, this.configurationMissing = false});
+  const QuizSpaceApp({super.key, this.configurationMissing = false, this.themePref});
 
   final bool configurationMissing;
+
+  /// The remembered theme. Absent in tests and on the configuration screen,
+  /// which then runs light and keeps the toggle for this run only.
+  final ThemePref? themePref;
 
   Widget _home() {
     if (configurationMissing) return const _ConfigurationScreen();
@@ -84,12 +93,25 @@ class QuizSpaceApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pref = themePref ?? ThemePref.memory();
+    // One place decides the theme for every route: the toggle on the auth page
+    // changes the app, not one screen.
+    return ThemeScope(
+      notifier: pref,
+      child: ListenableBuilder(
+        listenable: pref,
+        builder: (context, _) => _app(pref),
+      ),
+    );
+  }
+
+  Widget _app(ThemePref pref) {
     return MaterialApp(
       title: 'QuizSpace',
       debugShowCheckedModeBanner: false,
       theme: QsTheme.light(),
       darkTheme: QsTheme.dark(),
-      themeMode: ThemeMode.light,
+      themeMode: pref.mode,
       // Every route inherits the status bar icons of the active theme, so a
       // screen cannot forget them and none of them gets the platform scrim.
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(

@@ -1,8 +1,9 @@
-// A frame of the app's own signup screen, rendered from the real widget tree at
-// a phone's size and pixel ratio, with the app's own fonts loaded.
+// Frames of the app's own auth screen, rendered from the real widget tree at a
+// phone's size and pixel ratio, with the app's own fonts loaded and the status
+// bar inset a phone would give it.
 //
-// This is a capture tool, not a test: it asserts nothing. It writes two PNGs,
-// the sign-in tab and the "حساب جديد" tab, so the screen can be shown without
+// This is a capture tool, not a test: it asserts nothing. It writes four PNGs,
+// sign-in and sign-up in both themes, so the screen can be shown without
 // waiting for an emulator run.
 
 import 'dart:io';
@@ -56,8 +57,27 @@ Future<void> _capture(WidgetTester tester, String path) async {
   debugPrint('capture: $path');
 }
 
+/// The page as a phone hands it over: the app's theme, right to left, and the
+/// status bar inset the page draws under.
+Widget _app(ThemeData theme, Key key, QuizSpaceRepository repository) {
+  return RepaintBoundary(
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: theme,
+      locale: const Locale('ar'),
+      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(padding: const EdgeInsets.only(top: 24, bottom: 24)),
+          child: AuthScreen(key: key, repository: repository),
+        ),
+      ),
+    ),
+  );
+}
+
 void main() {
-  testWidgets('capture the auth screen, both tabs', (tester) async {
+  testWidgets('capture the auth screen, both tabs, both themes', (tester) async {
     await _loadFonts();
 
     tester.view.physicalSize = const Size(1080, 2400);
@@ -70,50 +90,23 @@ void main() {
       supabaseAnonKey: 'offline',
     );
 
-    await tester.pumpWidget(RepaintBoundary(
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: QsTheme.light(),
-        locale: const Locale('ar'),
-        builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-        home: AuthScreen(repository: repository),
-      ),
-    ));
-    await tester.pump(const Duration(milliseconds: 600));
-    await _capture(tester, '/tmp/f1-signin-top.png');
-
-    await tester.tap(find.text('حساب جديد'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await _capture(tester, '/tmp/f2-signup-top.png');
-
-    // Jump rather than fling: a ballistic scroll is still moving when the frame
-    // is taken, and a half-composited frame is not evidence of anything.
-    final position = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-    for (final (offset, name) in [(560.0, '/tmp/f3-stack-1.png'), (980.0, '/tmp/f5-stack-3.png')]) {
-      position.jumpTo(offset);
+    for (final (theme, name) in [(QsTheme.light(), 'light'), (QsTheme.dark(), 'dark')]) {
+      await tester.pumpWidget(_app(theme, ValueKey('auth-$name'), repository));
+      await tester.pump(const Duration(milliseconds: 600));
+      // Swapping the theme inside one test process leaves the first frame of
+      // the new theme resolving some control colours from the previous one:
+      // the password eye came out near-black in dark. One more frame settles
+      // it, and a frame that shows a state the app never has is not evidence.
       await tester.pump(const Duration(milliseconds: 400));
-      await _capture(tester, name);
-    }
+      await _capture(tester, '/tmp/n1-signin-$name.png');
 
-    // The same page in the dark theme, both tabs. A different key, so the page
-    // starts fresh: the state (and the scroll) does not survive the theme swap.
-    await tester.pumpWidget(RepaintBoundary(
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: QsTheme.dark(),
-        locale: const Locale('ar'),
-        builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-        home: AuthScreen(key: const ValueKey('dark'), repository: repository),
-      ),
-    ));
-    await tester.pump(const Duration(milliseconds: 600));
-    await _capture(tester, '/tmp/d1-signin-top.png');
-    await tester.tap(find.text('حساب جديد'));
-    await tester.pump(const Duration(milliseconds: 600));
-    await _capture(tester, '/tmp/d2-signup-top.png');
-    final darkPosition = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-    darkPosition.jumpTo(560);
-    await tester.pump(const Duration(milliseconds: 400));
-    await _capture(tester, '/tmp/d3-stack.png');
+      await tester.tap(find.text('حساب جديد'));
+      // The tab is an AnimatedContainer: the first pump starts its animation,
+      // the second lands it. Without the second the frame shows the pill still
+      // on the tab it is leaving.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await _capture(tester, '/tmp/n2-signup-$name.png');
+    }
   });
 }
