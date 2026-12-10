@@ -31,9 +31,10 @@ describe('home newest-quizzes rail contract', () => {
     expect(routes).toContain("onExplore={() => handleSetTab('explore')}");
   });
 
-  it('reads the newest quizzes without needing the questions array', () => {
-    expect(rail).toContain('questionCountOf');
-    expect(rail).toContain('quiz.questionCount');
+  it('reads the question count through the shared helper, not the questions array', () => {
+    expect(rail).toContain("import { quizQuestionCount } from '../../lib/quizQuestionCount';");
+    expect(rail).toContain('quizQuestionCount(quiz)');
+    expect(rail).not.toContain('quiz.questions?.length');
   });
 
   it('renders on the home page under the stream, and lands the file card on the file flow', () => {

@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { Quiz } from '../../types';
+import { quizQuestionCount } from '../../lib/quizQuestionCount';
 import { railCanScroll, railDirectionSign, railScrollState, railStep } from '../../lib/quizRail';
 
 /** How many of the newest quizzes ride the row. The rest are a swipe away on the explore page. */
@@ -34,12 +35,6 @@ function subjectOf(quiz: Quiz) {
   if (/برمج|code|python|web|react/.test(title)) return { icon: Code2, label: 'Coding' };
   if (/تاريخ|حضار|ثقاف|history/.test(title)) return { icon: History, label: 'History' };
   return { icon: BookOpen, label: 'General' };
-}
-
-function questionCountOf(quiz: Quiz): number {
-  const listed = Number(quiz.questionCount || 0);
-  if (listed > 0) return listed;
-  return quiz.questions?.length || 0;
 }
 
 function prefersReducedMotion(): boolean {
@@ -153,7 +148,7 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
         {newest.map((quiz, index) => {
           const subject = subjectOf(quiz);
           const SubjectIcon = subject.icon;
-          const questions = questionCountOf(quiz);
+          const questions = quizQuestionCount(quiz);
           const plays = quiz.totalPlays || 0;
           const look = CARD_LOOKS[index % CARD_LOOKS.length];
           return (
