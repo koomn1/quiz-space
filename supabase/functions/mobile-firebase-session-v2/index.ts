@@ -818,6 +818,57 @@ Deno.serve(async (request: Request) => {
       }, 201);
     }
 
+    if (action === "admin_quiz_audit") {
+      // Keys live in a private table, so the app cannot check them itself. The
+      // actor is the uid verified from the Firebase token above, never a value
+      // from the request body, and the database function gates on it again.
+      const quizId = boundedString(body.quiz_id, 200);
+      if (quizId === "") return response({ error: "missing_quiz_id" }, 400);
+      const audit = await context.client.rpc("admin_quiz_audit_as", { p_actor: identity.uid, p_quiz_id: quizId });
+      if (audit.error) {
+        if ((audit.error.message || "").includes("not_admin")) return response({ error: "not_admin" }, 403);
+        if ((audit.error.message || "").includes("quiz_not_found")) return response({ error: "quiz_not_found" }, 404);
+        throw audit.error;
+      }
+      return response({ audit: audit.data });
+    }
+
+    if (action === "admin_quiz_key_problems") {
+      const requested = Number(body.limit);
+      const limit = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 200) : 50;
+      const problems = await context.client.rpc("admin_quiz_key_problems_as", { p_actor: identity.uid, p_limit: limit });
+      if (problems.error) {
+        if ((problems.error.message || "").includes("not_admin")) return response({ error: "not_admin" }, 403);
+        throw problems.error;
+      }
+      return response({ problems: problems.data ?? [] });
+    }
+
+    if (action === "admin_quiz_edit") {
+      const quizId = boundedString(body.quiz_id, 200);
+      if (quizId === "") return response({ error: "missing_quiz_id" }, 400);
+      const patch = body.patch;
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+        return response({ error: "missing_patch" }, 400);
+      }
+      const applied = await context.client.rpc("admin_quiz_apply_as", {
+        p_actor: identity.uid,
+        p_quiz_id: quizId,
+        p_patch: patch,
+      });
+      if (applied.error) {
+        const message = applied.error.message || "";
+        if (message.includes("not_admin")) return response({ error: "not_admin" }, 403);
+        if (message.includes("quiz_not_found")) return response({ error: "quiz_not_found" }, 404);
+        if (message.includes("field_not_editable")) return response({ error: "field_not_editable" }, 400);
+        if (message.includes("questions_must_be_array") || message.includes("title_required")) {
+          return response({ error: "invalid_patch" }, 400);
+        }
+        throw applied.error;
+      }
+      return response({ ok: true, quiz: (applied.data as Record<string, unknown> | null)?.quiz ?? null });
+    }
+
     if (action === "admin_overview") {
       return response({ overview: await loadAdminOverview(context, identity.uid) });
     }

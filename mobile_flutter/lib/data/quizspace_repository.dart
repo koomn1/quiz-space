@@ -99,6 +99,36 @@ class QuizSpaceRepository {
     return AdminOverview.fromMap(overview);
   }
 
+  /// Objective questions in the bank whose answer key the server could not
+  /// resolve. The app shows these as a worklist, because a keyless question is
+  /// a human fix, not something the client should guess at.
+  Future<List<Map<String, dynamic>>> loadAdminQuizKeyProblems({int limit = 50}) async {
+    final payload = await _invokeMobileSession(action: 'admin_quiz_key_problems', extra: {'limit': limit});
+    final rows = payload['problems'];
+    if (rows is! List) return const [];
+    return rows.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList(growable: false);
+  }
+
+  /// One quiz with the server's own verdict on every question's key.
+  Future<Map<String, dynamic>> loadAdminQuizAudit(String quizId) async {
+    final payload = await _invokeMobileSession(action: 'admin_quiz_audit', quizId: quizId.trim());
+    final audit = _asMap(payload['audit']);
+    if (audit == null) throw const MobileSessionException('تعذر قراءة أسئلة الاختبار.');
+    return audit;
+  }
+
+  /// Saves an edit through the server function, which re-derives the keys.
+  Future<Map<String, dynamic>> adminUpdateQuiz(String quizId, Map<String, dynamic> patch) async {
+    final payload = await _invokeMobileSession(
+      action: 'admin_quiz_edit',
+      quizId: quizId.trim(),
+      extra: {'patch': patch},
+    );
+    final quiz = _asMap(payload['quiz']);
+    if (quiz == null) throw const MobileSessionException('تعذر حفظ التعديل.');
+    return quiz;
+  }
+
   Future<NotificationPreferences> loadNotificationPreferences() async {
     final payload = await _invokeMobileSession(action: 'notification_preferences');
     final preferences = _asMap(payload['preferences']);
