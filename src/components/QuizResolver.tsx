@@ -952,10 +952,10 @@ export default function QuizResolver({
   const currentQuestion = quiz.questions[currentIdx];
   const currentVerdict = answerVerdicts[currentIdx];
   const verdictFailed = currentVerdict?.failed === true;
-  // The verdict carries a boolean, not the key: during feedback only the picked
-  // option is coloured. The right answer appears after the attempt is stored,
-  // when the review payload rehydrates correctIndex from the private table.
-  const revealedCorrectIndex = currentQuestion.correctIndex;
+  // The verdict is the only thing that knows right from wrong while the learner is
+  // answering: a guest's payload carries no key, so the styling must not read
+  // correctIndex. The right answer itself still appears only after the attempt is
+  // stored, when the review payload rehydrates correctIndex from the private table.
 
   const displayedScore = authoritativeScore ?? score;
   const isDisplayedScoreReady = isDailyQuiz ? isDailyResultVerified : authoritativeScore !== null;
@@ -1673,7 +1673,9 @@ export default function QuizResolver({
                             } else if (q.type === 'mcq') {
                               return q.options[q.correctIndex] || (isAr ? 'الخيار المعتمد' : 'Selected choice');
                             } else {
-                              return q.correctIndex === 0 ? (isAr ? 'صح / صواب' : 'True') : (isAr ? 'خطأ / خطأ' : 'False');
+                              if (q.correctIndex === 0) return isAr ? 'صح / صواب' : 'True';
+                              if (q.correctIndex === 1) return isAr ? 'خطأ / خطأ' : 'False';
+                              return isAr ? 'تظهر الإجابة بعد حفظ المحاولة.' : 'The answer appears once the attempt is saved.';
                             }
                           })()}
                         </span>
@@ -1972,7 +1974,10 @@ export default function QuizResolver({
               <div className="grid grid-cols-1 gap-2 sm:gap-2.5">
                 {currentQuestion.options.map((option, oIdx) => {
                   const isSelected = selectedIdx === oIdx;
-                  const isCorrect = oIdx === revealedCorrectIndex;
+                  // Only the picked option is judged during feedback, and the judgement is
+                  // the server's. Comparing against the payload's correctIndex painted a
+                  // guest's correct pick rose under a header that said it was right.
+                  const isCorrect = isSelected && currentVerdict?.correct === true;
                   const showFeedback = isAnswersFrozen && !verdictFailed;
                   // The verdict is still in flight. The pick is kept and
                   // highlighted, but nothing is claimed about it yet: rose here
@@ -2585,7 +2590,9 @@ export default function QuizResolver({
                   )}
 
                   <div className="text-xs text-slate-500 bg-slate-100 p-2 rounded-md mt-2 font-medium">
-                    الإجابة الصحيحة المقررة: الخيار رقم ({q.correctIndex + 1}) - {q.options[q.correctIndex]}
+                    {q.correctIndex >= 0
+                      ? `الإجابة الصحيحة المقررة: الخيار رقم ${q.correctIndex + 1} - ${q.options[q.correctIndex]}`
+                      : (isAr ? 'تظهر الإجابة الصحيحة بعد حفظ المحاولة.' : 'The correct answer appears once the attempt is saved.')}
                     <br />
                     الشرح والتوضيح: {q.explanation || 'تم إدراج هذا السؤال كاختبار مباشر.'}
                   </div>

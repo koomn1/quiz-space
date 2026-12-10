@@ -53,4 +53,12 @@ describe('saved quiz review integrity', () => {
     expect(postDeploy).toContain('submit_quiz_attempt');
     expect(postDeploy).toContain('submit_guest_quiz_attempt');
   });
+  it('judges the picked option by the server verdict, never by the payload key', () => {
+    // This is the bug that shipped: a guest's payload carries no key, so comparing the
+    // picked option against correctIndex painted a correct pick rose while the header
+    // said it was right. The styling must read the same verdict everything else reads.
+    expect(resolver).toContain('const isCorrect = isSelected && currentVerdict?.correct === true;');
+    expect(resolver).not.toContain('revealedCorrectIndex');
+  });
+
 });
