@@ -56,9 +56,13 @@ class _AdminQuestion {
 /// resolver could not key is shown as a problem with a right-answer picker, so
 /// the fix is a human decision rather than a guessed key.
 class AdminQuizEditorScreen extends StatefulWidget {
-  const AdminQuizEditorScreen({super.key, required this.repository});
+  const AdminQuizEditorScreen({super.key, required this.repository, this.initialQuizId});
 
   final QuizSpaceRepository repository;
+
+  /// A quiz the caller already chose (for example a keyless question tapped on
+  /// the admin overview), opened as soon as the screen mounts.
+  final String? initialQuizId;
 
   @override
   State<AdminQuizEditorScreen> createState() => _AdminQuizEditorScreenState();
@@ -86,6 +90,12 @@ class _AdminQuizEditorScreenState extends State<AdminQuizEditorScreen> {
   void initState() {
     super.initState();
     _loadProblems();
+    final initialQuizId = widget.initialQuizId?.trim() ?? '';
+    if (initialQuizId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _open(initialQuizId);
+      });
+    }
   }
 
   @override
