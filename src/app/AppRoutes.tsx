@@ -11,6 +11,7 @@ import { KNOWN_TABS } from '../lib/appRoute';
 import { hardReload, isChunkLoadError } from '../lib/chunkReload';
 import { MAX_IMPORT_ATTEMPTS, isRouteLoadFailure, recoverRouteLoad } from '../lib/routeLoadRecovery';
 import { lazyWithChunkRecovery } from '../lib/lazyChunk';
+import { translations } from '../lib/i18n';
 
 // Routes and component-level lazy loads share one recovery path: a chunk that will not load moves
 // the page to the deployed build once, and only a failure that survives that shows the screen.
@@ -82,7 +83,7 @@ class LazyRouteErrorBoundary extends React.Component<RouteBoundaryProps, RouteBo
       return (
         <section className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 text-center" role="status" aria-live="polite">
           <CosmicLoader />
-          <p className="mt-4 text-sm font-bold text-slate-600 dark:text-slate-300">{isAr ? 'بنحمّل أحدث إصدار…' : 'Loading the latest version…'}</p>
+          <p className="mt-4 text-sm font-bold text-slate-600 dark:text-slate-300">{translations[this.props.lang].loadingLatestVersion}</p>
         </section>
       );
     }
