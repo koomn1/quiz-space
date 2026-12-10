@@ -86,48 +86,53 @@ export function isUserTyping(): boolean {
 }
 
 /**
- * How many automatic recovery reloads this tab may spend, and to which build.
+ * Which build this tab has already reloaded itself into.
  *
- * This used to be keyed to the build id, which re-armed it on every deploy: a tab left open across a
- * busy deploy day reloaded itself once per deploy, which is the page refreshing under someone who
- * was using it. One reload is what a stuck tab needs to reach the deployed build. A second is
- * allowed only when the deployed build changed since the first, which is a deploy landing in the
- * middle of the recovery, so a returning visitor still ends on a working build instead of an error
- * card. Two is the ceiling, so this can never become a loop.
+ * The guard used to allow two reloads per tab and no more. Two was right about the loop it stops:
+ * reloading twice for the same build is the page refreshing over itself. It was wrong about the
+ * night. This app deploys several times an evening, so a member who keeps a tab open spends both
+ * reloads on the first two deploys, and from the third deploy on every lazy page they open answers
+ * "this page could not be opened" until they hard reload, which is the failure the reload exists to
+ * remove.
+ *
+ * The loop that has to be stopped is one reload per build, not two per tab. Reloading into build B
+ * makes B what the tab runs, so a chunk that still will not load on B is B's own fault and the error
+ * screen is the honest answer for it. A build the tab has not reloaded into yet is a new incident,
+ * however many there have been, and it gets its one reload. Every reload is still only ever started
+ * by a chunk that actually failed to load, never by a deploy on its own.
  */
 const SESSION_RELOAD_KEY = 'quizspace-session-reload';
-export const MAX_SESSION_RELOADS = 2;
 
-interface SessionReloadRecord { count: number; build: string; }
+/** The build this tab last reloaded itself into, or null when it has not spent a reload. */
+interface SessionReloadRecord { count: number; build: string | null; }
 
 function readSessionReload(): SessionReloadRecord {
   const raw = readMarker(SESSION_RELOAD_KEY);
-  if (!raw) return { count: 0, build: '' };
+  if (!raw) return { count: 0, build: null };
   try {
-    const parsed = JSON.parse(raw) as Partial<SessionReloadRecord>;
+    const parsed = JSON.parse(raw) as { count?: unknown; build?: unknown };
     return {
       count: Number(parsed?.count) || 0,
-      build: typeof parsed?.build === 'string' ? parsed.build : '',
+      build: typeof parsed?.build === 'string' ? parsed.build : null,
     };
   } catch {
-    return { count: 0, build: '' };
+    return { count: 0, build: null };
   }
 }
 
-/** How many automatic reloads this tab has already spent. */
+/** How many automatic reloads this tab has already spent, for diagnostics. */
 export function sessionReloadCount(): number {
   return readSessionReload().count;
 }
 
 /**
- * Whether this tab may still reload itself to reach the build the server serves. The first reload is
- * always allowed; the last one only when the deployed build has changed since the previous one.
+ * Whether this tab may still reload itself to reach the build the server serves. One reload per
+ * build it has not reached yet, and never a second one for a build it has already reloaded into.
  */
 export function canSpendSessionReload(deployedBuildId?: string | null): boolean {
-  const { count, build } = readSessionReload();
-  if (count <= 0) return true;
-  if (count >= MAX_SESSION_RELOADS) return false;
-  return Boolean(deployedBuildId) && deployedBuildId !== build;
+  const { build } = readSessionReload();
+  if (build === null) return true;
+  return (deployedBuildId || '') !== build;
 }
 
 export function markSessionReloadSpent(deployedBuildId?: string | null): void {

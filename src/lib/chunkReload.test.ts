@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { isChunkLoadError } from './chunkReload';
-import { MAX_SESSION_RELOADS, canSpendSessionReload, markSessionReloadSpent, sessionReloadCount } from './buildVersion';
+import { canSpendSessionReload, markSessionReloadSpent, sessionReloadCount } from './buildVersion';
 
 describe('isChunkLoadError', () => {
   it('recognises the messages a browser gives for a module that is gone', () => {
@@ -24,19 +24,31 @@ describe('isChunkLoadError', () => {
 });
 
 describe('the automatic reloads a tab may spend', () => {
-  it('spends one to reach the deployed build, then only when the build changed under it', () => {
+  it('spends one reload for each build it has not reached, and never a second for the same build', () => {
+    // The deployed build cannot be read (version.json blocked, or the connection dropped): the tab
+    // still gets its one reload, and the same unreadable build is not a reason for another.
+    expect(canSpendSessionReload(null)).toBe(true);
+    markSessionReloadSpent(null);
+    expect(sessionReloadCount()).toBe(1);
+    expect(canSpendSessionReload(null)).toBe(false);
+
+    // A deploy that landed while the recovery was running is a new build, so it gets its own reload.
     expect(canSpendSessionReload('build-a')).toBe(true);
     markSessionReloadSpent('build-a');
-    expect(sessionReloadCount()).toBe(1);
-    // The same build again is the same failure: no second reload for it.
+    expect(sessionReloadCount()).toBe(2);
+    // The same build again is the same failure: reloading it again is the loop the guard stops.
     expect(canSpendSessionReload('build-a')).toBe(false);
-    // A deploy landed in the middle of the recovery, so one more reload lands the tab on it.
+
+    // This app deploys several times an evening. Every one of those is a new build, so a tab left
+    // open across a night of deploys keeps recovering instead of dying on the third one.
     expect(canSpendSessionReload('build-b')).toBe(true);
     markSessionReloadSpent('build-b');
-    expect(sessionReloadCount()).toBe(MAX_SESSION_RELOADS);
-    // Two is the ceiling, however many deploys follow.
+    expect(canSpendSessionReload('build-b')).toBe(false);
+    expect(canSpendSessionReload('build-c')).toBe(true);
+    markSessionReloadSpent('build-c');
+    expect(sessionReloadCount()).toBe(4);
     expect(canSpendSessionReload('build-c')).toBe(false);
-    expect(canSpendSessionReload('build-d')).toBe(false);
+    expect(canSpendSessionReload('build-d')).toBe(true);
   });
 
   it('is never spent on a preload failure, which does not reload the page at all', () => {

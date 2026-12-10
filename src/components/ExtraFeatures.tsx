@@ -6,10 +6,13 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { NeumorphismToggle } from './NeumorphismToggle';
 import { LiquidGlassSwitch } from './LiquidGlassSwitch';
+import { lazyWithChunkRecovery } from '../lib/lazyChunk';
 // Only the Settings tab renders these two, and they are whole screens of account management. Imported
-// on demand so Explore, Categories and the rest never download them.
-const Security = React.lazy(() => import('../pages/settings/Security'));
-const Notifications = React.lazy(() => import('../pages/settings/Notifications'));
+// on demand so Explore, Categories and the rest never download them, through the same recovery every
+// other lazy load uses: a tab left open across a deploy asks for a chunk that is gone, and the load
+// reloads it onto the deployed build instead of failing into the error card.
+const Security = lazyWithChunkRecovery(() => import('../pages/settings/Security'), 'settings-security');
+const Notifications = lazyWithChunkRecovery(() => import('../pages/settings/Notifications'), 'settings-notifications');
 import {
   Compass, Layers, Users, Bookmark, Trophy, Award, Gem, Search, MessageSquare,
   Send, ThumbsUp, Trash2, PlusCircle, CheckCircle, Flame, Clock, Heart, Shield, Settings, Pencil,
