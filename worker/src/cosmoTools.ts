@@ -144,8 +144,6 @@ export function fileDeliveryText(action: CosmoAction): string {
   // so telling him the button will appear "when the file is ready" describes a moment that has already passed.
   return COSMO_FILE_DONE_TEXT;
 }
-/** A file the browser says it attached but sent with no bytes: say so instead of answering about a file we do not have. */
-export const COSMO_EMPTY_ATTACHMENT_TEXT = 'الملف وصلني فاضي، جرّب ترفعه تاني.';
 export const COSMO_FILE_FAILED_TEXT = 'ما قدرتش أجهّز الملف، ومفيش ملف اتعمل. اللي محتاجه عشان أعمله: موضوع الملف والمحتوى اللي عايزه جواه — ابعتهولي وأنا أجهّزه كامل.';
 
 /**

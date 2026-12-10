@@ -28,7 +28,7 @@ import { COSMO_LIMIT_UPLOAD_TEXT, checkCosmoQuota, uploadTooLarge } from '../cos
 import { canReadQuizForEssayGrade } from '../essayGradeAccess';
 import { checkAiDailyCap } from '../aiDailyCaps';
 import { latestCosmoFile } from '../cosmoFiles';
-import { COSMO_CONVERT_INSTRUCTION, COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectConvertIntent, detectPdfIntent, runCosmoEditLoop, runCosmoConvertLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, COSMO_EMPTY_ATTACHMENT_TEXT, parseToolCall, runCosmoTool } from '../cosmoTools';
+import { COSMO_CONVERT_INSTRUCTION, COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectConvertIntent, detectPdfIntent, runCosmoEditLoop, runCosmoConvertLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
 
 type Provider = 'inception';
@@ -1183,15 +1183,6 @@ ${extraInstruction}`;
     messages.push(...history);
     const hasAttachment = hasCosmoAttachment(body);
     const attachmentInputs = cosmoAttachmentList(body);
-    // The browser can attach a file it has not finished reading: the name arrives and the bytes do not. Answering
-    // about a file we never received is the failure he reported, so say what happened and ask for the upload again.
-    const namedAttachment = Boolean(
-      (body?.attachment && typeof body.attachment.name === 'string' && body.attachment.name.trim()) ||
-        (Array.isArray(body?.attachments) && body.attachments.some((item: any) => item && typeof item.name === 'string' && item.name.trim())),
-    );
-    if (!attachmentInputs.length && namedAttachment && !body?.image) {
-      return json({ text: COSMO_EMPTY_ATTACHMENT_TEXT }, 200, headers);
-    }
     // Caps: one account cannot spend the day's allowance or post an unbounded file. The 10 MB ceiling is the message's
     // files together, so a second upload cannot slip another 10 MB past it.
     const attachmentB64Length = attachmentInputs.reduce((sum, item) => sum + item.data.length, 0);
