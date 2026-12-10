@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 import { Quiz, QuizCompletion, UserStats } from '../types';
 import { quizQuestionCount } from '../lib/quizQuestionCount';
-import { getLearningStreakStatus, isTrialSubscription, saveUserProfile, updateBadgeAndNameColor, getVerificationBadges, setActiveVerificationBadge, setProfileMark } from '../lib/db';
+import { getLearningStreakStatus, isTrialSubscription, saveUserProfile, updateBadgeAndNameColor, getVerificationBadges, getSelectableVerificationBadgeIds, setActiveVerificationBadge, setProfileMark } from '../lib/db';
 import RewardsSection from './RewardsSection';
 import { UserBadge } from './UserBadge';
 import OverlayPortal from './OverlayPortal';
@@ -307,6 +307,7 @@ export default function ProfileStatsView({
   const [badgeSaveError, setBadgeSaveError] = React.useState('');
   const [isSavingInfo, setIsSavingInfo] = React.useState(false);
   const [verificationBadges, setVerificationBadges] = React.useState<VerificationBadgeData[]>([]);
+  const [selectableBadgeIds, setSelectableBadgeIds] = React.useState<Set<string>>(new Set());
   const [selectedVerificationBadgeId, setSelectedVerificationBadgeId] = React.useState<string | null>(null);
   const [isVerificationPickerOpen, setIsVerificationPickerOpen] = React.useState(false);
   const verificationBadgeAnchorRef = React.useRef<HTMLButtonElement>(null);
@@ -314,7 +315,14 @@ export default function ProfileStatsView({
   React.useEffect(() => {
     if (!profileData?.userId) return;
     getVerificationBadges(true).then(setVerificationBadges).catch(() => setVerificationBadges([]));
+    getSelectableVerificationBadgeIds().then(setSelectableBadgeIds).catch(() => setSelectableBadgeIds(new Set()));
   }, [profileData?.userId]);
+
+  // Only the badges this account may actually wear: the server refuses the rest, so the picker must not offer them.
+  const selectableVerificationBadges = React.useMemo(
+    () => verificationBadges.filter((badge) => selectableBadgeIds.has(badge.id)),
+    [verificationBadges, selectableBadgeIds],
+  );
 
   const handleVerificationBadgeSelect = async (choice: ProfileMarkChoice) => {
     if (!isOwnProfile || !profileData?.userId) return;
@@ -1509,7 +1517,7 @@ export default function ProfileStatsView({
                 </div>
 
                 {/* 5. Admin-managed Telegram-style verification badge picker */}
-                {verificationBadges.length > 0 && (
+                {selectableVerificationBadges.length > 0 && (
                   <div className="space-y-2 border-t border-slate-800 pt-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-500">{isAr ? 'اختر العلامة التي تظهر بجوار اسمك' : 'Choose the mark shown beside your name'}</span>
@@ -1519,7 +1527,7 @@ export default function ProfileStatsView({
                       <button type="button" onClick={() => { setSelectedVerificationBadgeId(null); setInfoBadgeTier('none'); }} className={`flex items-center gap-2 rounded-xl border p-2 text-xs font-bold transition ${selectedVerificationBadgeId === null ? 'border-sky-400 bg-sky-500/10 text-white' : 'border-slate-800 bg-slate-950/40 text-slate-400 hover:bg-slate-900'}`}>
                         <X className="h-4 w-4" />{isAr ? 'بدون علامة' : 'No mark'}
                       </button>
-                      {verificationBadges.map((badge) => (
+                      {selectableVerificationBadges.map((badge) => (
                         <button type="button" key={badge.id} onClick={() => { setSelectedVerificationBadgeId(badge.id); setInfoBadgeTier('none'); }} className={`flex min-w-0 items-center gap-2 rounded-xl border p-2 text-start transition ${selectedVerificationBadgeId === badge.id ? 'border-sky-400 bg-sky-500/10 text-white' : 'border-slate-800 bg-slate-950/40 text-slate-400 hover:bg-slate-900'}`}>
                           <VerificationBadge badge={badge} size="sm" lang={lang} />
                           <span className="truncate text-xs font-bold">{isAr ? badge.nameAr : badge.name}</span>

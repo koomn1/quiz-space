@@ -203,6 +203,22 @@ export function clearVerificationBadgeCache(): void {
   try { for (const k of ['all', 'active']) localStorage.removeItem(`${BADGE_CACHE_KEY}.${k}`); } catch { /* ignore */ }
 }
 
+/**
+ * Ids of the verification badges this account may actually wear. The server decides, using the same
+ * predicate set_active_verification_badge enforces, so the picker cannot offer a badge the save refuses.
+ */
+export async function getSelectableVerificationBadgeIds(): Promise<Set<string>> {
+  if (!isSupabaseConfigured) return new Set();
+  try {
+    const { data, error } = await supabase.rpc('get_selectable_verification_badges');
+    if (error) return new Set();
+    const rows = Array.isArray(data) ? data : [];
+    return new Set(rows.map((row: any) => String(typeof row === 'string' ? row : (row?.id ?? ''))).filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
+
 async function fetchVerificationBadges(includeInactive: boolean): Promise<VerificationBadgeData[]> {
   let query = supabase.from('verification_badges').select('id, name, name_ar, image_url, description, description_ar, is_active, sort_order').order('sort_order', { ascending: true }).order('created_at', { ascending: true });
   if (!includeInactive) query = query.eq('is_active', true);

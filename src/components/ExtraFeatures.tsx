@@ -44,6 +44,7 @@ import {
   removeBookmark,
   updateBadgeAndNameColor,
   getVerificationBadges,
+  getSelectableVerificationBadgeIds,
   setActiveVerificationBadge,
   COSMO_ADMIN_UID,
   updateCommunityPost
@@ -1928,6 +1929,7 @@ export function SettingsSection({
   const [isSavingBadge, setIsSavingBadge] = useState(false);
   const [badgeSaveError, setBadgeSaveError] = useState('');
   const [verificationBadges, setVerificationBadges] = useState<VerificationBadgeData[]>([]);
+  const [selectableBadgeIds, setSelectableBadgeIds] = useState<Set<string>>(new Set());
   const [selectedVerificationBadgeId, setSelectedVerificationBadgeId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   useGSAP(() => {
@@ -1957,6 +1959,7 @@ export function SettingsSection({
 
   useEffect(() => {
     getVerificationBadges(true).then(setVerificationBadges).catch(() => setVerificationBadges([]));
+    getSelectableVerificationBadgeIds().then(setSelectableBadgeIds).catch(() => setSelectableBadgeIds(new Set()));
   }, []);
 
   const handleConnectDrive = async () => {
@@ -2402,8 +2405,8 @@ export function SettingsSection({
                   {!isPremium && <span className="text-xs font-black text-amber-600 dark:text-amber-300">{isAr ? 'للمشتركين فقط' : 'Paid plans only'}</span>}
                 </div>
                 <div className="grid grid-cols-5 gap-2 sm:gap-3">
-                  {verificationBadges.map((badge) => {
-                    const locked = !isPremium;
+                  {verificationBadges.filter((badge) => selectableBadgeIds.has(badge.id)).map((badge) => {
+                    const locked = !selectableBadgeIds.has(badge.id);
                     const active = selectedVerificationBadgeId === badge.id;
                     return (
                       <button key={badge.id} type="button" onClick={() => {
