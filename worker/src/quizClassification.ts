@@ -115,7 +115,7 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 async function postChat(url: string, key: string, model: string, messages: unknown[]): Promise<string> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20_000);
+  const timer = setTimeout(() => controller.abort(), 8_000);
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -171,6 +171,16 @@ async function callClassifier(
   }
 }
 
+const ROW_BUDGET_MS = 12_000;
+
+/** Give one quiz at most twelve seconds, then abandon it and let a later run try again. */
+function withRowBudget<T>(work: Promise<T>): Promise<T> {
+  return Promise.race([
+    work,
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('classifier_timeout')), ROW_BUDGET_MS)),
+  ]);
+}
+
 async function classifyOne(
   env: Env,
   row: CandidateRow,
@@ -218,6 +228,45 @@ async function saveClassification(env: Env, id: string, category: string, tags: 
  * One sweep. Returns what it did so the caller (and the tests) can see it;
  * a failure on one quiz never stops the rest.
  */
+export type SweepRunRecord = {
+  startedAt: string;
+  candidates: number;
+  filed: number;
+  general: number;
+  failed: number;
+  remaining: number;
+  stoppedReason: string;
+  error?: string;
+};
+
+/**
+ * One row per sweep, so a stall names its own cause instead of being guessed from
+ * quiz timestamps. Bookkeeping failure is swallowed: it must never break the sweep.
+ */
+export async function recordSweepRun(env: Env, run: SweepRunRecord): Promise<void> {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY || !env.SUPABASE_URL) return;
+  try {
+    await rest(env, 'classification_sweep_runs', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        started_at: run.startedAt,
+        finished_at: new Date().toISOString(),
+        candidates_seen: run.candidates,
+        filed: run.filed,
+        general: run.general,
+        failed: run.failed,
+        remaining: run.remaining,
+        stopped_reason: run.stoppedReason,
+        error: run.error ? run.error.slice(0, 300) : null,
+        duration_ms: Math.max(0, Date.now() - Date.parse(run.startedAt)),
+      }),
+    });
+  } catch {
+    // Nothing to do: the next run records itself.
+  }
+}
+
 export async function classifyPendingQuizzes(
   env: Env,
   options: { limit?: number } = {},
@@ -238,19 +287,27 @@ export async function classifyPendingQuizzes(
   const response = await rest(env, `quizzes?${query}`);
   if (!response.ok) throw new Error(`supabase ${response.status}`);
   const rows = (await response.json()) as CandidateRow[];
-  if (!Array.isArray(rows) || rows.length === 0) return empty;
+  if (!Array.isArray(rows) || rows.length === 0) {
+    await recordSweepRun(env, { startedAt: new Date().toISOString(), candidates: 0, filed: 0, general: 0, failed: 0, remaining: 0, stoppedReason: 'no_candidates' });
+    return empty;
+  }
 
   const result: ClassificationResult = { ...empty };
   // A cron invocation has a wall-clock budget shared with the other sweeps; stop cleanly and let
   // the next run continue rather than being cut off mid-row.
-  const deadline = Date.now() + 100_000;
+  // The cron invocation is killed roughly thirty seconds in, so the sweep finishes on its
+  // own first: one hanging quiz used to eat a whole run, and every later run hit the same
+  // quiz first and filed nothing.
+  const startedAt = new Date().toISOString();
+  const deadline = Date.now() + 20_000;
   const providerState = { zaiDown: false, groqDown: false };
+  let stoppedReason = 'exhausted';
   for (const row of rows) {
     if (!row?.id) continue;
-    if (Date.now() > deadline) break;
+    if (Date.now() > deadline) { stoppedReason = 'deadline'; break; }
     const attempts = Number(row.classification_attempts ?? 0) + 1;
     try {
-      const { category, tags, raw } = await classifyOne(env, row, providerState);
+      const { category, tags, raw } = await withRowBudget(classifyOne(env, row, providerState));
       if (!category) {
         // "Could not tell" is an answer: keep the quiz unclassified rather than guessing.
         await markAttempt(env, row.id, attempts, raw ? `no_confident_category:${raw}` : 'no_confident_category');
@@ -272,6 +329,15 @@ export async function classifyPendingQuizzes(
     const left = (await remaining.json()) as unknown[];
     result.remaining = Array.isArray(left) ? left.length : 0;
   }
+  await recordSweepRun(env, {
+    startedAt,
+    candidates: rows.length,
+    filed: result.classified,
+    general: result.general,
+    failed: result.failed,
+    remaining: result.remaining,
+    stoppedReason,
+  });
   return result;
 }
 

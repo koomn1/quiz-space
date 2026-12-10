@@ -38,7 +38,11 @@ import { handleCosmoRoutes } from './cosmoRoutes';
 import { handleExtractionRoutes } from './extractionRoutes';
 import { deleteStaleExtractionUploads } from './extraction/storage';
 import { handleQuizClassifyRoutes } from './routes/quizClassifyRoutes';
-import { classifyPendingQuizzes } from './quizClassification';
+import { classifyPendingQuizzes, recordSweepRun } from './quizClassification';
+
+// Stamped into /healthz so the running worker can be identified from outside, without
+// trusting a deploy log: bump this when the sweep behaviour changes.
+const SWEEP_BUILD = 'sweep-instrumented-1';
 import { handleQueueBatch } from './queueHandler';
 import { handleAdminAiRoutes } from './routes/adminAiRoutes';
 import { flushAiModelTelemetry } from './services/aiModelTelemetry';
@@ -191,7 +195,7 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
   const path = routePath(request);
 
   if (path === '/healthz' || path === '/health') {
-    return json({ status: 'healthy', timestamp: new Date().toISOString() }, 200, headers);
+    return json({ status: 'healthy', timestamp: new Date().toISOString(), build: SWEEP_BUILD }, 200, headers);
   }
   if (path === '/unsubscribe') return handleUnsubscribe(request, env);
   if (!isAllowedOrigin(request, env)) {
@@ -465,7 +469,19 @@ export default {
     // Every quiz that is still filed as عام gets a real subject here, whichever path created it.
     ctx.waitUntil(classifyPendingQuizzes(env)
       .then(result => console.log('Quiz classification sweep', JSON.stringify(result)))
-      .catch(error => console.error('Quiz classification sweep failed', error)));
+      .catch(error => {
+        console.error('Quiz classification sweep failed', error);
+        return recordSweepRun(env, {
+          startedAt: new Date().toISOString(),
+          candidates: 0,
+          filed: 0,
+          general: 0,
+          failed: 0,
+          remaining: -1,
+          stoppedReason: 'exception',
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }));
   },
   async queue(
     batch: {
