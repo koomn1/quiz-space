@@ -27,6 +27,7 @@ nothing and exit 0, which once made this check report that a hardened build had
 no hardening at all. A real XML tree cannot fail that way.
 """
 
+import hashlib
 import logging
 import sys
 import zipfile
@@ -39,6 +40,7 @@ OUR_PACKAGE = 'com.quizspace.badawy.'
 COMPONENTS = ('activity', 'activity-alias', 'service', 'receiver', 'provider')
 INTEGRITY_CHANNEL = b'io.quizspace.mobile/integrity'
 RELEASE_DIGEST = b'46cbd900618d6e387630bcf26d95229b9322e87d19e960b49138925c36995200'
+RELEASE_CERT_SHA256 = '46cbd900618d6e387630bcf26d95229b9322e87d19e960b49138925c36995200'
 SECRET_MARKERS = (
     b'service_role',
     b'SUPABASE_SERVICE',
@@ -79,6 +81,29 @@ def exported_components(application):
         if component.tag in COMPONENTS and flag(component, 'exported'):
             names.append((component.tag, component.get(ANDROID + 'name') or ''))
     return names
+
+
+def signing_certificates(apk):
+    """SHA-256 of every certificate the APK is actually signed with.
+
+    This is the check the app runs at launch, applied to the bytes that would
+    ship: the same certificate the package manager reports to the app is the one
+    read out of the APK here, so a green run proves the launch check passes on
+    this exact APK rather than only that the source compiles.
+    """
+    logging.disable(logging.CRITICAL)
+    try:
+        from loguru import logger
+
+        logger.remove()
+    except Exception:
+        pass
+    try:
+        from androguard.core.apk import APK
+    except ImportError:
+        raise SystemExit('androguard is missing: pip install androguard==4.1.4 before this check')
+    archive = APK(str(apk))
+    return sorted({hashlib.sha256(cert.dump()).hexdigest() for cert in archive.get_certificates()})
 
 
 def integrity_markers(apk):
@@ -153,12 +178,20 @@ def main():
     if not markers['dex_channel']:
         problems.append('the integrity channel is not in the dex: the platform side cannot be asked')
 
+    certificates = signing_certificates(apk)
+    if certificates != [RELEASE_CERT_SHA256]:
+        problems.append(
+            'the APK is not signed with the release certificate, so the launch check would stop it: '
+            + (', '.join(certificates) if certificates else 'no signing certificate found')
+        )
+
     for hit in secrets_in(apk):
         problems.append(f'a secret marker is inside the package: {hit}')
 
     print(f'manifest: debuggable={debuggable} cleartext={cleartext} allowBackup={backups} '
           f'networkSecurityConfig={bool(application.get(ANDROID + "networkSecurityConfig"))}')
     print(f'integrity markers: {markers}')
+    print(f'signing certificate sha256: {certificates}')
     print('exported components:')
     for kind, name in exported:
         marker = 'ours' if name == LAUNCHER_ACTIVITY else ('our package' if name.startswith(OUR_PACKAGE) else 'third party')

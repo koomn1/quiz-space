@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show exit;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -59,7 +60,8 @@ class IntegrityReport {
   /// own: a rooted phone is a normal phone for a lot of people.
   final Map<String, bool> deviceSignals;
 
-  /// Only a wrong signature stops the app from reaching the backend.
+  /// A definite mismatch ends the process before the first frame. It is not a
+  /// screen and not a fallback: there is nothing in the UI to patch out first.
   bool get blocksApp => verdict == IntegrityVerdict.modified;
 
   String get reason {
@@ -127,7 +129,11 @@ Future<IntegrityReport> inspectAppIntegrity() async {
   // way round. An absent native verdict is not evidence of tampering.
   final nativeVerdict = (identity['verdict'] as String? ?? '').trim();
   final verdict = combineVerdicts(
-    dartVerdict: decideIntegrityVerdict(packageName: packageName, signatureSha256: digests),
+    dartVerdict: decideIntegrityVerdict(
+      packageName: packageName,
+      signatureSha256: digests,
+      debuggable: identity['debuggable'] == true,
+    ),
     nativeVerdict: nativeVerdict,
   );
   return IntegrityReport(
@@ -149,12 +155,17 @@ Future<IntegrityReport> inspectAppIntegrity() async {
 IntegrityVerdict decideIntegrityVerdict({
   required String packageName,
   required List<String> signatureSha256,
+  bool debuggable = false,
 }) {
   if (signatureSha256.isEmpty) return IntegrityVerdict.unverifiable;
   final normalizedPackage = packageName.trim();
   if (normalizedPackage.isNotEmpty && normalizedPackage != expectedPackageName) {
     return IntegrityVerdict.modified;
   }
+  // A released APK is never debuggable, so a release build that reports itself
+  // debuggable was rebuilt from other sources. Only consulted in release builds,
+  // so a debug build run from the IDE is unaffected.
+  if (debuggable) return IntegrityVerdict.modified;
   final matches = signatureSha256.every((digest) => digest.toLowerCase() == releaseSigningCertificateSha256);
   return matches ? IntegrityVerdict.genuine : IntegrityVerdict.modified;
 }
@@ -172,6 +183,23 @@ IntegrityVerdict combineVerdicts({
   if (dartVerdict == IntegrityVerdict.modified) return IntegrityVerdict.modified;
   if (nativeVerdict.trim().toLowerCase() == 'modified') return IntegrityVerdict.modified;
   return dartVerdict;
+}
+
+/// Ends the process of a build whose signature is not ours.
+///
+/// No screen and no graceful fallback: a repackaged APK must not open at all,
+/// so nothing is drawn that a repackager could patch out first. The native side
+/// kills the process while the engine is still attaching; this is the second,
+/// independent way to the same end, for a mismatch only the Dart rule caught.
+/// The verdict is definite by the time this is called, so if the channel is
+/// unreachable the process still ends.
+Future<void> terminateModifiedBuild() async {
+  try {
+    await _integrityChannel.invokeMethod<void>('terminate').timeout(const Duration(seconds: 2));
+  } catch (_) {
+    // No platform side to ask: end it from here instead.
+  }
+  exit(0);
 }
 
 /// Thrown by the API layer when the app was started from a modified build.

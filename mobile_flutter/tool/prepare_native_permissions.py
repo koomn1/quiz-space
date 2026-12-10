@@ -45,6 +45,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Before the engine draws anything: a repackaged build does not open.
+        enforceReleaseIdentity()
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, permissionChannelName).setMethodCallHandler { call, result ->
             when (call.method) {
                 "request" -> requestPermission(call, result)
@@ -89,6 +91,11 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "signingIdentity" -> result.success(signingIdentity())
                 "deviceSignals" -> result.success(deviceSignals())
+                // The Dart side caught a mismatch the native rule did not.
+                "terminate" -> {
+                    result.success(null)
+                    stopModifiedBuild()
+                }
                 else -> result.notImplemented()
             }
         }
@@ -140,7 +147,42 @@ class MainActivity : FlutterActivity() {
             "sha256" to digests,
             "subject" to subject,
             "verdict" to verdict,
+            "debuggable" to isDebuggable(),
         )
+    }
+
+    /**
+     * A released APK is never debuggable. Reported here, acted on in Dart and
+     * only in a release build, so running a debug build from the IDE still works.
+     */
+    private fun isDebuggable(): Boolean {
+        return (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    }
+
+    /**
+     * The launch-time half of the check. It runs while the engine is still being
+     * attached, before the first frame, so a repackaged APK shows nothing at all
+     * instead of a screen a repackager could patch out of the UI first.
+     *
+     * Only a definite mismatch stops the app. A package manager that would not
+     * answer comes back as "unknown", which is not a mismatch: a phone whose
+     * package manager refuses must still open its own app.
+     */
+    private fun enforceReleaseIdentity() {
+        // A debug build carries the debug certificate on purpose. It is the one
+        // build that is not the release APK, and it must keep opening for
+        // development; a released APK is never debuggable, so this cannot let a
+        // repackaged release through. The Dart rule still judges it in release.
+        if (isDebuggable()) return
+        val verdict = signingIdentity()["verdict"] as? String ?: return
+        if (verdict != "modified") return
+        stopModifiedBuild()
+    }
+
+    /** Ends the process now: no screen, no fallback, nothing left to patch. */
+    private fun stopModifiedBuild() {
+        android.os.Process.killProcess(android.os.Process.myPid())
+        kotlin.system.exitProcess(1)
     }
 
     private fun certificateSubject(bytes: ByteArray): String {

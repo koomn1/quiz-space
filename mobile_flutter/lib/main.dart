@@ -11,7 +11,6 @@ import 'design/qs_tokens.dart';
 import 'design/qs_widgets.dart';
 import 'screens/auth_screen.dart';
 import 'screens/native_app_shell.dart';
-import 'screens/tampered_build_screen.dart';
 import 'security/app_integrity.dart';
 import 'security/pinned_http.dart';
 import 'security/security_flags.dart';
@@ -23,11 +22,13 @@ import 'services/push_service.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Before anything talks to the backend: is this the APK we signed?
+  // Before anything talks to the backend: is this the APK we signed? A definite
+  // mismatch ends the process here, before the first frame is drawn, so there is
+  // no screen a repackager could patch out and nothing left running.
   final integrity = await inspectAppIntegrity();
   AppIntegrityGuard.record(integrity);
   if (integrity.blocksApp) {
-    runApp(QuizSpaceApp(integrity: integrity));
+    await terminateModifiedBuild();
     return;
   }
 
@@ -58,23 +59,18 @@ Future<void> main() async {
         localStorage: SecureSessionStorage(persistSessionKey: 'sb-${Uri.parse(supabaseUrl).host.split('.').first}-auth-token'),
       ),
     );
-    runApp(QuizSpaceApp(integrity: integrity));
+    runApp(const QuizSpaceApp());
   } catch (_) {
     runApp(const QuizSpaceApp(configurationMissing: true));
   }
 }
 
 class QuizSpaceApp extends StatelessWidget {
-  const QuizSpaceApp({super.key, this.configurationMissing = false, this.integrity});
+  const QuizSpaceApp({super.key, this.configurationMissing = false});
 
   final bool configurationMissing;
 
-  /// Startup signature report. Only a modified build changes what is shown.
-  final IntegrityReport? integrity;
-
   Widget _home() {
-    final report = integrity;
-    if (report != null && report.blocksApp) return TamperedBuildScreen(report: report);
     if (configurationMissing) return const _ConfigurationScreen();
     return const _InternetRequiredGate(child: UpdateGate(child: _AuthGate()));
   }

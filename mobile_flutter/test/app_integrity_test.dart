@@ -37,6 +37,13 @@ void main() {
       );
     });
 
+    test('a release build that reports itself debuggable is refused', () {
+      expect(
+        decideIntegrityVerdict(packageName: expectedPackageName, signatureSha256: [release], debuggable: true),
+        IntegrityVerdict.modified,
+      );
+    });
+
     test('another package is refused even with the same certificate', () {
       expect(
         decideIntegrityVerdict(packageName: 'com.quizspace.mobile', signatureSha256: [release]),
