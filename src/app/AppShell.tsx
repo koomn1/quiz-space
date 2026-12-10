@@ -215,7 +215,7 @@ export default function AppShell(props: AppShellProps) {
                 href="https://jo-badawy.lovable.app/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-bold text-cyan-600 underline-offset-2 hover:underline dark:text-cyan-400"
+                className="font-bold text-cyan-600 underline-offset-2 hover:underline dark:text-cyan-400 whitespace-nowrap"
               >
                 {lang === 'ar' ? 'يوسف بدوي' : 'Youssef Badawy'}
               </a>
