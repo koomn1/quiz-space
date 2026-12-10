@@ -28,6 +28,7 @@ import AdminOffersPanel from '../components/AdminOffersPanel';
 import AdminVerificationBadgesPanel from '../components/AdminVerificationBadgesPanel';
 import AdminAiModelHealth from '../components/AdminAiModelHealth';
 import AdminNativeUpdatesPanel from '../components/AdminNativeUpdatesPanel';
+import AdminQuizEditorPanel from '../components/AdminQuizEditorPanel';
 import { isAttemptLog } from '../lib/aiModelMonitoring';
 import OverlayPortal from '../components/OverlayPortal';
 import { showToast, showAppMessage } from '../components/Toast';
@@ -729,6 +730,8 @@ export default function AdminDashboard({
                     </button>
                   </div>
                 </div>
+
+                <AdminQuizEditorPanel isAr={isAr} />
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {quizzes.map((quiz, idx) => (
