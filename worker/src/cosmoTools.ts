@@ -633,9 +633,10 @@ async function runCosmoToolLoop(
         if (receipt) return { text: url ? `${receipt}\n\nرابط التحميل (صالح ساعة): ${url}` : receipt, tool: last, action };
         return { text: url && !clean.includes(url) ? `${clean}\n\nرابط التحميل (صالح ساعة): ${url}` : clean, tool: last, action };
       }
-      // A file operation was asked for and nothing ran: that is a missed call, not an answer. One nudge, then the
-      // honest failure text, so the user never reads "سأبدأ بفحص الملف" and gets no file.
-      if (spec.nudge && !last && !nudged && round < COSMO_MAX_TOOL_ROUNDS) {
+      // A file turn that ends without an artifact is a missed call, not an answer - even when another tool ran first
+      // (a read_file followed by prose was how a reply once announced a PDF that was never made). One nudge, then the
+      // honest failure text, so the user never reads a claim about a file that does not exist.
+      if (spec.nudge && !nudged && round < COSMO_MAX_TOOL_ROUNDS) {
         nudged = true;
         work.push(
           { role: 'assistant', content: result.text },
@@ -643,9 +644,9 @@ async function runCosmoToolLoop(
         );
         continue;
       }
-      // No file was made: the reply may not claim one was, and after a nudge that still called nothing it is not a
-      // reply at all.
-      return { text: nudged || FILE_CLAIM.test(clean) || !clean ? spec.failedText : clean, tool: last, action };
+      // No file was made: the model's own prose may not stand in for an artifact, whatever it claims. The turn gets
+      // the honest failure sentence instead.
+      return { text: spec.failedText, tool: last, action };
     }
     if (round === COSMO_MAX_TOOL_ROUNDS) {
       return { text: action ? sanitizeCosmoText(`${spec.builtText}${url ? `\nرابط التحميل (صالح ساعة): ${url}` : ''}`) : spec.limitText, tool: last, action };
