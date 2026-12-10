@@ -500,18 +500,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#007472] text-[#FBDFC7] ring-1 ring-[#2AC3BB]/40">
               <KeyRound className="h-4 w-4" strokeWidth={2.4} />
             </span>
-            <div>
-              <h2 className="text-[17px] font-black leading-tight">كلمة السر</h2>
-              <p className="mt-2 flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
-                <span
-                  data-testid="sw-level"
-                  className="rounded-md bg-[#2AC3BB]/15 px-1.5 py-0.5 font-black text-[#2AC3BB]"
-                >
-                  المستوى {round.level}
-                </span>
-                <span>{round.category}</span>
-              </p>
-            </div>
+            <h2 className="text-[17px] font-black leading-tight">كلمة السر</h2>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -553,6 +542,22 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             )}
           </div>
         </div>
+
+        {/* The round's own line, full width under the header: the level chip and the
+            topic each keep their own space, so the chip never sits on the topic's
+            letters and a long topic drops to its own line instead of colliding. */}
+        <p
+          className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]"
+          data-testid="sw-round-line"
+        >
+          <span
+            data-testid="sw-level"
+            className="shrink-0 rounded-md bg-[#2AC3BB]/15 px-1.5 py-0.5 font-black text-[#2AC3BB]"
+          >
+            المستوى {round.level}
+          </span>
+          <span data-testid="sw-category" className="whitespace-nowrap">{round.category}</span>
+        </p>
 
         {/* The picture hangs in a frame of its own. The art is a portrait
             illustration, so the frame is portrait too and the whole picture shows:

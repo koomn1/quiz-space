@@ -196,16 +196,27 @@ describe('the secret word room', () => {
     await waitFor(() => expect(screen.queryByTestId('sw-riddle')).toBeNull());
   });
 
-  it('gives the level chip its own line under the title', () => {
-    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+  it('gives the level chip and the topic their own space on the round line', () => {
+    render(<SecretWordGame initialDate={DATE} levelIndex={2} userId="player-1" />);
     const chip = screen.getByTestId('sw-level');
-    const line = chip.parentElement!;
-    // Its own line with air above it, not floated over the heading.
-    expect(line.tagName).toBe('P');
-    expect(line.className).toContain('mt-2');
+    const category = screen.getByTestId('sw-category');
+    const line = screen.getByTestId('sw-round-line');
+
+    // Both sit on the round's own line, which wraps instead of squeezing them together.
+    expect(line.contains(chip)).toBe(true);
+    expect(line.contains(category)).toBe(true);
+    expect(line.className).toContain('flex-wrap');
+    expect(line.className).toContain('gap-x-2');
+    expect(chip.className).toContain('shrink-0');
     expect(chip.className).not.toContain('absolute');
-    expect(chip.className).not.toContain('fixed');
-    expect(line.previousElementSibling?.tagName).toBe('H2');
+    expect(category.className).not.toContain('absolute');
+
+    // And that line is outside the title block, so nothing shares the title's space.
+    const title = screen.getByRole('heading', { name: 'كلمة السر' });
+    expect(title.contains(chip)).toBe(false);
+    expect(title.parentElement?.contains(chip)).toBe(false);
+    // The longest topic the room can produce is still there in full.
+    expect(category.textContent?.trim()).toBe('بلدان عربية');
   });
 
   it('no longer prints the riddle above the slots', () => {
