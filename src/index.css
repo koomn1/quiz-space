@@ -2695,7 +2695,7 @@ html[dir="rtl"] .quizspace-sidebar-panel,
   /* Size only. Setting display here (it used to be inline-block) outranks the `hidden` and
      `dark:hidden` classes that keep the wrong cut of the mark out of the bar, so both cuts
      rendered side by side at phone width. */
-  .quizspace-header-logo img { width: 1.25rem; height: 1.25rem; }
+  .quizspace-header-logo img { width: 1.5rem; height: 1.5rem; }
   .quizspace-header-logo .main-logo-wordmark { max-width: none; gap: .25rem; }
   .quizspace-header-logo [class*="text-lg"] { font-size: .9375rem; }
   .quizspace-header-logo .main-logo-wordmark [class*="rounded-full"] { display: none; }
