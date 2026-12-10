@@ -338,6 +338,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 -m pip install --quiet androguard==4.1.4
           python3 tool/verify_apk_manifest.py build/app/outputs/flutter-apk/app-release.apk
 
       - name: Prepare release files

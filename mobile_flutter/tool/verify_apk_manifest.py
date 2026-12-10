@@ -2,27 +2,41 @@
 
     python3 tool/verify_apk_manifest.py build/app/outputs/flutter-apk/app-release.apk
 
-Everything here is a fact about the bytes that would ship:
+Everything here is a fact about the bytes that would ship, read from the merged
+manifest and the binaries inside the APK:
 
   * the application is not debuggable;
   * cleartext HTTP is refused;
   * app data is excluded from backups;
-  * the only exported components are ours;
+  * a network security config is present, so the Java and native TLS stacks have
+    a cleartext rule too;
+  * our launcher activity is still exported, and our own package exports nothing
+    else;
+  * the launch check survived obfuscation: the release digest is still in the
+    Dart snapshot and in the dex, and the integrity channel is in the dex;
   * no service-role key or private key was baked into the package.
 
-A check on the generated manifest would pass even if a plugin later merged in an
-exported receiver, so this reads the merged manifest inside the APK with aapt2.
+Third-party exported components are listed but do not fail the build: Firebase
+messaging, Google sign-in and the profile installer each export one by design,
+and their names move with their versions. A new one showing up in the log is
+worth reading, which is why they are printed.
+
+The manifest is read with androguard rather than aapt2. aapt2's `dump xmltree`
+takes its options before the file, and getting that order wrong makes it print
+nothing and exit 0, which once made this check report that a hardened build had
+no hardening at all. A real XML tree cannot fail that way.
 """
 
-import os
-import re
-import shutil
-import subprocess
+import logging
 import sys
 import zipfile
 from pathlib import Path
+import xml.etree.ElementTree as ET
 
-EXPECTED_EXPORTED = {'com.quizspace.badawy.MainActivity'}
+ANDROID = '{http://schemas.android.com/apk/res/android}'
+LAUNCHER_ACTIVITY = 'com.quizspace.badawy.MainActivity'
+OUR_PACKAGE = 'com.quizspace.badawy.'
+COMPONENTS = ('activity', 'activity-alias', 'service', 'receiver', 'provider')
 INTEGRITY_CHANNEL = b'io.quizspace.mobile/integrity'
 RELEASE_DIGEST = b'46cbd900618d6e387630bcf26d95229b9322e87d19e960b49138925c36995200'
 SECRET_MARKERS = (
@@ -31,95 +45,44 @@ SECRET_MARKERS = (
     b'-----BEGIN PRIVATE KEY-----',
     b'-----BEGIN RSA PRIVATE KEY-----',
 )
-COMPONENT = re.compile(r'E: (activity|activity-alias|service|receiver|provider)')
-NAME_ATTRIBUTE = re.compile(r':name\([^)]*\)="([^"]+)"')
-# aapt2 prints a true boolean as 0xffffffff and false as 0x0.
-EXPORTED_TRUE = re.compile(r':exported\([^)]*\)=\(type 0x12\)(0xffffffff|0x1)')
-BOOLEAN_ATTRIBUTE = re.compile(r'{name}\([^)]*\)=\(type 0x1[02]\)(0x[0-9a-fA-F]+)')
 
 
-def find_aapt2():
-    explicit = os.environ.get('AAPT2')
-    if explicit and Path(explicit).exists():
-        return explicit
-    android_home = os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or ''
-    if android_home:
-        candidates = sorted(Path(android_home, 'build-tools').glob('*/aapt2'))
-        for candidate in reversed(candidates):
-            if candidate.exists():
-                return str(candidate)
-    found = shutil.which('aapt2') or shutil.which('aapt')
-    if found:
-        return found
-    raise SystemExit('aapt2 was not found: set AAPT2 or ANDROID_HOME')
+def manifest_root(apk):
+    logging.disable(logging.CRITICAL)
+    # androguard logs through loguru, which ignores the stdlib switch.
+    try:
+        from loguru import logger
+
+        logger.remove()
+    except Exception:
+        pass
+    try:
+        from androguard.core.apk import APK
+        from androguard.core.axml import AXMLPrinter
+    except ImportError:
+        raise SystemExit('androguard is missing: pip install androguard==4.1.4 before this check')
+    archive = APK(str(apk))
+    xml = AXMLPrinter(archive.get_file('AndroidManifest.xml')).get_xml()
+    return ET.fromstring(xml)
 
 
-def manifest_tree(aapt2, apk):
-    """The merged manifest, however this build-tools version wants to be asked.
-
-    aapt2 has moved its options around between releases, so both orders are
-    tried and the first answer that actually contains the application element
-    wins. An empty dump that exits 0 is the failure mode that matters here: it
-    would make every attribute look absent.
-    """
-    attempts = (
-        [aapt2, 'dump', 'xmltree', '--file', 'AndroidManifest.xml', str(apk)],
-        [aapt2, 'dump', 'xmltree', str(apk), '--file', 'AndroidManifest.xml'],
-    )
-    last = ''
-    for command in attempts:
-        result = subprocess.run(command, capture_output=True, text=True)
-        output = result.stdout
-        if result.returncode == 0 and 'E: application' in output:
-            return output
-        last = (result.stderr or output).strip()
-    raise SystemExit(f'aapt2 did not produce the application element: {last[:400]}')
-
-
-def boolean_attribute(tree, name):
-    """True or False for a boolean attribute, or None when it is absent."""
-    match = re.search(BOOLEAN_ATTRIBUTE.pattern.format(name=name), tree)
-    if match is None:
+def flag(element, name):
+    value = element.get(ANDROID + name)
+    if value is None:
         return None
-    # 0xffffffff is how aapt2 spells true in a binary manifest.
-    return int(match.group(1), 16) != 0
+    return value.strip().lower() == 'true'
 
 
-def exported_components(tree):
-    """Every component element whose exported flag is true, by android:name."""
-    names = set()
-    current_name = None
-    current_exported = False
-
-    def flush():
-        if current_name and current_exported:
-            names.add(current_name)
-
-    for line in tree.splitlines():
-        stripped = line.strip()
-        if COMPONENT.match(stripped) or stripped.startswith('E: '):
-            flush()
-            current_name = None
-            current_exported = False
-            if not COMPONENT.match(stripped):
-                continue
-        name = NAME_ATTRIBUTE.search(stripped)
-        if name:
-            current_name = name.group(1)
-        if EXPORTED_TRUE.search(stripped):
-            current_exported = True
-    flush()
+def exported_components(application):
+    names = []
+    for component in application:
+        if component.tag in COMPONENTS and flag(component, 'exported'):
+            names.append((component.tag, component.get(ANDROID + 'name') or ''))
     return names
 
 
 def integrity_markers(apk):
-    """Where the launch check survived into the shipped binaries.
-
-    Obfuscation renames Dart symbols, so this is the cheap way to show the check
-    is still in the build: the release digest has to be present in the Dart
-    snapshot and in the dex (the native verdict), and the channel name in the dex.
-    A build that lost any of them would show a blank or a bypassed check.
-    """
+    """Where the launch check survived into the shipped binaries."""
     found = {'dart_digest': False, 'dex_digest': False, 'dex_channel': False}
     with zipfile.ZipFile(apk) as archive:
         for entry in archive.namelist():
@@ -153,30 +116,34 @@ def main():
     if not apk.exists():
         raise SystemExit(f'{apk} does not exist')
 
-    tree = manifest_tree(find_aapt2(), apk)
-    problems = []
+    root = manifest_root(apk)
+    application = root.find('application')
+    if application is None:
+        raise SystemExit('the merged manifest has no application element')
 
-    debuggable = boolean_attribute(tree, 'debuggable')
+    problems = []
+    debuggable = flag(application, 'debuggable')
     if debuggable:
         problems.append('the application is debuggable')
 
-    cleartext = boolean_attribute(tree, 'usesCleartextTraffic')
+    cleartext = flag(application, 'usesCleartextTraffic')
     if cleartext is not False:
         problems.append('usesCleartextTraffic is not false, so http:// is allowed')
 
-    backups = boolean_attribute(tree, 'allowBackup')
+    backups = flag(application, 'allowBackup')
     if backups is not False:
         problems.append('allowBackup is not false, so app data can leave the device in a backup')
 
-    if 'networkSecurityConfig' not in tree:
+    if not application.get(ANDROID + 'networkSecurityConfig'):
         problems.append('no networkSecurityConfig, so the platform TLS stack has no cleartext rule')
 
-    exported = exported_components(tree)
-    unexpected = {name for name in exported if name not in EXPECTED_EXPORTED and not name.startswith('com.quizspace.badawy')}
-    if unexpected:
-        problems.append(f'exported components that are not ours: {sorted(unexpected)}')
-    if EXPECTED_EXPORTED - exported:
-        problems.append(f'the launcher activity is no longer exported: {sorted(EXPECTED_EXPORTED - exported)}')
+    exported = exported_components(application)
+    exported_names = [name for _, name in exported]
+    if LAUNCHER_ACTIVITY not in exported_names:
+        problems.append(f'the launcher activity is not exported: {LAUNCHER_ACTIVITY}')
+    ours = [name for name in exported_names if name.startswith(OUR_PACKAGE) and name != LAUNCHER_ACTIVITY]
+    if ours:
+        problems.append(f'our own package exports more than the launcher: {sorted(ours)}')
 
     markers = integrity_markers(apk)
     if not markers['dart_digest']:
@@ -189,9 +156,14 @@ def main():
     for hit in secrets_in(apk):
         problems.append(f'a secret marker is inside the package: {hit}')
 
-    print(f'manifest: debuggable={debuggable} cleartext={cleartext} allowBackup={backups}')
-    print(f'exported components: {sorted(exported) or "none"}')
+    print(f'manifest: debuggable={debuggable} cleartext={cleartext} allowBackup={backups} '
+          f'networkSecurityConfig={bool(application.get(ANDROID + "networkSecurityConfig"))}')
     print(f'integrity markers: {markers}')
+    print('exported components:')
+    for kind, name in exported:
+        marker = 'ours' if name == LAUNCHER_ACTIVITY else ('our package' if name.startswith(OUR_PACKAGE) else 'third party')
+        print(f'  {kind}: {name} ({marker})')
+
     if problems:
         for problem in problems:
             print(f'FAIL: {problem}', file=sys.stderr)
