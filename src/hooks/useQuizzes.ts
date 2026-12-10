@@ -173,7 +173,11 @@ export function useQuizzes() {
     queryFn: getQuizzes,
     staleTime: 0, // Keep data always considered stale for immediate updates
     refetchOnWindowFocus: true, // Auto refetch when window gets focus
-    refetchInterval: 7500, // Background polling every 7.5 seconds for instant consistency
+    // The quizzes list is a full select(*) and takes 6-12s to answer. Polling it every
+    // 7.5s meant a new request started before the previous one finished, so the list was
+    // permanently refetching and the my-quizzes screen sat on its skeleton. A minute
+    // keeps new quizzes showing up without stacking requests.
+    refetchInterval: 60000,
   });
 
 
