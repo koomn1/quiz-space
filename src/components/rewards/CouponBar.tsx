@@ -80,6 +80,7 @@ export function CouponBar({ coupon, lang, visible = true, onOpenBilling, classNa
         type="button"
         ref={barRef}
         id="qs-coupon-bar"
+        dir="ltr"
         className="qs-coupon-bar"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"

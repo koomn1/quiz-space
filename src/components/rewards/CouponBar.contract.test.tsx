@@ -20,6 +20,7 @@ const coupon: DisplayCoupon = {
 
 const barSource = readFileSync(new URL('./CouponBar.tsx', import.meta.url), 'utf8');
 const cardSource = readFileSync(new URL('./DiscountCard.tsx', import.meta.url), 'utf8');
+const cssSource = readFileSync(new URL('../../index.css', import.meta.url), 'utf8');
 const storeSource = readFileSync(new URL('../../pages/StorePage.tsx', import.meta.url), 'utf8');
 const profileSource = readFileSync(new URL('../../pages/UserProfile.tsx', import.meta.url), 'utf8');
 
@@ -40,6 +41,14 @@ describe('the coupon bar exists only while a coupon can still be redeemed', () =
     expect(html).toContain('خصم 25%');
     expect(html).toContain('الباقة الذهبية للمعلمين');
     expect(html).toContain('SAMPLE25');
+  });
+
+  it('lays the ticker out left to right so an RTL page cannot push it out of the window', () => {
+    const html = renderToStaticMarkup(<CouponBar coupon={coupon} lang="ar" />);
+    // In an RTL page the track would otherwise pin to the right edge and the
+    // animation would slide the whole band out of view, leaving it empty.
+    expect(html).toMatch(/<button[^>]*dir="ltr"[^>]*class="qs-coupon-bar"/);
+    expect(cssSource).toMatch(/\.qs-coupon-bar \{[^}]*direction: ltr;/);
   });
 
   it('keeps the moving copies away from a screen reader and labels the button once', () => {

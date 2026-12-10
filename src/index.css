@@ -2934,6 +2934,10 @@ html:not(.dark) .qs-light-card :is(span, p, h1, h2, h3, h4) {
 
 .qs-coupon-bar {
   display: block;
+  /* The ticker is laid out left to right in both locales: in an RTL page the
+     track would otherwise start pinned to the right edge and slide out of the
+     window, leaving an empty band. Each segment carries its own direction. */
+  direction: ltr;
   position: relative;
   width: 100%;
   min-height: 46px;
@@ -3110,6 +3114,8 @@ html:not(.dark) .qs-coupon-bar {
   display: flex;
   align-items: center;
   gap: 8px;
+  /* Room for the close button, which sits over this row's inline start. */
+  padding-inline-start: 44px;
 }
 
 .qs-card-mark {
@@ -3227,12 +3233,13 @@ html:not(.dark) .qs-coupon-bar {
 .qs-copy-btn:focus-visible { outline: 2px solid #EE8361; outline-offset: 2px; }
 
 .qs-copy-status {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #0E7C5A;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
-
-.qs-copy-status:empty { display: none; }
 
 .qs-cta-btn {
   display: inline-flex;
