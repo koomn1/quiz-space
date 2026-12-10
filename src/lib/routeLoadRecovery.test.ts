@@ -12,9 +12,16 @@ const state = (overrides: Partial<Parameters<typeof decideRouteLoadRecovery>[0]>
 });
 
 describe('decideRouteLoadRecovery', () => {
-  it('never reloads for an error thrown while the route renders', () => {
+  it('does not reload for a render fault on the build the server serves', () => {
     expect(decideRouteLoadRecovery(state({ isChunkError: false }))).toBe('give-up');
-    expect(decideRouteLoadRecovery(state({ isChunkError: false, newBuildDeployed: true }))).toBe('give-up');
+    // A deploy with no reload left: the card is honest, a reload would loop.
+    expect(decideRouteLoadRecovery(state({ isChunkError: false, newBuildDeployed: true, reloadAvailable: false }))).toBe('give-up');
+  });
+
+  it('moves a stale page to the deployed build when a render fault is what a stale build looks like', () => {
+    // "reading 'default' of undefined" after a deploy is a page running an older build, not a bug in
+    // the route: one capped reload into the deployed build settles it.
+    expect(decideRouteLoadRecovery(state({ isChunkError: false, newBuildDeployed: true, reloadAvailable: true }))).toBe('reload-new-build');
   });
 
   it('moves to the deployed build when the server has one, before anything else', () => {

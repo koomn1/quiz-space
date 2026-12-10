@@ -33,9 +33,18 @@ export interface RouteLoadState {
 }
 
 export function decideRouteLoadRecovery(state: RouteLoadState): RouteLoadRecovery {
-  // A route that threw while rendering is not a stale build. Reloading cannot fix it, and calling it
-  // a platform update would be a lie the user can never act on.
-  if (!state.isChunkError) return 'give-up';
+  // A route that threw while rendering is not, on its own, a stale build: reloading cannot fix a
+  // real bug, and calling one a platform update would be a lie the user can never act on.
+  //
+  // But a page running an older build than the server serves fails in ways that look exactly like a
+  // render fault: a chunk that resolves to nothing, an export that moved, "reading 'default' of
+  // undefined". Those pages used to end on the error card and stay there, which is what a returning
+  // visitor hit after a deploy. When the server has a different build and this tab may still spend
+  // a reload, one reload into that build settles it; if the fault survives on the new build it is a
+  // real bug and the card is the honest answer.
+  if (!state.isChunkError) {
+    return state.newBuildDeployed && state.reloadAvailable ? 'reload-new-build' : 'give-up';
+  }
   if (state.newBuildDeployed) return state.reloadAvailable ? 'reload-new-build' : 'give-up';
   if (state.importAttempts < MAX_IMPORT_ATTEMPTS) return 'retry-import';
   if (state.reloadAvailable) return 'hard-reload';
