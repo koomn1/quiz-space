@@ -43,6 +43,7 @@ import 'package:quizspace_mobile/data/quizspace_repository.dart';
 import 'package:quizspace_mobile/main.dart' as app;
 import 'package:quizspace_mobile/models/quiz_models.dart';
 import 'package:quizspace_mobile/screens/admin_overview_screen.dart';
+import 'package:quizspace_mobile/screens/admin_quiz_editor_screen.dart';
 import 'package:quizspace_mobile/screens/auth_screen.dart';
 import 'package:quizspace_mobile/screens/quiz_solve_screen.dart';
 import 'package:quizspace_mobile/services/extraction_service.dart';
@@ -273,6 +274,137 @@ void main() {
       expect(job.questions, isNotEmpty, reason: 'the extraction job finished without any questions');
     } catch (error) {
       problems.add('pdf extraction: $error');
+    }
+
+    // 4. The admin editor, on the device, changing a real answer key.
+    //    The verdict is the server's, read back through a fresh admin_quiz_audit
+    //    call after the save. A screen that only changed its own state would
+    //    show the new index while private.quiz_answer_keys kept the old one, so
+    //    the server's answer is the only one that counts here. The quiz is put
+    //    back exactly as it was found, whatever happens in between.
+    try {
+      expect(
+        useAdmin,
+        isTrue,
+        reason: 'the editor writes with admin rights: set UAT_ADMIN_EMAIL and UAT_ADMIN_PASSWORD',
+      );
+
+      // The quiz nobody has played, so the seconds when its key is different are
+      // seconds no player can be affected by.
+      final quizzes = await repository.loadPublicQuizzes(limit: 40);
+      final ordered = quizzes.where((quiz) => quiz.questionsCount > 0).toList()
+        ..sort((a, b) => a.totalPlays.compareTo(b.totalPlays));
+
+      String? quizId;
+      Map<String, dynamic>? before;
+      var targetQuestion = -1;
+      var targetOptions = 0;
+      for (final quiz in ordered) {
+        final audit = await repository.loadAdminQuizAudit(quiz.id);
+        final raw = audit['questions'];
+        if (raw is! List) continue;
+        for (var index = 0; index < raw.length; index++) {
+          final question = raw[index];
+          if (question is! Map) continue;
+          final options = question['options'];
+          if (question['type'] == 'essay') continue;
+          if (question['has_key'] != true) continue;
+          if (question['correct_index'] is! num) continue;
+          if (options is! List || options.length < 2) continue;
+          quizId = quiz.id;
+          before = audit;
+          targetQuestion = index;
+          targetOptions = options.length;
+          break;
+        }
+        if (quizId != null) break;
+      }
+      expect(before, isNotNull, reason: 'no quiz with a saved answer key was reachable to edit');
+
+      final questions = (before!['questions'] as List)
+          .map((question) => Map<String, dynamic>.from(question as Map))
+          .toList(growable: false);
+      final original = questions[targetQuestion];
+      final originalIndex = (original['correct_index'] as num).round();
+      final newIndex = (originalIndex + 1) % targetOptions;
+      final questionId = (original['question_id'] ?? '').toString();
+      debugPrint('UAT parity: editing quiz $quizId (${before['title']}) question $questionId: '
+          'key $originalIndex -> $newIndex of $targetOptions');
+
+      // Everything the quiz needs to be exactly as it was found again.
+      final restorePatch = <String, dynamic>{
+        'title': (before['title'] ?? '').toString(),
+        'description': (before['description'] ?? '').toString(),
+        'category': (before['category'] ?? '').toString(),
+        'time_limit': before['time_limit'] is num ? (before['time_limit'] as num).round() : 0,
+        'questions': [
+          for (final question in questions)
+            <String, dynamic>{
+              'id': (question['question_id'] ?? '').toString(),
+              'type': (question['type'] ?? 'mcq').toString(),
+              'text': (question['text'] ?? '').toString(),
+              'options': question['options'] is List
+                  ? (question['options'] as List).map((option) => option.toString()).toList(growable: false)
+                  : const <String>[],
+              if (question['correct_index'] is num && (question['correct_index'] as num) >= 0)
+                'correctIndex': (question['correct_index'] as num).round(),
+            },
+        ],
+      };
+
+      try {
+        await tester.pumpWidget(MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: AdminQuizEditorScreen(repository: repository, initialQuizId: quizId!),
+        ));
+        final ready = await pumpUntil(tester, find.text('حفظ'), timeout: const Duration(seconds: 120));
+        expect(ready, isTrue, reason: 'the editor never rendered for quiz $quizId');
+
+        // One radio per option, in question order: count the ones above the
+        // question whose key is being changed, then tap the new answer.
+        var radiosBefore = 0;
+        for (var index = 0; index < targetQuestion; index++) {
+          if (questions[index]['type'] == 'essay') continue;
+          final options = questions[index]['options'];
+          radiosBefore += options is List ? options.length : 0;
+        }
+        final radio = find.byType(Radio<int>).at(radiosBefore + newIndex);
+        await tester.ensureVisible(radio);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(radio);
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.tap(find.text('حفظ'));
+        final saved = await pumpUntil(tester, find.textContaining('اتحفظ التعديل'), timeout: const Duration(seconds: 120));
+        await tester.pump(const Duration(seconds: 1));
+        await binding.takeScreenshot('33-admin-key-edited');
+        debugPrint('UAT parity: the editor ${saved ? 'reported the save' : 'never confirmed the save'}');
+        expect(saved, isTrue, reason: 'the editor never confirmed the save for quiz $quizId');
+
+        final after = await repository.loadAdminQuizAudit(quizId);
+        final afterQuestions = (after['questions'] as List)
+            .map((question) => Map<String, dynamic>.from(question as Map))
+            .toList(growable: false);
+        final afterIndex = (afterQuestions[targetQuestion]['correct_index'] as num).round();
+        debugPrint('UAT parity: the server reports key $afterIndex for question $questionId '
+            '(was $originalIndex, the app asked for $newIndex)');
+        expect(
+          afterIndex,
+          newIndex,
+          reason: 'the app said it saved, but the server still reports key $originalIndex for question $questionId',
+        );
+      } finally {
+        await repository.adminUpdateQuiz(quizId!, restorePatch);
+        final restored = await repository.loadAdminQuizAudit(quizId);
+        final restoredQuestions = (restored['questions'] as List)
+            .map((question) => Map<String, dynamic>.from(question as Map))
+            .toList(growable: false);
+        final restoredIndex = (restoredQuestions[targetQuestion]['correct_index'] as num).round();
+        debugPrint('UAT parity: key on quiz $quizId question $questionId is back to $restoredIndex '
+            '(it was $originalIndex before this test)');
+        expect(restoredIndex, originalIndex, reason: 'the answer key on quiz $quizId question $questionId was not restored');
+      }
+    } catch (error) {
+      problems.add('admin key edit: $error');
     }
 
     if (problems.isNotEmpty) {
