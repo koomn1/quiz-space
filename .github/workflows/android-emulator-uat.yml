@@ -139,6 +139,11 @@ jobs:
           # screen. No credential belongs in this repository.
           UAT_EMAIL: ${{ secrets.UAT_EMAIL }}
           UAT_PASSWORD: ${{ secrets.UAT_PASSWORD }}
+          # The super admin's own account, for the admin overview frame. Absent
+          # secrets resolve to empty strings, so the parity test says so in the
+          # log instead of failing the run.
+          UAT_ADMIN_EMAIL: ${{ secrets.UAT_ADMIN_EMAIL }}
+          UAT_ADMIN_PASSWORD: ${{ secrets.UAT_ADMIN_PASSWORD }}
         with:
           api-level: ${{ env.API_LEVEL }}
           target: google_apis
@@ -150,7 +155,12 @@ jobs:
           # this script in its own `sh -c`, so a `cd` would not carry to the next
           # line and a multi-line `if` would break. The script holds the whole
           # session: debug launch, both integration tests, and the tamper proof.
-          script: bash mobile_flutter/tool/emulator_uat.sh
+          # Two lines, two `sh -c` calls, one emulator: the UAT session first,
+          # then the parity frames (admin overview, solve verdict, PDF
+          # extraction). Each line carries its own `cd`.
+          script: |
+            bash mobile_flutter/tool/emulator_uat.sh
+            cd mobile_flutter && flutter drive --driver=integration_test/integration_test_driver.dart --target=integration_test/parity_uat_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=AI_WORKER_URL=$AI_WORKER_URL --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID --dart-define=UAT_EMAIL=$UAT_EMAIL --dart-define=UAT_PASSWORD=$UAT_PASSWORD --dart-define=UAT_ADMIN_EMAIL=$UAT_ADMIN_EMAIL --dart-define=UAT_ADMIN_PASSWORD=$UAT_ADMIN_PASSWORD
 
       - name: Upload screenshots and logs
         if: always()
