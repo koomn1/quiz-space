@@ -1595,6 +1595,18 @@ export function readCachedProfileStats(userId: string): UserStats | null {
   } catch { return null; }
 }
 
+/** Drops every cached profile on this device. Called on sign-out so a shared device keeps nothing. */
+export function clearCachedProfileStats(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf(PROFILE_CACHE_PREFIX) === 0) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch { /* storage unavailable: nothing to clear */ }
+}
+
 function writeCachedProfileStats(userId: string, stats: UserStats): void {
   if (!userId || !stats) return;
   try { localStorage.setItem(PROFILE_CACHE_PREFIX + userId, JSON.stringify(stats)); } catch { /* quota: not worth failing a read over */ }

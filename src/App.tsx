@@ -33,7 +33,7 @@ import ProcessingCenterBanner from './components/ProcessingCenterBanner';
 import CommandPalette from './components/CommandPalette';
 import { Star, Edit, Compass, Info, XCircle, Award, Volume2, Globe, Bell, AlertTriangle, ExternalLink, User, Bot, Zap, MessageCircle } from 'lucide-react';
 
-import { removeCurrentDevicePushSubscription, resetAdminNotificationCache, saveUserProfile, deleteQuiz, getUserProfileStats, getRecentCompletions, getPlatformSettings } from './lib/db';
+import { clearCachedProfileStats, removeCurrentDevicePushSubscription, resetAdminNotificationCache, saveUserProfile, deleteQuiz, getUserProfileStats, getRecentCompletions, getPlatformSettings } from './lib/db';
 import { playNotificationSound } from './lib/sound';
 import { translations } from './lib/i18n';
 import { getApiUrl } from './lib/origin';
@@ -531,6 +531,7 @@ export default function App() {
       await supabase.auth.signOut();
       setIsGuestSandbox(false);
       clearLocalSession();
+      clearCachedProfileStats();
       setUserId('');
       setUserEmail(null);
       setUserName('طالب زائر');

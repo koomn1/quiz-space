@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
+import { clearCachedProfileStats, removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
 import { getDefaultAvatar } from '../constants/profileAssets';
 import type { Session, User } from '@supabase/supabase-js';
@@ -324,7 +324,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         recoveryFlowSeen = true;
         setPasswordRecovery(true);
       }
-      if (event === 'SIGNED_OUT') setPasswordRecovery(false);
+      if (event === 'SIGNED_OUT') {
+        setPasswordRecovery(false);
+        // Nothing about the signed-out account stays on the device, including the cached profile
+        // numbers a shared browser could otherwise paint for the next person.
+        clearCachedProfileStats();
+      }
       // Signing in from a signed-out page, by Google or by email and password, is the transition that
       // gets the reload. A restored session on load arrives as INITIAL_SESSION, so a refresh never does.
       if (event === 'SIGNED_IN' && nextSession && !recoveryFlowSeen && signedOutSeenThisLoad) {
