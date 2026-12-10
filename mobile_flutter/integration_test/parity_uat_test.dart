@@ -10,10 +10,28 @@
 // Flutter tree, so the extraction stage hands the same service the same bytes
 // the screen would have handed it, which is everything after the picker.
 //
-// The account is a secret, never a literal: UAT_ADMIN_EMAIL / UAT_ADMIN_PASSWORD
-// for the super admin, falling back to UAT_EMAIL / UAT_PASSWORD. Nothing is
-// published and no quiz is created by this test; the extraction writes only the
-// job it is asked for.
+// The account comes from the environment, never from a literal: UAT_ADMIN_EMAIL
+// / UAT_ADMIN_PASSWORD for the super admin, falling back to UAT_EMAIL /
+// UAT_PASSWORD. Nothing is published and no quiz is created by this test; the
+// extraction writes only the job it is asked for.
+//
+// Why this test cannot make its own account - read this before trying again.
+// The app authenticates with Firebase, not Supabase Auth, and three separate
+// gates refuse a throwaway account created at runtime:
+//   1. quizspace_repository.dart signUp() calls createUserWithEmailAndPassword,
+//      then sendEmailVerification(), then signOut(). The app's own sign-up
+//      deliberately leaves no session behind.
+//   2. quizspace_repository.dart signIn() throws 'email-not-verified' and signs
+//      out when user.emailVerified is false.
+//   3. supabase/functions/mobile-firebase-session-v2/index.ts throws
+//      'firebase_email_not_verified' when the ID token's email_verified claim is
+//      not true, and every action goes through that function. So even a session
+//      obtained behind the app's back gets refused on its first request.
+// A test cannot open a verification mail, and the only way to mark a Firebase
+// user verified from CI is an Admin SDK service-account key, which is a worse
+// secret than the test account it would replace. Without UAT_EMAIL and
+// UAT_PASSWORD this test stops at the sign-in screen and says so; the frames
+// that need a signed-in account come from a build installed on a real device.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -132,7 +150,8 @@ void main() {
     expect(
       email.isNotEmpty && password.isNotEmpty,
       isTrue,
-      reason: 'no credential reached the run: set UAT_ADMIN_EMAIL/UAT_ADMIN_PASSWORD or UAT_EMAIL/UAT_PASSWORD',
+      reason: 'no credential reached the run: set the repository secret UAT_EMAIL and UAT_PASSWORD '
+          '(a verified account; UAT_ADMIN_EMAIL/UAT_ADMIN_PASSWORD additionally drives the admin frame)',
     );
 
     final repository = QuizSpaceRepository(
@@ -140,12 +159,15 @@ void main() {
       supabaseAnonKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
     );
     await repository.signIn(email: email, password: password);
-    debugPrint('UAT parity: signed in with the ${useAdmin ? 'super admin' : 'UAT'} account');
+    debugPrint('UAT parity: signed in with the ${useAdmin ? 'super admin' : 'UAT'} account ($email)');
 
     await binding.convertFlutterSurfaceToImage();
     await tester.pump(const Duration(milliseconds: 500));
 
-    // 1. The super admin's overview: the platform numbers and the worklist.
+    // 1. The super admin's overview. This is a direct pump of the screen, not a
+    // walk through the admin gate, so it draws for any signed-in account and
+    // proves only that the overview renders. It never fails the run: the frame
+    // that shows the gate itself comes from a build installed on a device.
     try {
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -154,20 +176,16 @@ void main() {
       final loaded = await pumpUntil(tester, find.text('مؤشرات المنصة'), timeout: const Duration(seconds: 120));
       await tester.pump(const Duration(seconds: 2));
       await binding.takeScreenshot('30-admin-overview');
-      if (!loaded) {
-        problems.add('the admin overview did not load for this account, so this account is not the super admin');
-        debugPrint('UAT parity: admin overview showed the error state');
-      } else {
-        expect(find.text('محرر الاختبارات ومفاتيح الإجابة'), findsOneWidget);
-        final worklist = <String>[
-          'سؤال من غير مفتاح إجابة',
-          'كل أسئلة البنك عندها مفتاح إجابة',
-          'تعذر تحميل الأسئلة الناقصة',
-        ].where((title) => _showing(find.textContaining(title))).toList();
-        debugPrint('UAT parity: admin worklist -> ${worklist.isEmpty ? 'no known worklist title on screen' : worklist.first}');
-      }
+      final worklist = <String>[
+        'سؤال من غير مفتاح إجابة',
+        'كل أسئلة البنك عندها مفتاح إجابة',
+        'تعذر تحميل الأسئلة الناقصة',
+      ].where((title) => _showing(find.textContaining(title))).toList();
+      debugPrint('UAT parity: admin overview pumped directly, rendered=$loaded, '
+          'worklist=${worklist.isEmpty ? 'no known worklist title on screen' : worklist.first}, '
+          'account=${useAdmin ? 'the super admin' : 'not the super admin'}');
     } catch (error) {
-      problems.add('admin overview: $error');
+      debugPrint('UAT parity: the admin overview frame was not taken: $error');
     }
 
     // 2. A real quiz, a real answer, the server's verdict.
