@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The room as he asked for it: the picture lives inside a frame of its own with
 // nothing of it running behind the card, the clock is five minutes, and the riddle
@@ -30,7 +30,14 @@ import { ROUND_SECONDS, buildSecretWordRound, scoreSecretWordRound } from '../..
 
 const DATE = '2026-12-11';
 
+/** jsdom has no scrollIntoView; the room calls it, so it needs somewhere to go. */
+const scrollIntoView = vi.fn();
+
 describe('the secret word room', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
+    scrollIntoView.mockClear();
+  });
   afterEach(() => cleanup());
 
   it('gives the round five minutes', () => {
@@ -85,6 +92,40 @@ describe('the secret word room', () => {
 
     await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy());
     expect(screen.getByTestId('sw-riddle').textContent).toContain(round.clue);
+  });
+
+  it('brings the riddle into view when it appears, and only once', async () => {
+    // A phone where the end of the card is below the fold.
+    const rect = { top: 1200, bottom: 1253, left: 0, right: 300, width: 300, height: 53, x: 0, y: 1200, toJSON: () => ({}) } as unknown as DOMRect;
+    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect);
+
+    const round = buildSecretWordRound(DATE, 0);
+    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+
+    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-tile]'));
+    const used: number[] = [];
+    const pick = (letter: string) => {
+      const node = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() === letter);
+      if (!node) throw new Error(`no tile left for ${letter}`);
+      used.push(tiles.indexOf(node));
+      return Number(node.getAttribute('data-tile'));
+    };
+
+    const word = round.word.split('');
+    for (const letter of word.slice(0, -1)) {
+      fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
+    }
+    // No riddle yet, so nothing to scroll to.
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
+    fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
+
+    await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy());
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.calls[0][0]).toMatchObject({ behavior: 'smooth', block: 'nearest' });
+
+    rectSpy.mockRestore();
   });
 
   it('no longer prints the riddle above the slots', () => {

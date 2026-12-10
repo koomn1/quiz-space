@@ -112,6 +112,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const riddleRef = useRef<HTMLDivElement | null>(null);
+  /** The riddle is scrolled to once per appearance, not on every render. */
+  const riddleScrolled = useRef(false);
   const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const finishedRef = useRef(false);
 
@@ -420,6 +423,25 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const filled = slots.filter((letter) => letter !== null).length;
   /** Every slot is taken, so the riddle is due. */
   const allFilled = filled === slots.length;
+  /**
+   * The riddle is the payoff of the round, so it comes to the player instead of
+   * waiting below the fold: when it appears, it scrolls itself into view, once.
+   */
+  useEffect(() => {
+    if (!allFilled || phase !== 'play') {
+      riddleScrolled.current = false;
+      return;
+    }
+    if (riddleScrolled.current) return;
+    riddleScrolled.current = true;
+    const el = riddleRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    if (rect.top >= 0 && rect.bottom <= viewportHeight) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [allFilled, phase]);
+
   const canHint = phase === 'play' && slots.some((letter, i) => letter === null && !locked[i]);
   /** A word is a play, so the ladder stops when the day's plays are gone. */
   const canContinue = !allowance || allowance.remainingPlays > 0;
@@ -628,6 +650,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             letter is placed: the picture and the letter count are the clue until then. */}
         {allFilled && phase === 'play' && (
           <div
+            ref={riddleRef}
             className="mt-3 rounded-2xl border border-[#EE8361]/45 bg-[#031717]/85 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
             data-testid="sw-riddle"
           >

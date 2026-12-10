@@ -285,7 +285,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 <div className="mt-3 space-y-1.5 sm:mt-5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">كلمة السر</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
-                    مربّع فيه حروف متلخبطة، ودليل يقولك معنى الكلمة، ووقت بيجري. ركّب الكلمة من الحروف واكسب نقاط.
+                    مربّع فيه حروف متلخبطة ووقت بيجري. ركّب الكلمة من الحروف، ولما تكمّل آخر حرف تظهر الفزورة اللي توصفها. اكسب نقاط على السرعة.
                   </p>
                 </div>
 
