@@ -293,7 +293,9 @@ export default function UserProfile({
       drawn = true;
       setIsLoading(false);
     };
-    const budget = window.setTimeout(draw, PROFILE_DRAW_BUDGET_MS);
+    // Only the signed-in user's own profile can draw early: their name and photo are in memory.
+    // Another person's profile has nothing to draw from, so it waits for its row.
+    const budget = window.setTimeout(() => { if (isOwnProfile) draw(); }, PROFILE_DRAW_BUDGET_MS);
     try {
       const stats = await getUserProfileStats(targetId);
       setProfileData(stats);
@@ -821,7 +823,7 @@ export default function UserProfile({
                 {(profileData?.photoURL || (isOwnProfile ? currentUserPhoto : '')) ? (
                   <img
                     src={resolveProfileImageUrl((profileData?.photoURL || currentUserPhoto) as string)}
-                    alt={profileData.name}
+                    alt={profileData?.name || currentUserName || 'Profile'}
                     onError={handleProfileImageError}
                     className="h-full w-full object-cover"
                   />
