@@ -23,6 +23,8 @@ import zipfile
 from pathlib import Path
 
 EXPECTED_EXPORTED = {'com.quizspace.badawy.MainActivity'}
+INTEGRITY_CHANNEL = b'io.quizspace.mobile/integrity'
+RELEASE_DIGEST = b'46cbd900618d6e387630bcf26d95229b9322e87d19e960b49138925c36995200'
 SECRET_MARKERS = (
     b'service_role',
     b'SUPABASE_SERVICE',
@@ -94,6 +96,27 @@ def exported_components(tree):
     return names
 
 
+def integrity_markers(apk):
+    """Where the launch check survived into the shipped binaries.
+
+    Obfuscation renames Dart symbols, so this is the cheap way to show the check
+    is still in the build: the release digest has to be present in the Dart
+    snapshot and in the dex (the native verdict), and the channel name in the dex.
+    A build that lost any of them would show a blank or a bypassed check.
+    """
+    found = {'dart_digest': False, 'dex_digest': False, 'dex_channel': False}
+    with zipfile.ZipFile(apk) as archive:
+        for entry in archive.namelist():
+            if entry.endswith('libapp.so'):
+                data = archive.read(entry)
+                found['dart_digest'] = found['dart_digest'] or RELEASE_DIGEST in data
+            elif entry.endswith('.dex'):
+                data = archive.read(entry)
+                found['dex_digest'] = found['dex_digest'] or RELEASE_DIGEST in data
+                found['dex_channel'] = found['dex_channel'] or INTEGRITY_CHANNEL in data
+    return found
+
+
 def secrets_in(apk):
     hits = []
     with zipfile.ZipFile(apk) as archive:
@@ -139,11 +162,20 @@ def main():
     if EXPECTED_EXPORTED - exported:
         problems.append(f'the launcher activity is no longer exported: {sorted(EXPECTED_EXPORTED - exported)}')
 
+    markers = integrity_markers(apk)
+    if not markers['dart_digest']:
+        problems.append('the release digest is not in the Dart snapshot: the launch check did not make it into the build')
+    if not markers['dex_digest']:
+        problems.append('the release digest is not in the dex: the native verdict is missing')
+    if not markers['dex_channel']:
+        problems.append('the integrity channel is not in the dex: the platform side cannot be asked')
+
     for hit in secrets_in(apk):
         problems.append(f'a secret marker is inside the package: {hit}')
 
     print(f'manifest: debuggable={debuggable} cleartext={cleartext} allowBackup={backups}')
     print(f'exported components: {sorted(exported) or "none"}')
+    print(f'integrity markers: {markers}')
     if problems:
         for problem in problems:
             print(f'FAIL: {problem}', file=sys.stderr)
