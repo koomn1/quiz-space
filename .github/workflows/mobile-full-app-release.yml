@@ -1,19 +1,10 @@
 name: Mobile Full App Release
 
-# Publishes on its own again, as the owner decided at 17:04, but only for pushes that
-# change what the app actually runs. The old trigger fired on every push to main, so
-# mobile-v3.1.922 and .923 went out on 8 Dec off commits that could not affect the
-# wrapper. A docs, workflow or .agents push no longer cuts a release.
+# Manual only. It used to publish on any push that touched the site, which put seven
+# unverified APKs (mobile-v3.1.993 to .999) on the releases page between 08:49Z and
+# 09:10Z on 10 Dec and let a stylesheet change reach a phone without anyone deciding
+# to ship. A release is now a deliberate dispatch, the same as the Flutter channel.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'capacitor.config.*'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'pnpm-lock.yaml'
   workflow_dispatch:
     inputs:
       release_tag:
