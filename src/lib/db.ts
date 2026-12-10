@@ -1540,12 +1540,15 @@ export async function getWeeklyVipLeaderboard(): Promise<WeeklyVipLeaderboardEnt
 export async function claimDailyGift(): Promise<DailyGiftStatus> {
   const { data, error } = await supabase.rpc('claim_daily_gift');
   if (error) throw error;
+  // The claim changed the balance, so the cached profile read is out of date by definition.
+  invalidateProfileStats();
   return { claimed: Boolean(data?.claimed), claimDate: data?.claim_date, dayNumber: data?.day_number, streak: Number(data?.streak || 0), points: Number(data?.points || 0), coins: Number(data?.coins || 0) };
 }
 
 export async function claimDailyChallenge(challengeId: string): Promise<{ claimed: boolean; points?: number; coins?: number; totalPoints?: number }> {
   const { data, error } = await supabase.rpc('claim_daily_challenge', { p_challenge_id: challengeId });
   if (error) throw error;
+  invalidateProfileStats();
   return { claimed: Boolean(data?.claimed), points: Number(data?.points || 0), coins: Number(data?.coins || 0), totalPoints: Number(data?.total_points || 0) };
 }
 
@@ -1753,6 +1756,26 @@ export function readMembershipOnce(userId: string): Promise<{ data: any; error: 
 }
 
 const PROFILE_CACHE_PREFIX = 'quiz_profileStats:';
+
+/**
+ * Forget the cached profile read for one member, so the next read is a real one.
+ *
+ * The profile read is single-flighted and held for PROFILE_STATS_TTL_MS, which is right for a
+ * page that reads it once, and wrong the moment a write changes the balance: after a daily chest
+ * claim the HUD asked for the profile again, got the copy from before the claim, and kept showing
+ * the old points and coins for the rest of the window (measured live: the read is swallowed for
+ * the first 8 seconds and only fires after that). A write that changes a balance invalidates.
+ */
+export function invalidateProfileStats(userId?: string): void {
+  try {
+    if (userId) {
+      profileStatsInFlight.delete(userId);
+      localStorage.removeItem(PROFILE_CACHE_PREFIX + userId);
+    } else {
+      profileStatsInFlight.clear();
+    }
+  } catch { /* storage unavailable: the in-memory entry is already gone */ }
+}
 
 /** The last profile we painted for this user, so a cold load can paint before the row arrives. */
 export function readCachedProfileStats(userId: string): UserStats | null {
