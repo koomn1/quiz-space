@@ -71,9 +71,12 @@ jobs:
           fi
           echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
           echo "version_name=$version_name" >> "$GITHUB_OUTPUT"
-          # Keep Native versionCodes in a monotonically higher range than all
-          # historical prototype builds while remaining below Android's limit.
-          echo "version_code=$((3000000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
+          # This is the preview channel. Its versionCode base sits above the
+          # native-uat channel's (3000000 + run) so a preview is never "behind"
+          # the real app in the update check, and always installs over it as an
+          # upgrade. Native runs can grow for hundreds of releases before the two
+          # ranges could ever meet.
+          echo "version_code=$((3001000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_OUTPUT"
 
       - name: Generate native Android project files
         run: flutter create --platforms=android --project-name badawy --org com.quizspace .

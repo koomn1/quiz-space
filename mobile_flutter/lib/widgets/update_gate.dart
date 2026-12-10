@@ -8,6 +8,11 @@ import '../services/background_download_service.dart';
 import '../services/permissions_service.dart';
 import '../design/qs_widgets.dart';
 
+/// The card in this file is painted #151B31 in both themes, so every link on it
+/// carries its own colour. The theme's primary (#007472) reaches only 3.0:1
+/// against that card; this teal reaches 11.5:1.
+const _updateCardLink = Color(0xFF5EEAD4);
+
 class UpdateGate extends StatefulWidget {
   const UpdateGate({super.key, required this.child, this.service});
 
@@ -370,16 +375,16 @@ class _UpdateRequiredView extends StatelessWidget {
                       SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : onDownloadOrInstall, icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF160B2B))) : const Icon(Icons.download_rounded), label: Text(busy ? 'جاري بدء التنزيل...' : isFailed ? 'إعادة تنزيل التحديث' : 'تحميل التحديث في الخلفية'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: const Color(0xFFB88CFF), foregroundColor: const Color(0xFF160B2B), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))))),
                       if (installPermissionBlocked) ...[
                         const SizedBox(height: 10),
-                        TextButton.icon(onPressed: onOpenInstallSettings, icon: const Icon(Icons.settings_rounded), label: const Text('فتح إعدادات التثبيت')),
+                        TextButton.icon(style: TextButton.styleFrom(foregroundColor: _updateCardLink), onPressed: onOpenInstallSettings, icon: const Icon(Icons.settings_rounded), label: const Text('فتح إعدادات التثبيت')),
                       ],
                       if (error != null) ...[
                         const SizedBox(height: 5),
-                        TextButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
+                        TextButton(style: TextButton.styleFrom(foregroundColor: _updateCardLink), onPressed: onRetry, child: const Text('إعادة المحاولة')),
                       ],
                     ],
                     const SizedBox(height: 8),
-                    TextButton.icon(key: const ValueKey('update-open-release'), onPressed: onOpenReleasePage, icon: const Icon(Icons.open_in_browser_rounded), label: const Text('فتح صفحة التحميل في المتصفح')),
-                    if (onDismiss != null) TextButton(key: const ValueKey('update-dismiss'), onPressed: onDismiss, child: const Text('لاحقاً')),
+                    TextButton.icon(key: const ValueKey('update-open-release'), style: TextButton.styleFrom(foregroundColor: _updateCardLink), onPressed: onOpenReleasePage, icon: const Icon(Icons.open_in_browser_rounded), label: const Text('فتح صفحة التحميل في المتصفح')),
+                    if (onDismiss != null) TextButton(key: const ValueKey('update-dismiss'), style: TextButton.styleFrom(foregroundColor: _updateCardLink), onPressed: onDismiss, child: const Text('لاحقاً')),
                     const SizedBox(height: 15),
                     Text('سيتم تثبيت النسخة فوق القديمة، وبيانات الحساب لا تُحذف.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.48), fontSize: 12, height: 1.4)),
                   ],

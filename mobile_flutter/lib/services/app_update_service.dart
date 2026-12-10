@@ -109,6 +109,10 @@ class AppUpdateService {
 
   /// Run number baked into the installed APK's Android versionCode
   /// (3000000 + CI run number; see mobile-native-ci.yml). 0 for dev builds.
+  ///
+  /// The flutter preview channel builds with 3001000 + its own run number, so a
+  /// preview always reads as newer than every native release and is never pushed
+  /// by the update check. Its number is not a native run; it only has to sort above.
   Future<int> currentNativeRun() async {
     final packageInfo = await PackageInfo.fromPlatform();
     final code = int.tryParse(packageInfo.buildNumber) ?? 0;
