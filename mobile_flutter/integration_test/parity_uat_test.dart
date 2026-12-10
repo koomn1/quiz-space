@@ -34,6 +34,39 @@ const String _adminPassword = String.fromEnvironment('UAT_ADMIN_PASSWORD');
 const String _userEmail = String.fromEnvironment('UAT_EMAIL');
 const String _userPassword = String.fromEnvironment('UAT_PASSWORD');
 
+/// Pumps until [finder] matches, or the deadline passes. The app animates
+/// continuously, so pumpAndSettle would never return.
+Future<bool> pumpUntil(
+  WidgetTester tester,
+  Finder finder, {
+  Duration timeout = const Duration(seconds: 90),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (finder.evaluate().isNotEmpty) return true;
+  }
+  return false;
+}
+
+/// The same wait, for whichever of several states lands first.
+Future<bool> pumpUntilAny(
+  WidgetTester tester,
+  List<Finder> finders, {
+  Duration timeout = const Duration(seconds: 90),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(deadline)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    for (final finder in finders) {
+      if (finder.evaluate().isNotEmpty) return true;
+    }
+  }
+  return false;
+}
+
+bool _showing(Finder finder) => finder.evaluate().isNotEmpty;
+
 /// A real PDF, built in the test: three multiple-choice questions as a valid
 /// one-page document with a text layer any extractor can read. It is generated
 /// rather than committed or pushed to the device so the bytes are identical on
