@@ -141,7 +141,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
     <div className="mx-auto max-w-7xl space-y-6 sm:space-y-8" dir={isAr ? 'rtl' : 'ltr'}>
 
       {/* Title block */}
-      <div className="relative overflow-hidden rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950/65 sm:p-6">
+      <div data-guide="analytics-head" className="relative overflow-hidden rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950/65 sm:p-6">
         <div className="pointer-events-none absolute -top-16 left-8 h-36 w-36 rounded-full bg-[#2AC3BB]/10 blur-3xl" />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-4 text-right" style={{ textAlign: isAr ? 'right' : 'left' }}>

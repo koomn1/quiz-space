@@ -20,6 +20,67 @@ const CLIP: Record<RobotPose, string> = {
 
 export const GUIDE_ROBOT_URL = '/models/guide-robot.glb';
 
+/**
+ * The model ships in orange and grey. The app's guide is teal and sand, so the three source
+ * materials are repainted at load time: Main -> body teal, Grey -> trim, hands and feet in sand,
+ * Black -> the dark visor, eyes and joints, with the head bars lifted a shade so they read as
+ * separate parts. Nothing in the file itself is changed.
+ */
+const PAINT = {
+  body: '#2AC3BB',
+  trim: '#FBDFC7',
+  dark: '#072424',
+  bars: '#0F3B3A',
+};
+
+function paintRobot(THREE: typeof import('three'), root: import('three').Object3D): void {
+  const dark = new THREE.Color(PAINT.dark);
+  const bars = new THREE.Color(PAINT.bars);
+  root.traverse((obj) => {
+    const mesh = obj as import('three').Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const painted = mats.map((m) => {
+      const std = m as import('three').MeshStandardMaterial;
+      const next = std.clone();
+      if (std.name === 'Main') {
+        next.color.set(PAINT.body);
+      } else if (std.name === 'Grey') {
+        next.color.set(PAINT.trim);
+      } else if (std.name === 'Black') {
+        // Eyes and bars share this material; per-vertex colour tells them apart.
+        next.color.set('#FFFFFF');
+        next.vertexColors = true;
+        next.metalness = 0.6;
+        next.roughness = 0.24;
+        const geo = mesh.geometry;
+        const pos = geo.getAttribute('position');
+        const colors = new Float32Array(pos.count * 3);
+        let minY = Infinity;
+        let maxY = -Infinity;
+        for (let i = 0; i < pos.count; i += 1) {
+          minY = Math.min(minY, pos.getY(i));
+          maxY = Math.max(maxY, pos.getY(i));
+        }
+        const cut = minY + (maxY - minY) * BAR_CUT;
+        for (let i = 0; i < pos.count; i += 1) {
+          const c = pos.getY(i) > cut ? bars : dark;
+          colors[i * 3] = c.r;
+          colors[i * 3 + 1] = c.g;
+          colors[i * 3 + 2] = c.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      }
+      next.needsUpdate = true;
+      return next;
+    });
+    mesh.material = Array.isArray(mesh.material) ? painted : painted[0];
+  });
+}
+
+/** Share of the head's dark-part height above which a vertex belongs to the head bars. */
+const BAR_CUT = 0.7;
+
 interface RobotModelProps {
   pose?: RobotPose;
   className?: string;
@@ -60,8 +121,12 @@ export const RobotModel: React.FC<RobotModelProps> = ({ pose = 'idle', className
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(30, width / height, 0.1, 100);
-        scene.add(new THREE.HemisphereLight('#FCF6EE', '#007472', 1.6));
-        const key = new THREE.DirectionalLight('#FFF4E6', 2.4);
+        scene.add(new THREE.HemisphereLight('#FCF6EE', '#007472', 1.1));
+        // A light from above so the dark head bars catch a highlight and read as antennae.
+        const top = new THREE.DirectionalLight('#FFFFFF', 1.6);
+        top.position.set(0, 8, 1);
+        scene.add(top);
+        const key = new THREE.DirectionalLight('#FFF4E6', 1.9);
         key.position.set(3, 5, 6);
         scene.add(key);
         const rim = new THREE.DirectionalLight('#2AC3BB', 1.8);
@@ -74,15 +139,32 @@ export const RobotModel: React.FC<RobotModelProps> = ({ pose = 'idle', className
           return;
         }
         const root = gltf.scene;
+        paintRobot(THREE, root);
         scene.add(root);
 
         // Frame the whole figure whatever the model's units are.
-        const box = new THREE.Box3().setFromObject(root);
+        // One camera for every pose: union the bounds over a few frames of every clip, so the robot
+        // is the same size whichever step it is on.
+        const box = new THREE.Box3();
+        const sampler = new THREE.AnimationMixer(root);
+        for (const clip of gltf.animations) {
+          const act = sampler.clipAction(clip);
+          act.play();
+          for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+            sampler.setTime(clip.duration * f);
+            root.updateMatrixWorld(true);
+            box.union(new THREE.Box3().setFromObject(root));
+          }
+          act.stop();
+        }
+        sampler.stopAllAction();
+        sampler.uncacheRoot(root);
+        root.updateMatrixWorld(true);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
-        const fit = Math.max(size.y, size.x * (height / width)) * 1.15;
+        const fit = Math.max(size.y, size.x * (height / width)) * 1.1;
         const dist = fit / 2 / Math.tan((camera.fov * Math.PI) / 360);
-        camera.position.set(center.x, center.y + size.y * 0.04, center.z + dist + size.z / 2);
+        camera.position.set(center.x, center.y + size.y * 0.02, center.z + dist + size.z / 2);
         camera.lookAt(center);
 
         const mixer = new THREE.AnimationMixer(root);

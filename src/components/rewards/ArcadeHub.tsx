@@ -120,7 +120,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               <span>الردهة الرئيسية</span>
             </button>
           ) : (
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-[#2AC3BB]">
+            <div data-guide="games-hub-head" className="flex items-center gap-2 text-xs sm:text-sm font-black text-[#2AC3BB]">
               <Gamepad2 className="h-5 w-5 text-[#EE8361]" />
               <span>ردهة ألعاب ومكافآت QuizSpace</span>
             </div>
@@ -128,7 +128,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
         </div>
 
         {/* Live Player Tokens & Currency */}
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-3">
+        <div data-guide="games-stats" className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-3">
           {/* Level Pill */}
           <div className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#007472]/60 bg-[#007472]/30 px-2.5 py-1 text-xs font-black text-[#FCF6EE] sm:px-3">
             <QuizSpaceXpToken className="h-3.5 w-3.5" />
@@ -179,6 +179,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 1: Daily Mystery Chest */}
               <div
                 onClick={() => navigateToRoom('chest')}
+                data-guide="games-chest"
                 className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
@@ -219,6 +220,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 2: Cosmic Spin Wheel */}
               <div
                 onClick={() => navigateToRoom('spin')}
+                data-guide="games-wheel"
                 className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#EE8361]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(238,131,97,0.5)] transition-all hover:scale-[1.02] hover:border-[#EE8361] hover:shadow-[0_26px_60px_-30px_rgba(238,131,97,0.65)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
@@ -251,6 +253,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 3: Arabic Word Matrix Puzzle */}
               <div
                 onClick={() => navigateToRoom('secret')}
+                data-guide="games-secret"
                 className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#2AC3BB]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(42,195,187,0.55)] transition-all hover:scale-[1.02] hover:border-[#2AC3BB] hover:shadow-[0_26px_60px_-30px_rgba(42,195,187,0.7)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
@@ -283,6 +286,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 4: Cosmic Memory Match */}
               <div
                 onClick={() => navigateToRoom('memory')}
+                data-guide="games-memory"
                 className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-amber-500/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(245,158,11,0.5)] transition-all hover:scale-[1.02] hover:border-amber-400 hover:shadow-[0_26px_60px_-30px_rgba(245,158,11,0.65)] cursor-pointer"
               >
                 <div className="flex items-center justify-between">
@@ -315,6 +319,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               {/* Station 5: VIP Leaderboard & Levels */}
               <div
                 onClick={() => navigateToRoom('leaderboard')}
+                data-guide="games-leaderboard"
                 className="group qs-light-card relative flex flex-col justify-between overflow-hidden rounded-3xl border border-[#007472]/30 bg-gradient-to-br from-[#072424]/90 to-[#031717]/95 p-6 shadow-[0_20px_45px_-30px_rgba(0,116,114,0.5)] transition-all hover:scale-[1.02] hover:border-[#007472] hover:shadow-[0_26px_60px_-30px_rgba(0,116,114,0.65)] cursor-pointer sm:col-span-2"
               >
                 <div className="flex items-center justify-between">

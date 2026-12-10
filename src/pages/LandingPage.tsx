@@ -597,7 +597,7 @@ export default function LandingPage({
           </SpotlightCard>
         ))}
       </section>
-      <section className="mx-auto mb-9 flex max-w-5xl flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+      <section data-guide="home-start" className="mx-auto mb-9 flex max-w-5xl flex-col gap-3 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
         <div className="text-end">
           <h2 className="mt-1 text-xl font-black tracking-tight text-slate-950 dark:text-white sm:text-2xl">{isAr ? 'استكشف اختباراتك وابدأ من هنا' : 'Explore your quizzes and start here'}</h2>
         </div>

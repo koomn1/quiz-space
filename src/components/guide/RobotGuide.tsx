@@ -1,13 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import {
   EMPTY_GUIDE_STATE,
   decideGuide,
+  guideSelector,
   markGuideShown,
   readGuideState,
   writeGuideState,
   type GuideMode,
   type GuideState,
+  type GuideStep,
+  type GuideUpdate,
 } from '../../lib/appGuide';
 import { RobotModel, type RobotPose } from './RobotModel';
 import { setGuideOverlayOpen } from './guideBus';
@@ -21,30 +24,103 @@ interface RobotGuideProps {
 }
 
 const SHOW_DELAY_MS = 900;
+const MARGIN = 12;
+const GAP = 14;
+const PAD = 6;
+
+type Card = GuideStep | GuideUpdate;
+
+interface Box {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+function findTarget(card: Card): HTMLElement | null {
+  const target = (card as GuideStep).target;
+  if (!target) return null;
+  return document.querySelector<HTMLElement>(guideSelector(target));
+}
+
+function toBox(el: HTMLElement): Box {
+  const r = el.getBoundingClientRect();
+  return { top: r.top, left: r.left, width: r.width, height: r.height };
+}
+
+/** Where the card goes: beside the lit element, on the side with room, never over it when any side has room. */
+export function placeCard(target: Box, card: { width: number; height: number }, view: { width: number; height: number }, bottomReserve: number): { top: number; left: number } {
+  const wide = view.width >= 640;
+  const lit = { top: target.top - PAD, left: target.left - PAD, right: target.left + target.width + PAD, bottom: target.top + target.height + PAD };
+  const clampX = (x: number) => Math.min(Math.max(MARGIN, x), view.width - card.width - MARGIN);
+  const clampY = (y: number) => Math.min(Math.max(MARGIN + 64, y), view.height - bottomReserve - card.height);
+  const centreX = clampX(target.left + target.width / 2 - card.width / 2);
+  const roomBelow = view.height - bottomReserve - lit.bottom - GAP;
+  const roomAbove = lit.top - GAP - (MARGIN + 64);
+  const roomRight = view.width - lit.right - GAP - MARGIN;
+  const roomLeft = lit.left - GAP - MARGIN;
+
+  if (wide) {
+    // Beside first: the robot stands next to the piece it is talking about.
+    if (roomRight >= card.width || roomLeft >= card.width) {
+      const useRight = roomRight >= roomLeft;
+      return {
+        top: clampY(target.top + target.height / 2 - card.height / 2),
+        left: useRight ? lit.right + GAP : lit.left - GAP - card.width,
+      };
+    }
+  }
+  if (roomBelow >= card.height && roomBelow >= roomAbove) return { top: lit.bottom + GAP, left: centreX };
+  if (roomAbove >= card.height) return { top: lit.top - GAP - card.height, left: centreX };
+  if (roomBelow >= card.height) return { top: lit.bottom + GAP, left: centreX };
+  // Nothing clears it (a tall element on a short screen): sit on the larger side and overlap only what we must.
+  return roomBelow >= roomAbove ? { top: clampY(lit.bottom + GAP), left: centreX } : { top: clampY(lit.top - GAP - card.height), left: centreX };
+}
 
 export const RobotGuide: React.FC<RobotGuideProps> = ({ tab, userId, lang, suppressed = false }) => {
   const isAr = lang === 'ar';
   const [mode, setMode] = useState<GuideMode | null>(null);
-  const [shownTab, setShownTab] = useState(tab);
+  const [cards, setCards] = useState<Card[]>([]);
   const [index, setIndex] = useState(0);
+  const [box, setBox] = useState<Box | null>(null);
+  const [cardSize, setCardSize] = useState({ width: 360, height: 200 });
+  const [view, setView] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   const stateRef = useRef<GuideState>(EMPTY_GUIDE_STATE);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const cardSizeRef = useRef({ width: 360, height: 200 });
 
   // Decide when the tab changes. Nothing is recorded until the card is actually shown.
   useEffect(() => {
     setMode(null);
+    setCards([]);
     setIndex(0);
+    setBox(null);
     if (suppressed) return;
-    const timer = window.setTimeout(() => {
+    let cancelled = false;
+    let tries = 0;
+    let timer = 0;
+    const attempt = () => {
+      if (cancelled) return;
       stateRef.current = readGuideState(window.localStorage, userId);
       const next = decideGuide(tab, stateRef.current);
       if (!next) return;
-      setShownTab(tab);
+      const all: Card[] = next.kind === 'intro' ? next.steps : next.updates;
+      // A step that points at something not on this page (a feature that is off for this plan) is skipped.
+      const usable = all.filter((c) => !(c as GuideStep).target || findTarget(c));
+      if (usable.length === 0) {
+        // A lazy tab can still be mounting its controls; keep looking for a moment before giving up.
+        tries += 1;
+        if (tries < 40) timer = window.setTimeout(attempt, 250);
+        return;
+      }
+      setCards(usable);
       setMode(next);
       // Recorded on show, so a reload mid-card never repeats it.
       stateRef.current = markGuideShown(tab, next, stateRef.current);
       writeGuideState(window.localStorage, userId, stateRef.current);
-    }, SHOW_DELAY_MS);
-    return () => window.clearTimeout(timer);
+    };
+    timer = window.setTimeout(attempt, SHOW_DELAY_MS);
+    return () => { cancelled = true; window.clearTimeout(timer); };
   }, [tab, userId, suppressed]);
 
   useEffect(() => {
@@ -56,81 +132,214 @@ export const RobotGuide: React.FC<RobotGuideProps> = ({ tab, userId, lang, suppr
 
   useEffect(() => {
     if (!mode) return;
+    const onResize = () => setView({ width: window.innerWidth, height: window.innerHeight });
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [mode]);
+
+  useEffect(() => {
+    if (!mode) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mode, close]);
 
-  const cards = useMemo(() => {
-    if (!mode) return [];
-    if (mode.kind === 'intro') return mode.steps;
-    return mode.updates;
-  }, [mode]);
+  const card = cards[Math.min(index, Math.max(0, cards.length - 1))];
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [missing, setMissing] = useState(false);
 
-  if (!mode || cards.length === 0) return null;
+  // Find the element this step is about. A tab can still be mounting, so keep looking for a moment
+  // instead of giving up and pointing at nothing.
+  useEffect(() => {
+    if (!mode || !card) { setEl(null); setMissing(false); return; }
+    const target = (card as GuideStep).target;
+    if (!target) { setEl(null); setMissing(false); return; }
+    let cancelled = false;
+    let tries = 0;
+    let timer = 0;
+    setEl(null);
+    setMissing(false);
+    const look = () => {
+      if (cancelled) return;
+      const found = document.querySelector<HTMLElement>(guideSelector(target));
+      if (found) { setEl(found); return; }
+      tries += 1;
+      if (tries >= 12) { setMissing(true); return; }
+      timer = window.setTimeout(look, 200);
+    };
+    look();
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [mode, card]);
 
-  const card = cards[Math.min(index, cards.length - 1)];
+  // Next lands on the next step's element: a step whose element is not on this page is skipped.
+  useEffect(() => {
+    if (!missing) return;
+    if (index < cards.length - 1) setIndex((i) => i + 1);
+    else setMode(null);
+  }, [missing, index, cards.length]);
+
+  // Bring the lit element into view, then follow it while the page settles, scrolls or resizes.
+  useEffect(() => {
+    if (!mode || !el) { setBox(null); return; }
+    // Only scroll when the lit element is not already fully visible with room for the card.
+    {
+      const r = el.getBoundingClientRect();
+      const reserve = window.innerWidth < 640 ? 84 : MARGIN;
+      const safeTop = MARGIN + 64;
+      const safeBottom = window.innerHeight - reserve;
+      const visible = r.top >= safeTop && r.bottom <= safeBottom;
+      const need = cardSizeRef.current.height + GAP + PAD;
+      const roomy = window.innerWidth >= 640 || safeBottom - r.bottom >= need || r.top - safeTop >= need;
+      if (!(visible && roomy)) {
+        const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (window.innerWidth < 640) {
+          // Put the element near the top so the card has room below it.
+          window.scrollBy({ top: r.top - (safeTop + PAD), behavior: smooth ? 'smooth' : 'auto' });
+        } else {
+          el.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+        }
+      }
+    }
+    let raf = 0;
+    let stop = 0;
+    let tick = 0;
+    const measure = () => {
+      const next = toBox(el);
+      setBox((prev) =>
+        prev && Math.abs(prev.top - next.top) < 0.5 && Math.abs(prev.left - next.left) < 0.5 && Math.abs(prev.width - next.width) < 0.5 && Math.abs(prev.height - next.height) < 0.5
+          ? prev
+          : next,
+      );
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      setView((prev) => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
+    const loop = () => { measure(); raf = requestAnimationFrame(loop); };
+    loop();
+    // The scroll animation settles within a moment. After that the element can still shift while the
+    // page finishes loading (a web font swapping in moves everything under it), so keep following it
+    // at a low rate instead of freezing on the first measurement.
+    stop = window.setTimeout(() => { cancelAnimationFrame(raf); raf = 0; }, 900);
+    tick = window.setInterval(measure, 400);
+    const onMove = () => { if (!raf) measure(); };
+    window.addEventListener('scroll', onMove, true);
+    window.addEventListener('resize', onMove);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(stop);
+      window.clearInterval(tick);
+      window.removeEventListener('scroll', onMove, true);
+      window.removeEventListener('resize', onMove);
+    };
+  }, [mode, el, index]);
+
+  useLayoutEffect(() => {
+    if (!cardRef.current) return;
+    const r = cardRef.current.getBoundingClientRect();
+    cardSizeRef.current = { width: r.width, height: r.height };
+    if (Math.abs(r.height - cardSize.height) > 1 || Math.abs(r.width - cardSize.width) > 1) setCardSize({ width: r.width, height: r.height });
+  });
+
+  if (!mode || !card) return null;
+
   const last = index >= cards.length - 1;
   const heading = mode.kind === 'update' ? (isAr ? 'جديد في الصفحة دي' : 'New on this page') : null;
   const pose: RobotPose = mode.kind === 'update' ? (index === 0 ? 'dance' : 'yes') : index === 0 ? 'wave' : last ? 'thumbs' : 'yes';
   const Next = isAr ? ArrowLeft : ArrowRight;
-  const Prev = isAr ? ArrowRight : ArrowLeft;
-  void shownTab;
+  const spotlit = Boolean(el && box);
+  const narrow = view.width < 640;
+  // A step that explains a part of the page is never shown until that part is found and measured:
+  // an unanchored card over a dimmed screen is the thing that made the guide look like it pointed at nothing.
+  if ((card as GuideStep).target && !spotlit) return null;
+
+  let style: React.CSSProperties;
+  if (spotlit && box) {
+    const pos = placeCard(box, { width: Math.min(cardSize.width, view.width - MARGIN * 2), height: cardSize.height }, view, narrow ? 84 : MARGIN);
+    style = { top: pos.top, left: narrow ? MARGIN : pos.left, width: narrow ? view.width - MARGIN * 2 : undefined };
+  } else {
+    // A step about the page as a whole: a plain card, bottom right on a computer, a bottom sheet on a phone.
+    style = narrow
+      ? { left: MARGIN, right: MARGIN, bottom: 'calc(env(safe-area-inset-bottom) + 12px)' }
+      : { right: 24, bottom: 24 };
+  }
+
+  const radius = el ? parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 : 0;
 
   return (
-    <div
-      role="dialog"
-      aria-live="polite"
-      aria-label={isAr ? 'مرشد التطبيق' : 'App guide'}
-      dir={isAr ? 'rtl' : 'ltr'}
-      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-[70] mx-auto flex max-w-xl items-end gap-3 rounded-3xl border border-[#2AC3BB]/40 bg-[#031717]/95 p-3 shadow-2xl backdrop-blur-xl sm:bottom-6 sm:inset-x-auto sm:end-6 sm:mx-0 sm:w-[26rem]"
-    >
-      <RobotModel pose={pose} className="h-32 w-28 shrink-0 sm:h-36 sm:w-32" fallback={<span className="text-4xl" aria-hidden="true">🤖</span>} />
-      <div className="min-w-0 flex-1 space-y-2 pb-1">
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-0.5">
-            {heading && <div className="text-[11px] font-black text-[#EE8361]">{heading}</div>}
-            <h3 className="text-sm font-black leading-snug text-[#FCF6EE]">{isAr ? card.title.ar : card.title.en}</h3>
-          </div>
-          <button
-            type="button"
-            onClick={close}
-            aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="rounded-full p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <p className="text-[13px] font-semibold leading-relaxed text-slate-200">{isAr ? card.body.ar : card.body.en}</p>
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-1" aria-hidden="true">
-            {cards.length > 1 && cards.map((_, i) => (
-              <span key={i} className={`h-1.5 rounded-full transition-all ${i === index ? 'w-4 bg-[#2AC3BB]' : 'w-1.5 bg-white/25'}`} />
-            ))}
-          </div>
-          <div className="flex items-center gap-1.5">
-            {index > 0 && (
-              <button
-                type="button"
-                onClick={() => setIndex((i) => Math.max(0, i - 1))}
-                aria-label={isAr ? 'السابق' : 'Back'}
-                className="rounded-xl p-2 text-slate-300 transition hover:bg-white/10 hover:text-white"
-              >
-                <Prev className="h-4 w-4" />
-              </button>
-            )}
+    <>
+      {spotlit && box ? (
+        <div
+          aria-hidden="true"
+          data-guide-spot=""
+          className="pointer-events-none fixed z-[69] transition-[top,left,width,height] duration-300 ease-out"
+          style={{
+            top: box.top - PAD,
+            left: box.left - PAD,
+            width: box.width + PAD * 2,
+            height: box.height + PAD * 2,
+            borderRadius: radius + PAD,
+            boxShadow: '0 0 0 2px #2AC3BB, 0 0 28px 4px rgba(42,195,187,0.35), 0 0 0 9999px rgba(3,23,23,0.8)',
+          }}
+        />
+      ) : (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[69] bg-[#031717]/80" />
+      )}
+      <div
+        ref={cardRef}
+        role="dialog"
+        aria-live="polite"
+        aria-label={isAr ? 'مرشد التطبيق' : 'App guide'}
+        dir={isAr ? 'rtl' : 'ltr'}
+        style={style}
+        className={`fixed z-[70] flex items-end gap-3 rounded-3xl border border-[#2AC3BB]/40 bg-gradient-to-br from-[#072424]/95 to-[#031717]/95 p-3 shadow-2xl backdrop-blur-xl ${narrow ? '' : 'w-[26rem]'} ${spotlit ? 'transition-[top,left] duration-300 ease-out' : ''}`}
+      >
+        <RobotModel pose={pose} className="h-40 w-28 shrink-0 sm:h-44 sm:w-32" fallback={<span className="text-4xl" aria-hidden="true">🤖</span>} />
+        <div className="min-w-0 flex-1 space-y-2 pb-1">
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-0.5">
+              {heading && <div className="text-[11px] font-black text-[#EE8361]">{heading}</div>}
+              <h3 className="text-sm font-black leading-snug text-[#FCF6EE]">{isAr ? card.title.ar : card.title.en}</h3>
+            </div>
             <button
               type="button"
-              onClick={() => (last ? close() : setIndex((i) => i + 1))}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-black text-white shadow-lg transition hover:bg-orange-500 active:scale-95"
+              onClick={close}
+              aria-label={isAr ? 'إغلاق' : 'Close'}
+              className="rounded-full p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
             >
-              <span>{last ? (isAr ? 'فهمت' : 'Got it') : isAr ? 'التالي' : 'Next'}</span>
-              {!last && <Next className="h-4 w-4" />}
+              <X className="h-4 w-4" />
             </button>
+          </div>
+          <p className="text-[13px] font-semibold leading-relaxed text-slate-200">{isAr ? card.body.ar : card.body.en}</p>
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {cards.length > 1 && cards.map((_, i) => (
+                <span key={i} className={`h-1.5 rounded-full transition-all ${i === index ? 'w-4 bg-[#2AC3BB]' : 'w-1.5 bg-white/25'}`} />
+              ))}
+            </div>
+            <div className="flex items-center gap-1.5">
+              {index > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIndex((i) => Math.max(0, i - 1))}
+                  className="rounded-xl px-2.5 py-2 text-xs font-bold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                >
+                  {isAr ? 'السابق' : 'Back'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => (last ? close() : setIndex((i) => i + 1))}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-3.5 py-2 text-xs font-black text-white shadow-lg transition hover:bg-orange-500 active:scale-95"
+              >
+                <span>{last ? (isAr ? 'فهمت' : 'Got it') : isAr ? 'التالي' : 'Next'}</span>
+                {!last && <Next className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 };
 

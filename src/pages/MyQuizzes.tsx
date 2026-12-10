@@ -167,7 +167,7 @@ export function MyQuizzes({
 
   return (
     <div ref={containerRef} className="max-w-6xl mx-auto space-y-8 animate-fade-in text-right" style={{ textAlign: isAr ? 'right' : 'left' }}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div data-guide="my-quizzes-head" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5 mb-2">
             <div className="w-8 h-8 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center shrink-0">

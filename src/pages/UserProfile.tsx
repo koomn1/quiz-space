@@ -897,7 +897,7 @@ export default function UserProfile({
 
           {/* Profile Identity Details (Placed completely below avatar and actions) */}
           <div className="gsap-profile-info mt-4 space-y-3">
-            <div>
+            <div data-guide="profile-head">
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                 <PremiumNameTag
                   name={profileData?.name || currentUserName}

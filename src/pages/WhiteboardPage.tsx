@@ -25,7 +25,7 @@ export function WhiteboardPage({ lang, isPremium, planName, hasAccess, onOpenBil
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 via-[#EE8361] to-[#007472] text-3xl shadow-lg shadow-amber-500/25">
             <LockKeyhole className="h-8 w-8 text-white" aria-hidden="true" />
           </div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+          <h1 data-guide="whiteboard-head" className="text-2xl font-black text-slate-900 dark:text-white">
             {isAr ? 'السبورة الذكية لمشتركي الذهبية والماسية' : 'The AI whiteboard is for Gold and Diamond members'}
           </h1>
           <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-slate-600 dark:text-slate-300">
@@ -48,7 +48,7 @@ export function WhiteboardPage({ lang, isPremium, planName, hasAccess, onOpenBil
 
   return (
     <section className="mx-auto w-full max-w-4xl px-3 py-4 sm:px-6 sm:py-6" dir={dir} data-testid="whiteboard-page">
-      <header className="mb-4 flex items-center gap-3">
+      <header data-guide="whiteboard-head" className="mb-4 flex items-center gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#007472] via-[#2AC3BB] to-[#EE8361] shadow-lg shadow-[#007472]/25">
           <PenTool className="h-6 w-6 text-white" aria-hidden="true" />
         </span>

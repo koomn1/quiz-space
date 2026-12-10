@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { decideGuide, markGuideShown, readGuideState, writeGuideState, EMPTY_GUIDE_STATE, type TabGuide } from './appGuide';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decideGuide, markGuideShown, readGuideState, writeGuideState, EMPTY_GUIDE_STATE, TAB_GUIDES, type TabGuide } from './appGuide';
 
 const guides: Record<string, TabGuide> = {
   create: {
@@ -43,5 +46,43 @@ describe('app guide', () => {
     expect(readGuideState(storage, 'b').intro).toEqual([]);
     store['quizspace_app_guide:c'] = '{not json';
     expect(readGuideState(storage, 'c')).toEqual({ intro: [], updates: [] });
+  });
+});
+
+/** Every `data-guide` value the app actually renders, read from the source. */
+function renderedGuideTargets(dir: string, found = new Set<string>()): Set<string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      renderedGuideTargets(path, found);
+      continue;
+    }
+    if (!/\.tsx?$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name)) continue;
+    const source = readFileSync(path, 'utf8');
+    for (const match of source.matchAll(/data-guide="([^"]+)"/g)) found.add(match[1]);
+  }
+  return found;
+}
+
+describe('every step points at something real', () => {
+  const src = fileURLToPath(new URL('..', import.meta.url));
+  const rendered = renderedGuideTargets(src);
+
+  it('finds the targets the app renders', () => {
+    expect(rendered.has('games-chest')).toBe(true);
+    expect(rendered.size).toBeGreaterThan(10);
+  });
+
+  it('anchors every step to an element that exists on that page', () => {
+    for (const [tab, guide] of Object.entries(TAB_GUIDES)) {
+      expect(guide.steps.length, `${tab} has steps`).toBeGreaterThan(0);
+      for (const step of guide.steps) {
+        const where = `${tab}: ${step.title.en}`;
+        expect(step.target, where).toBeTruthy();
+        expect(rendered.has(step.target!), `${where} -> ${step.target}`).toBe(true);
+      }
+      const targets = guide.steps.map((s) => s.target);
+      expect(new Set(targets).size, `${tab} points at a different part each step`).toBe(targets.length);
+    }
   });
 });

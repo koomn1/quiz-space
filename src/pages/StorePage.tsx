@@ -50,7 +50,7 @@ export default function StorePage({
       <div className="qs-bleed-glow mb-6">
       <header className="dark qs-bleed-hero overflow-hidden rounded-[2rem] border border-[#2AC3BB]/30 p-6 text-white sm:p-8">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
+          <div data-guide="store-head">
             <h1 className="text-3xl font-black tracking-tight sm:text-4xl text-white">
               {viewMode === 'games'
                 ? (isAr ? 'مركز المكافآت والألعاب' : 'Rewards & Arcade')

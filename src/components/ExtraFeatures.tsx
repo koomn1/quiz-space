@@ -315,7 +315,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
           </p>
         </div>
 
-        <div className="relative w-full shrink-0 sm:w-72">
+        <div data-guide="explore-search" className="relative w-full shrink-0 sm:w-72">
           <input
             type="text"
             placeholder={isAr ? 'ابحث باسم الاختبار أو مجاله...' : 'Search quizzes by title or topic...'}
@@ -333,7 +333,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
       </div>
 
       {/* Feed mode + subject chips */}
-      <div className="space-y-3" data-testid="explore-feed-controls">
+      <div className="space-y-3" data-guide="explore-feed" data-testid="explore-feed-controls">
         <div className="inline-flex rounded-2xl border border-slate-200 dark:border-slate-800 p-1 bg-white dark:bg-slate-900" role="tablist">
           {(['forYou', 'latest'] as const).map(mode => (
             <button key={mode} type="button" role="tab" aria-selected={feedMode === mode} onClick={() => setFeedMode(mode)}
@@ -506,7 +506,7 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
   return (
     // pt-6: same clip as the community heading - the first line sat flush against the panel's top edge.
     <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
-      <div>
+      <div data-guide="categories-head">
         <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
           <span className="p-2 rounded-2xl bg-primary/10 text-primary dark:text-primary-light flex items-center justify-center">
             <Layers className="w-5 h-5 text-primary" />
@@ -1128,7 +1128,7 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
     // tops of the Arabic letters and the hamza were cut off on a phone.
     <div className="space-y-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
+        <div data-guide="community-head">
           <h2 className="text-2xl font-black font-display text-slate-800 dark:text-white">{isAr ? ' مجتمع الفضاء الأكاديمي' : 'Academic Community Hub'}</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{isAr ? 'تواصل وتفاعل مع المعلمين والطلاب وتعرف على المتفوقين وحلول الاختبارات لحظياً.' : 'Connect & interact with students and educators, view recent quiz solvers and high scores live.'}</p>
         </div>
@@ -1283,6 +1283,7 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
           {userId && (
             <div className="uipro-clay-card p-5 space-y-4 rounded-3xl relative overflow-hidden">
               <textarea
+                data-guide="community-composer"
                 rows={3}
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
@@ -1505,7 +1506,7 @@ export function BookmarksSection({ quizzes, onStartQuiz, lang, onViewProfile, us
     // pt-6: same clip as the community heading - the first line sat flush against the panel's top edge.
     <div className="space-y-6 px-4 sm:px-0 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0 max-w-full">
+        <div data-guide="bookmarks-head" className="min-w-0 max-w-full">
           <h2 className="text-2xl font-black font-display text-slate-800 dark:text-white flex items-center gap-2">
             <Bookmark className="w-6 h-6 text-[#EE8361] fill-[#EE8361]/20" />
             <span>{isAr ? 'مسابقاتك المفضلة والمحفوظة' : 'My Pinned Bookmarks'}</span>
@@ -1663,7 +1664,7 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
     // pt-6: same clip as the community heading - the first line sat flush against the panel's top edge.
     <div className="space-y-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div data-guide="achievements-head">
           <h2 className="text-2xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2">
             <Award className="w-6 h-6 text-amber-500 fill-amber-500/20" />
             <span>{isAr ? 'شارات التوثيق المستحقة' : 'My Accomplishments & Trophies'}</span>
@@ -2630,7 +2631,7 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
     <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div data-guide="leaderboard-head">
           <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
             <span className="p-2 rounded-2xl bg-amber-500/10 text-amber-500">
               <Trophy className="h-6 w-6" />

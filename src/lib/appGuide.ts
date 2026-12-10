@@ -19,7 +19,15 @@ export interface GuideText {
 export interface GuideStep {
   title: GuideText;
   body: GuideText;
+  /**
+   * The piece of the page this step explains: the value of a `data-guide` attribute on that element
+   * (see guideSelector). Omit for a step about the page as a whole. If the element is not on the
+   * page (a feature that is off for this plan, say) the step is skipped rather than pointing at nothing.
+   */
+  target?: string;
 }
+
+export const guideSelector = (target: string): string => `[data-guide="${target}"]`;
 
 export interface GuideUpdate {
   /** Unique and permanent. Never reuse an id. */
@@ -40,111 +48,114 @@ export const TAB_GUIDES: Record<string, TabGuide> = {
   landing: {
     name: t('الرئيسية', 'Home'),
     steps: [
-      { title: t('أهلاً بيك في كويز سبيس', 'Welcome to Quiz Space'), body: t('أنا المرشد بتاعك. هعرّفك كل صفحة مرة واحدة بس، وبعد كده مش هظهر إلا لو فيه جديد.', 'I am your guide. I will walk you through each page once, and after that I only show up when something new arrives.') },
-      { title: t('من هنا تبدأ', 'Start here'), body: t('ابدأ اختبار جديد من الصفحة دي، أو كمّل اللي كنت شغال عليه. القايمة الجانبية والشريط تحت بياخدوك لباقي الأقسام.', 'Start a new quiz here or pick up where you stopped. The side menu and the bar at the bottom take you to everything else.') },
+      { target: 'home-start', title: t('من هنا تبدأ', 'Start here'), body: t('أنا المرشد بتاعك، وهظهرلك في كل صفحة أول مرة تدخلها. من هنا تبدأ: اختبار جديد أو اختبار جاهز تلعبه.', 'I am your guide, and I turn up on each page the first time you open it. Start here: a new quiz, or one that is ready to play.') },
     ],
     updates: [],
   },
   explore: {
     name: t('استكشاف', 'Explore'),
     steps: [
-      { title: t('اختبارات من ناس تانية', 'Quizzes from other people'), body: t('هنا بتلاقي اختبارات اتعملت على كويز سبيس. اسحب الكروت وشوف اللي يناسبك.', 'Quizzes made on Quiz Space show up here. Swipe through the cards and see what fits you.') },
-      { title: t('شغّل أو احفظ', 'Play or save'), body: t('لو عجبك اختبار شغّله على طول، أو احفظه وارجعله بعدين من المحفوظات.', 'Play a quiz right away, or save it and come back to it later from Saved.') },
+      { target: 'explore-search', title: t('دوّر بسرعة', 'Search fast'), body: t('اكتب اسم الاختبار أو موضوعه هنا، والقايمة بتتقلّى وإنت بتكتب.', 'Type a quiz name or topic here and the list narrows as you type.') },
+      { target: 'explore-feed', title: t('لك أو الأحدث', 'For you or latest'), body: t('بدّل بين «لك» و«الأحدث» تشوف اللي يناسبك، وكل اختبار جنبه تشغيل ونجمة للحفظ.', 'Switch between For you and Latest to see what fits you. Every quiz card has play and a star to save it.') },
     ],
     updates: [],
   },
   categories: {
     name: t('التصنيفات', 'Categories'),
     steps: [
-      { title: t('تصفح بالمادة', 'Browse by subject'), body: t('اختار التصنيف اللي تذاكره وهتشوف الاختبارات الخاصة بيه بس.', 'Pick the subject you are studying and see only its quizzes.') },
+      { target: 'categories-head', title: t('تصفح بالمادة', 'Browse by subject'), body: t('اختار التصنيف اللي تذاكره وهتشوف الاختبارات الخاصة بيه بس.', 'Pick the subject you are studying and see only its quizzes.') },
     ],
     updates: [],
   },
   create: {
     name: t('إنشاء اختبار', 'Create a quiz'),
     steps: [
-      { title: t('اعمل اختبارك بنفسك', 'Make your own quiz'), body: t('اكتب موضوع أو نص، أو ارفع ملف (PDF أو صورة) والأسئلة بتتولد منه.', 'Write a topic or some text, or upload a file (PDF or image) and the questions are generated from it.') },
-      { title: t('راجع قبل ما تنشر', 'Review before you publish'), body: t('بعد التوليد بتقدر تعدّل الأسئلة وتحذف وتضيف قبل ما تحفظ الاختبار.', 'After generating, you can edit, delete or add questions before you save the quiz.') },
-      { title: t('عدد التوليدات', 'How many generations'), body: t('الحساب المجاني له 3 توليدات في اليوم. لو توليد فشل بيترجعلك.', 'A free account gets 3 generations a day. A generation that fails is given back to you.') },
+      { target: 'create-head', title: t('اعمل اختبارك هنا', 'Build your quiz here'), body: t('الصفحة دي بتحوّل موضوع أو ملف أو نص لأسئلة جاهزة، وتقدر تعدّل كل سؤال بنفسك بعد كده.', 'This page turns a topic, a file or some text into ready questions, and you can edit every question yourself afterwards.') },
+      { target: 'create-modes', title: t('اختار طريقة الإنشاء', 'Choose how to create'), body: t('من هنا تختار الطريقة: بإيدك أو بمساعدة الذكاء الاصطناعي. الحساب المجاني له 3 مرات في اليوم لكل طريقة، ولو التوليد فشل المرة بترجعلك.', 'Pick your way in here: by hand, or with AI help. A free account gets 3 uses a day for each way, and a failed generation gives the use back.') },
     ],
     updates: [],
   },
   'my-quizzes': {
     name: t('اختباراتي', 'My quizzes'),
     steps: [
-      { title: t('كل اختباراتك في مكان واحد', 'All your quizzes in one place'), body: t('الاختبارات اللي عملتها بتظهر هنا. شغّلها، عدّلها، أو شاركها مع غيرك.', 'The quizzes you made show up here. Play them, edit them or share them with others.') },
+      { target: 'my-quizzes-head', title: t('كل اختباراتك في مكان واحد', 'All your quizzes in one place'), body: t('الاختبارات اللي عملتها بتظهر هنا. شغّلها، عدّلها، أو شاركها مع غيرك.', 'The quizzes you made show up here. Play them, edit them or share them with others.') },
     ],
     updates: [],
   },
   whiteboard: {
     name: t('السبورة الذكية', 'AI Whiteboard'),
     steps: [
-      { title: t('شرح بخط الإيد', 'A lesson in handwriting'), body: t('اكتب اللي عايز تفهمه والسبورة بتشرحه خطوة خطوة بخط إيد وصوت، زي مدرس قدامك.', 'Tell it what you want to understand and the board explains it step by step, in handwriting and voice, like a teacher in front of you.') },
+      { target: 'whiteboard-head', title: t('شرح بخط الإيد', 'A lesson in handwriting'), body: t('اكتب اللي عايز تفهمه والسبورة بتشرحه خطوة خطوة بخط إيد وصوت، زي مدرس قدامك.', 'Tell it what you want to understand and the board explains it step by step, in handwriting and voice, like a teacher in front of you.') },
     ],
     updates: [],
   },
   classrooms: {
     name: t('الفصول الدراسية', 'Classrooms'),
     steps: [
-      { title: t('فصل لمجموعتك', 'A class for your group'), body: t('اعمل فصل أو انضم لفصل موجود. فيه شات للفصل وتحديات للطلاب.', 'Create a class or join one. Each class has its own chat and challenges for students.') },
+      { target: 'classrooms-head', title: t('فصل لمجموعتك', 'A class for your group'), body: t('اعمل فصل أو انضم لفصل موجود. فيه شات للفصل وتحديات للطلاب.', 'Create a class or join one. Each class has its own chat and challenges for students.') },
     ],
     updates: [],
   },
   rewards: {
     name: t('الألعاب والمكافآت', 'Games and rewards'),
     steps: [
-      { title: t('ركن الألعاب', 'The games corner'), body: t('هنا بتلعب وتكسب عملات ونقاط. كل لعبة ليها غرفة.', 'Play here and earn coins and points. Every game has its own room.') },
-      { title: t('هدية كل يوم', 'A gift every day'), body: t('صندوق المفاجآت اليومي بتفتحه مرة في اليوم، وعجلة الحظ بتلفها مرة في اليوم كمان.', 'You open the daily mystery chest once a day, and you spin the wheel once a day too.') },
-      { title: t('ألعاب للمخ', 'Games for your brain'), body: t('كلمة السر ولعبة الذاكرة وغيرهم. ولما تخلص تشوف ترتيبك في المتصدرين.', 'Secret word, memory and more. When you are done, check your rank on the leaderboard.') },
+      { target: 'games-hub-head', title: t('ركن الألعاب', 'The games corner'), body: t('هنا بتلعب وتكسب عملات ونقاط. هعرّفك على كل حاجة فيه.', 'Play here and earn coins and points. I will show you around.') },
+      { target: 'games-stats', title: t('شريط مستواك', 'Your status bar'), body: t('مستواك وعملاتك ونقاطك بتتحدث هنا وإنت بتلعب.', 'Your level, coins and points update here as you play.') },
+      { target: 'games-chest', title: t('هدية كل يوم', 'A gift every day'), body: t('صندوق الغموض اليومي بيتفتح مرة في اليوم، وكل يوم ورا التاني الهدية بتكبر لحد اليوم السابع.', 'You open the daily mystery chest once a day, and the gift grows each day in a row up to day seven.') },
+      { target: 'games-wheel', title: t('عجلة الحظ الكونية', 'Cosmic lucky wheel'), body: t('لفة واحدة في اليوم، وبتكسب بيها عملات أو نقاط خبرة.', 'One spin a day, and it pays coins or XP.') },
+      { target: 'games-secret', title: t('كلمة السر', 'Secret word'), body: t('لعبة كلمات: بتلاقي كلمات مخبية في الشبكة، والحروف المميزة بتكوّن كلمة السر.', 'A word game: find the hidden words in the grid, and the marked letters spell the secret word.') },
+      { target: 'games-memory', title: t('تطابق الذاكرة', 'Memory match'), body: t('اقلب البطاقات وطابق الرموز قبل ما الوقت يخلص.', 'Flip the cards and match the symbols before time runs out.') },
+      { target: 'games-leaderboard', title: t('المتصدرين', 'Leaderboard'), body: t('شوف ترتيبك بين اللاعبين ومستواك.', 'See your rank among players and your level.') },
     ],
     updates: [],
   },
   community: {
     name: t('المجتمع', 'Community'),
     steps: [
-      { title: t('ناس بتذاكر زيك', 'People studying like you'), body: t('شوف اللي بينشره غيرك وتفاعل معاهم.', 'See what others post and join in.') },
+      { target: 'community-head', title: t('ناس بتذاكر زيك', 'People studying like you'), body: t('شوف اللي بينشره غيرك وتفاعل معاهم، وتابع مين خلّص اختبارات قريب.', 'See what others post, join in, and see who finished quizzes recently.') },
+      { target: 'community-composer', title: t('شارك إنت كمان', 'Post something yourself'), body: t('اكتب سؤالك أو رأيك هنا وانشره للمجتمع.', 'Write your question or your take here and post it to the community.') },
     ],
     updates: [],
   },
   leaderboard: {
     name: t('لوحة المتصدرين', 'Leaderboard'),
     steps: [
-      { title: t('ترتيبك', 'Your rank'), body: t('هنا بتشوف مين في المقدمة وترتيبك بينهم. حل أكتر وهتطلع.', 'See who is in front and where you stand. Solve more and you climb.') },
+      { target: 'leaderboard-head', title: t('ترتيبك', 'Your rank'), body: t('هنا بتشوف مين في المقدمة وترتيبك بينهم. حل أكتر وهتطلع.', 'See who is in front and where you stand. Solve more and you climb.') },
     ],
     updates: [],
   },
   achievements: {
     name: t('سجل الإنجازات', 'Achievements'),
     steps: [
-      { title: t('شاراتك ومستواك', 'Your badges and level'), body: t('الشارات اللي كسبتها بتتجمع هنا. كل 500 نقطة خبرة بتفتحلك مستوى جديد.', 'The badges you earn collect here. Every 500 XP opens a new level.') },
+      { target: 'achievements-head', title: t('شاراتك ومستواك', 'Your badges and level'), body: t('الشارات اللي كسبتها بتتجمع هنا. وكل ما تجمع نقاط خبرة مستواك بيزيد.', 'The badges you earn collect here. As you gather XP your level goes up.') },
     ],
     updates: [],
   },
   store: {
     name: t('المتجر', 'Store'),
     steps: [
-      { title: t('خصص شكلك', 'Style your profile'), body: t('اشتري إطارات وتخصيصات لملفك واختباراتك بالعملات اللي كسبتها.', 'Spend the coins you earned on frames and extras for your profile and quizzes.') },
+      { target: 'store-head', title: t('خصص شكلك', 'Style your profile'), body: t('اشتري إطارات وتخصيصات لملفك واختباراتك بالعملات اللي كسبتها.', 'Spend the coins you earned on frames and extras for your profile and quizzes.') },
     ],
     updates: [],
   },
   profile: {
     name: t('الملف الشخصي', 'Profile'),
     steps: [
-      { title: t('ده ملفك', 'This is your profile'), body: t('بياناتك واختباراتك وإنجازاتك في مكان واحد. اضغط على صورتك وشوف بطاقتك.', 'Your details, quizzes and achievements in one place. Tap your photo to see your card.') },
+      { target: 'profile-head', title: t('ده ملفك', 'This is your profile'), body: t('بياناتك واختباراتك وإنجازاتك في مكان واحد، وتقدر تخصص شكل ملفك.', 'Your details, quizzes and achievements in one place, and you can style your profile.') },
     ],
     updates: [],
   },
   bookmarks: {
     name: t('المحفوظات', 'Saved'),
     steps: [
-      { title: t('اللي حفظته', 'What you saved'), body: t('أي اختبار حفظته من الاستكشاف بتلاقيه هنا.', 'Any quiz you saved from Explore is here.') },
+      { target: 'bookmarks-head', title: t('اللي حفظته', 'What you saved'), body: t('أي اختبار دُست على النجمة بتاعته في الاستكشاف أو الرئيسية بتلاقيه هنا.', 'Any quiz you starred in Explore or on the home page is here.') },
     ],
     updates: [],
   },
   analytics: {
     name: t('لوحة التحليلات', 'Analytics'),
     steps: [
-      { title: t('أداؤك بالأرقام', 'Your performance in numbers'), body: t('شوف نتايجك وتطورك مع الوقت وعرف نقاط ضعفك.', 'See your results and progress over time and spot your weak points.') },
+      { target: 'analytics-head', title: t('أداؤك بالأرقام', 'Your performance in numbers'), body: t('شوف نتايجك وتطورك مع الوقت وعرف نقاط ضعفك.', 'See your results and progress over time and spot your weak points.') },
     ],
     updates: [],
   },

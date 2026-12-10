@@ -173,7 +173,7 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
             : 'QuizSpace brings quizzes, challenges, and rewards into one experience for students, educators, and institutions — everything revolves around your progress.'}
         </p>
 
-        <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
+        <div data-guide="home-start" className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
           <MagneticButton
             type="button"
             onClick={onLogin}

@@ -1354,7 +1354,7 @@ export default function Classrooms({
             <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#007472]/20 to-[#2AC3BB]/20 flex items-center justify-center text-[#007472] dark:text-[#2AC3BB] border border-[#2AC3BB]/30 shadow-[0_0_30px_rgba(42,195,187,0.15)]">
               <GraduationCap className="w-12 h-12" />
             </div>
-            <div className="space-y-2 max-w-lg">
+            <div data-guide="classrooms-head" className="space-y-2 max-w-lg">
               <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                 {isAr ? 'مرحبا بك في استوديو الفصول الذكية ' : 'Welcome to Classroom Hub '}
               </h2>

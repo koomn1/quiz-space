@@ -2767,7 +2767,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
 
       {/* Visual Title Header — starts below the fixed header scrim so the page
           title and its line are never washed out at the top of the screen. */}
-      <div className="flex flex-col gap-4 px-2 pt-16 sm:flex-row sm:items-center sm:justify-between">
+      <div data-guide="create-head" className="flex flex-col gap-4 px-2 pt-16 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <h2 className="font-display font-black text-2xl sm:text-3xl text-slate-900 dark:text-[#FCF6EE] tracking-tight">
             {quizToEdit ? 'تعديل وتحديث الاختبار الحالي' : 'استوديو صياغة الأسئلة والاختبارات'}
@@ -2791,7 +2791,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
       {!quizToEdit && (
         <>
         {/* Branded creation mode dropdown */}
-        <div className="relative z-30">
+        <div data-guide="create-modes" className="relative z-30">
           <button
             type="button"
             aria-haspopup="listbox"
