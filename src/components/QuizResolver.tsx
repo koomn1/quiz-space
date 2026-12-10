@@ -1895,7 +1895,7 @@ export default function QuizResolver({
                     >
                       <div
                         dir={textDir(option)}
-                        style={textDir(option) === 'ltr' ? { textAlign: 'left' } : undefined}
+                        style={textDir(option) === 'ltr' ? { textAlign: 'left', paddingLeft: '4rem', paddingRight: '0.25rem' } : undefined}
                         className="flex-1 pr-1 pl-10 leading-relaxed font-semibold"
                       >
                         {option}
