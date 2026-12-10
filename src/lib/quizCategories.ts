@@ -31,6 +31,7 @@ const LABELS: Array<{ ar: string; en: string }> = [
   { ar: 'الكيمياء', en: 'Chemistry' },
   { ar: 'الأحياء', en: 'Biology' },
   { ar: 'الطب والصحة', en: 'Medicine & Health' },
+  { ar: 'الزراعة والبيئة', en: 'Agriculture & Environment' },
   { ar: 'الهندسة', en: 'Engineering' },
   { ar: 'الحاسوب والبرمجة', en: 'Computing & Programming' },
   { ar: 'الذكاء الاصطناعي والبيانات', en: 'AI & Data' },
