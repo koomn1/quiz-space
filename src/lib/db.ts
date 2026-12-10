@@ -1582,14 +1582,34 @@ export function clearProfileStatsCache(userId?: string): void {
   else profileStatsInFlight.clear();
 }
 
+const PROFILE_CACHE_PREFIX = 'quiz_profileStats:';
+
+/** The last profile we painted for this user, so a cold load can paint before the row arrives. */
+export function readCachedProfileStats(userId: string): UserStats | null {
+  if (!userId) return null;
+  try {
+    const raw = localStorage.getItem(PROFILE_CACHE_PREFIX + userId);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as UserStats) : null;
+  } catch { return null; }
+}
+
+function writeCachedProfileStats(userId: string, stats: UserStats): void {
+  if (!userId || !stats) return;
+  try { localStorage.setItem(PROFILE_CACHE_PREFIX + userId, JSON.stringify(stats)); } catch { /* quota: not worth failing a read over */ }
+}
+
 export function getUserProfileStats(userId: string): Promise<UserStats> {
   const now = Date.now();
   const hit = profileStatsInFlight.get(userId);
   if (hit && now - hit.at < PROFILE_STATS_TTL_MS) return hit.promise;
-  const promise = getUserProfileStatsUncached(userId).catch((err) => {
-    profileStatsInFlight.delete(userId);
-    throw err;
-  });
+  const promise = getUserProfileStatsUncached(userId)
+    .then((stats) => { writeCachedProfileStats(userId, stats); return stats; })
+    .catch((err) => {
+      profileStatsInFlight.delete(userId);
+      throw err;
+    });
   profileStatsInFlight.set(userId, { at: now, promise });
   return promise;
 }
@@ -1616,7 +1636,11 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
   if (!userId || !isSupabaseConfigured) return empty;
 
   try {
-    const { data: { user: authUser } } = await supabase.auth.getUser();
+    // Read the session from storage instead of asking the auth server who we are.
+    // On a long-haul connection that round trip is one of the slowest things on first
+    // paint, and the id it returns is already in the session we hold locally.
+    const { data: { session: localSession } } = await supabase.auth.getSession();
+    const authUser = localSession?.user ?? null;
     const profileColumns = 'uid, custom_id, name, email, photo_url, is_premium, plan_name, plan_id, renewal_date, is_lifetime, is_founder, is_suspended, category_id, bio, location, cover_url, phone, active_frame_id, active_quiz_frame_id, is_admin, badge_tier, name_color, badge_color, xp, created_at';
     let userRow: any = null;
     let userError: any = null;

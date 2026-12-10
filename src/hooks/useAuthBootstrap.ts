@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useEffect } from 'react';
 import { getDefaultAvatar } from '../constants/profileAssets';
-import { getUserProfileStats, saveUserProfile } from '../lib/db';
+import { getUserProfileStats, readCachedProfileStats, saveUserProfile } from '../lib/db';
 import { generateCoolStudentName } from '../lib/nameGenerator';
 import { getOrCreateGuestIdentity } from '../lib/guestIdentity';
 import { playNotificationSound } from '../lib/sound';
@@ -23,6 +23,32 @@ export function withBootstrapTimeout<T>(promise: PromiseLike<T>, ms = BOOTSTRAP_
       (e) => { clearTimeout(timer); reject(e); },
     );
   });
+}
+
+/**
+ * Retries a read with backoff inside one total budget. A slow network is then slow, not
+ * broken: the timeout only surfaces once every attempt in the budget is spent.
+ */
+export async function withRetryBudget<T>(
+  run: () => Promise<T>,
+  budgetMs = BOOTSTRAP_REQUEST_TIMEOUT_MS,
+  delays: number[] = [200, 500, 1_200],
+): Promise<T> {
+  const deadline = Date.now() + budgetMs;
+  let lastError: unknown;
+  for (let attempt = 0; ; attempt += 1) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    try {
+      return await withBootstrapTimeout(run(), remaining);
+    } catch (e) {
+      lastError = e;
+      const wait = delays[Math.min(attempt, delays.length - 1)];
+      if (Date.now() + wait >= deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error('BOOTSTRAP_REQUEST_TIMEOUT');
 }
 
 type Setter<T> = (value: T | ((current: T) => T)) => void;
@@ -230,6 +256,15 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
         // The full stats read is the heavy one (several queries). Give it a short budget so
         // a cold start cannot hold the screen; the fallback below fills the real numbers in
         // the background when it overruns.
+        // Paint the last profile we saw before asking for a fresh one, so a slow row never
+        // means an empty header. The fresh read below replaces these numbers when it lands.
+        const cachedStats = readCachedProfileStats(user.id);
+        if (cachedStats) {
+          setUserStats(cachedStats);
+          setIsUserPremium(!!cachedStats.isPremium);
+          setUserPlanName(cachedStats.planName || '');
+        }
+
         try {
           const stats = await withBootstrapTimeout(getUserProfileStats(user.id), STATS_BOOTSTRAP_BUDGET_MS);
           if (stats) {
@@ -274,7 +309,7 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
               }
             } catch { /* the full stats retry below still applies */ }
             try {
-              const late = await getUserProfileStats(user.id);
+              const late = await withRetryBudget(() => getUserProfileStats(user.id));
               if (late) {
                 setUserStats(late);
                 setIsUserPremium(!!late.isPremium);
