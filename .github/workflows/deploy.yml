@@ -35,10 +35,14 @@ jobs:
           set -uo pipefail
           head=""
           for attempt in 1 2 3; do
+            # `|| true` is load-bearing: GitHub runs this step under `bash -e`, so with pipefail a
+            # 5xx or a timeout in the pipeline would end the step at attempt one, before the retries
+            # and the "cannot read main, deploy anyway" branch below could ever run. That is exactly
+            # what happened on 21bb2db: one 503 turned into a red run with every deploy skipped.
             head=$(curl -fsS --max-time 20 -H "Authorization: Bearer $GITHUB_TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/${{ github.repository }}/commits/main" \
-              | python3 -c "import json,sys; print(json.load(sys.stdin)['sha'])" 2>/dev/null)
+              | python3 -c "import json,sys; print(json.load(sys.stdin)['sha'])" 2>/dev/null || true)
             [ -n "$head" ] && break
             echo "attempt $attempt could not read main's head; retrying in $((attempt * 5))s"
             sleep $((attempt * 5))
