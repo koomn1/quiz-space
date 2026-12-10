@@ -146,78 +146,11 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: |
-            set -euo pipefail
-            cd mobile_flutter
-            mkdir -p logs build/uat-screenshots
-
-            # Evidence that the emulator itself came up, kept for the artifact.
-            adb devices
-            adb shell getprop ro.build.version.sdk | tee logs/emulator-api-level.txt
-            adb shell getprop ro.build.version.release | tee logs/emulator-android-release.txt
-            adb shell wm size | tee logs/emulator-screen-size.txt
-
-            adb logcat -c
-            adb install -r build/app/outputs/flutter-apk/app-debug.apk
-            adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
-            sleep 35
-
-            # Cold launch: the process has to be alive, and this is what the
-            # phone actually shows.
-            adb shell pidof "$PACKAGE" | tee logs/app-pid.txt
-            adb exec-out screencap -p > build/uat-screenshots/00-cold-launch.png
-            cp build/uat-screenshots/00-cold-launch.png logs/00-cold-launch.png
-
-            # The sign-in screen, against the real backend, with the real APK.
-            flutter drive \
-              --driver=integration_test/integration_test_driver.dart \
-              --target=integration_test/app_uat_test.dart \
-              -d emulator-5554 \
-              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-              --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
-              --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID" \
-              --dart-define=UAT_EMAIL="$UAT_EMAIL" \
-              --dart-define=UAT_PASSWORD="$UAT_PASSWORD"
-
-            # Open a quiz, answer it, and see the verdict.
-            flutter drive \
-              --driver=integration_test/integration_test_driver.dart \
-              --target=integration_test/quiz_flow_test.dart \
-              -d emulator-5554 \
-              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-              --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
-              --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
-
-            # Patrol: the two surfaces that only exist below Flutter. The
-            # notification-permission dialog and the notification shade are OS
-            # windows, not widgets, so integration_test cannot see them and this
-            # is the only test that does. It builds and installs its own debug
-            # APK with Patrol's instrumentation runner.
-            #
-            # Patrol is installed into this checkout instead of pubspec.yaml on
-            # purpose: the app's own dependency set stays untouched until the
-            # owner signs off on adopting Patrol. When he does, move
-            # `patrol: ^4.12.0` into dev_dependencies and delete the pub add line.
-            python3 tool/prepare_patrol_android.py
-            flutter pub add 'patrol:^4.12.0' --dev
-            dart pub global activate patrol_cli
-            export PATH="$PATH:$HOME/.pub-cache/bin"
-            PATROL_ANALYTICS_ENABLED=false patrol test \
-              -d emulator-5554 \
-              -t patrol_test/patrol_native_uat_test.dart \
-              --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-              --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-              --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
-              --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
-
-            adb logcat -d -v time > logs/logcat.txt
-            if grep -q "Process: $PACKAGE" logs/logcat.txt; then
-              echo "::error::the app crashed on the emulator"
-              grep -B2 -A25 "Process: $PACKAGE" logs/logcat.txt
-              exit 1
-            fi
+          # One bash call, not a block of lines: the action runs each line of
+          # this script in its own `sh -c`, so a `cd` would not carry to the next
+          # line and a multi-line `if` would break. The script holds the whole
+          # session: debug launch, both integration tests, and the tamper proof.
+          script: bash mobile_flutter/tool/emulator_uat.sh
 
       - name: Upload screenshots and logs
         if: always()
