@@ -262,7 +262,8 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
         onWheel={() => pauseAfterInteraction(900)}
         onFocus={() => { heldRef.current = true; }}
         onBlur={() => { heldRef.current = false; pauseAfterInteraction(); }}
-        className="flex gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-4"
+        data-rail-track
+        className="flex gap-3 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:gap-4 [--rail-fade:1.5rem] md:[--rail-fade:2rem] [mask-image:linear-gradient(to_right,transparent_0,black_var(--rail-fade),black_calc(100%_-_var(--rail-fade)),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,black_var(--rail-fade),black_calc(100%_-_var(--rail-fade)),transparent_100%)]"
       >
         {items.map((quiz, index) => {
           const subject = subjectOf(quiz);
@@ -284,7 +285,7 @@ export default function LatestQuizzesRail({ quizzes, isAr, onOpenQuiz, onExplore
               style={{ background: look.background }}
             >
               <span aria-hidden="true" className="pointer-events-none absolute -end-6 -top-8 h-20 w-20 rounded-full bg-white/15 blur-xl" />
-              <span className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 text-white ring-1 ring-white/25 backdrop-blur-sm sm:h-9 sm:w-9">
+              <span className="relative flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 text-white ring-1 ring-white/25 sm:h-9 sm:w-9">
                 <SubjectIcon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.3} />
               </span>
 

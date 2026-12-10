@@ -31,6 +31,14 @@ describe('home newest-quizzes rail contract', () => {
     expect(rail).toContain('aria-hidden={isClone || undefined}');
   });
 
+  it('fades the cards at the content edge instead of cutting them at the screen edge', () => {
+    expect(rail).toContain('[--rail-fade:1.5rem]');
+    expect(rail).toContain('[mask-image:linear-gradient(to_right,transparent_0,black_var(--rail-fade)');
+    // The row keeps the page content width: nothing pulls it out to the screen edge.
+    expect(rail).not.toContain('-mx-');
+    expect(rail).toContain('<section className="mx-auto mb-10 max-w-5xl px-4 sm:px-6 lg:px-8"');
+  });
+
   it('pauses for a finger, a pointer and reduced motion, then picks up where it was left', () => {
     expect(rail).toContain('usePrefersReducedMotion');
     expect(rail).toContain('if (reducedMotion || newest.length < 2) return undefined;');
