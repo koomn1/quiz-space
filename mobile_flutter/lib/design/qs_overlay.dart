@@ -29,12 +29,14 @@ abstract final class QsOverlay {
       // Android reads the icon brightness; iOS reads the background brightness.
       statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
       statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-      // Painted in the page colour so a three button device does not get a
-      // black strip under a cream page. Gesture navigation ignores this and
-      // lets the page run to the edge, which is the same intent.
-      systemNavigationBarColor: tokens.surface,
+      // The navigation bar is the page too, not a strip of its own. In light it
+      // is transparent, so the field runs to the bottom edge with dark icons on
+      // it instead of a white band under a cream page: every page in the app
+      // paints its own backdrop full height, so what shows through is the page.
+      // Dark keeps the surface strip it ships with today.
+      systemNavigationBarColor: dark ? tokens.surface : Colors.transparent,
       systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-      systemNavigationBarDividerColor: tokens.border,
+      systemNavigationBarDividerColor: dark ? tokens.border : Colors.transparent,
       // No platform-drawn scrim over the page, on either bar.
       systemStatusBarContrastEnforced: false,
       systemNavigationBarContrastEnforced: false,

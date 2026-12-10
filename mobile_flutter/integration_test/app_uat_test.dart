@@ -86,6 +86,11 @@ void main() {
       await tester.tap(find.text('حساب جديد'));
       await tester.pump(const Duration(milliseconds: 700));
       await binding.takeScreenshot('04-signup-$name');
+      // The surface capture above has no system bars in it, so the bars are
+      // photographed by the phone itself, from the host, while this frame is on
+      // screen. Hold it long enough for the sampler to catch it more than once.
+      debugPrint('UAT: holding the $name frame for the device capture');
+      await Future<void>.delayed(const Duration(seconds: 6));
     }
     // One game screen, so the bar is seen over a screen that has its own
     // header rather than only over the sign-in field. The shell wraps its
@@ -129,6 +134,10 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 700));
     await binding.takeScreenshot('05-quiz-light');
+    // The signed-in shell opts out of the bottom SafeArea, so the bar over this
+    // frame is the one that shows whether anything sits under the gesture pill.
+    debugPrint('UAT: holding the game frame for the device capture');
+    await Future<void>.delayed(const Duration(seconds: 6));
     debugPrint('UAT: captured the sign-up page in both themes, both tabs, and one game screen');
 
     app.main();

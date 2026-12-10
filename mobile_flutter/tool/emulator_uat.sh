@@ -32,6 +32,32 @@ shoot() {
 cd "$(dirname "$0")/.."
 mkdir -p logs build/uat-screenshots
 
+# A Flutter surface capture has no system bars in it, so the bars have to be
+# photographed by the phone. The UAT harness holds each themed frame for six
+# seconds; this samples the real display every two seconds while that drive
+# runs, so every held frame lands in the artifact several times with the status
+# and navigation bars drawn over it.
+sampler_pid=''
+start_device_sampler() {
+  mkdir -p logs/device-frames
+  rm -f logs/device-frames/*.png
+  : > /tmp/uat-device-sampler
+  (
+    n=0
+    while [ -f /tmp/uat-device-sampler ] && [ "$n" -lt 150 ]; do
+      n=$((n + 1))
+      adb exec-out screencap -p > "logs/device-frames/$(printf '%03d' "$n")-$(date +%s).png" 2>/dev/null || true
+      sleep 2
+    done
+  ) &
+  sampler_pid=$!
+}
+stop_device_sampler() {
+  rm -f /tmp/uat-device-sampler
+  if [ -n "$sampler_pid" ]; then wait "$sampler_pid" 2>/dev/null || true; fi
+  echo "device frames: $(ls logs/device-frames/*.png 2>/dev/null | wc -l)" | tee -a logs/screenshots.txt
+}
+
 echo "== the emulator =="
 adb devices | tee logs/adb-devices.txt
 adb shell getprop ro.build.version.sdk | tee logs/emulator-api-level.txt
@@ -61,6 +87,7 @@ echo "== integration tests =="
 # it has been buried twice by an unrelated test failure. Its result is recorded
 # here and turned into a failure at the end, after the tamper evidence is taken.
 drives_ok=1
+start_device_sampler
 if ! flutter drive \
   --driver=integration_test/integration_test_driver.dart \
   --target=integration_test/app_uat_test.dart \
@@ -75,6 +102,7 @@ then
   drives_ok=0
   echo '::error::the sign-in and launch drive failed'
 fi
+stop_device_sampler
 
 if ! flutter drive \
   --driver=integration_test/integration_test_driver.dart \
