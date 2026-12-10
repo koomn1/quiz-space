@@ -1,6 +1,6 @@
 import * as React from 'react';
 import SnowGlobe from '../reactbits/SnowGlobe';
-import { canRenderSnowGlobe } from '../../lib/snowGlobeFrame';
+import { canRenderSnowGlobe, normalizeFramePan } from '../../lib/snowGlobeFrame';
 
 const DRAG_THRESHOLD = 5;
 /** How far the photo can travel, in image units. Past this the glass would show its own edge. */
@@ -38,8 +38,12 @@ type SnowGlobeFrameProps = {
   size?: number;
   /** Magnification of the photo inside the glass. */
   zoom?: number;
-  /** Where to remember this member's pan. Omit it and the photo is never panned twice. */
+  /** Where to remember this member's pan locally, so a drag does not wait on a round trip. */
   storageKey?: string;
+  /** The placement every viewer sees, read from the member's row. */
+  initialPan?: { x?: number; y?: number } | null;
+  /** Called when a drag ends, so the member's row can carry the placement to everyone else. */
+  onPanCommit?: (pan: { x: number; y: number }) => void;
 };
 
 /**
@@ -64,11 +68,16 @@ export function SnowGlobeFrame({
   size = variant === 'profile' ? 0.9 : 0.86,
   zoom = DEFAULT_ZOOM,
   storageKey,
+  initialPan,
+  onPanCommit,
 }: SnowGlobeFrameProps) {
   const webgl = React.useMemo(canRenderSnowGlobe, []);
   const hostRef = React.useRef<HTMLDivElement>(null);
   const [boxPx, setBoxPx] = React.useState(0);
-  const [pan, setPan] = React.useState(() => readStoredPan(storageKey));
+  const [pan, setPan] = React.useState(() => {
+    if (initialPan) return normalizeFramePan(initialPan);
+    return readStoredPan(storageKey);
+  });
   const drag = React.useRef<{ id: number; x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
   const photo = String(photoUrl || '').trim();
 
@@ -128,7 +137,14 @@ export function SnowGlobeFrame({
     const current = drag.current;
     if (!current || current.id !== event.pointerId) return;
     drag.current = null;
-    if (!current.moved) shakeGlobe();
+    if (!current.moved) {
+      shakeGlobe();
+      return;
+    }
+    setPan((latest) => {
+      onPanCommit?.(latest);
+      return latest;
+    });
   };
   // A drag ends with a click the avatar behind it would read as a tap on the VIP card.
   const swallowDragClick = (event: React.MouseEvent) => {

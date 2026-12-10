@@ -1868,7 +1868,7 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
     // paint, and the id it returns is already in the session we hold locally.
     const { data: { session: localSession } } = await supabase.auth.getSession();
     const authUser = localSession?.user ?? null;
-    const profileColumns = 'uid, custom_id, name, email, photo_url, is_premium, plan_name, plan_id, renewal_date, is_lifetime, is_founder, is_suspended, category_id, bio, location, cover_url, phone, active_frame_id, active_quiz_frame_id, is_admin, badge_tier, name_color, badge_color, xp, created_at';
+    const profileColumns = 'uid, custom_id, name, email, photo_url, is_premium, plan_name, plan_id, renewal_date, is_lifetime, is_founder, is_suspended, category_id, bio, location, cover_url, phone, active_frame_id, active_quiz_frame_id, frame_photo_pan, is_admin, badge_tier, name_color, badge_color, xp, created_at';
     let userRow: any = null;
     let userError: any = null;
 
@@ -1931,12 +1931,24 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
     if (!userRow) {
       const directPublic = await supabase
         .from('users')
-        .select('uid, custom_id, name, photo_url, is_premium, plan_name, bio, location, cover_url, active_frame_id, active_quiz_frame_id, badge_tier, name_color, badge_color, xp, created_at')
+        .select('uid, custom_id, name, photo_url, is_premium, plan_name, bio, location, cover_url, active_frame_id, active_quiz_frame_id, frame_photo_pan, badge_tier, name_color, badge_color, xp, created_at')
         .or(`uid.eq.${userId},custom_id.eq.${userId}`)
         .maybeSingle();
       if (directPublic.data) {
         userRow = directPublic.data;
       }
+    }
+
+    // The public profile RPC returns a fixed column set and does not know about the frame's photo
+    // placement, so a visitor would read a centred photo while the owner sees their own. One column,
+    // read only when a frame is actually worn.
+    if (userRow && userRow.active_frame_id && userRow.frame_photo_pan === undefined) {
+      const { data: panRow } = await supabase
+        .from('users')
+        .select('frame_photo_pan')
+        .eq('uid', userRow.uid)
+        .maybeSingle();
+      if (panRow) userRow.frame_photo_pan = panRow.frame_photo_pan ?? null;
     }
 
     // The public profile RPC does not return the membership dates. Another member's card needs to know whether the plan
@@ -2036,6 +2048,7 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
       phone: isOwnProfile ? (userRow?.phone || '') : '',
       activeFrameId: userRow?.active_frame_id || '',
       activeQuizFrameId: userRow?.active_quiz_frame_id || '',
+      framePhotoPan: (userRow?.frame_photo_pan as { x?: number; y?: number } | null) || undefined,
       isAdmin: userRow?.is_admin || false,
       // Never surface a badge/color for a non-premium user, even if the row
       // still has a stale value from a lapsed subscription.
@@ -5094,6 +5107,26 @@ export async function getRewardInventory(userId: string) {
   const { data, error } = await supabase.from('reward_inventory').select('item_id, quantity, source, is_active, purchased_at').eq('user_id', userId).eq('is_active', true);
   if (error) throw error;
   return data || [];
+}
+
+/**
+ * Where the member parked their photo inside the active frame. The row is the source of truth so
+ * every viewer sees the same placement; the frame keeps a local copy too, so a drag does not wait
+ * on the round trip.
+ */
+export async function saveFramePhotoPan(
+  userId: string,
+  pan: { x: number; y: number } | null,
+): Promise<{ success: boolean; message?: string }> {
+  if (!userId) return { success: false, message: 'A user is required to save the photo placement.' };
+  if (!isSupabaseConfigured) return { success: false, message: 'Supabase is not configured.' };
+  const { error } = await supabase
+    .from('users')
+    .update({ frame_photo_pan: pan, updated_at: new Date().toISOString() })
+    .eq('uid', userId);
+  if (error) return { success: false, message: error.message };
+  clearProfileStatsCache(userId);
+  return { success: true };
 }
 
 export async function activateRewardFrame(itemId: string) {

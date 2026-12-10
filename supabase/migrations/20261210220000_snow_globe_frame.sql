@@ -46,3 +46,13 @@ INSERT INTO public.reward_store_items (
   false
 )
 ON CONFLICT (id) DO NOTHING;
+
+-- Where the member parked their photo inside the frame. Nothing in the app stored this before:
+-- every frame drew the avatar centred, and the snow globe is the first one where the photo is
+-- something the member positions. It has to be on the row, not in the browser: a visitor, the
+-- leaderboard and the member's own phone all render this avatar and must see the same placement.
+-- Shape: {"x": number, "y": number} in image units, null means centred.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS frame_photo_pan JSONB;
+
+COMMENT ON COLUMN public.users.frame_photo_pan IS
+  'Photo placement inside the active frame: {"x":number,"y":number} in image units. NULL means centred.';

@@ -515,6 +515,8 @@ export interface UserStats {
   phone?: string;
   activeFrameId?: string;
   activeQuizFrameId?: string;
+  /** Photo placement inside the active frame, shared by every viewer. Absent means centred. */
+  framePhotoPan?: { x?: number; y?: number } | null;
   isAdmin?: boolean;
   badgeTier?: 'none' | 'verified' | 'pro' | 'premium' | 'team' | 'enterprise' | 'lifetime' | 'founder' | 'royal';
   nameColor?: 'default' | 'gold' | 'neon_green' | 'neon_pink' | 'neon_blue' | 'silver' | 'diamond';

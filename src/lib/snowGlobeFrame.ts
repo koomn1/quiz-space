@@ -14,6 +14,23 @@
  */
 export const SNOW_GLOBE_FRAME_ID = 'frame_snow_globe';
 
+/** How far the photo can slide inside the glass before empty glass would show. */
+export const FRAME_PAN_LIMIT = 0.12;
+
+/**
+ * The placement stored on the member's row, made safe to render: numbers only, clamped to the
+ * range the glass allows, centred when the row has nothing usable.
+ */
+export function normalizeFramePan(raw: unknown): { x: number; y: number } {
+  const source = (raw ?? {}) as { x?: unknown; y?: unknown };
+  const read = (value: unknown) => {
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(-FRAME_PAN_LIMIT, Math.min(FRAME_PAN_LIMIT, n));
+  };
+  return { x: read(source.x), y: read(source.y) };
+}
+
 /** True only for the Snow Globe frame; every other frame keeps the image overlay. */
 export function isSnowGlobeFrame(id: string | null | undefined): boolean {
   return String(id ?? '').trim().toLowerCase() === SNOW_GLOBE_FRAME_ID;

@@ -58,6 +58,7 @@ import {
   uploadCoverImage,
   clearAvatar,
   activateRewardFrame,
+  saveFramePhotoPan,
   deactivateRewardFrame,
   activateRewardQuizFrame,
   deactivateRewardQuizFrame,
@@ -809,6 +810,12 @@ export default function UserProfile({
                   className="absolute inset-0 h-full w-full"
                   photoUrl={avatarPhotoSrc}
                   storageKey={`quizspace_snowglobe_pan:${profileData?.userId || 'me'}`}
+                  initialPan={profileData?.framePhotoPan}
+                  onPanCommit={
+                    isOwnProfile
+                      ? (pan) => { void saveFramePhotoPan(profileData?.userId || '', pan); }
+                      : undefined
+                  }
                   initial={avatarInitial}
                   label={profileData?.name || currentUserName || 'Profile'}
                 />
