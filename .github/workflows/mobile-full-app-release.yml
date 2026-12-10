@@ -153,6 +153,32 @@ jobs:
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
+      # The WebView's localStorage holds the Supabase session refresh token, so a
+      # backup that leaves the device hands a live credential to whatever restores
+      # it. Read the merged manifest out of the built APK: the source manifest has
+      # claimed the right thing before while the built package said otherwise.
+      - name: Verify the wrapper APK excludes app data from backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk='android/app/build/outputs/apk/release/app-release.apk'
+          test -f "$apk"
+          aapt_path=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n1)
+          test -x "$aapt_path"
+          "$aapt_path" dump xmltree "$apk" AndroidManifest.xml > /tmp/wrapper-manifest.txt
+          backup_line=$(grep -i 'allowBackup' /tmp/wrapper-manifest.txt | head -n1 || true)
+          case "$backup_line" in
+            *'=(type 0x12)0x0'*) echo "allowBackup: $backup_line" ;;
+            *)
+              echo 'allowBackup is not false in the built wrapper APK:'
+              echo "  ${backup_line:-(no allowBackup attribute at all)}"
+              exit 1
+              ;;
+          esac
+          grep -qi 'dataExtractionRules' /tmp/wrapper-manifest.txt \
+            || { echo 'the built wrapper APK has no dataExtractionRules'; exit 1; }
+          echo 'wrapper backup hardening verified in the built APK: allowBackup=false, dataExtractionRules present'
+
       - name: Verify signing continuity and version code
         shell: bash
         env:
