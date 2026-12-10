@@ -29,7 +29,10 @@
 @theme {
   --font-sans: "Inter", "Cairo", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", "Cairo", "IBM Plex Sans Arabic", "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  /* JetBrains Mono has no Arabic, so Arabic inside a mono element fell back to the system
+     monospace and drew letter by letter with broken joins. Cairo carries the Arabic here
+     and the digits stay in JetBrains Mono, so mono is safe for mixed Arabic and numbers. */
+  --font-mono: "JetBrains Mono", "Cairo", monospace;
   
   /* QuizSpace Luxury Brand Palette: Petrol + Bright Teal + Ivory + Coral + Sand */
   --color-primary: var(--theme-primary, #007472);
