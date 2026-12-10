@@ -295,7 +295,9 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
       </div>
 
       {/* Stats and status bar */}
-      <div className="grid grid-cols-4 gap-2 md:gap-3 mb-5">
+      {/* Two rows of two on a phone: four tiles across at 390px crushed each label into a
+          letter-per-line column, so the count only goes to four across once there is room. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:gap-3 mb-5">
         {/* Timer */}
         <div
           className={`flex items-center gap-2 p-2.5 rounded-2xl border transition-all ${
@@ -305,18 +307,22 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
           }`}
         >
           <Clock className="w-4 h-4 shrink-0 text-[#2AC3BB]" />
-          <div>
-            <div className="text-xs text-white/60">الوقت المتبقي</div>
-            <div className="text-sm md:text-base font-bold font-mono">{timeLeft} ثانية</div>
+          <div className="min-w-0">
+            <div className="whitespace-nowrap text-xs text-white/60">الوقت المتبقي</div>
+            {/* JetBrains Mono carries no Arabic, so a unit inside it falls back to the system
+                monospace and breaks the joins; the digits keep the mono face, the unit does not. */}
+            <div className="whitespace-nowrap text-sm md:text-base font-bold">
+              <span className="font-mono tabular-nums">{timeLeft}</span> ثانية
+            </div>
           </div>
         </div>
 
         {/* Matches */}
         <div className="flex items-center gap-2 p-2.5 rounded-2xl bg-[#007472]/40 border border-[#2AC3BB]/30">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#2AC3BB]" />
-          <div>
-            <div className="text-xs text-white/60">الأزواج المكتملة</div>
-            <div className="text-sm md:text-base font-bold font-mono">
+          <div className="min-w-0">
+            <div className="whitespace-nowrap text-xs text-white/60">الأزواج المكتملة</div>
+            <div className="whitespace-nowrap text-sm md:text-base font-bold font-mono">
               {matchedPairIds.size} / 6
             </div>
           </div>
@@ -325,9 +331,9 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
         {/* Combo */}
         <div className="flex items-center gap-2 p-2.5 rounded-2xl bg-[#007472]/40 border border-[#2AC3BB]/30">
           <Zap className="w-4 h-4 shrink-0 text-[#EE8361]" />
-          <div>
-            <div className="text-xs text-white/60">مضاعف الكومبو</div>
-            <div className="text-sm md:text-base font-bold font-mono text-[#EE8361]">
+          <div className="min-w-0">
+            <div className="whitespace-nowrap text-xs text-white/60">مضاعف الكومبو</div>
+            <div className="whitespace-nowrap text-sm md:text-base font-bold font-mono text-[#EE8361]">
               x{combo}{combo > 1 && <Flame className="ms-1 inline h-3.5 w-3.5 text-[#EE8361]" aria-hidden="true" />}
             </div>
           </div>
@@ -336,10 +342,16 @@ export const CosmicMatchGame: React.FC<CosmicMatchGameProps> = ({
         {/* Daily Allowance */}
         <div className="flex items-center gap-2 p-2.5 rounded-2xl bg-[#007472]/40 border border-[#2AC3BB]/30">
           <Award className="w-4 h-4 shrink-0 text-[#FBDFC7]" />
-          <div>
-            <div className="text-xs text-white/60">المحاولات اليومية</div>
-            <div className="text-sm md:text-base font-bold font-mono text-[#FBDFC7]">
-              {allowance ? `${allowance.remainingPlays} / ${allowance.maxDailyPlays}` : 'جارٍ التحقق…'}
+          <div className="min-w-0">
+            <div className="whitespace-nowrap text-xs text-white/60">المحاولات اليومية</div>
+            <div className="whitespace-nowrap text-sm md:text-base font-bold text-[#FBDFC7]">
+              {allowance ? (
+                <span className="font-mono tabular-nums">
+                  {allowance.remainingPlays} / {allowance.maxDailyPlays}
+                </span>
+              ) : (
+                'جارٍ التحقق…'
+              )}
             </div>
           </div>
         </div>
