@@ -3422,6 +3422,21 @@ body:has(.guest-landing) .guest-landing {
   isolation: isolate;
 }
 
+/* The guest landing's header sits on the plain page surface. The bar is normally translucent with a
+   backdrop blur, so the page and the field showed through it, and the sign-in pill carries a teal
+   glow that read as a stray coloured block against an otherwise plain bar. Scoped to the guest
+   landing: opaque bar, no blur, no coloured shadow behind the pill. Nothing else about the header
+   changes, and signed-in pages keep the glass bar. */
+body:has(.guest-landing) .quizspace-header-bar {
+  background: var(--app-surface-strong);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body:has(.guest-landing) .quizspace-header-login {
+  box-shadow: none;
+}
+
 /* The app's own footer band closes every page under the shell. On the guest landing it gives up its
    opaque surface and its top border, so the field runs to the true end of the page instead of
    stopping at a band. Scoped by :has(.guest-landing) on the body: with no guest landing in the
