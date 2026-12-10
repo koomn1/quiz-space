@@ -44,15 +44,21 @@ export type ClassificationResult = {
 
 function rest(env: Env, path: string, init: RequestInit = {}) {
   const key = env.SUPABASE_SERVICE_ROLE_KEY as string;
+  // Every Supabase call is bounded. A single hung fetch used to hold the sweep past the
+  // point where the invocation is killed, so the run filed nothing, wrote nothing, and
+  // left the same quizzes first in the queue for the next run to hang on again.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6_000);
   return fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${path}`, {
     ...init,
+    signal: controller.signal,
     headers: {
       apikey: key,
       Authorization: `Bearer ${key}`,
       'Content-Type': 'application/json',
       ...(init.headers || {}),
     },
-  });
+  }).finally(() => clearTimeout(timer));
 }
 
 /** The text the model sees: what the quiz is called, what it claims, and a few real questions. */
