@@ -399,7 +399,7 @@ export default function QuizResolver({
     setEssayGrading(prev => ({ ...prev, [questionIndex]: true }));
     let gradingSucceeded = false;
     try {
-      const result = await gradeEssayWithAI(question.text, question.correctAnswer || '', answer);
+      const result = await gradeEssayWithAI(String(quizId), question.text, question.correctAnswer || '', answer);
       const correct = result.correct === true;
       setEssayAssessments(prev => ({ ...prev, [questionIndex]: correct }));
       setEssayAssessed(correct);

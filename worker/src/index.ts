@@ -15,6 +15,7 @@ import {
 import {
   AiProviderError,
   logAiPerformance,
+  logGuestAiRefusal,
   safeAiErrorCategory,
   safeAiErrorMessage,
   describeAiFailure,
@@ -78,6 +79,19 @@ export const ANSWER_REVIEW_MODEL_TIMEOUT_MS = 30_000;
 export { rateLimitMap, RATE_LIMIT_POLICIES };
 
 const CLEAN_SHARE_ORIGIN = 'https://quiz-space-share.pages.dev';
+
+/**
+ * Every path here spends provider money on the creator or assistant side. Taking a quiz stays open to
+ * guests because it costs nothing; generating a quiz or asking Cosmo does not, so it needs an account.
+ */
+const ACCOUNT_REQUIRED_AI_PATHS = new Set([
+  '/api/ai/generate',
+  '/api/ai/generate-file',
+  '/api/ai/generate-file/stream',
+  '/api/ai/chat',
+  '/api/ai/chat/stream',
+  '/api/ai/groq',
+]);
 
 function isAllowedOrigin(request: Request, env: Env): boolean {
   return checkAllowedOrigin(request, env);
@@ -235,6 +249,16 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
       : isGuest ? env.RL_AI_GUEST : env.RL_AI_AUTH;
     if (!(await checkRateLimitWithBinding(binding, `${isExpensive ? 'expensive' : 'ai'}:${identityKey}`, limit))) {
       return json({ error: 'Too many requests. Please wait before trying again.' }, 429, headers);
+    }
+
+    // Runs after the rate limit so a flood of refusals cannot flood the log either.
+    if (isGuest && ACCOUNT_REQUIRED_AI_PATHS.has(path)) {
+      await logGuestAiRefusal(env, path, request.headers.get('CF-Connecting-IP') || 'unknown');
+      return json(
+        { error: 'Sign in to create quizzes or chat with Cosmo.', code: 'account_required' },
+        401,
+        headers,
+      );
     }
   }
 

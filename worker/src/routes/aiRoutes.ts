@@ -25,6 +25,8 @@ import { parseTtsRequest, synthesizeMunsit } from '../munsitTts';
 import { synthesizeSpeechify } from '../speechifyTts';
 import { parseAudioUpload, transcribeWhisper } from '../whisperStt';
 import { COSMO_LIMIT_UPLOAD_TEXT, checkCosmoQuota, uploadTooLarge } from '../cosmoQuota';
+import { canReadQuizForEssayGrade } from '../essayGradeAccess';
+import { checkAiDailyCap } from '../aiDailyCaps';
 import { latestCosmoFile } from '../cosmoFiles';
 import { COSMO_CONVERT_INSTRUCTION, COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectConvertIntent, detectPdfIntent, runCosmoEditLoop, runCosmoConvertLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
 import { json, routePath, type RouteContext, type RouteResult } from '../routes';
@@ -452,6 +454,10 @@ export async function handleAiRoutes(
     ) {
       return json({ error: 'Invalid generation request' }, 400, headers);
     }
+    const generateQuota = await checkAiDailyCap(env, userId, 'generation');
+    if (!generateQuota.ok) {
+      return json({ error: generateQuota.message, code: generateQuota.code }, generateQuota.status, headers);
+    }
     const baseQuestions = Array.isArray(body.alreadyGeneratedQuestions)
       ? body.alreadyGeneratedQuestions.slice(0, 100)
       : [];
@@ -517,6 +523,7 @@ export async function handleAiRoutes(
   }
 
   if (path === '/api/ai/grade-essay') {
+    meta.setAiOperation('essay_grade');
     if (userId === 'guest' || userId === 'placeholder-user') {
       return json({ error: 'Authentication required' }, 401, headers);
     }
@@ -527,12 +534,23 @@ export async function handleAiRoutes(
       typeof body.modelAnswer !== 'string' ||
       body.modelAnswer.length > 5_000 ||
       typeof body.studentAnswer !== 'string' ||
-      body.studentAnswer.length > 8_000
+      body.studentAnswer.length > 8_000 ||
+      typeof body.quizId !== 'string' ||
+      body.quizId.trim().length < 1 ||
+      body.quizId.length > 128
     ) {
       return json({ error: 'Invalid essay grading request' }, 400, headers);
     }
     if (!body.studentAnswer.trim()) {
       return json({ correct: false, confidence: 1, reason: 'Empty student answer', provider: 'deterministic' }, 200, headers);
+    }
+    // The quiz has to be one this caller can open, and it is checked before any model call is made.
+    if (!(await canReadQuizForEssayGrade(env, authHeader, body.quizId))) {
+      return json({ error: 'This quiz is not available to you.', code: 'quiz_not_visible' }, 403, headers);
+    }
+    const essayQuota = await checkAiDailyCap(env, userId, 'essay_grade');
+    if (!essayQuota.ok) {
+      return json({ error: essayQuota.message, code: essayQuota.code }, essayQuota.status, headers);
     }
     const result = await gradeEssayWithFallback(
       env,
@@ -541,6 +559,14 @@ export async function handleAiRoutes(
       body.studentAnswer,
       await getAccountReasoningEffort(request, env, userId),
     );
+    // Logged so the daily cap above has a count to read tomorrow, and so a burst is visible.
+    await logAiPerformance(env, authHeader, {
+      user_id: userId,
+      operation: 'essay_grade',
+      provider: typeof (result as { provider?: unknown })?.provider === 'string' ? (result as { provider: string }).provider : 'essay_grader',
+      status: 'success',
+      latency_ms: Date.now() - startTime,
+    });
     return json(result, 200, headers);
   }
 
@@ -844,16 +870,25 @@ export async function handleAiRoutes(
         : latinLetters >= 8 && latinLetters >= arabicLetters * 0.2
           ? 'Write the explanation in English.'
           : 'اكتب الشرح بلغة السؤال والخيارات، ولا تترجم إلا إذا طلب المستخدم ذلك صراحةً.';
+    const explainQuota = await checkAiDailyCap(env, userId, 'explain');
+    if (!explainQuota.ok) {
+      return json({ error: explainQuota.message, code: explainQuota.code }, explainQuota.status, headers);
+    }
     const prompt = `أنت مدرس خبير. اشرح بدقة وبأسلوب تعليمي واضح لماذا الإجابة الصحيحة هي «${body.correctAnswer}» لهذا السؤال: ${body.questionText}. الخيارات: ${body.options.join(' | ')}. ${responseLanguage} اذكر الفكرة أو القاعدة التي تحسم الإجابة، واشرح بإيجاز موضع الخطأ في أقرب مشتت عند الحاجة. لا تضف معلومة غير موثوقة ولا تكرر السؤال أو الإجابة فقط. أعد JSON صالحًا فقط: {"explanation":"..."}`;
-    return json(
-      extractJson(
-        await providerText('inception', prompt, env, {
-          reasoning_effort: await getAccountReasoningEffort(request, env, userId),
-        }),
-      ),
-      200,
-      headers,
+    const explanation = extractJson(
+      await providerText('inception', prompt, env, {
+        reasoning_effort: await getAccountReasoningEffort(request, env, userId),
+      }),
     );
+    // The cap above counts these rows, so every successful explanation writes one.
+    await logAiPerformance(env, authHeader, {
+      user_id: userId,
+      operation: 'explain',
+      provider: 'inception',
+      status: 'success',
+      latency_ms: Date.now() - startTime,
+    });
+    return json(explanation, 200, headers);
   }
 
   if (path === '/api/ai/generate-file/stream') {
@@ -864,6 +899,10 @@ export async function handleAiRoutes(
       typeof body.mimeType !== 'string'
     ) {
       return json({ error: 'Invalid file generation request' }, 400, headers);
+    }
+    const streamQuota = await checkAiDailyCap(env, userId, 'generation');
+    if (!streamQuota.ok) {
+      return json({ error: streamQuota.message, code: streamQuota.code }, streamQuota.status, headers);
     }
     return handleStreamingExtraction(
       body.fileBase64,
@@ -888,6 +927,10 @@ export async function handleAiRoutes(
       body.amount > 500
     ) {
       return json({ error: 'Invalid file generation request' }, 400, headers);
+    }
+    const fileQuota = await checkAiDailyCap(env, userId, 'generation');
+    if (!fileQuota.ok) {
+      return json({ error: fileQuota.message, code: fileQuota.code }, fileQuota.status, headers);
     }
 
     const isPdf = body.mimeType === 'application/pdf';
@@ -1089,6 +1132,11 @@ ${extraInstruction}`;
       messages.push({ role: 'system', content: body.systemInstruction.slice(0, 10_000) });
     }
     messages.push(...history, { role: 'user', content: body.prompt });
+    // Groq already logs as a Cosmo chat request, so it is metered by the same daily cap.
+    const groqQuota = await checkCosmoQuota(env, userId, 'request');
+    if (!groqQuota.ok) {
+      return json({ error: groqQuota.message, code: groqQuota.code }, groqQuota.status, headers);
+    }
     const text = await callAiWithFallback(env, messages, AI_TEXT_FALLBACKS);
     if (userId !== 'guest') {
       await logAiPerformance(env, authHeader, {

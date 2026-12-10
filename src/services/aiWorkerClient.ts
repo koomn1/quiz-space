@@ -294,12 +294,12 @@ export interface EssayGradeResult {
   provider: string;
 }
 
-export async function gradeEssayWithAI(question: string, modelAnswer: string, studentAnswer: string): Promise<EssayGradeResult> {
+export async function gradeEssayWithAI(quizId: string, question: string, modelAnswer: string, studentAnswer: string): Promise<EssayGradeResult> {
   const retryDelays = [1_000, 2_500];
   let lastError: unknown;
   for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
     try {
-      return await workerRequest<EssayGradeResult>('/api/ai/grade-essay', { question, modelAnswer, studentAnswer }, 35_000);
+      return await workerRequest<EssayGradeResult>('/api/ai/grade-essay', { quizId, question, modelAnswer, studentAnswer }, 35_000);
     } catch (error) {
       lastError = error;
       const status = Number((error as { status?: number } | null)?.status || 0);

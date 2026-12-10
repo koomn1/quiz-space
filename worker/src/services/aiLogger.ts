@@ -87,3 +87,35 @@ export async function logAiPerformance(env: Env, authHeader: string, data: {
     console.error('Logging failed', e);
   }
 }
+
+/**
+ * A model-backed request refused because the caller has no account. Written with the service key
+ * because there is no session to write as, and written at all so a later look can tell whether real
+ * visitors were hitting the gate or only abusers. The path and the IP are the whole record.
+ */
+export async function logGuestAiRefusal(env: Env, path: string, ip: string): Promise<void> {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key || env.SUPABASE_URL.includes('placeholder')) return;
+  try {
+    const response = await fetch(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/ai_performance_logs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
+      body: JSON.stringify({
+        user_id: 'guest',
+        operation: 'ai_guest_refused',
+        provider: 'none',
+        model: path.slice(0, 100),
+        status: 'refused',
+        latency_ms: 0,
+        error_message: `ip=${ip}`.slice(0, 200),
+        error_category: 'account_required',
+      }),
+    });
+    if (!response.ok) {
+      const details = (await response.text()).slice(0, 200);
+      console.error('Guest refusal logging rejected', response.status, details);
+    }
+  } catch (e) {
+    console.error('Guest refusal logging failed', e);
+  }
+}
