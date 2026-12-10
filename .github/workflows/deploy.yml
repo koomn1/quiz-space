@@ -9,13 +9,41 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: pages
-  # A push must not kill a deploy that is already running: with two agents pushing, the run in
-  # progress was being cancelled every few minutes and nothing reached the site. Pushes queue instead.
-  cancel-in-progress: false
+# No workflow-level concurrency group, on purpose. A group holds one running and one pending run,
+# and GitHub cancels the pending one the moment a third push arrives. With several agents pushing,
+# pushes kept losing their run and the live site fell behind main by an unknown number of commits.
+# Every push now runs its own pipeline, and the deploy jobs are the only part that is serialized
+# (job group production-deploy): the tip check below lets the newest commit deploy and stops a
+# superseded run from landing an older tree on top of it.
 
 jobs:
+  tip:
+    name: Is this the newest commit on main?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+    steps:
+      - name: Compare this run with main
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          head=$(curl -fsS -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/commits/main" \
+            | python3 -c "import json,sys; print(json.load(sys.stdin)['sha'])")
+          echo "main: $head"
+          echo "this run: ${{ github.sha }}"
+          if [ "$head" = "${{ github.sha }}" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "A newer commit is already on main. Its own run deploys the newer tree, so this run stops before touching production."
+          fi
+
   build:
     name: Build Frontend
     runs-on: ubuntu-latest
@@ -65,7 +93,11 @@ jobs:
 
   deploy-pages:
     name: Deploy GitHub Pages
-    needs: build
+    needs: [build, tip]
+    if: success() && needs.tip.outputs.current == 'true'
+    concurrency:
+      group: deploy-github-pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -122,7 +154,11 @@ jobs:
 
   deploy-share-pages:
     name: Deploy Clean Share Pages
-    needs: build
+    needs: [build, tip]
+    if: success() && needs.tip.outputs.current == 'true'
+    concurrency:
+      group: deploy-share-pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -156,7 +192,11 @@ jobs:
 
   deploy-app-pages:
     name: Deploy Full App to Cloudflare Pages
-    needs: build
+    needs: [build, tip]
+    if: success() && needs.tip.outputs.current == 'true'
+    concurrency:
+      group: deploy-app-pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -242,7 +282,8 @@ jobs:
 
   deploy-worker:
     name: Deploy AI Worker
-    needs: build
+    needs: [build, tip]
+    if: success() && needs.tip.outputs.current == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -305,6 +346,11 @@ jobs:
   build-ios-ipa:
     name: Build iOS IPA
     needs: build
+    # One macOS build at a time: a newer push's build replaces one that has not started yet, so
+    # pushes close together never stack up as several macOS runners doing the same work.
+    concurrency:
+      group: ios-release
+      cancel-in-progress: true
     runs-on: macos-latest
     permissions:
       contents: read
