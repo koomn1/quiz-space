@@ -14,6 +14,7 @@ import { downloadQuizPdfBytes } from '../lib/quizPdf';
 import { createQuizPdfPro, getQuizPdfProFileName, printQuizPdfPro, type QuizPdfVariant } from '../lib/quizPdfPro';
 import { EssayReviewModal } from './EssayReviewModal';
 import { quizQuestionCount } from '../lib/quizQuestionCount';
+import BidiText from './BidiText';
 
 gsap.registerPlugin(useGSAP);
 
@@ -428,7 +429,7 @@ export function InteractiveQuizCard({
         </div>
         <div className="max-h-[calc(min(760px,92vh)-80px)] overflow-y-auto p-5">
           <div className="mb-5 grid grid-cols-3 gap-2 text-center"><div className="rounded-2xl bg-[#007472]/10 dark:bg-[#2AC3BB]/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'الأسئلة' : 'Questions'}</p><p className="mt-1 text-lg font-black text-[#007472] dark:text-[#2AC3BB]">{quizQuestionCount(quiz)}</p></div><div className="rounded-2xl bg-amber-500/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'التقييم' : 'Rating'}</p><p className="mt-1 text-lg font-black text-amber-600">{quiz.ratingsCount ? `${quiz.avgRating} ` : '—'}</p></div><div className="rounded-2xl bg-emerald-500/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'المحاولات' : 'Plays'}</p><p className="mt-1 text-lg font-black text-emerald-600">{quiz.totalPlays || 0}</p></div></div>
-          {quiz.description && <p className="mb-5 rounded-2xl bg-slate-50 p-4 text-sm leading-7 text-slate-600 dark:bg-slate-900 dark:text-slate-300">{quiz.description}</p>}
+          {quiz.description && <BidiText as="p" className="mb-5 rounded-2xl bg-slate-50 p-4 text-sm leading-7 text-slate-600 dark:bg-slate-900 dark:text-slate-300">{quiz.description}</BidiText>}
           <div className="space-y-3">{quiz.questions.slice(0, 3).map((question, index) => <div key={question.id || index} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><div className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#007472] text-xs font-black text-white">{index + 1}</span><div className="min-w-0 flex-1"><p className="font-bold leading-7 text-slate-800 dark:text-slate-100">{question.text}</p>{Array.isArray(question.options) && question.options.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">{question.options.slice(0, 4).map((option, optionIndex) => <span key={`${option}-${optionIndex}`} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300"><span className="font-black text-[#007472] dark:text-[#2AC3BB]">{String.fromCharCode(65 + optionIndex)}</span>{option}</span>)}</div>}{question.type === 'essay' && <span className="mt-3 inline-flex items-center gap-1 rounded-lg bg-amber-500/10 px-2 py-1 text-xs font-black text-amber-600"><CheckCircle2 className="h-3 w-3" />{isAr ? 'سؤال مقالي' : 'Essay question'}</span>}</div></div></div>)}</div>
           {quiz.questions.length > 3 && <p className="mt-4 text-center text-xs font-bold text-slate-500">{isAr ? `تظهر أول 3 أسئلة فقط في المعاينة — إجمالي ${quizQuestionCount(quiz)} سؤالاً.` : `Showing the first 3 questions — ${quizQuestionCount(quiz)} questions total.`}</p>}
           <button type="button" onClick={() => { setPreviewOpen(false); onStartQuiz(quiz.id); }} className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] to-[#2AC3BB] py-3.5 text-sm font-black text-white shadow-lg shadow-primary/20"><Play className="h-4 w-4 fill-white" />{isAr ? 'ابدأ الاختبار الآن' : 'Start quiz now'}</button>
@@ -471,9 +472,9 @@ export function InteractiveQuizCard({
             <h4 className="font-display font-black text-base text-slate-800 dark:text-slate-100 group-hover:text-primary transition-colors duration-200">
               {quiz.title}
             </h4>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-normal line-clamp-1">
+            <BidiText as="p" className="text-xs text-slate-500 dark:text-slate-400 leading-normal line-clamp-1">
               {quiz.description || (isAr ? 'لم يتم كتابة وصف.' : 'No description.')}
-            </p>
+            </BidiText>
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400 font-bold justify-end md:justify-start">
               <span>{t?.byCreator || (isAr ? 'بواسطة' : 'by')}</span>
               <span
@@ -621,9 +622,9 @@ export function InteractiveQuizCard({
           <h4 className="font-display font-black text-lg text-slate-900 dark:text-slate-100 group-hover:text-primary transition-colors duration-200 leading-snug">
             {quiz.title}
           </h4>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 font-medium">
+          <BidiText as="p" className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2 font-medium">
             {quiz.description || (isAr ? 'اختبار تفاعلي مميز لقياس مهاراتك ومعارفك في هذا المجال.' : 'An interactive knowledge challenge to test your skills.')}
-          </p>
+          </BidiText>
 
           {/* Elegant metadata line placed cleanly under description */}
           <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-slate-400 dark:text-slate-500 font-bold" dir={isAr ? 'rtl' : 'ltr'}>
