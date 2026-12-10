@@ -345,12 +345,14 @@ jobs:
 
   build-ios-ipa:
     name: Build iOS IPA
-    needs: build
-    # One macOS build at a time: a newer push's build replaces one that has not started yet, so
-    # pushes close together never stack up as several macOS runners doing the same work.
+    needs: [build, tip]
+    if: success() && needs.tip.outputs.current == 'true'
+    # One macOS build at a time, and none at all for a commit main has already moved past: a
+    # superseded run skips this job instead of having it cancelled halfway, so its run ends as a
+    # plain success with the deploys skipped rather than as a cancelled run.
     concurrency:
       group: ios-release
-      cancel-in-progress: true
+      cancel-in-progress: false
     runs-on: macos-latest
     permissions:
       contents: read
