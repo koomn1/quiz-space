@@ -138,7 +138,7 @@ export function fileDeliveryText(action: CosmoAction): string {
   const builtInBrowser = !('link' in action) && (action.format === 'pdf' || action.format === 'txt' || action.format === 'md' || action.format === 'csv');
   return builtInBrowser ? COSMO_FILE_PREPARING_TEXT : COSMO_FILE_DONE_TEXT;
 }
-export const COSMO_FILE_FAILED_TEXT = 'ما قدرتش أجهّز الملف المرة دي، ومفيش ملف اتعمل. جرّب تطلبه تاني، ولو الملف كبير اطلب ملخص جزء منه.';
+export const COSMO_FILE_FAILED_TEXT = 'ما قدرتش أجهّز الملف، ومفيش ملف اتعمل. اللي محتاجه عشان أعمله: موضوع الملف والمحتوى اللي عايزه جواه — ابعتهولي وأنا أجهّزه كامل.';
 
 /** A success claim must be earned: without a real file action the reply may not say a file was made. */
 export function enforceFileTruth(text: string, madeFile: boolean, attemptedDelivery: boolean): string {
@@ -226,6 +226,21 @@ async function restQuizzes(ctx: CosmoToolContext, filter: string): Promise<Array
 
 const quizLine = (r: Record<string, unknown>) => `- ${String(r.title ?? '').slice(0, 90)} | id=${String(r.id)} | ${String(r.category ?? 'عام')}`;
 
+/**
+ * A file whose content only asks the user to specify the topic - or promises to be filled in later - is not a file.
+ * He asked for a PDF, was told "جهّزت الملف", downloaded it, and found a page telling him to specify the topic. The
+ * self-review cannot catch this (the page has ink), so the content itself is checked here.
+ */
+const PLACEHOLDER_FILE = /(سيتم\s+(تعبئة|إضافة|إدراج|وضع)|هيتم\s+(تعبئة|إضافة|إدراج)|المحتوى\s+الكامل\s+هنا|يرجى\s+تحديد|برجاء\s+تحديد|من\s+فضلك\s+حدد|حدد\s+الموضوع|بعد\s+تحديد\s+الموضوع|تم\s+إنشاءه\s+بناءً?\s+على\s+طلبك|(content|text)\s+will\s+be\s+(added|filled|inserted)|please\s+specify\s+the\s+topic|to\s+be\s+filled\s+in)/i;
+
+export function looksLikePlaceholderFile(content: string): boolean {
+  const text = (content || '').trim();
+  if (!text) return true;
+  // Real content runs long; a placeholder is a heading and a line or two asking for the topic.
+  if (text.length > 600) return false;
+  return PLACEHOLDER_FILE.test(text);
+}
+
 export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): Promise<CosmoToolOutcome> {
   const fail = (label: string, result: string): CosmoToolOutcome => ({ ok: false, label, result });
   if (ctx.isGuest) return fail('غير متاح', 'الأدوات تتطلب تسجيل الدخول.');
@@ -295,6 +310,13 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
       }
       const format = String(args.format) as 'pdf' | 'txt' | 'md' | 'csv';
       if (!title || !content) return fail('ملف غير صالح', 'العنوان أو المحتوى فارغ أو أطول من المسموح.');
+      // The document has to hold the thing he asked for, not a note asking him to say what it should contain.
+      if (looksLikePlaceholderFile(content)) {
+        return fail(
+          'محتوى الملف فاضي',
+          'الملف اللي كنت هتنشئه مفيهوش المحتوى المطلوب، هو بس بيطلب من المستخدم يحدد الموضوع. ما اتعملش أي ملف. اسأل المستخدم سؤالًا واحدًا عن الموضوع اللي عايز شرحه (أو عن «الشرح» المقصود)، وبعد ما يجاوب ابعت الملف بمحتواه الحقيقي كاملًا. ممنوع تنشئ ملف فاضي أو ملف بيطلب منه يكتب المحتوى بنفسه.',
+        );
+      }
       return { ok: true, label: `جهّزت الملف (${format.toUpperCase()})`, result: 'الملف جاهز وسيظهر للمستخدم زر تنزيل تحت ردك.', action: { type: 'file', format, title, content } };
     }
     if (name === 'create_chart') {
