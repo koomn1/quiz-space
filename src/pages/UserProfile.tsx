@@ -87,6 +87,7 @@ import {
   getDisplayLocation,
 } from '../lib/profileLocation';
 import { playChimeSound } from '../lib/chime';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 import { PremiumNameTag, normalizeBadgeTier, normalizeBadgeColor, normalizeNameColor } from '../components/PremiumNameTag';
 import { UserBadge } from '../components/UserBadge';
 import { THEME_PRESETS } from '../lib/themePresets';
@@ -1256,7 +1257,7 @@ export default function UserProfile({
                     <div>
                       <div className="flex items-center justify-between text-xs font-bold text-slate-400">
                         <span className="rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">{quiz.category || (isAr ? 'عام' : 'General')}</span>
-                        <span>{quiz.questions?.length || 0} {isAr ? 'أسئلة' : 'Q'}</span>
+                        <span>{quizQuestionCount(quiz)} {isAr ? 'أسئلة' : 'Q'}</span>
                       </div>
                       <h4 className="mt-3 font-black text-sm text-slate-900 dark:text-white line-clamp-1">{quiz.title}</h4>
                       <p className="mt-1 text-xs text-slate-500 line-clamp-2">{quiz.description || (isAr ? 'لا يوجد وصف متاح.' : 'No description provided.')}</p>

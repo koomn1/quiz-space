@@ -9,7 +9,8 @@ import { Quiz, QuizCompletion } from '../types';
 import { BookOpen, Clock, Download, Edit3, Play, Printer, RefreshCw, Share2, Gem, Star, Trash2, Users, X } from 'lucide-react';
 import { EssayReviewModal } from '../components/EssayReviewModal';
 import { PremiumNameTag } from '../components/PremiumNameTag';
-import { getCompletionsByQuizId, getPendingEssayReviews, getQuizTakersUnique } from '../lib/db';
+import { getCompletionsByQuizId, getPendingEssayReviews, getQuizTakersUnique, getQuizQuestions } from '../lib/db';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 import { createQuizPdfBytes, downloadQuizPdfBytes, getQuizPdfFileName } from '../lib/quizPdf';
 import { printQuizPdfPro, quizPdfProBranding } from '../lib/quizPdfPro';
 import { QuizPdfExportDialog } from '../components/QuizPdfExportDialog';
@@ -79,8 +80,21 @@ export function MyQuizzes({
     };
   }, [attemptsQuiz]);
 
+  // The library list carries the question count, not the questions themselves,
+  // so an export or print loads them for that one quiz first.
+  const withQuestions = async (quiz: Quiz): Promise<Quiz> => {
+    if (quiz.questions && quiz.questions.length > 0) return quiz;
+    try {
+      return { ...quiz, questions: await getQuizQuestions(quiz.id) };
+    } catch (error) {
+      console.warn('Could not load quiz questions for export:', error);
+      return quiz;
+    }
+  };
+
   const exportQuizPdfLegacy = async (quiz: Quiz) => {
     try {
+      quiz = await withQuestions(quiz);
       const branding = {
         institutionName: quiz.creatorName || '',
         pdfTitle: quiz.title,
@@ -100,6 +114,7 @@ export function MyQuizzes({
 
   const printQuiz = async (quiz: Quiz) => {
     try {
+      quiz = await withQuestions(quiz);
       const result = await printQuizPdfPro(quiz, { branding: quizPdfProBranding(quiz) });
       if (result === 'downloaded') {
         showAppMessage(isAr
@@ -246,7 +261,7 @@ export function MyQuizzes({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
           {myQuizzes.map((quiz, quizIndex) => {
-            const questionsCount = quiz.questions?.length || 10;
+            const questionsCount = quizQuestionCount(quiz) || 10;
             const plays = quiz.totalPlays || 0;
             const rating = quiz.avgRating ? quiz.avgRating.toFixed(1) : '5.0';
             const estMinutes = Math.max(3, Math.round(questionsCount * 0.7));
@@ -299,7 +314,7 @@ export function MyQuizzes({
 
                   <div className="pt-3.5 mt-4 border-t border-slate-200/60 dark:border-white/10 space-y-3">
                   <div className="flex flex-wrap items-center gap-2" dir={isAr ? 'rtl' : 'ltr'}>
-                    <button type="button" onClick={() => setPdfDialogQuiz(quiz)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#007472]/20 bg-[#007472]/5 px-3 py-2 text-xs font-black text-[#007472] transition hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]" title={isAr ? 'تصدير الاختبار كملف PDF' : 'Export quiz as PDF'}>
+                    <button type="button" onClick={async () => setPdfDialogQuiz(await withQuestions(quiz))} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-[#007472]/20 bg-[#007472]/5 px-3 py-2 text-xs font-black text-[#007472] transition hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]" title={isAr ? 'تصدير الاختبار كملف PDF' : 'Export quiz as PDF'}>
                       <Download className="h-3.5 w-3.5" />
                       <span>{isAr ? 'PDF' : 'PDF'}</span>
                     </button>

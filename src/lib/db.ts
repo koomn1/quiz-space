@@ -777,12 +777,9 @@ const QUIZ_LIST_COLUMNS = [
   'description',
   'creator_id',
   'creator_name',
-  'creator_photo_url',
   'creator_badge_tier',
   'creator_badge_color',
   'creator_name_color',
-  'creator_quiz_frame_id',
-  'creator_is_premium',
   'question_count',
   'total_plays',
   'avg_rating',
@@ -1689,9 +1686,11 @@ async function getUserProfileStatsUncached(userId: string): Promise<UserStats> {
       }
     }
 
+    // A profile only lists titles and counts; the questions array would be the
+    // whole payload for every quiz that person made.
     const { data: createdQuizzes } = await supabase
       .from('quizzes')
-      .select('*')
+      .select(QUIZ_LIST_COLUMNS)
       .eq('creator_id', resolvedUserId)
       .order('created_at', { ascending: false });
 
