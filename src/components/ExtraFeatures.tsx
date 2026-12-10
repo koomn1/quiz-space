@@ -2619,7 +2619,8 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
   };
 
   return (
-    <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-3: same clip as the community heading - the first line sat flush against the panel's top edge.
+    <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
