@@ -25,6 +25,12 @@ export interface SnowGlobeProps {
   shadow?: number;
   intro?: boolean;
   theme?: 'dark' | 'light';
+  /** Local addition: pan of the photo inside the glass, in image UV units. */
+  imageOffset?: { x: number; y: number };
+  /** Local addition: magnification of the photo (1 = as published). */
+  imageZoom?: number;
+  /** Local addition: overall flake opacity, so snow can be an accent on a small globe. */
+  flakeAlpha?: number;
   className?: string;
 }
 
@@ -52,6 +58,8 @@ uniform float uAber;
 uniform mat3 uTilt;
 uniform sampler2D uImage;
 uniform vec2 uImageScale;
+uniform vec2 uImageOffset;
+uniform float uImageZoom;
 uniform float uImageOn;
 uniform sampler2D uPile;
 uniform vec3 uLight;
@@ -109,7 +117,7 @@ vec3 backWall(vec3 h) {
   vec3 q = uTilt * h;
   vec3 c;
   if (uImageOn > 0.5) {
-    vec2 uv = q.xy * 1.25 * uImageScale + vec2(0.5, 0.56);
+    vec2 uv = q.xy * (1.25 * uImageScale / uImageZoom) + vec2(0.5, 0.56) + uImageOffset;
     c = texture(uImage, uv).rgb;
     float over = smoothstep(0.84, 1.0, uv.y);
     float under = smoothstep(0.14, -0.02, uv.y);
@@ -251,10 +259,11 @@ const FLAKE_FRAG = `#version 300 es
 precision highp float;
 in float vAlpha;
 in float vSoft;
+uniform float uFlakeAlpha;
 out vec4 outColor;
 void main() {
   float d = length(gl_PointCoord - 0.5) * 2.0;
-  float a = (1.0 - smoothstep(1.0 - vSoft, 1.0, d)) * vAlpha;
+  float a = (1.0 - smoothstep(1.0 - vSoft, 1.0, d)) * vAlpha * uFlakeAlpha;
   outColor = vec4(vec3(0.97, 0.98, 1.0) * a, a);
 }`;
 
@@ -366,6 +375,9 @@ const SnowGlobe = ({
   shadow = 0.6,
   intro = true,
   theme = 'dark',
+  imageOffset = { x: 0, y: 0 },
+  imageZoom = 1,
+  flakeAlpha = 1,
   className = ''
 }: SnowGlobeProps) => {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -379,9 +391,12 @@ const SnowGlobe = ({
     fallSpeed,
     swirl,
     shadow,
-    theme
+    theme,
+    imageOffset,
+    imageZoom,
+    flakeAlpha
   });
-  live.current = { size, ior, aberration, glassThickness, reflection, flakeSize, fallSpeed, swirl, shadow, theme };
+  live.current = { size, ior, aberration, glassThickness, reflection, flakeSize, fallSpeed, swirl, shadow, theme, imageOffset, imageZoom, flakeAlpha };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -828,6 +843,8 @@ const SnowGlobe = ({
       gl.bindTexture(gl.TEXTURE_2D, imageTexture);
       gl.uniform1i(u(interiorProgram, 'uImage'), 0);
       gl.uniform2f(u(interiorProgram, 'uImageScale'), imageScale[0] * 0.92, imageScale[1] * 0.92);
+      gl.uniform2f(u(interiorProgram, 'uImageOffset'), l.imageOffset.x, l.imageOffset.y);
+      gl.uniform1f(u(interiorProgram, 'uImageZoom'), Math.max(1, l.imageZoom));
       gl.uniform1f(u(interiorProgram, 'uImageOn'), imageOn);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, pileTexture);
@@ -849,6 +866,7 @@ const SnowGlobe = ({
         gl.uniform1f(u(flakeProgram, 'uR'), g.R);
         gl.uniform1f(u(flakeProgram, 'uScale'), g.Ri * 0.985);
         gl.uniform1f(u(flakeProgram, 'uIor'), Math.max(1.0, Math.min(2.2, l.ior)));
+        gl.uniform1f(u(flakeProgram, 'uFlakeAlpha'), Math.max(0, Math.min(1, l.flakeAlpha)));
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.drawArrays(gl.POINTS, 0, drawn);
@@ -1035,6 +1053,12 @@ const SnowGlobe = ({
     canvas.addEventListener('pointercancel', onUp);
     canvas.addEventListener('pointerleave', onLeave);
     (host as HTMLDivElement & { __wake?: () => void }).__wake = wake;
+    // Local addition: the frame wrapper takes the pointer for panning, so it needs a way
+    // to ask for the shake the component would otherwise start from its own drag.
+    (host as HTMLDivElement & { __shake?: (strength?: number) => void }).__shake = (strength = 1.1) => {
+      shake(strength);
+      wake();
+    };
     resize();
 
     return () => {
@@ -1048,6 +1072,7 @@ const SnowGlobe = ({
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('pointerleave', onLeave);
       delete (host as HTMLDivElement & { __wake?: () => void }).__wake;
+      delete (host as HTMLDivElement & { __shake?: (strength?: number) => void }).__shake;
       gl.deleteTexture(imageTexture);
       gl.deleteTexture(pileTexture);
       gl.deleteTexture(interiorTexture);
@@ -1064,7 +1089,7 @@ const SnowGlobe = ({
 
   useEffect(() => {
     (hostRef.current as (HTMLDivElement & { __wake?: () => void }) | null)?.__wake?.();
-  }, [size, ior, aberration, glassThickness, reflection, flakeSize, fallSpeed, swirl, shadow, theme]);
+  }, [size, ior, aberration, glassThickness, reflection, flakeSize, fallSpeed, swirl, shadow, theme, imageOffset.x, imageOffset.y, imageZoom, flakeAlpha]);
 
   return (
     <div

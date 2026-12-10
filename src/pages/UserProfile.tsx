@@ -806,8 +806,9 @@ export default function UserProfile({
               )}
               {activeSnowGlobe ? (
                 <SnowGlobeFrame
-                  className="absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 sm:h-56 sm:w-56"
+                  className="absolute inset-0 h-full w-full"
                   photoUrl={avatarPhotoSrc}
+                  storageKey={`quizspace_snowglobe_pan:${profileData?.userId || 'me'}`}
                   initial={avatarInitial}
                   label={profileData?.name || currentUserName || 'Profile'}
                 />

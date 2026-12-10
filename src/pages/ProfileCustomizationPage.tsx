@@ -177,6 +177,7 @@ export default function ProfileCustomizationPage({
                 <SnowGlobeFrame
                   className="h-44 w-44"
                   photoUrl={photo}
+                  storageKey={`quizspace_snowglobe_pan:${userId}`}
                   initial={userName?.[0]?.toUpperCase() || 'U'}
                   label={userName}
                 />
