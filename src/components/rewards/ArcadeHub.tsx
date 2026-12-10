@@ -218,7 +218,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                   </span>
                   <div className="flex items-center gap-1 text-xs text-amber-300 font-mono">
                     <QuizSpaceCoinsToken className="h-3.5 w-3.5" />
-                    <span>+20 ~ 150</span>
+                    <span dir="ltr" className="inline-block">20 ~ 150</span>
                   </div>
                 </div>
               </div>

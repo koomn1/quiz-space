@@ -585,7 +585,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 disabled={used || phase !== 'play'}
                 className={`flex aspect-square items-center justify-center rounded-xl text-[26px] font-black transition-all ${
                   used
-                    ? 'scale-95 bg-[#0C3232]/40 text-[#0C3232]/70 ring-1 ring-inset ring-white/5'
+                    ? 'scale-95 bg-[#08201F] text-[#8BAEAD] line-through decoration-[#8BAEAD]/50 ring-1 ring-inset ring-white/10'
                     : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/25 hover:bg-[#0F3C3C] active:scale-95'
                 }`}
               >
