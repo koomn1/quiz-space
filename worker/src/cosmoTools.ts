@@ -48,7 +48,15 @@ export type CosmoAction =
   | (CosmoFileActionBase & { format: 'pdf'; chart: CosmoChartSpec });
 
 export interface CosmoToolCall { name: string; args: Record<string, unknown> }
-export interface CosmoToolOutcome { ok: boolean; result: string; action?: CosmoAction; label: string }
+export interface CosmoToolOutcome {
+  ok: boolean;
+  result: string;
+  action?: CosmoAction;
+  label: string;
+  /** The tool refused because the request itself is missing what the file needs (a topic, the content): the turn
+   * should end with a question the person can answer in one line, not with a failure notice. */
+  askTopic?: boolean;
+}
 
 const PAGE_AR: Record<string, string> = { explore: 'استكشف', 'my-quizzes': 'اختباراتي', create: 'إنشاء اختبار', leaderboard: 'المتصدرين', achievements: 'الإنجازات', bookmarks: 'المحفوظات', classrooms: 'الفصول', profile: 'الملف الشخصي', settings: 'الإعدادات', community: 'المجتمع', rewards: 'المكافآت', store: 'المتجر', notifications: 'الإشعارات', analytics: 'التحليلات', categories: 'التصنيفات' };
 const TOOL_NAMES = ['search_my_quizzes', 'search_public_quizzes', 'web_search', 'summarize_text', 'open_page', 'open_quiz', 'explain_on_whiteboard', 'generate_quiz', 'create_file', 'create_chart', 'read_file', 'edit_docx', 'edit_xlsx', 'edit_pptx', 'office_to_pdf', 'pdf_pages', 'pdf_fill_form'] as const;
@@ -140,10 +148,29 @@ export function fileDeliveryText(action: CosmoAction): string {
 }
 export const COSMO_FILE_FAILED_TEXT = 'ما قدرتش أجهّز الملف، ومفيش ملف اتعمل. اللي محتاجه عشان أعمله: موضوع الملف والمحتوى اللي عايزه جواه — ابعتهولي وأنا أجهّزه كامل.';
 
+/**
+ * The one thing the file still needs, asked as a question. Fixed wording on purpose: it is the whole reply for a
+ * request with no topic, and it must not drift into a promise of a file or into a failure notice.
+ */
+export const COSMO_ASK_TOPIC_TEXT = 'قبل ما أعمله، محتاج أعرف حاجة واحدة: الملف يكون عن إيه، وإيه اللي تحب يكون جواه؟';
+
+/**
+ * A turn that ends by asking the person one answerable question is finished work, not a failure: nothing was claimed
+ * and the next message is theirs to send. A promise of a file, or a restatement of the request, is not that.
+ */
+export function isClarifyingQuestion(text: string): boolean {
+  const clean = sanitizeCosmoText(text).trim();
+  if (!clean || clean.length > 400) return false;
+  if (FILE_CLAIM.test(clean)) return false;
+  return /[?؟]\s*$/.test(clean);
+}
+
 /** A success claim must be earned: without a real file action the reply may not say a file was made. */
 export function enforceFileTruth(text: string, madeFile: boolean, attemptedDelivery: boolean): string {
   const clean = sanitizeCosmoText(text);
   if (madeFile) return clean;
+  // A clarifying question stands on its own: it asks for what the file needs and promises nothing.
+  if (isClarifyingQuestion(clean)) return clean;
   return attemptedDelivery || FILE_CLAIM.test(clean) ? COSMO_FILE_FAILED_TEXT : clean;
 }
 
@@ -312,10 +339,13 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
       if (!title || !content) return fail('ملف غير صالح', 'العنوان أو المحتوى فارغ أو أطول من المسموح.');
       // The document has to hold the thing he asked for, not a note asking him to say what it should contain.
       if (looksLikePlaceholderFile(content)) {
-        return fail(
-          'محتوى الملف فاضي',
-          'الملف اللي كنت هتنشئه مفيهوش المحتوى المطلوب، هو بس بيطلب من المستخدم يحدد الموضوع. ما اتعملش أي ملف. اسأل المستخدم سؤالًا واحدًا عن الموضوع اللي عايز شرحه (أو عن «الشرح» المقصود)، وبعد ما يجاوب ابعت الملف بمحتواه الحقيقي كاملًا. ممنوع تنشئ ملف فاضي أو ملف بيطلب منه يكتب المحتوى بنفسه.',
-        );
+        return {
+          ...fail(
+            'محتوى الملف فاضي',
+            'الملف اللي كنت هتنشئه مفيهوش المحتوى المطلوب، هو بس بيطلب من المستخدم يحدد الموضوع. ما اتعملش أي ملف. اسأل المستخدم سؤالًا واحدًا عن الموضوع اللي عايز شرحه (أو عن «الشرح» المقصود)، وبعد ما يجاوب ابعت الملف بمحتواه الحقيقي كاملًا. ممنوع تنشئ ملف فاضي أو ملف بيطلب منه يكتب المحتوى بنفسه.',
+          ),
+          askTopic: true,
+        };
       }
       return { ok: true, label: `جهّزت الملف (${format.toUpperCase()})`, result: 'الملف جاهز وسيظهر للمستخدم زر تنزيل تحت ردك.', action: { type: 'file', format, title, content } };
     }
