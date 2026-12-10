@@ -517,30 +517,38 @@ function CategoryDriftRow({
     const viewport = viewportRef.current;
     const track = trackRef.current;
     if (!viewport || !track) return;
-    const setWidth = track.scrollWidth / copies;
+    const firstSet = track.firstElementChild as HTMLElement | null;
+    if (!firstSet) return;
+    const setWidth = firstSet.getBoundingClientRect().width;
     if (!setWidth) return;
     const needed = Math.ceil(viewport.clientWidth / setWidth) + 1;
     if (needed > copies) setCopies(needed);
   }, [animate, copies, cards.length]);
 
-  useGSAP(() => {
+  // One period of the loop is a set plus the gap that follows it, so the tween does
+  // not have to care how many copies are on screen and never restarts mid-drift.
+  useEffect(() => {
     if (!animate) return;
     const track = trackRef.current;
     if (!track) return;
-    const setWidth = track.scrollWidth / copies;
-    if (!setWidth) return;
-    gsap.set(track, { x: direction === 1 ? -setWidth : 0 });
-    tweenRef.current = gsap.to(track, {
-      x: direction === 1 ? 0 : -setWidth,
-      duration: setWidth / CATEGORY_DRIFT_SPEED,
+    const firstSet = track.firstElementChild as HTMLElement | null;
+    if (!firstSet) return;
+    const gap = parseFloat(getComputedStyle(track).columnGap || '0') || 0;
+    const period = firstSet.getBoundingClientRect().width + gap;
+    if (!period) return;
+    gsap.set(track, { x: direction === 1 ? -period : 0 });
+    const tween = gsap.to(track, {
+      x: direction === 1 ? 0 : -period,
+      duration: period / CATEGORY_DRIFT_SPEED,
       ease: 'none',
       repeat: -1,
     });
+    tweenRef.current = tween;
     return () => {
-      tweenRef.current?.kill();
-      tweenRef.current = null;
+      tween.kill();
+      if (tweenRef.current === tween) tweenRef.current = null;
     };
-  }, { dependencies: [animate, direction, copies, cards.length], scope: viewportRef });
+  }, [animate, direction, cards.length]);
 
   const pause = () => tweenRef.current?.pause();
   const resume = () => tweenRef.current?.resume();
