@@ -1,0 +1,76 @@
+name: quizspace_mobile
+description: Native QuizSpace mobile app for quizzes, profiles, and solver insights.
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  supabase_flutter: ^2.9.1
+  firebase_core: ^4.14.0
+  firebase_auth: ^6.6.1
+  google_sign_in: ^7.2.0
+  shared_preferences: ^2.3.3
+  flutter_secure_storage: ^10.3.4
+  http: ^1.6.0
+  package_info_plus: ^9.0.1
+  path_provider: ^2.1.5
+  crypto: ^3.0.6
+  apk_sideload: ^0.0.2
+  audioplayers: ^6.1.0
+  vector_graphics: ^1.1.11+1
+  flutter_svg: ^2.0.10+1
+  url_launcher: ^6.3.1
+  firebase_messaging: ^16.7.1
+  file_picker: ^11.0.3
+  speech_to_text: ^7.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  patrol: ^4.12.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  # The app's one typeface. Two faces, two weights: heavy for headings and
+  # titles, semibold for body and labels. Swapping the face means replacing the
+  # two files below and the family name in lib/design/qs_fonts.dart, nothing in
+  # any widget. The Cairo files stay in the repo, unbundled, so switching back is
+  # the same one-line change.
+  fonts:
+    - family: QsAppFont
+      fonts:
+        - asset: assets/fonts/QsApp-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/QsApp-Heavy.ttf
+          weight: 900
+  assets:
+    - assets/quizspace-logo.webp
+    - assets/quizspace-logo-dark.webp
+    - assets/quizspace-icon.webp
+    - assets/quizspace-icon.png
+    - assets/whiteboard/stickers/
+    - assets/chest/
+    - assets/badges/
+    - assets/frames/
+    - assets/login-bg.jpg
+    - assets/login-bg-light.jpg
+
+flutter_launcher_icons:
+  android: true
+  image_path: assets/quizspace-icon.png
+  adaptive_icon_background: '#0B1020'
+  adaptive_icon_foreground: assets/quizspace-icon.png
+
+patrol:
+  app_name: QuizSpace
+  android:
+    package_name: com.quizspace.badawy
