@@ -2,6 +2,7 @@ import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { PLACEHOLDER_AVATAR } from '../constants/profileAssets';
 import { getUserProfileStats, readCachedProfileStats, readMembershipOnce, saveUserProfile } from '../lib/db';
+import { shouldSyncProfileRow } from '../lib/profileWriteGuard';
 import { generateCoolStudentName } from '../lib/nameGenerator';
 import { getOrCreateGuestIdentity } from '../lib/guestIdentity';
 import { playNotificationSound } from '../lib/sound';
@@ -103,6 +104,14 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
   // Which account the stats read has already been spent on this page load. A ref, not state: the
   // guard must hold across the auth callbacks without causing a render.
   const statsReadForUserRef = useRef<string | null>(null);
+
+  // Which account's row this page load has already written. Supabase reports an auth event for
+  // reasons that have nothing to do with the profile (a token refresh, a restored session, a
+  // session broadcast), and every one of them used to reach the same profile write below. Measured
+  // live on an untouched page: eight writes in one idle minute. The row holds the account's name and
+  // email, which cannot drift while the page sits there, so one write per account per page load is
+  // the whole job.
+  const profileSyncedForRef = useRef<string | null>(null);
 
   // Sync Google Auth State changes
   useEffect(() => {
@@ -285,8 +294,11 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
         // Sync the profile row, but never hold the first paint for it. On a cold Supabase
         // start this write alone ran past the 5 s bootstrap limit and the loading screen
         // stayed up waiting for it. The write still happens; nothing waits on it now.
-        void withBootstrapTimeout(saveUserProfile(user.id, finalName, undefined, user.email || undefined))
-          .catch((e) => console.error('Error setting user profile: ', e));
+        if (shouldSyncProfileRow(profileSyncedForRef.current, user.id)) {
+          profileSyncedForRef.current = user.id;
+          void withBootstrapTimeout(saveUserProfile(user.id, finalName, undefined, user.email || undefined))
+            .catch((e) => console.error('Error setting user profile: ', e));
+        }
 
         // The full stats read is the heavy one (several queries). Give it a short budget so
         // a cold start cannot hold the screen; the fallback below fills the real numbers in
@@ -379,6 +391,8 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
             setUserPlanName('');
             setUserPhoto(null);
             setIsGuestSandbox(true);
+            // Signed out: the next sign-in is a different session and earns its own sync.
+            profileSyncedForRef.current = null;
         // Guest user fallback - do not reuse a real account id without an
         // active Supabase session, otherwise writes can fail or look signed in.
         let storedUserId = localStorage.getItem('quiz_userId');

@@ -24,6 +24,7 @@ import { formatChatCode } from '../utils/chatCode';
 import { prepareCoverImage, type PreparedCoverImage } from './coverImage';
 import { prepareAvatarImage, type PreparedAvatarImage } from './avatarImage';
 import { normalizeArabicText } from './arabicText';
+import { changedProfileFields } from './profileWriteGuard';
 import { requestQuizClassification } from '../services/aiWorkerClient';
 import type { VerificationBadgeData } from '../components/VerificationBadge';
 
@@ -2319,10 +2320,6 @@ export async function saveUserProfile(
   }
 
   if (!userId) return;
-  // Only the profile that was saved is stale. Clearing every entry turned one save on the profile
-  // screen into a fresh read for whoever the page had already loaded, and the read is the expensive
-  // one: enhanced profile, membership, badge, quizzes, completions and follows.
-  clearProfileStatsCache(userId);
   if (!isSupabaseConfigured) {
     throw new Error('Supabase is not configured; cannot save user profile.');
   }
@@ -2367,9 +2364,27 @@ export async function saveUserProfile(
   // Preserve server-side entitlement fields when a generic profile save is made.
   // A broad upsert from an old/stale client payload can otherwise overwrite a
   // freshly redeemed subscription with Free/default values.
+  // A save that carries the values the row already has is not a change. The cached profile is
+  // enough to answer that for the common case, so an idle page settles it without a request.
+  const cachedProfile = readCachedProfileStats(userId) as unknown as Record<string, unknown> | null;
+  if (cachedProfile) {
+    const cachedExisting: Record<string, unknown> = {
+      name: cachedProfile.name,
+      photo_url: cachedProfile.photoURL,
+      bio: cachedProfile.bio,
+      location: cachedProfile.location,
+      cover_url: cachedProfile.coverUrl,
+      custom_id: cachedProfile.customId,
+      is_premium: cachedProfile.isPremium,
+      plan_name: cachedProfile.planName,
+      email: cachedProfile.email,
+    };
+    if (Object.keys(changedProfileFields(updatedUser, cachedExisting)).length === 0) return;
+  }
+
   const { data: existingProfile, error: lookupError } = await supabase
     .from('users')
-    .select('photo_url')
+    .select('uid, name, photo_url, bio, location, cover_url, badge_symbol, badge_color, custom_id, email, onboarded, plan_id, is_premium, plan_name, is_lifetime, is_founder, is_suspended, category_id, renewal_date, phone, gender, birthdate, active_frame_id, active_quiz_frame_id')
     .eq('uid', userId)
     .maybeSingle();
   if (lookupError) {
@@ -2390,9 +2405,20 @@ export async function saveUserProfile(
     updatedUser.photo_url = photoURL || '';
   }
 
+  // Only what actually differs goes on the wire. When nothing does, nothing is sent: no update,
+  // no updated_at bump, and no cache to invalidate for a save that changed nothing.
+  const changed = changedProfileFields(updatedUser, existingProfile as Record<string, unknown> | null);
+  if (existingProfile && Object.keys(changed).length === 0) return;
+  // Only the profile that was saved is stale. Clearing every entry turned one save on the profile
+  // screen into a fresh read for whoever the page had already loaded, and the read is the expensive
+  // one: enhanced profile, membership, badge, quizzes, completions and follows.
+  clearProfileStatsCache(userId);
+  const payload = existingProfile
+    ? { ...changed, uid: userId, id: userId, updated_at: new Date().toISOString() }
+    : updatedUser;
   const { error } = existingProfile
-    ? await supabase.from('users').update(updatedUser).eq('uid', userId)
-    : await supabase.from('users').insert(updatedUser);
+    ? await supabase.from('users').update(payload).eq('uid', userId)
+    : await supabase.from('users').insert(payload);
   if (error) {
     console.error(`Error saving user profile for ${userId}:`, error.message);
     throw error;
