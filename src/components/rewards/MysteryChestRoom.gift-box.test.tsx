@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import React, { forwardRef, useImperativeHandle } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The daily chest room used to draw its box with a three.js model of Kenney's survival chest. It
+// now uses React Bits' Gift Box, painted in the site palette, and this is what has to stay true
+// through that swap: the claim is asked for once, the box only opens on the answer the database
+// gave, the reward shows the server's numbers, and a refused claim leaves the box shut.
+//
+// Two paths are covered, because the room has two: the real box (WebGL available, scene chunk
+// loads) and the drawn fallback that has to hold the stage when WebGL is refused.
+
+const claimDailyGift = vi.fn();
+const confetti = vi.fn();
+const opened = vi.fn();
+const receivedProps = vi.fn();
+
+vi.mock('../../lib/db', () => ({
+  claimDailyGift: (...args: unknown[]) => claimDailyGift(...args),
+}));
+
+vi.mock('canvas-confetti', () => ({ default: (...args: unknown[]) => confetti(...args) }));
+
+// The shake is a real gsap timeline in the app; here it must not hold the test for half a second.
+vi.mock('gsap', () => ({
+  default: {
+    to: (_target: unknown, options: { onComplete?: () => void }) => {
+      options.onComplete?.();
+    },
+  },
+}));
+
+vi.mock('../reactbits/GiftBox/GiftBox', () => ({
+  default: forwardRef(function FakeGiftBox(props: Record<string, unknown>, ref) {
+    receivedProps(props);
+    useImperativeHandle(ref, () => ({
+      open: () => {
+        opened();
+        (props.onReveal as (() => void) | undefined)?.();
+      },
+      reset: () => {},
+    }));
+    return <div data-testid="gift-box">{props.children as React.ReactNode}</div>;
+  }),
+}));
+
+import { MysteryChestRoom } from './MysteryChestRoom';
+import { GIFT_BOX_PALETTE } from './QuizGiftBox';
+
+function renderRoom(props: Partial<React.ComponentProps<typeof MysteryChestRoom>> = {}) {
+  return render(
+    <MysteryChestRoom
+      isDailyClaimed={false}
+      onBackToLobby={() => {}}
+      onRewardClaimed={() => {}}
+      streakDays={4}
+      {...props}
+    />,
+  );
+}
+
+beforeEach(() => {
+  claimDailyGift.mockReset();
+  confetti.mockReset();
+  opened.mockReset();
+  receivedProps.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('the chest room opens the site gift box instead of the old model', () => {
+  beforeEach(() => {
+    // jsdom has no WebGL; this room only reaches the gift box when the browser can render it.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      getExtension: () => ({ loseContext: () => {} }),
+    } as unknown as RenderingContext);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('claims once, opens the box on the answer, and shows the reward the database returned', async () => {
+    claimDailyGift.mockResolvedValue({ claimed: true, points: 12, coins: 7, streak: 4 });
+    renderRoom();
+
+    expect(screen.queryByTestId('chest-model')).toBeNull();
+
+    fireEvent.click(screen.getByText('افتح الصندوق الآن!'));
+
+    await waitFor(() => expect(screen.getByText(/\+12 نقطة/)).toBeTruthy());
+    expect(claimDailyGift).toHaveBeenCalledTimes(1);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/\+7 عملة/)).toBeTruthy();
+    // The burst belongs to the reveal, so it fires when the gift is on screen, not before it.
+    expect(confetti).toHaveBeenCalledTimes(1);
+  });
+
+  it('paints the box in the site palette, not the React Bits default', async () => {
+    claimDailyGift.mockResolvedValue({ claimed: true, points: 1, coins: 1, streak: 4 });
+    renderRoom();
+
+    // The scene chunk is a dynamic import, so the box mounts a tick after the room does.
+    await waitFor(() => expect(receivedProps).toHaveBeenCalled());
+    const props = receivedProps.mock.calls[0][0] as Record<string, unknown>;
+    expect(props.boxColor).toBe(GIFT_BOX_PALETTE.box);
+    expect(props.ribbonColor).toBe(GIFT_BOX_PALETTE.ribbon);
+    expect(props.boxColor).toBe('#007472');
+    expect(props.ribbonColor).toBe('#EE8361');
+    expect(props.theme).toBe('dark');
+  });
+
+  it('leaves the box shut and shows nothing to celebrate when the claim is refused', async () => {
+    claimDailyGift.mockResolvedValue({ claimed: false, points: 0, coins: 0, streak: 4 });
+    renderRoom();
+
+    fireEvent.click(screen.getByText('افتح الصندوق الآن!'));
+
+    await waitFor(() => expect(screen.getByText(/استلمت هدية اليوم بالفعل/)).toBeTruthy());
+    expect(opened).not.toHaveBeenCalled();
+    expect(confetti).not.toHaveBeenCalled();
+    expect(screen.queryByText(/نقطة/)).toBeNull();
+  });
+});
+
+describe('with WebGL refused the room still has a box and still pays out', () => {
+  beforeEach(() => {
+    // jsdom refuses every canvas context, which is the weak-phone case the fallback exists for.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('holds the stage with the drawn chest instead of going blank', () => {
+    renderRoom();
+    expect(screen.getByTestId('gift-box-still')).toBeTruthy();
+    expect(screen.queryByTestId('chest-model')).toBeNull();
+  });
+
+  it('shows the reward and celebrates even though no box could be drawn', async () => {
+    claimDailyGift.mockResolvedValue({ claimed: true, points: 30, coins: 3, streak: 4 });
+    renderRoom();
+
+    fireEvent.click(screen.getByText('افتح الصندوق الآن!'));
+
+    await waitFor(() => expect(screen.getByText(/\+30 نقطة/)).toBeTruthy());
+    expect(claimDailyGift).toHaveBeenCalledTimes(1);
+    expect(confetti).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not download three.js for a day that was already claimed', () => {
+    claimDailyGift.mockResolvedValue({ claimed: false, points: 0, coins: 0, streak: 4 });
+    renderRoom({ isDailyClaimed: true, claimedReward: { points: 9, coins: 2 } });
+
+    expect(screen.getByText(/\+9 نقطة/)).toBeTruthy();
+    expect(screen.queryByTestId('gift-box')).toBeNull();
+  });
+});

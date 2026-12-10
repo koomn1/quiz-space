@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { ArrowLeft, Clock, CheckCircle2, Gift, Star, Trophy } from 'lucide-react';
 import { QuizSpacePointsToken, QuizSpaceCoinsToken, QuizSpaceChestToken } from '../brand/QuizSpaceTokens';
 import { claimDailyGift } from '../../lib/db';
-import { ChestModel } from './ChestModel';
+import { QuizGiftBox } from './QuizGiftBox';
 
 interface MysteryChestRoomProps {
   isDailyClaimed: boolean;
@@ -15,6 +15,52 @@ interface MysteryChestRoomProps {
   claimedReward?: { points: number; coins: number } | null;
 }
 
+/**
+ * The drawn chest, kept as the gift box's still.
+ *
+ * It holds the stage while three.js downloads, and it stays if WebGL is refused or the chunk never
+ * arrives, so the room always has a box in it rather than an empty hole. Same drawing the room used
+ * as its fallback before the gift box replaced the model.
+ */
+const ChestStill: React.FC<{ className?: string }> = ({ className = '' }) => (
+  <svg
+    data-testid="gift-box-still"
+    viewBox="0 0 160 140"
+    aria-hidden
+    className={`drop-shadow-[0_15px_25px_rgba(0,116,114,0.4)] ${className}`}
+  >
+    <defs>
+      <linearGradient id="chestBodyGrad" x1="20" y1="50" x2="140" y2="130" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#007472" />
+        <stop offset="60%" stopColor="#032525" />
+        <stop offset="100%" stopColor="#011313" />
+      </linearGradient>
+      <linearGradient id="chestGoldRim" x1="10" y1="20" x2="150" y2="130" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FDE68A" />
+        <stop offset="50%" stopColor="#F59E0B" />
+        <stop offset="100%" stopColor="#92400E" />
+      </linearGradient>
+    </defs>
+
+    {/* Chest lower base */}
+    <rect x="25" y="65" width="110" height="60" rx="8" fill="url(#chestBodyGrad)" stroke="url(#chestGoldRim)" strokeWidth="3" />
+    {/* Vertical gold straps */}
+    <rect x="45" y="65" width="12" height="60" fill="url(#chestGoldRim)" />
+    <rect x="103" y="65" width="12" height="60" fill="url(#chestGoldRim)" />
+
+    {/* Domed lid */}
+    <path d="M20 65 C20 40, 50 30, 80 30 C110 30, 140 40, 140 65 Z" fill="url(#chestGoldRim)" stroke="#FDE68A" strokeWidth="2.5" />
+    <rect x="45" y="32" width="12" height="33" fill="#FDE68A" opacity="0.6" />
+    <rect x="103" y="32" width="12" height="33" fill="#FDE68A" opacity="0.6" />
+    {/* Center lock flap */}
+    <rect x="72" y="55" width="16" height="18" rx="4" fill="#031717" stroke="#FDE68A" strokeWidth="2" />
+    <circle cx="80" cy="62" r="3" fill="#2AC3BB" />
+
+    {/* Bottom shadow */}
+    <ellipse cx="80" cy="132" rx="60" ry="6" fill="#000000" opacity="0.4" />
+  </svg>
+);
+
 export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
   isDailyClaimed: initialClaimed,
   onBackToLobby,
@@ -24,7 +70,6 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(initialClaimed);
   const [isOpening, setIsOpening] = useState(false);
-  const [modelFailed, setModelFailed] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   // Only what claim_daily_gift returned. The chest used to print a reward it
   // worked out itself, which is not what the balance received.
@@ -36,7 +81,6 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
   const [timeRemaining, setTimeRemaining] = useState<string>('');
 
   const chestRef = useRef<HTMLDivElement>(null);
-  const rewardRef = useRef<HTMLDivElement>(null);
   const lightRayRef = useRef<HTMLDivElement>(null);
 
   // Real-time Countdown until midnight (next daily chest unlock)
@@ -62,6 +106,16 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
     const timer = setInterval(updateCountdown, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // Fired once, when the box has finished opening and today's reward is on screen.
+  const burstConfetti = () => {
+    confetti({
+      particleCount: 80,
+      spread: 90,
+      origin: { y: 0.55 },
+      colors: ['#2AC3BB', '#007472', '#EE8361', '#F59E0B', '#FCF6EE'],
+    });
+  };
 
   const handleOpenChest = async () => {
     if (isOpen || isOpening) return;
@@ -103,23 +157,8 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
           });
           onRewardClaimed();
 
-          // 3. Particle burst
-          confetti({
-            particleCount: 80,
-            spread: 90,
-            origin: { y: 0.55 },
-            colors: ['#2AC3BB', '#007472', '#EE8361', '#F59E0B', '#FCF6EE'],
-          });
-
-          // 4. Animate floating reward emerging from chest
-          if (rewardRef.current) {
-            gsap.fromTo(
-              rewardRef.current,
-              { y: 60, opacity: 0, scale: 0.5 },
-              { y: -30, opacity: 1, scale: 1, duration: 0.8, ease: 'back.out(1.7)' }
-            );
-          }
-
+          // 3. The box opens on the answer, and the burst fires from its own reveal callback, so
+          //    the confetti lands with the gift rather than a second and a half before it.
           setIsOpening(false);
         },
       });
@@ -160,7 +199,7 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
         </p>
       </div>
 
-      {/* Interactive Chest Visual Stage */}
+      {/* Interactive Gift Box Stage */}
       <div className="relative my-6 flex flex-col items-center justify-center h-64 sm:h-72 w-full max-w-md">
         {/* Glow halo in background */}
         <div
@@ -170,90 +209,38 @@ export const MysteryChestRoom: React.FC<MysteryChestRoomProps> = ({
           }`}
         />
 
-        {/* Floating Won Reward Item (Emerges upward on open) */}
-        {isOpen && wonReward && (
-          <div
-            ref={rewardRef}
-            className="absolute -top-10 z-30 flex flex-col items-center gap-2 rounded-3xl border border-[#2AC3BB] bg-[#031717]/95 p-4 shadow-2xl backdrop-blur-xl"
-          >
-            <span className="text-xs font-black text-[#2AC3BB]">{wonReward.itemTitle}</span>
-            <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1.5 rounded-xl bg-[#2AC3BB]/20 px-3 py-1 text-xs font-black text-[#2AC3BB]">
-                <QuizSpacePointsToken className="h-4 w-4" />
-                <span>+{wonReward.points.toLocaleString('en-US')} نقطة</span>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1 text-xs font-black text-amber-300">
-                <QuizSpaceCoinsToken className="h-4 w-4" />
-                <span>+{wonReward.coins.toLocaleString('en-US')} عملة</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* The Animated Chest Graphic */}
+        {/* The box itself. What the claim paid springs out of it, printed exactly as the database
+            returned it, and the drawn chest holds the stage until the scene can run. */}
         <div
           ref={chestRef}
           onClick={!isOpen ? handleOpenChest : undefined}
-          className={`relative z-20 transition-transform duration-300 ${
+          className={`relative z-20 h-48 w-48 sm:h-56 sm:w-56 transition-transform duration-300 ${
             !isOpen ? 'cursor-pointer hover:scale-105 active:scale-95' : ''
           }`}
         >
-          <div className="relative flex items-center justify-center">
-            {/* Custom SVG High-Def Illustrated Chest */}
-            {modelFailed ? (
-              <svg
-                viewBox="0 0 160 140"
-                className="h-48 w-48 sm:h-56 sm:w-56 drop-shadow-[0_15px_25px_rgba(0,116,114,0.4)]"
-              >
-                <defs>
-                  <linearGradient id="chestBodyGrad" x1="20" y1="50" x2="140" y2="130" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#007472" />
-                    <stop offset="60%" stopColor="#032525" />
-                    <stop offset="100%" stopColor="#011313" />
-                  </linearGradient>
-                  <linearGradient id="chestGoldRim" x1="10" y1="20" x2="150" y2="130" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FDE68A" />
-                    <stop offset="50%" stopColor="#F59E0B" />
-                    <stop offset="100%" stopColor="#92400E" />
-                  </linearGradient>
-                </defs>
-  
-                {/* Chest Lower Base */}
-                <rect x="25" y="65" width="110" height="60" rx="8" fill="url(#chestBodyGrad)" stroke="url(#chestGoldRim)" strokeWidth="3" />
-                {/* Vertical Gold Straps */}
-                <rect x="45" y="65" width="12" height="60" fill="url(#chestGoldRim)" />
-                <rect x="103" y="65" width="12" height="60" fill="url(#chestGoldRim)" />
-  
-                {/* Chest Domed Lid (Rotates open if isOpen) */}
-                <g
-                  className="transition-all duration-700 origin-[80px_65px]"
-                  style={{
-                    transform: isOpen ? 'translateY(-24px) rotate(-28deg)' : 'none',
-                  }}
-                >
-                  <path
-                    d="M20 65 C20 40, 50 30, 80 30 C110 30, 140 40, 140 65 Z"
-                    fill="url(#chestGoldRim)"
-                    stroke="#FDE68A"
-                    strokeWidth="2.5"
-                  />
-                  <rect x="45" y="32" width="12" height="33" fill="#FDE68A" opacity="0.6" />
-                  <rect x="103" y="32" width="12" height="33" fill="#FDE68A" opacity="0.6" />
-                  {/* Center Lock Flap */}
-                  <rect x="72" y="55" width="16" height="18" rx="4" fill="#031717" stroke="#FDE68A" strokeWidth="2" />
-                  <circle cx="80" cy="62" r="3" fill="#2AC3BB" />
-                </g>
-  
-                {/* Bottom Shadow */}
-                <ellipse cx="80" cy="132" rx="60" ry="6" fill="#000000" opacity="0.4" />
-              </svg>
-            ) : (
-              <ChestModel
-                opened={isOpen}
-                onError={() => setModelFailed(true)}
-              />
+          <QuizGiftBox
+            open={isOpen}
+            startOpen={initialClaimed && Boolean(wonReward)}
+            label="افتح صندوق الهدية اليومي"
+            still={<ChestStill className="h-full w-full" />}
+            onReveal={burstConfetti}
+          >
+            {wonReward && (
+              <div className="flex flex-col items-center gap-2 rounded-3xl border border-[#2AC3BB] bg-[#031717]/95 p-4 shadow-2xl backdrop-blur-xl">
+                <span className="text-xs font-black text-[#2AC3BB]">{wonReward.itemTitle}</span>
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-1.5 rounded-xl bg-[#2AC3BB]/20 px-3 py-1 text-xs font-black text-[#2AC3BB]">
+                    <QuizSpacePointsToken className="h-4 w-4" />
+                    <span>+{wonReward.points.toLocaleString('en-US')} نقطة</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1 text-xs font-black text-amber-300">
+                    <QuizSpaceCoinsToken className="h-4 w-4" />
+                    <span>+{wonReward.coins.toLocaleString('en-US')} عملة</span>
+                  </div>
+                </div>
+              </div>
             )}
-          </div>
+          </QuizGiftBox>
         </div>
       </div>
 
