@@ -21,8 +21,12 @@ describe('quiz list payload contract', () => {
     expect(migration).toContain('generated always as (jsonb_array_length(questions)) stored');
   });
 
-  it('loads one card\'s questions only when a panel needs them', () => {
-    expect(card).toContain('getQuizQuestions(quiz.id)');
+  it('loads one card\'s questions only when a panel needs them, and without the key for a guest', () => {
+    // Pinned as the two-argument call on purpose: dropping the play flag would put a guest
+    // back on the column that still carries the answers, and a prefix match would pass for
+    // both the right and the wrong call.
+    expect(card).toContain('getQuizQuestions(quiz.id, { play: isGuestIdentity(currentUserId) })');
+    expect(card).not.toContain('getQuizQuestions(quiz.id)');
     expect(card).not.toContain('previewPanel');
   });
 

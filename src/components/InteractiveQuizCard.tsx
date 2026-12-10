@@ -8,6 +8,7 @@ import { UserBadge } from './UserBadge';
 import { PremiumNameTag } from './PremiumNameTag';
 import ParallaxTiltCard from './ParallaxTiltCard';
 import { getQuizTakersUnique, getCompletionsByQuizId, getBookmarkedQuizIds, addBookmark, removeBookmark, getQuizQuestions } from '../lib/db';
+import { isGuestIdentity } from '../lib/guestIdentity';
 import { QuizCompletion } from '../types';
 import { createPortal } from 'react-dom';
 import { downloadQuizPdfBytes } from '../lib/quizPdf';
@@ -135,7 +136,8 @@ export function InteractiveQuizCard({
     if (quiz.questions && quiz.questions.length > 0) return quiz.questions;
     if (questions.length > 0) return questions;
     if (!questionsRequest.current) {
-      questionsRequest.current = getQuizQuestions(quiz.id)
+      // A guest has no answer key, so the export asks the server for a payload without one.
+      questionsRequest.current = getQuizQuestions(quiz.id, { play: isGuestIdentity(currentUserId) })
         .then((loaded) => { setQuestions(loaded); return loaded; })
         .catch((error) => {
           console.debug('Handled non-fatal quiz question load error:', error);
@@ -438,7 +440,7 @@ export function InteractiveQuizCard({
         <div className="flex flex-wrap gap-2 border-t border-slate-200/80 p-4 dark:border-slate-800/80">
           <button type="button" onClick={printQuiz} className="flex-1 rounded-2xl border border-[#007472]/20 bg-[#007472]/5 px-4 py-3 text-xs font-black text-[#007472] hover:bg-[#007472]/10 dark:border-[#2AC3BB]/30 dark:bg-[#007472]/20 dark:text-[#2AC3BB]"><Printer className="me-1 inline h-4 w-4" />{isAr ? 'طباعة' : 'Print'}</button>
           <button type="button" onClick={() => downloadPdf('paper')} className="flex-1 rounded-2xl bg-gradient-to-r from-primary to-[#2AC3BB] px-4 py-3 text-xs font-black text-white shadow-lg shadow-primary/20"><Download className="me-1 inline h-4 w-4" />{isAr ? 'ورقة أسئلة' : 'Question paper'}</button>
-          <button type="button" onClick={() => downloadPdf('answers')} className="flex-1 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-500 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-600/20"><CheckCircle2 className="me-1 inline h-4 w-4" />{isAr ? 'نسخة بالإجابات' : 'Answer copy'}</button>
+          {!isGuestIdentity(currentUserId) && <button type="button" onClick={() => downloadPdf('answers')} className="flex-1 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-500 px-4 py-3 text-xs font-black text-white shadow-lg shadow-violet-600/20"><CheckCircle2 className="me-1 inline h-4 w-4" />{isAr ? 'نسخة بالإجابات' : 'Answer copy'}</button>}
         </div>
       </div>
     </div>,

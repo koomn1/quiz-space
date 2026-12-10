@@ -880,9 +880,15 @@ export async function getQuizzesWithQuestions(): Promise<Quiz[]> {
 }
 
 /** One quiz's questions, for a card panel that needs them (preview, PDF, attempts). */
-export async function getQuizQuestions(quizId: string): Promise<Question[]> {
+export async function getQuizQuestions(quizId: string, options?: { play?: boolean }): Promise<Question[]> {
   if (!quizId) return [];
   if (!isSupabaseConfigured) return SAMPLE_QUIZZES.find(q => q.id === quizId)?.questions || [];
+  // A caller who may not see the key gets the server's keyless payload instead of the
+  // column, which still carries the answers. Falls through when the endpoint is absent.
+  if (options?.play) {
+    const playable = await getQuizPlay(quizId);
+    if (playable) return playable.questions;
+  }
   const { data, error } = await supabase.from('quizzes').select('questions').eq('id', quizId).maybeSingle();
   if (error) throw error;
   return mapQuizQuestions((data as any)?.questions);
