@@ -98,6 +98,9 @@ describe('the secret word room', () => {
     // A phone where the end of the card is below the fold.
     const rect = { top: 1200, bottom: 1253, left: 0, right: 300, width: 300, height: 53, x: 0, y: 1200, toJSON: () => ({}) } as unknown as DOMRect;
     const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect);
+    const scrollSpy = vi.fn();
+    const originalScrollTo = window.scrollTo;
+    window.scrollTo = scrollSpy as unknown as typeof window.scrollTo;
 
     const round = buildSecretWordRound(DATE, 0);
     render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
@@ -116,16 +119,93 @@ describe('the secret word room', () => {
       fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
     }
     // No riddle yet, so nothing to scroll to.
-    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollSpy).not.toHaveBeenCalled();
 
     const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
     fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
 
     await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy());
-    expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    expect(scrollIntoView.mock.calls[0][0]).toMatchObject({ behavior: 'smooth', block: 'nearest' });
+    expect(scrollSpy).toHaveBeenCalledTimes(1);
+    const arg = scrollSpy.mock.calls[0][0] as ScrollToOptions;
+    expect(arg.behavior).toBe('smooth');
+    // The panel comes to rest with air under it: bottom 1253 in a 768 viewport, 24 of air.
+    expect(arg.top).toBe(1253 - (768 - 24));
 
+    window.scrollTo = originalScrollTo;
     rectSpy.mockRestore();
+  });
+
+  it('leaves the page alone when the riddle already sits in view with air around it', async () => {
+    const rect = { top: 100, bottom: 153, left: 0, right: 300, width: 300, height: 53, x: 0, y: 100, toJSON: () => ({}) } as unknown as DOMRect;
+    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect);
+    const scrollSpy = vi.fn();
+    const originalScrollTo = window.scrollTo;
+    window.scrollTo = scrollSpy as unknown as typeof window.scrollTo;
+
+    const round = buildSecretWordRound(DATE, 0);
+    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-tile]'));
+    const used: number[] = [];
+    const pick = (letter: string) => {
+      const node = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() === letter);
+      if (!node) throw new Error(`no tile left for ${letter}`);
+      used.push(tiles.indexOf(node));
+      return Number(node.getAttribute('data-tile'));
+    };
+    const word = round.word.split('');
+    for (const letter of word.slice(0, -1)) {
+      fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
+    }
+    // A wrong last letter completes the row without ending the round.
+    const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
+    fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
+    await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy());
+    expect(scrollSpy).not.toHaveBeenCalled();
+
+    window.scrollTo = originalScrollTo;
+    rectSpy.mockRestore();
+  });
+
+  it('keeps the riddle up after a wrong row goes back to the box', async () => {
+    const round = buildSecretWordRound(DATE, 0);
+    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-tile]'));
+    const used: number[] = [];
+    const pick = (letter: string) => {
+      const node = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() === letter);
+      if (!node) throw new Error(`no tile left for ${letter}`);
+      used.push(tiles.indexOf(node));
+      return Number(node.getAttribute('data-tile'));
+    };
+    const word = round.word.split('');
+    for (const letter of word.slice(0, -1)) {
+      fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
+    }
+    const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
+    fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
+
+    // The wrong row goes back to the box...
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    // The letters are back in the box, not in the slots.
+    expect(screen.getByTestId('sw-slot-0').textContent?.trim()).not.toBe(word[0]);
+    // ...and the riddle stays readable until the player starts the next row.
+    expect(screen.getByTestId('sw-riddle')).toBeTruthy();
+
+    const first = tiles.find((tile) => !(tile as HTMLElement).hasAttribute('disabled') && (tile.textContent ?? '').trim().length > 0);
+    fireEvent.click(screen.getByTestId(`sw-tile-${Number(first!.getAttribute('data-tile'))}`));
+    await waitFor(() => expect(screen.queryByTestId('sw-riddle')).toBeNull());
+  });
+
+  it('gives the level chip its own line under the title', () => {
+    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+    const chip = screen.getByTestId('sw-level');
+    const line = chip.parentElement!;
+    // Its own line with air above it, not floated over the heading.
+    expect(line.tagName).toBe('P');
+    expect(line.className).toContain('mt-2');
+    expect(chip.className).not.toContain('absolute');
+    expect(chip.className).not.toContain('fixed');
+    expect(line.previousElementSibling?.tagName).toBe('H2');
   });
 
   it('no longer prints the riddle above the slots', () => {

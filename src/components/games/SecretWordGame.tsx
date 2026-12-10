@@ -31,6 +31,9 @@ type Phase = 'play' | 'done';
 const backdropFor = (categoryId: string): LevelPalette =>
   themeById(SECRET_WORD_THEMES, categoryId)?.palette ?? DEFAULT_PALETTE;
 
+/** Room to breathe between the riddle panel and the edge of the screen. */
+const PANEL_AIR = 24;
+
 const DEFAULT_PALETTE: LevelPalette = {
   top: 'rgba(42,195,187,0.34)',
   bottom: 'rgba(0,116,114,0.26)',
@@ -95,6 +98,11 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [roundScore, setRoundScore] = useState(0);
   const [runScore, setRunScore] = useState(0);
   const [cleared, setCleared] = useState(0);
+  /**
+   * A row was completed. It stays true when a wrong row goes back to the box, so
+   * the riddle stays readable until the player starts the next row.
+   */
+  const [rowCompleted, setRowCompleted] = useState(false);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [wrongAttempt, setWrongAttempt] = useState(false);
   const [speedTier, setSpeedTier] = useState<SpeedTier>('slow');
@@ -126,6 +134,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     timers.current = [];
     setSlots(round.word.split('').map(() => null));
     setSlotTiles(round.word.split('').map(() => null));
+    setRowCompleted(false);
     setLocked(round.word.split('').map(() => false));
     setTimeLeft(round.seconds);
     setHintsUsed(0);
@@ -328,6 +337,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     nextTiles[slot] = index;
     setSlots(nextSlots);
     setSlotTiles(nextTiles);
+    setRowCompleted(nextSlots.every((letter) => letter !== null));
 
     try {
       playNotificationSound('tap');
@@ -342,6 +352,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   /** Tapping a filled slot takes that letter back, and every letter after it. */
   const takeBack = (slot: number) => {
     if (phase !== 'play' || locked[slot] || slots[slot] === null) return;
+    setRowCompleted(false);
     setSlots((prev) => prev.map((letter, i) => (i >= slot ? null : letter)));
     setSlotTiles((prev) => prev.map((tile, i) => (i >= slot ? null : tile)));
     try {
@@ -351,6 +362,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
   const clearSlots = () => {
     if (phase !== 'play') return;
+    setRowCompleted(false);
     setSlots((prev) => prev.map((letter, i) => (locked[i] ? letter : null)));
     setSlotTiles((prev) => prev.map((tile, i) => (locked[i] ? tile : null)));
     try {
@@ -376,6 +388,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     setSlots((prev) => {
       const next = prev.map((value, i) => (i === release ? null : value));
       next[slot] = letter;
+      setRowCompleted(next.every((value) => value !== null));
       return next;
     });
     setSlotTiles((prev) => {
@@ -421,14 +434,13 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const backdrop = backdropFor(round.categoryId);
   const art = themeById(SECRET_WORD_THEMES, round.categoryId)?.background ?? null;
   const filled = slots.filter((letter) => letter !== null).length;
-  /** Every slot is taken, so the riddle is due. */
-  const allFilled = filled === slots.length;
   /**
    * The riddle is the payoff of the round, so it comes to the player instead of
-   * waiting below the fold: when it appears, it scrolls itself into view, once.
+   * waiting below the fold: when it appears it scrolls itself into view, once,
+   * and comes to rest with room under it rather than flush against the edge.
    */
   useEffect(() => {
-    if (!allFilled || phase !== 'play') {
+    if (!rowCompleted || phase !== 'play') {
       riddleScrolled.current = false;
       return;
     }
@@ -436,11 +448,14 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     riddleScrolled.current = true;
     const el = riddleRef.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-    if (rect.top >= 0 && rect.bottom <= viewportHeight) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [allFilled, phase]);
+    const rect = el.getBoundingClientRect();
+    if (rect.top >= PANEL_AIR && rect.bottom <= viewportHeight - PANEL_AIR) return;
+    const delta = rect.bottom - (viewportHeight - PANEL_AIR);
+    const scroller = document.scrollingElement as HTMLElement | null;
+    const from = scroller ? scroller.scrollTop : window.scrollY;
+    window.scrollTo({ top: Math.max(0, from + delta), behavior: 'smooth' });
+  }, [rowCompleted, phase]);
 
   const canHint = phase === 'play' && slots.some((letter, i) => letter === null && !locked[i]);
   /** A word is a play, so the ladder stops when the day's plays are gone. */
@@ -487,7 +502,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             </span>
             <div>
               <h2 className="text-[17px] font-black leading-tight">كلمة السر</h2>
-              <p className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
+              <p className="mt-2 flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
                 <span
                   data-testid="sw-level"
                   className="rounded-md bg-[#2AC3BB]/15 px-1.5 py-0.5 font-black text-[#2AC3BB]"
@@ -648,7 +663,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
         {/* The riddle is the last thing on the card, and it only shows once every
             letter is placed: the picture and the letter count are the clue until then. */}
-        {allFilled && phase === 'play' && (
+        {rowCompleted && phase === 'play' && (
           <div
             ref={riddleRef}
             className="mt-3 rounded-2xl border border-[#EE8361]/45 bg-[#031717]/85 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
