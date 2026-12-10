@@ -93,6 +93,8 @@ function withAuthTimeout<T>(promise: Promise<T>, timeoutMs: number, code: string
   });
 }
 
+import { resolveAvatarSync } from '../lib/avatarSync';
+
 const APP_USER_COLUMNS = 'uid, email, name, photo_url, custom_id, is_premium, plan_name, renewal_date';
 const ACCOUNT_SUSPENDED_MESSAGE = 'تعذر الوصول إلى هذا الحساب حالياً. تم إيقاف الحساب لمراجعة حالة الاستخدام. إذا كنت ترى أن هذا حدث بالخطأ، تواصل مع الدعم لمساعدتك.';
 
@@ -128,6 +130,9 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
   const metaPhoto = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '';
 
   let { data } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
+  // Only a row we actually read may be written to. A failed read leaves `data` null, and null is
+  // not the same as a row with an empty photo.
+  const rowRead = Boolean(data);
   if (data?.is_suspended === true) throw accountSuspendedError();
 
   let resolvedName = data?.name;
@@ -136,8 +141,12 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
   }
 
   if (!data) {
-    const { data: existing } = await supabase.from('users').select('uid').eq('uid', authUser.id).maybeSingle();
-    if (!existing) {
+    const { data: existing, error: existingError } = await supabase.from('users').select('uid').eq('uid', authUser.id).maybeSingle();
+    if (existingError) {
+      // The confirming read failed too: this account's row is unknown, so nothing is inserted
+      // and nothing is overwritten. The next load tries again.
+      console.error('Could not confirm the users row for', authUser.id, existingError);
+    } else if (!existing) {
       const newUser = {
         uid: authUser.id,
         email: authUser.email || '',
@@ -176,14 +185,18 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
   const membership = Array.isArray(membershipData) ? membershipData[0] : membershipData;
   const fallbackMembershipActive = Boolean(data?.is_premium) && (!data?.renewal_date || new Date(data.renewal_date).getTime() > Date.now());
 
-  // Ensure every user has at least a default avatar
-  let finalPhotoURL = data?.photo_url || metaPhoto;
-  if (!finalPhotoURL || finalPhotoURL === '') {
-    // Assign default avatar if none exists (email/password users or first-time)
-    // getDefaultAvatar already returns the full path with BASE_URL prefix
-    finalPhotoURL = getDefaultAvatar(resolvedName);
-    // Save it to the DB for persistence
-    await supabase.from('users').update({ photo_url: finalPhotoURL }).eq('uid', authUser.id);
+  // Ensure every member sees an avatar without ever writing a default over a real one.
+  // getDefaultAvatar already returns the full path with the BASE_URL prefix.
+  const avatar = resolveAvatarSync({
+    rowRead,
+    rowPhoto: data?.photo_url,
+    metaPhoto,
+    fallback: getDefaultAvatar(resolvedName),
+  });
+  const finalPhotoURL = avatar.photoURL;
+  if (avatar.write) {
+    const { error: photoError } = await supabase.from('users').update({ photo_url: avatar.write }).eq('uid', authUser.id);
+    if (photoError) console.error('Failed to persist the default avatar for', authUser.id, photoError);
   }
 
   return {
