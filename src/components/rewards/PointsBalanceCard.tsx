@@ -80,12 +80,12 @@ export const PointsBalanceCard: React.FC<PointsBalanceCardProps> = ({
 
         {/* Currency Cards */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          {/* Reward points Card */}
+          {/* XP Points Card */}
           <div className="relative overflow-hidden rounded-2xl border border-[#007472]/40 bg-[#007472]/20 p-3.5 sm:p-4 text-center shadow-inner">
             <div className="flex items-center justify-center gap-1.5 text-[#2AC3BB]">
               <Star className="h-4 w-4 text-[#2AC3BB] animate-spin-slow" />
               <span className="text-xs font-bold tracking-wider">
-                {isAr ? 'نقاط المكافآت' : 'Reward points'}
+                {isAr ? 'نقاط الخبرة (XP)' : 'Experience XP'}
               </span>
             </div>
             <p className="mt-1 font-mono text-2xl font-black text-[#FCF6EE] sm:text-3xl">

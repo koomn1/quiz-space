@@ -223,7 +223,7 @@ describe('RewardsDashboard & 6 Core Pillars', () => {
       expect(html).toContain('data-testid="daily-challenges-list"');
       expect(html).toContain('حل 3 اختبارات');
       expect(html).toContain('2/3');
-      expect(html).toContain('+150 نقطة');
+      expect(html).toContain('+150 XP');
       expect(html).toContain('+50');
     });
 
@@ -252,7 +252,7 @@ describe('RewardsDashboard & 6 Core Pillars', () => {
       expect(html).toContain('data-testid="weekly-tasks-board"');
       expect(html).toContain('بطل الأسبوع');
       expect(html).toContain('500/500');
-      expect(html).toContain('+300 نقطة');
+      expect(html).toContain('+300 XP');
       expect(html).toContain('اجمع المكافأة الآن');
     });
   });
@@ -319,7 +319,7 @@ describe('RewardsDashboard & 6 Core Pillars', () => {
       expect(html).toContain('Player One');
       expect(html).toContain('Player Two');
       expect(html).toContain('Player Three');
-      expect(html).toContain('2,400 نقطة');
+      expect(html).toContain('2,400 XP');
     });
   });
 
@@ -348,7 +348,7 @@ describe('RewardsDashboard & 6 Core Pillars', () => {
       expect(html).toContain('data-testid="reward-ledger-sheet"');
       expect(html).toContain('سجل العمليات والمكافآت');
       expect(html).toContain('إكمال اختبار');
-      expect(html).toContain('+50 نقطة');
+      expect(html).toContain('+50 XP');
     });
   });
 

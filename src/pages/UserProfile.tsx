@@ -51,6 +51,7 @@ import {
 } from '../components/brand/QuizSpaceTokens';
 import {
   getUserProfileStats,
+  getRewardsSummary,
   saveUserProfile,
   uploadAvatar,
   uploadCoverImage,
@@ -105,7 +106,6 @@ import TitleAvatarBadge from '../components/TitleAvatarBadge';
 import LevelRoadmapModal from '../components/LevelRoadmapModal';
 import RewardsSection from '../components/RewardsSection';
 import { getUserLevelInfo } from '../lib/levelingSystem';
-import { playerStatsFromUserStats } from '../lib/playerStats';
 import type { UserStats, Quiz, QuizCompletion } from '../types';
 
 /**
@@ -260,9 +260,8 @@ export default function UserProfile({
     []
   );
 
-  // True when the profile row could not be read at all. Every counter then shows a dash, because a
-  // zero next to a real number is worse than admitting the read failed.
-  const [statsError, setStatsError] = useState<boolean>(false);
+  const [userCoins, setUserCoins] = useState<number>(0);
+  const [userPoints, setUserPoints] = useState<number>(0);
 
   // Social Followers & Privacy State
   const [followersCount, setFollowersCount] = useState<number>(0);
@@ -298,7 +297,6 @@ export default function UserProfile({
     // Another person's profile has nothing to draw from, so it waits for its row.
     const budget = window.setTimeout(() => { if (isOwnProfile) draw(); }, PROFILE_DRAW_BUDGET_MS);
     try {
-      setStatsError(false);
       const stats = await getUserProfileStats(targetId);
       setProfileData(stats);
       profileDataRef.current = stats;
@@ -314,13 +312,18 @@ export default function UserProfile({
       }
       // The profile row is the page; these three only decorate it, so they load after it draws.
       draw();
-      // The profile row already carries the canonical XP, points, coins and attempt history, so
-      // the reward summary is no longer read here: it used to overwrite the points pill with a
-      // second source and leave it showing XP until it answered.
-      const [inventory, catalog] = await Promise.all([
+      const [rewardsSummary, inventory, catalog] = await Promise.all([
+        getRewardsSummary(targetId).catch(() => null),
         getRewardInventory(targetId).catch(() => []),
         getRewardStoreItems().catch(() => []),
       ]);
+      if (rewardsSummary && (Number(rewardsSummary.coins) > 0 || Number(rewardsSummary.points) > 0)) {
+        setUserCoins(rewardsSummary.coins || 0);
+        setUserPoints(rewardsSummary.points || 0);
+      } else if (stats?.points || stats?.coins) {
+        setUserCoins(Number(stats.coins) || 0);
+        setUserPoints(Number(stats.points) || 0);
+      }
       // System & store frames catalog used to resolve equipped frames for any visitor
       const allCatalogFrames = uniqueProfileFrames([
         ...FREE_PROFILE_FRAMES,
@@ -357,7 +360,6 @@ export default function UserProfile({
       setActiveFrameUrl(resolvedFrameUrl);
     } catch (err) {
       console.error('[UserProfile] Failed to load profile stats:', err);
-      setStatsError(true);
       showToast('error', isAr ? 'تعذر تحميل بيانات الملف الشخصي.' : 'Failed to load profile data.');
     } finally {
       window.clearTimeout(budget);
@@ -693,26 +695,49 @@ export default function UserProfile({
 
   const createdQuizzes = profileData?.createdQuizzes || [];
   const completions = profileData?.completions || [];
-  const createdList = createdQuizzes;
-  const completionsList = completions;
-  // Accuracy comes from the same weighted definition the leaderboard uses, so one person cannot
-  // read 81% here and 68% on the board for the same attempts.
-  const playerStats = playerStatsFromUserStats(profileData);
-  const accuracy = playerStats?.accuracy ?? null;
-  const accuracyLabel = accuracy === null || statsError ? '—' : `${accuracy}%`;
-  const solvedLabel = statsError ? '—' : String(playerStats?.solved ?? completions.length);
-  const createdLabel = statsError ? '—' : String(playerStats?.created ?? createdQuizzes.length);
-  const xpLabel = statsError ? '—' : (playerStats?.xp ?? 0).toLocaleString('en-US');
-  const pointsLabel = statsError ? '—' : (playerStats?.points ?? 0).toLocaleString('en-US');
-  const coinsLabel = statsError ? '—' : (playerStats?.coins ?? 0).toLocaleString('en-US');
-  // The level is the 1-100 progression of users.xp, the same ladder the leaderboard and the
-  // roadmap use. Reward points never advance it and never stand in for it.
-  const userXp = playerStats?.xp ?? 0;
-  const levelInfo = playerStats?.levelInfo ?? getUserLevelInfo(0);
-  const level = playerStats?.level ?? 1;
-  const effectivePoints = playerStats?.points ?? 0;
-  const effectiveCoins = playerStats?.coins ?? 0;
+  const validCompletions = completions.filter(
+    (c) => (Number(c.totalQuestions) || Number((c as any).total_questions) || 0) > 0
+  );
+  const accuracy =
+    validCompletions.length > 0
+      ? Math.round(
+          (validCompletions.reduce((acc, c) => {
+            const total = Number(c.totalQuestions) || Number((c as any).total_questions) || 1;
+            const score = Number(c.score || 0);
+            return acc + Math.min(1, Math.max(0, score / total));
+          }, 0) /
+            validCompletions.length) *
+            100
+        )
+      : 0;
+
+  // Robust activity XP fallback calculated from completions & created quizzes
+  const completionsList = profileData?.completions || [];
+  const createdList = profileData?.createdQuizzes || [];
+  const completionsCalculatedXp = completionsList.reduce(
+    (acc, c) => acc + (Number(c.pointsEarned) || Number(c.score) || 0),
+    0
+  );
+  const createdCalculatedXp = createdList.length * 50;
+  const estimatedTotalActivityXp = completionsCalculatedXp + createdCalculatedXp;
+  const userXp = Math.max(Number(profileData?.xp || 0), estimatedTotalActivityXp);
+  const levelInfo = getUserLevelInfo(userXp);
+  const level = levelInfo.level;
   const displayLocation = getDisplayLocation(profileData?.location);
+
+  // Points & Coins: prioritize loaded userPoints/Coins, then profileData.points/coins, then calculated
+  const effectivePoints =
+    userPoints > 0
+      ? userPoints
+      : Number(profileData?.points) > 0
+      ? Number(profileData.points)
+      : userXp;
+  const effectiveCoins =
+    userCoins > 0
+      ? userCoins
+      : Number(profileData?.coins) > 0
+      ? Number(profileData.coins)
+      : Math.max(0, completionsList.length * 8 + createdList.length * 15);
 
   return (
     <div ref={containerRef} dir={isAr ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 space-y-6">
@@ -1059,7 +1084,7 @@ export default function UserProfile({
                 title={isAr ? 'العملات الذهبية - افتح مركز المكافآت والألعاب' : 'Coins - Open rewards & arcade'}
               >
                 <QuizSpaceCoinsToken className="h-4 w-4" />
-                <span className="font-mono">{coinsLabel}</span>
+                <span className="font-mono">{effectiveCoins.toLocaleString('en-US')}</span>
                 <span className="text-xs font-bold text-amber-600/80 dark:text-amber-300/80">{isAr ? 'عملة' : 'Coins'}</span>
               </div>
 
@@ -1069,7 +1094,7 @@ export default function UserProfile({
                 title={isAr ? 'نقاط المكافآت - افتح مركز المكافآت والألعاب' : 'Points - Open rewards & arcade'}
               >
                 <QuizSpacePointsToken className="h-4 w-4" />
-                <span className="font-mono">{pointsLabel}</span>
+                <span className="font-mono">{effectivePoints.toLocaleString('en-US')}</span>
                 <span className="text-xs font-bold text-[#007472]/70 dark:text-[#2AC3BB]/70">{isAr ? 'نقطة' : 'Pts'}</span>
               </div>
             </div>
@@ -1100,17 +1125,6 @@ export default function UserProfile({
         </div>
       </div>
 
-      {/* The counters below read as dashes when the profile row could not be loaded: an honest
-          failure, instead of zeros that look like a real, empty account. */}
-      {statsError && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-amber-300/60 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200" role="alert">
-          <span>{isAr ? 'تعذر تحميل أرقام هذا الملف، لذلك تظهر شرطات بدل الأصفار. أعد المحاولة.' : 'This profile\'s numbers could not be loaded, so they show a dash instead of a zero. Try again.'}</span>
-          <button type="button" onClick={() => { void loadProfile(); }} className="min-h-9 shrink-0 rounded-xl border border-amber-400/60 bg-white/70 px-3 py-1.5 text-xs font-black text-amber-900 transition hover:bg-white dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-100">
-            {isAr ? 'إعادة المحاولة' : 'Retry'}
-          </button>
-        </div>
-      )}
-
       {/* 2. STATS OVERVIEW CARDS */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <SpotlightCard
@@ -1121,7 +1135,7 @@ export default function UserProfile({
             <BookOpen className="h-4 w-4" />
             <span className="text-xs font-black uppercase text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'الاختبارات المنشورة' : 'Quizzes Created'}</span>
           </div>
-          <p className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{createdLabel}</p>
+          <p className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{createdQuizzes.length}</p>
         </SpotlightCard>
 
         <SpotlightCard
@@ -1132,7 +1146,7 @@ export default function UserProfile({
             <CheckCircle2 className="h-4 w-4" />
             <span className="text-xs font-black uppercase text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'الاختبارات المحلولة' : 'Solved Quizzes'}</span>
           </div>
-          <p className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{solvedLabel}</p>
+          <p className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{completions.length}</p>
         </SpotlightCard>
 
         <SpotlightCard
@@ -1145,14 +1159,14 @@ export default function UserProfile({
               <span className="text-xs font-black uppercase text-slate-400 dark:text-[#8BAEAD]">{isAr ? 'معدل الدقة' : 'Accuracy'}</span>
             </div>
             <span className="rounded-md bg-[#2AC3BB]/15 px-1.5 py-0.5 text-xs font-bold text-[#007472] dark:text-[#2AC3BB]">
-              {(accuracy ?? 0) >= 90 ? (isAr ? 'قناص' : 'Sniper') : (accuracy ?? 0) >= 75 ? (isAr ? 'متفوق' : 'High') : (isAr ? 'نشط' : 'Active')}
+              {accuracy >= 90 ? (isAr ? 'قناص' : 'Sniper') : accuracy >= 75 ? (isAr ? 'متفوق' : 'High') : (isAr ? 'نشط' : 'Active')}
             </span>
           </div>
-          <p className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{accuracyLabel}</p>
+          <p className="mt-2 text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{accuracy}%</p>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#031717]">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#007472] to-[#2AC3BB] transition-all duration-500"
-              style={{ width: `${Math.min(100, Math.max(0, accuracy ?? 0))}%` }}
+              style={{ width: `${Math.min(100, Math.max(0, accuracy))}%` }}
             />
           </div>
         </SpotlightCard>
@@ -1172,7 +1186,7 @@ export default function UserProfile({
             </span>
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <p className="text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{xpLabel}</p>
+            <p className="text-2xl font-black text-slate-900 dark:text-[#FCF6EE]">{userXp.toLocaleString('en-US')}</p>
             <span className="text-xs font-bold text-[#EE8361]">
               {levelInfo.isMaxLevel ? (isAr ? 'الحد الأقصى (MAX)' : 'MAX') : `${levelInfo.progressPercent}%`}
             </span>
@@ -1198,7 +1212,7 @@ export default function UserProfile({
               : 'text-slate-600 hover:bg-slate-100 dark:text-[#8BAEAD] dark:hover:bg-[#0C3232]'
           }`}
         >
-          {isAr ? 'الاختبارات المنشورة' : 'Public Quizzes'} ({playerStats?.created ?? createdQuizzes.length})
+          {isAr ? 'الاختبارات المنشورة' : 'Public Quizzes'} ({createdQuizzes.length})
         </button>
 
         <button
@@ -1210,7 +1224,7 @@ export default function UserProfile({
               : 'text-slate-600 hover:bg-slate-100 dark:text-[#8BAEAD] dark:hover:bg-[#0C3232]'
           }`}
         >
-          {isAr ? 'سجل المحاولات' : 'Activity'} ({playerStats?.solved ?? completions.length})
+          {isAr ? 'سجل المحاولات' : 'Activity'} ({completions.length})
         </button>
 
         {isOwnProfile && (

@@ -111,7 +111,7 @@ export const DailyChallengesList: React.FC<DailyChallengesListProps> = ({
                   <div className="flex items-center gap-1.5 text-xs font-black">
                     <span className="flex items-center gap-0.5 text-[#2AC3BB]">
                       <Star className="h-3 w-3" />
-                      +{challenge.pointsReward} {isAr ? 'نقطة' : 'points'}
+                      +{challenge.pointsReward} XP
                     </span>
                     <span className="text-[#8BAEAD]">·</span>
                     <span className="flex items-center gap-0.5 text-[#FBDFC7]">

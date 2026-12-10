@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { Quiz } from '../types';
 import {
-  getAdminOverviewSnapshot, getAdminOverviewCounts, getAllProfiles, sendDirectMessage,
+  getAdminOverviewSnapshot, getAllProfiles, sendDirectMessage,
   broadcastPlatformNotification, getCoupons, saveCoupon, deleteCoupon,
   COSMO_SYSTEM_UID, getAiPerformanceLogs, adminGrantRewardPoints,
   adminReviewRewardOrder, getRewardStoreOrders, getPlatformSettings,
@@ -102,11 +102,6 @@ export default function AdminDashboard({
   const [platformSettingsNotice, setPlatformSettingsNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [isLoadingOverview, setIsLoadingOverview] = useState(true);
   const [overviewLoadError, setOverviewLoadError] = useState<string | null>(null);
-  // Each overview counter is a count query on the table that owns the number, so a load failure
-  // shows a dash instead of a zero that looks like a real, empty platform.
-  const [overviewCounts, setOverviewCounts] = useState<{ users: number; premiumUsers: number; publishedQuizzes: number } | null>(null);
-  const [overviewCountsFailed, setOverviewCountsFailed] = useState(false);
-  const [overviewSnapshotFailed, setOverviewSnapshotFailed] = useState(false);
   const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
   const [pendingPaymentCount, setPendingPaymentCount] = useState<number>(0);
   const [pendingEssayCount, setPendingEssayCount] = useState<number>(0);
@@ -301,12 +296,11 @@ export default function AdminDashboard({
       setIsLoadingOverview(true);
       setOverviewLoadError(null);
 
-      const [profilesResult, couponsResult, overviewResult, pendingCountResult, countsResult] = await Promise.allSettled([
+      const [profilesResult, couponsResult, overviewResult, pendingCountResult] = await Promise.allSettled([
         getAllProfiles(),
         getCoupons(),
         getAdminOverviewSnapshot(),
         getPendingPaymentRequestsCount(),
-        getAdminOverviewCounts(),
       ]);
 
       if (!isMounted) return;
@@ -316,16 +310,6 @@ export default function AdminDashboard({
       }
 
       let hasLoadFailure = false;
-
-      if (countsResult.status === 'fulfilled') {
-        setOverviewCounts(countsResult.value);
-        setOverviewCountsFailed(false);
-      } else {
-        setOverviewCounts(null);
-        setOverviewCountsFailed(true);
-        hasLoadFailure = true;
-      }
-
       if (profilesResult.status === 'fulfilled') {
         setAllUsers(profilesResult.value);
       } else {
@@ -353,9 +337,7 @@ export default function AdminDashboard({
           studentPhoto: student.student_photo || student.studentPhoto || null,
           avgScore: Number(student.avg_score ?? student.avgScore ?? 0),
         })));
-        setOverviewSnapshotFailed(false);
       } else {
-        setOverviewSnapshotFailed(true);
         hasLoadFailure = true;
       }
 
@@ -393,13 +375,10 @@ export default function AdminDashboard({
     })();
   }, [activeAdminClassroom, isAr]);
 
-  const premiumUsersCount = overviewCounts?.premiumUsers ?? allUsers.filter(u => u.is_premium).length;
+  const premiumUsersCount = allUsers.filter(u => u.is_premium).length;
   const activeAttempts = quizzes.reduce((acc, q) => acc + (q.totalPlays || 0), 0);
   const averageAttemptsPerQuiz = quizzes.length > 0 ? Math.round(activeAttempts / quizzes.length) : 0;
-  const totalUsersCount = overviewCounts?.users ?? null;
-  const premiumAdoptionRate = overviewCounts && overviewCounts.users > 0
-    ? Math.round((overviewCounts.premiumUsers / overviewCounts.users) * 100)
-    : null;
+  const premiumAdoptionRate = allUsers.length > 0 ? Math.round((premiumUsersCount / allUsers.length) * 100) : 0;
 
   const adminTabs = [
     { id: 'overview', name: isAr ? 'نظرة عامة' : 'Overview', icon: LayoutDashboard },
@@ -594,9 +573,9 @@ export default function AdminDashboard({
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     {[
-                      { label: isAr ? 'إجمالي المستخدمين' : 'Total Users', count: totalUsersCount, caption: isAr ? 'حساب مسجل بالمنصة' : 'Registered user accounts', icon: Users, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/30', border: 'border-sky-200 dark:border-sky-900/40' },
-                      { label: isAr ? 'الفصول النشطة' : 'Classrooms', count: overviewSnapshotFailed ? null : adminClassrooms.length, caption: isAr ? `${adminStudents.length} عضوية طالب مسجل` : `${adminStudents.length} enrolled students`, icon: UserRoundCheck, color: 'text-[#007472] dark:text-[#2AC3BB]', bg: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-900/40' },
-                      { label: isAr ? 'الاختبارات المنشورة' : 'Published Quizzes', count: overviewCounts?.publishedQuizzes ?? null, caption: isAr ? `${averageAttemptsPerQuiz} متوسط الحل لكل اختبار` : `${averageAttemptsPerQuiz} avg plays per quiz`, icon: Database, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/30', border: 'border-indigo-200 dark:border-indigo-900/40' },
+                      { label: isAr ? 'إجمالي المستخدمين' : 'Total Users', count: allUsers.length, caption: isAr ? 'حساب مسجل بالمنصة' : 'Registered user accounts', icon: Users, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/30', border: 'border-sky-200 dark:border-sky-900/40' },
+                      { label: isAr ? 'الفصول النشطة' : 'Classrooms', count: adminClassrooms.length, caption: isAr ? `${adminStudents.length} عضوية طالب مسجل` : `${adminStudents.length} enrolled students`, icon: UserRoundCheck, color: 'text-[#007472] dark:text-[#2AC3BB]', bg: 'bg-teal-50 dark:bg-teal-950/30', border: 'border-teal-200 dark:border-teal-900/40' },
+                      { label: isAr ? 'الاختبارات المنشورة' : 'Published Quizzes', count: quizzes.length, caption: isAr ? `${averageAttemptsPerQuiz} متوسط الحل لكل اختبار` : `${averageAttemptsPerQuiz} avg plays per quiz`, icon: Database, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/30', border: 'border-indigo-200 dark:border-indigo-900/40' },
                       { label: isAr ? 'نسبة الاشتراكات' : 'Premium adoption', count: premiumAdoptionRate, isSuffixPercent: true, caption: isAr ? `${premiumUsersCount} مستخدمًا بباقات مدفوعة` : `${premiumUsersCount} paid members`, icon: Crown, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/30', border: 'border-amber-200 dark:border-amber-900/40' },
                     ].map((stat) => (
                       <div key={stat.label} className={`rounded-2xl border ${stat.border} ${stat.bg} p-5 shadow-xs`}>
@@ -604,11 +583,7 @@ export default function AdminDashboard({
                           <div>
                             <p className="text-xs font-bold text-slate-700 dark:text-slate-300">{stat.label}</p>
                             <h4 className="mt-2 text-3xl font-black tracking-tight text-slate-900 dark:text-white tabular-nums">
-                              {stat.count === null || stat.count === undefined ? (
-                                <span title={overviewCountsFailed ? (isAr ? 'تعذر تحميل هذا الرقم' : 'This figure could not be loaded') : undefined}>—</span>
-                              ) : (
-                                <CountUp to={stat.count} duration={1.5} separator="," suffix={stat.isSuffixPercent ? '%' : ''} />
-                              )}
+                              <CountUp to={stat.count} duration={1.5} separator="," suffix={stat.isSuffixPercent ? '%' : ''} />
                             </h4>
                           </div>
                           <div className={`rounded-2xl p-3 ${stat.color}`}><stat.icon className="h-6 w-6" /></div>

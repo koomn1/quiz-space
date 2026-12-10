@@ -117,15 +117,15 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
           <div>
             <div className="flex items-center gap-2">
               <span className="text-xs font-black uppercase tracking-wider text-[#2AC3BB]">
-                {isAr ? 'مسار المكافآت' : 'Rewards ladder'}
+                {isAr ? 'المستوى التعليمي' : 'Academic Rank'}
               </span>
             </div>
             <h3 className="text-lg font-black text-[#FCF6EE] sm:text-xl">{levelName}</h3>
             <p className="text-xs font-semibold text-[#8BAEAD]">
               {nextLevelMinPoints !== null
                 ? isAr
-                  ? `${pointsToNextLevel.toLocaleString('en-US')} نقطة للمستوى التالي`
-                  : `${pointsToNextLevel.toLocaleString('en-US')} points to next level`
+                  ? `${pointsToNextLevel.toLocaleString('en-US')} نقطة XP للمستوى التالي`
+                  : `${pointsToNextLevel.toLocaleString('en-US')} XP to next level`
                 : isAr
                 ? 'وصلت إلى قمة المستويات!'
                 : 'Max level reached!'}
@@ -160,7 +160,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
             {isAr ? `تقدم المستوى (${levelProgress}%)` : `Level Progress (${levelProgress}%)`}
           </span>
           <span className="font-mono text-[#FCF6EE]">
-            {safePoints.toLocaleString('en-US')} / {(nextLevelMinPoints ?? safePoints).toLocaleString('en-US')} {isAr ? 'نقطة' : 'pts'}
+            {safePoints.toLocaleString('en-US')} / {(nextLevelMinPoints ?? safePoints).toLocaleString('en-US')} XP
           </span>
         </div>
 
@@ -183,7 +183,7 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
               : `Next Tier: VIP ${nextVip.name}${nextVipMultiplier === null ? '' : ` (${nextVipMultiplier}x multiplier)`}`}
           </span>
           <span className="font-mono text-[#2AC3BB]">
-            {Math.max(0, toPoints(nextVip.minPoints) - safePoints).toLocaleString('en-US')} {isAr ? 'نقطة متبقية' : 'points needed'}
+            {Math.max(0, toPoints(nextVip.minPoints) - safePoints).toLocaleString('en-US')} {isAr ? 'نقطة متبقية' : 'XP needed'}
           </span>
         </div>
       )}
