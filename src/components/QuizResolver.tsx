@@ -31,6 +31,7 @@ import { QuizPdfExportDialog } from './QuizPdfExportDialog';
 import QuestionMedia from './QuestionMedia';
 import QuizResultConfetti from './QuizResultConfetti';
 import { isPassingQuizResult, quizResultCelebrationKey, releaseQuizResultCelebration } from '../lib/quizResultCelebration';
+import { quizResultHeadline } from '../lib/quizResultHeading';
 
 import { translations } from '../lib/i18n';
 import { CountUp, ShinyText } from './reactbits';
@@ -1017,6 +1018,15 @@ export default function QuizResolver({
     pendingManualEssay: hasPendingManualEssay,
   });
   const celebrationKey = quizResultCelebrationKey({ quizId, userId, score: reportScore, basis: reportBasis });
+  // The heading says what actually happened: it congratulates a pass, states a verified failure
+  // plainly, and claims nothing while the score is still unverified or an essay is ungraded.
+  const resultHeadline = quizResultHeadline({
+    hasNoAnswers: attemptHasNoAnswers,
+    scoreReady: isDisplayedScoreReady,
+    pendingManualEssay: hasPendingManualEssay,
+    isPassing: isPassingResult,
+    isAr,
+  });
   const answeredQuestionCount = currentIdx + (isAnswersFrozen ? 1 : 0);
   const progressPercent = Math.min(100, Math.round((answeredQuestionCount / quiz.questions.length) * 100));
 
@@ -2246,9 +2256,22 @@ export default function QuizResolver({
             <QuizResultConfetti celebrate={isPassingResult} celebrationKey={celebrationKey} className="-inset-x-6 -top-40 -bottom-20 z-20 print:hidden" />
 
             <div className="space-y-2">
-              <BadgeCheck className="w-12 h-12 text-primary mx-auto animate-bounce" />
+              {/* The pass check belongs to a pass. A failed attempt used to carry it too, above
+                  "0%" and "not enough / retake" - the card congratulating the member it had just
+                  marked as failing. Each state now draws its own mark and its own words. */}
+              {resultHeadline.icon === 'pass' ? (
+                <BadgeCheck className="w-12 h-12 text-primary mx-auto animate-bounce" />
+              ) : resultHeadline.icon === 'verifying' ? (
+                <Loader2 className="w-12 h-12 text-primary mx-auto animate-spin" />
+              ) : resultHeadline.icon === 'pending' ? (
+                <Clock className="w-12 h-12 text-amber-500 mx-auto" />
+              ) : resultHeadline.icon === 'saved' ? (
+                <FileText className="w-12 h-12 text-amber-500 mx-auto" />
+              ) : (
+                <XCircle className="w-12 h-12 text-rose-500 mx-auto" />
+              )}
               <h3 className="font-display font-extrabold text-2xl text-slate-800 dark:text-slate-100">
-                <ShinyText text={attemptHasNoAnswers ? (isAr ? "محاولة محفوظة من غير إجابات" : "Saved attempt without answers") : (isAr ? "تهانينا! لقد أكملت الاختبار بنجاح" : "Congratulations! Quiz Completed")} speed={3} />
+                <ShinyText text={resultHeadline.title} speed={3} />
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">"{quiz.title}"</p>
             </div>
