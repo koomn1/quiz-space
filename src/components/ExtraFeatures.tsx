@@ -500,7 +500,8 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
   const activeCategoryObj = categories.find(c => c.id === selectedCat);
 
   return (
-    <div className="space-y-8 animate-fade-in px-4 sm:px-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-3: same clip as the community heading - the first line sat flush against the panel's top edge.
+    <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div>
         <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
           <span className="p-2 rounded-2xl bg-primary/10 text-primary dark:text-primary-light flex items-center justify-center">
@@ -1497,7 +1498,8 @@ export function BookmarksSection({ quizzes, onStartQuiz, lang, onViewProfile, us
   const savedQuizzes = quizzes.filter(q => bookmarkedIds.includes(q.id));
 
   return (
-    <div className="space-y-6 px-4 sm:px-0" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-3: same clip as the community heading - the first line sat flush against the panel's top edge.
+    <div className="space-y-6 px-4 sm:px-0 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0 max-w-full">
           <h2 className="text-2xl font-black font-display text-slate-800 dark:text-white flex items-center gap-2">
@@ -1654,7 +1656,8 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
   };
 
   return (
-    <div className="space-y-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-3: same clip as the community heading - the first line sat flush against the panel's top edge.
+    <div className="space-y-6 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2">
