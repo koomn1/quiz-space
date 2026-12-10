@@ -100,53 +100,57 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   @override
   Widget build(BuildContext context) {
     final quizzes = _visible;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('اكتشف'),
-        actions: [
-          IconButton(onPressed: _load, tooltip: 'تحديث', icon: const Icon(Icons.refresh_rounded)),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.md, QsSpace.page, QsSpace.xl),
-          children: [
-            QsSearchField(controller: _searchController, onChanged: _onSearchChanged),
-            if (_categories.length > 1) ...[
-              const SizedBox(height: QsSpace.md),
-              QsFilterChips(
-                labels: _categories,
-                selected: _category,
-                onSelect: (value) => setState(() => _category = value),
+    // No Scaffold and no AppBar: the shell already draws the header for this tab,
+    // and a second title bar under it read as two headers for one page.
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl),
+        children: [
+          if (Navigator.of(context).canPop()) ...[
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SizedBox(
+                width: 150,
+                child: QsGhostButton(label: 'رجوع', icon: Icons.arrow_forward_rounded, onPressed: () => Navigator.of(context).pop()),
               ),
-            ],
-            const SizedBox(height: QsSpace.lg),
-            if (_loading)
-              const QsCatalogSkeleton(cards: 4)
-            else if (_error != null)
-              QsErrorState(
-                title: 'تعذر تحميل الاختبارات العامة',
-                body: 'اتأكد من الاتصال وجرّب تاني.',
-                onRetry: _load,
-              )
-            else if (quizzes.isEmpty)
-              QsEmptyState(
-                icon: Icons.search_off_rounded,
-                title: _category == _allCategories ? 'مفيش اختبارات مطابقة' : 'مفيش اختبارات في التصنيف ده',
-                body: 'جرّب كلمة بحث مختلفة.',
-              )
-            else
-              for (var i = 0; i < quizzes.length; i++)
-                QsEntrance(
-                  index: i.clamp(0, 5),
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: QsSpace.md),
-                    child: QsQuizCard(quiz: quizzes[i], onOpen: () => _open(quizzes[i])),
-                  ),
-                ),
+            ),
+            const SizedBox(height: QsSpace.md),
           ],
-        ),
+          QsSearchField(controller: _searchController, onChanged: _onSearchChanged),
+          if (_categories.length > 1) ...[
+            const SizedBox(height: QsSpace.md),
+            QsFilterChips(
+              labels: _categories,
+              selected: _category,
+              onSelect: (value) => setState(() => _category = value),
+            ),
+          ],
+          const SizedBox(height: QsSpace.lg),
+          if (_loading)
+            const QsCatalogSkeleton(cards: 4)
+          else if (_error != null)
+            QsErrorState(
+              title: 'تعذر تحميل الاختبارات العامة',
+              body: 'اتأكد من الاتصال وجرّب تاني.',
+              onRetry: _load,
+            )
+          else if (quizzes.isEmpty)
+            QsEmptyState(
+              icon: Icons.search_off_rounded,
+              title: _category == _allCategories ? 'مفيش اختبارات مطابقة' : 'مفيش اختبارات في التصنيف ده',
+              body: 'جرّب كلمة بحث مختلفة.',
+            )
+          else
+            for (var i = 0; i < quizzes.length; i++)
+              QsEntrance(
+                index: i.clamp(0, 5),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: QsSpace.md),
+                  child: QsQuizCard(quiz: quizzes[i], onOpen: () => _open(quizzes[i])),
+                ),
+              ),
+        ],
       ),
     );
   }

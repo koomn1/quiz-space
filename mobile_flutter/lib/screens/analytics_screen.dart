@@ -1,7 +1,16 @@
+// «لوحة التحليلات» — the numbers behind the profile, rebuilt on the shared
+// tokens so it follows the theme like the rest of the app. Same data as before
+// (the saved completions on the account), only the surface changed: the old
+// screen painted fixed dark cards with white text on both themes.
+//
+// The screen is a shell tab and also opens as a route from «حسابي», so the back
+// affordance appears only when there is something to pop.
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
-import '../widgets/native_fx.dart';
+import '../design/qs_motion.dart';
+import '../design/qs_tokens.dart';
+import '../design/qs_widgets.dart';
 import '../models/profile_models.dart';
 
 class AnalyticsScreen extends StatefulWidget {
@@ -25,7 +34,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Future<void> _load() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
       final profile = await widget.repository.loadOwnProfile();
       if (mounted) setState(() => _profile = profile);
@@ -38,16 +52,22 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('تحليلاتي'), leading: IconButton(onPressed: () => Navigator.of(context).pop(), tooltip: 'رجوع', icon: const Icon(Icons.arrow_forward_rounded)), actions: [IconButton(onPressed: _load, tooltip: 'تحديث', icon: const Icon(Icons.refresh_rounded))]),
-      body: _loading
-          ? const SingleChildScrollView(padding: EdgeInsets.all(20), child: NativeSkeleton(cards: 4))
-          : _error != null
-              ? Center(child: FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة')))
-              : _profile == null
-                  ? const SizedBox.shrink()
-                  : _AnalyticsBody(profile: _profile!),
-    );
+    final padding = const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl);
+    if (_loading) {
+      return ListView(padding: padding, children: const [QsCatalogSkeleton(cards: 4, label: 'بنجهّز تحليلاتك…')]);
+    }
+    if (_error != null) {
+      return ListView(padding: padding, children: [
+        QsErrorState(title: 'تعذّر تحميل التحليلات', body: 'اتأكد من الاتصال وجرّب تاني.', onRetry: _load),
+      ]);
+    }
+    final profile = _profile;
+    if (profile == null) {
+      return ListView(padding: padding, children: [
+        QsEmptyState(icon: Icons.insights_rounded, title: 'مفيش بيانات بعد', body: 'حل اختبار واحد على الأقل وستظهر أرقامك هنا.'),
+      ]);
+    }
+    return _AnalyticsBody(profile: profile);
   }
 }
 
@@ -58,38 +78,72 @@ class _AnalyticsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.qs;
     final completions = profile.completions;
     final totalQuestions = completions.fold<int>(0, (sum, item) => sum + item.totalQuestions);
     final totalCorrect = completions.fold<int>(0, (sum, item) => sum + item.score);
     final overall = totalQuestions > 0 ? (totalCorrect / totalQuestions * 100).round() : 0;
+    final canPop = Navigator.of(context).canPop();
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl),
       children: [
-        const Text('ملخص الأداء', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 7),
-        Text('قراءة مباشرة من محاولاتك المحفوظة في حساب QuizSpace.', style: TextStyle(color: Colors.white.withValues(alpha: 0.62))),
-        const SizedBox(height: 18),
+        if (canPop) ...[
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SizedBox(
+              width: 150,
+              child: QsGhostButton(label: 'رجوع', icon: Icons.arrow_forward_rounded, onPressed: () => Navigator.of(context).pop()),
+            ),
+          ),
+          const SizedBox(height: QsSpace.md),
+        ],
+        QsEntrance(
+          index: 0,
+          child: QsSectionHeader(
+            title: 'ملخص الأداء',
+            subtitle: 'قراءة مباشرة من محاولاتك المحفوظة في حساب QuizSpace.',
+          ),
+        ),
+        const SizedBox(height: QsSpace.md),
         GridView.count(
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 1.55,
+          crossAxisSpacing: QsSpace.sm,
+          mainAxisSpacing: QsSpace.sm,
+          childAspectRatio: 1.5,
           children: [
-            _Metric(label: 'الدقة الإجمالية', value: '$overall%', icon: Icons.track_changes_rounded),
-            _Metric(label: 'عدد المحاولات', value: '${completions.length}', icon: Icons.assignment_turned_in_outlined),
-            _Metric(label: 'إجابات صحيحة', value: '$totalCorrect', icon: Icons.check_circle_outline_rounded),
-            _Metric(label: 'أسئلة تمت رؤيتها', value: '$totalQuestions', icon: Icons.quiz_outlined),
+            QsStatCard(value: '$overall%', label: 'الدقة الإجمالية', icon: Icons.track_changes_rounded, labelMaxLines: 2),
+            QsStatCard(value: '${completions.length}', label: 'عدد المحاولات', icon: Icons.assignment_turned_in_outlined, labelMaxLines: 2),
+            QsStatCard(value: '$totalCorrect', label: 'إجابات صحيحة', icon: Icons.check_circle_outline_rounded, labelMaxLines: 2, tone: t.success),
+            QsStatCard(value: '$totalQuestions', label: 'أسئلة تمت رؤيتها', icon: Icons.quiz_outlined, labelMaxLines: 2, tone: t.secondary),
           ],
         ),
-        const SizedBox(height: 24),
-        const Text('آخر المحاولات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 10),
+        const SizedBox(height: QsSpace.xl),
+        QsEntrance(
+          index: 2,
+          child: QsSectionHeader(
+            title: 'آخر المحاولات',
+            subtitle: completions.isEmpty ? null : 'أحدث ${completions.take(30).length} محاولة محفوظة.',
+          ),
+        ),
+        const SizedBox(height: QsSpace.md),
         if (completions.isEmpty)
-          Card(color: const Color(0xFF151B31), child: Padding(padding: const EdgeInsets.all(20), child: Text('لسه مفيش محاولات محفوظة. ابدأ بحل اختبار من تبويب اختباراتي.', style: TextStyle(color: Colors.white.withValues(alpha: 0.65), height: 1.45))))
+          const QsEmptyState(
+            icon: Icons.history_edu_rounded,
+            title: 'لسه مفيش محاولات محفوظة',
+            body: 'ابدأ بحل اختبار من تبويب اختباراتي وهتلاقي نتيجتك هنا.',
+          )
         else
-          ...completions.take(30).map((item) => _CompletionTile(item: item)),
+          for (var i = 0; i < completions.take(30).length; i++)
+            QsEntrance(
+              index: 3 + i.clamp(0, 4),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: QsSpace.sm),
+                child: _CompletionTile(item: completions[i]),
+              ),
+            ),
       ],
     );
   }
@@ -102,29 +156,31 @@ class _CompletionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.qs;
     final percentage = item.totalQuestions > 0 ? (item.score / item.totalQuestions * 100).round() : 0;
-    return Card(
-      color: const Color(0xFF151B31),
-      margin: const EdgeInsets.only(bottom: 9),
-      child: ListTile(
-        leading: CircleAvatar(backgroundColor: percentage >= 80 ? const Color(0xFF14532D) : const Color(0xFF422006), child: Icon(percentage >= 80 ? Icons.check_rounded : Icons.trending_up_rounded, color: percentage >= 80 ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A))),
-        title: Text('${item.score} / ${item.totalQuestions}', style: const TextStyle(fontWeight: FontWeight.w800)),
-        subtitle: Text(item.createdAt == null ? 'محاولة محفوظة' : _dateLabel(item.createdAt!), style: TextStyle(color: Colors.white.withValues(alpha: 0.58))),
-        trailing: Text('$percentage%', style: TextStyle(fontWeight: FontWeight.w900, color: percentage >= 80 ? const Color(0xFF86EFAC) : const Color(0xFFFDE68A))),
+    final strong = percentage >= 80;
+    return QsCard(
+      padding: const EdgeInsets.symmetric(horizontal: QsSpace.md, vertical: QsSpace.sm),
+      radius: QsRadius.panel,
+      child: Row(
+        children: [
+          QsIconTile(icon: strong ? Icons.check_rounded : Icons.trending_up_rounded, tone: strong ? t.success : t.gold),
+          const SizedBox(width: QsSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${item.score} / ${item.totalQuestions}', style: QsType.cardTitle(t).copyWith(fontSize: 15.5)),
+                const SizedBox(height: 2),
+                Text(item.createdAt == null ? 'محاولة محفوظة' : _dateLabel(item.createdAt!), style: QsType.micro(t)),
+              ],
+            ),
+          ),
+          QsPill(label: '$percentage%', tone: strong ? QsPillTone.teal : QsPillTone.gold),
+        ],
       ),
     );
   }
 
   String _dateLabel(DateTime date) => '${date.day}/${date.month}/${date.year}';
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value, required this.icon});
-
-  final String label;
-  final String value;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(15), border: Border.all(color: Colors.white.withValues(alpha: 0.08))), child: Row(children: [Icon(icon, size: 20, color: const Color(0xFFD8B4FE)), const SizedBox(width: 9), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)), Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.55), fontSize: 11))]))]));
 }

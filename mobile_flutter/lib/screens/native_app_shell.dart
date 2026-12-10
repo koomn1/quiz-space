@@ -107,7 +107,7 @@ class _NativeAppShellState extends State<NativeAppShell> {
       title: 'استكشاف',
       icon: Icons.public_outlined,
       selectedIcon: Icons.public_rounded,
-      converted: false,
+      converted: true,
       page: DiscoverScreen(repository: widget.repository),
     ),
     _ShellTab(
@@ -140,7 +140,7 @@ class _NativeAppShellState extends State<NativeAppShell> {
       title: 'لوحة التحليلات',
       icon: Icons.insights_outlined,
       selectedIcon: Icons.insights_rounded,
-      converted: false,
+      converted: true,
       page: AnalyticsScreen(repository: widget.repository),
     ),
     _ShellTab(
@@ -197,7 +197,7 @@ class _NativeAppShellState extends State<NativeAppShell> {
       title: 'الإعدادات',
       icon: Icons.settings_outlined,
       selectedIcon: Icons.settings_rounded,
-      converted: false,
+      converted: true,
       page: SettingsScreen(repository: widget.repository),
     ),
     _ShellTab(

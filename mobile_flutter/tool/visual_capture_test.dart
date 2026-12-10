@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quizspace_mobile/design/qs_fonts.dart';
 import 'package:quizspace_mobile/design/qs_frames.dart';
 import 'package:quizspace_mobile/design/qs_splash.dart';
@@ -23,7 +24,9 @@ import 'package:quizspace_mobile/screens/profile_screen.dart';
 import 'package:quizspace_mobile/widgets/nav_drawer.dart';
 import 'package:quizspace_mobile/screens/whiteboard_screen.dart';
 import 'package:quizspace_mobile/screens/categories_screen.dart';
+import 'package:quizspace_mobile/screens/analytics_screen.dart';
 import 'package:quizspace_mobile/screens/discover_screen.dart';
+import 'package:quizspace_mobile/screens/settings_screen.dart';
 import 'package:quizspace_mobile/screens/tampered_build_screen.dart';
 import 'package:quizspace_mobile/security/app_integrity.dart';
 import 'package:quizspace_mobile/screens/achievements_screen.dart';
@@ -35,7 +38,6 @@ import 'package:quizspace_mobile/screens/secret_word_screen.dart';
 import 'package:quizspace_mobile/screens/mystery_box_screen.dart';
 import 'package:quizspace_mobile/screens/lucky_wheel_screen.dart';
 import 'package:quizspace_mobile/data/quizspace_repository.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:quizspace_mobile/models/reward_models.dart';
 import 'package:quizspace_mobile/whiteboard/whiteboard_models.dart';
 
@@ -1049,6 +1051,30 @@ void main() {
     );
   });
 
+  testWidgets('capture discover in shell light', (tester) async {
+    await capture(
+      tester,
+      'native-47-discover-in-shell-light',
+      shell(title: 'استكشاف', body: DiscoverScreen(repository: _ParityFakeRepository()), selected: 1),
+    );
+  });
+
+  testWidgets('capture analytics light', (tester) async {
+    await capture(tester, 'native-48-analytics-light', Scaffold(body: AnalyticsScreen(repository: _ParityFakeRepository())));
+  });
+
+  testWidgets('capture analytics dark', (tester) async {
+    await capture(tester, 'native-49-analytics-dark', Scaffold(body: AnalyticsScreen(repository: _ParityFakeRepository())), brightness: Brightness.dark);
+  });
+
+  testWidgets('capture settings light', (tester) async {
+    await capture(tester, 'native-50-settings-light', Scaffold(body: SettingsScreen(repository: _ParityFakeRepository())));
+  });
+
+  testWidgets('capture settings dark', (tester) async {
+    await capture(tester, 'native-51-settings-dark', Scaffold(body: SettingsScreen(repository: _ParityFakeRepository())), brightness: Brightness.dark);
+  });
+
   testWidgets('capture tampered light', (tester) async {
     await capture(
       tester,
@@ -1198,4 +1224,39 @@ class _DiscoverFakeRepository extends QuizSpaceRepository {
     if (failing) throw StateError('offline');
     return _quizzes;
   }
+}
+
+/// Serves a profile and notification preferences so the analytics and settings
+/// screens render without a network call.
+class _ParityFakeRepository extends QuizSpaceRepository {
+  _ParityFakeRepository() : super(supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'test-key');
+
+  @override
+  Future<List<QuizModel>> loadPublicQuizzes({String search = '', String category = '', int limit = 20}) async => _discoverQuizzes;
+
+  @override
+  Future<ProfileModel> loadOwnProfile() async => ProfileModel(
+        id: 'u1',
+        name: 'Youssef Badawy',
+        customId: 'youssef',
+        bio: '',
+        location: 'القاهرة',
+        photoUrl: '',
+        isPremium: true,
+        isFounder: true,
+        xp: 1067477,
+        createdQuizzes: const [],
+        completions: [
+          CompletionModel(score: 8, totalQuestions: 10, createdAt: DateTime(2026, 12, 9)),
+          CompletionModel(score: 6, totalQuestions: 10, createdAt: DateTime(2026, 12, 8)),
+          CompletionModel(score: 9, totalQuestions: 10, createdAt: DateTime(2026, 12, 7)),
+          CompletionModel(score: 4, totalQuestions: 10, createdAt: DateTime(2026, 12, 5)),
+        ],
+      );
+
+  @override
+  Future<NotificationPreferences> loadNotificationPreferences() async => const NotificationPreferences();
+
+  @override
+  Future<NotificationPreferences> saveNotificationPreferences(NotificationPreferences preferences) async => preferences;
 }
