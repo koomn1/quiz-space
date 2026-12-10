@@ -42,14 +42,27 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
   const statsUnknown = Boolean(playerStats?.loadFailed);
   const totalQuizzesSolved = playerStats?.solved ?? canonical.solved;
 
-  const avgSolvingPercentage = playerStats?.accuracy ?? canonical.accuracy ?? 0;
+  // A rate is a number or nothing. Unknown is null here, and null renders as a dash, never as 0%.
+  const avgRaw = playerStats ? playerStats.accuracy : canonical.accuracy;
+  const avgSolvingPercentage = avgRaw !== null && avgRaw !== undefined && Number.isFinite(Number(avgRaw))
+    ? Number(avgRaw)
+    : null;
 
   const perfectCompletions = playerStats?.perfect ?? canonical.perfect;
   // XP is users.xp and nothing else. No page may add a formula of its own to it.
   const totalSolvedExp = playerStats?.xp ?? 0;
-  const bestSolvingPercentage = totalQuizzesSolved > 0
-    ? Math.max(...mySolvingCompletions.map((completion) => completion.totalQuestions > 0 ? Math.round((completion.score / completion.totalQuestions) * 100) : 0))
-    : 0;
+  // The best attempt is a maximum over rows, and Math.max() of no rows is -Infinity. That reached
+  // the page as "-Infinity%" because the solved count comes from the server while the rows were
+  // still empty. Rows first, then the server's own best, and null when neither can answer.
+  const bestFromRows = mySolvingCompletions.reduce((max, completion) => {
+    if (!(completion.totalQuestions > 0)) return max;
+    const pct = Math.round((completion.score / completion.totalQuestions) * 100);
+    return pct > max ? pct : max;
+  }, Number.NEGATIVE_INFINITY);
+  const serverBest = playerStats && Number.isFinite(Number(playerStats.best)) && Number(playerStats.best) > 0
+    ? Number(playerStats.best)
+    : null;
+  const bestSolvingPercentage: number | null = Number.isFinite(bestFromRows) ? bestFromRows : serverBest;
 
   // Preparing data for Taking Score Chart (Line)
   const scoreProgressData = mySolvingCompletions.map((c, idx) => {
@@ -212,7 +225,7 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
               {[
                 {
                   label: isAr ? 'معدل الدقة الإجمالي' : 'Overall Accuracy',
-                  val: `${avgSolvingPercentage}%`,
+                  val: avgSolvingPercentage === null || statsUnknown ? '—' : `${avgSolvingPercentage}%`,
                   icon: <Activity className="w-5 h-5 text-[#007472] dark:text-[#2AC3BB]" />,
                   bg: 'bg-[#007472]/5 border-[#007472]/10 dark:bg-[#2AC3BB]/5 dark:border-[#2AC3BB]/10'
                 },
@@ -252,12 +265,22 @@ export function AnalyticsDashboard({ userId, quizzes, completions, lang, onStart
                 <div>
                   <p className="text-xs font-black text-[#007472] dark:text-[#2AC3BB]">{isAr ? 'قراءة سريعة لأدائك' : 'A quick read on your progress'}</p>
                   <p className="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100">
-                    {avgSolvingPercentage >= 80
-                      ? (isAr ? `نتيجتك مستقرة؛ أفضل دقة وصلت إلى ${bestSolvingPercentage}%. واصل على نفس النمط.` : `Your performance is steady; your best accuracy is ${bestSolvingPercentage}%. Keep the pattern going.`)
-                      : (isAr ? `متوسطك ${avgSolvingPercentage}%؛ ابدأ بمراجعة آخر محاولة أقل من 80% ثم أعد التحدي.` : `Your average is ${avgSolvingPercentage}%; review the most recent attempt below 80%, then replay it.`)}
+                    {avgSolvingPercentage === null
+                      ? (isAr ? 'لا توجد نسبة دقة بعد لقراءتها.' : 'There is no accuracy to read yet.')
+                      : avgSolvingPercentage >= 80
+                        ? (isAr
+                            ? (bestSolvingPercentage === null
+                                ? 'نتيجتك مستقرة. واصل على نفس النمط.'
+                                : `نتيجتك مستقرة؛ أفضل دقة وصلت إلى ${bestSolvingPercentage}%. واصل على نفس النمط.`)
+                            : (bestSolvingPercentage === null
+                                ? 'Your performance is steady. Keep the pattern going.'
+                                : `Your performance is steady; your best accuracy is ${bestSolvingPercentage}%. Keep the pattern going.`))
+                        : (isAr ? `متوسطك ${avgSolvingPercentage}%؛ ابدأ بمراجعة آخر محاولة أقل من 80% ثم أعد التحدي.` : `Your average is ${avgSolvingPercentage}%; review the most recent attempt below 80%, then replay it.`)}
                   </p>
                 </div>
-                <span className="inline-flex shrink-0 items-center rounded-xl bg-white px-3 py-2 text-xs font-black text-[#007472] shadow-sm dark:bg-slate-950 dark:text-[#2AC3BB]">{isAr ? `الأفضل ${bestSolvingPercentage}%` : `Best ${bestSolvingPercentage}%`}</span>
+                {bestSolvingPercentage !== null && (
+                  <span className="inline-flex shrink-0 items-center rounded-xl bg-white px-3 py-2 text-xs font-black text-[#007472] shadow-sm dark:bg-slate-950 dark:text-[#2AC3BB]">{isAr ? `الأفضل ${bestSolvingPercentage}%` : `Best ${bestSolvingPercentage}%`}</span>
+                )}
               </div>
             )}
 
