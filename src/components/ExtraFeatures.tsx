@@ -500,8 +500,8 @@ export function CategoriesSection({ quizzes, onStartQuiz, lang, onViewProfile }:
   const activeCategoryObj = categories.find(c => c.id === selectedCat);
 
   return (
-    // pt-3: same clip as the community heading - the first line sat flush against the panel's top edge.
-    <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-6: same clip as the community heading - the first line sat flush against the panel's top edge.
+    <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div>
         <h2 className="text-2xl sm:text-3xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2.5">
           <span className="p-2 rounded-2xl bg-primary/10 text-primary dark:text-primary-light flex items-center justify-center">
@@ -1120,9 +1120,9 @@ export function CommunitySection({ lang, userId, userName, userEmail, userRole, 
   };
 
   return (
-    // pt-3: the panel clips at its top edge, and the heading sat flush against it, so the
+    // pt-6: the panel clips at its top edge, and the heading sat flush against it, so the
     // tops of the Arabic letters and the hamza were cut off on a phone.
-    <div className="space-y-6 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    <div className="space-y-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black font-display text-slate-800 dark:text-white">{isAr ? ' مجتمع الفضاء الأكاديمي' : 'Academic Community Hub'}</h2>
@@ -1498,8 +1498,8 @@ export function BookmarksSection({ quizzes, onStartQuiz, lang, onViewProfile, us
   const savedQuizzes = quizzes.filter(q => bookmarkedIds.includes(q.id));
 
   return (
-    // pt-3: same clip as the community heading - the first line sat flush against the panel's top edge.
-    <div className="space-y-6 px-4 sm:px-0 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-6: same clip as the community heading - the first line sat flush against the panel's top edge.
+    <div className="space-y-6 px-4 sm:px-0 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0 max-w-full">
           <h2 className="text-2xl font-black font-display text-slate-800 dark:text-white flex items-center gap-2">
@@ -1656,8 +1656,8 @@ export function AchievementsSection({ lang, completions, quizzes, userId, isPrem
   };
 
   return (
-    // pt-3: same clip as the community heading - the first line sat flush against the panel's top edge.
-    <div className="space-y-6 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-6: same clip as the community heading - the first line sat flush against the panel's top edge.
+    <div className="space-y-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-black font-display text-slate-900 dark:text-white flex items-center gap-2">
@@ -2622,8 +2622,8 @@ export function LeaderboardSection({ lang, quizzes }: { lang: 'ar' | 'en', quizz
   };
 
   return (
-    // pt-3: same clip as the community heading - the first line sat flush against the panel's top edge.
-    <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-3" style={{ textAlign: isAr ? 'right' : 'left' }}>
+    // pt-6: same clip as the community heading - the first line sat flush against the panel's top edge.
+    <div className="space-y-8 animate-fade-in px-4 sm:px-6 pt-6" style={{ textAlign: isAr ? 'right' : 'left' }}>
       {/* Header & Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
