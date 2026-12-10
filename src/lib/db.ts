@@ -20,6 +20,7 @@ import {
   parseInlineImageDataUrl,
 } from './questionMedia';
 import { formatChatCode } from '../utils/chatCode';
+import { prepareCoverImage, type PreparedCoverImage } from './coverImage';
 import { normalizeArabicText } from './arabicText';
 import { requestQuizClassification } from '../services/aiWorkerClient';
 import type { VerificationBadgeData } from '../components/VerificationBadge';
@@ -93,15 +94,21 @@ export async function persistQuestionImages(
   }
 }
 
-export async function uploadCoverImage(userId: string, file: File): Promise<string | null> {
+export async function uploadCoverImage(
+  userId: string,
+  file: File,
+  prepare: (file: Blob) => Promise<PreparedCoverImage> = prepareCoverImage,
+): Promise<string | null> {
   if (!isSupabaseConfigured) return null;
   try {
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-    const path = `covers/${userId}_${Date.now()}.${ext}`;
-    const { error } = await supabase.storage.from('avatars').upload(path, file, {
+    // Covers used to be stored exactly as picked (a 4 MB camera photo stayed 4 MB).
+    // They are shrunk and encoded as webp here so every profile read stays light.
+    const prepared = await prepare(file);
+    const path = `covers/${userId}_${Date.now()}.${prepared.extension}`;
+    const { error } = await supabase.storage.from('avatars').upload(path, prepared.blob, {
       cacheControl: '31536000',
       upsert: true,
-      contentType: file.type || 'image/jpeg',
+      contentType: prepared.contentType,
     });
     if (error) {
       console.error('Cover upload error:', error.message);
