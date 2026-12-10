@@ -1307,7 +1307,10 @@ ${extraInstruction}`;
     let toolErrored = false;
     const askedFile = !isAnswerReview && detectFileIntent(typeof body.prompt === 'string' ? body.prompt : '', hasAttachment);
     if (askedFile) {
-      const toolCtx = { env, request, userId: String(userId), isGuest: userId === 'guest' || userId === 'placeholder-user' };
+      const requestText = messages.filter((message: any) => message.role === 'user').slice(-4)
+        .map((message: any) => (typeof message.content === 'string' ? message.content : ''))
+        .join('\n');
+      const toolCtx = { env, request, userId: String(userId), isGuest: userId === 'guest' || userId === 'placeholder-user', requestText };
       const own = parseToolCall(text);
       const delivered = own?.name === 'create_file'
         ? { outcome: await runCosmoTool(own, toolCtx) }
@@ -1393,7 +1396,10 @@ ${extraInstruction}`;
             }
             rounds += 1;
             send({ cosmo_tool: { name: call.name, status: 'running' } });
-            const outcome = await runCosmoTool(call, { env, request, userId: String(userId), isGuest });
+            const requestText = work.filter((message: any) => message.role === 'user').slice(-4)
+              .map((message: any) => (typeof message.content === 'string' ? message.content : ''))
+              .join('\n');
+            const outcome = await runCosmoTool(call, { env, request, userId: String(userId), isGuest, requestText });
             used.push(call.name);
             send({ cosmo_tool: { name: call.name, status: outcome.ok ? 'done' : 'error', label: outcome.label } });
             if (outcome.ok === false && !outcome.askTopic) toolErrored = true;

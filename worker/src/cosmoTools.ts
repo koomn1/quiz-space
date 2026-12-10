@@ -71,7 +71,7 @@ export const COSMO_TOOL_INSTRUCTION = `
 - open_quiz {"id": "معرّف اختبار ظهر في نتيجة بحث"}: يفتح اختبارًا.
 - explain_on_whiteboard {"topic": "..."}: يجهّز شرحًا على السبورة (لأعضاء Gold وDiamond).
 - generate_quiz {"topic": "عنوان الموضوع أو طلب المستخدم", "amount": 0, "difficulty": "سهل | متوسط | صعب", "mode": "generate | extract"}: يبدأ توليد اختبار حقيقي بنفس مسار زر التوليد (من الملف المرفق في المحادثة إن وُجد، وإلا من الموضوع). amount = 0 يعني أن العدد يُحدَّد تلقائيًا، أو رقم بين 3 و 500 إذا طلبه المستخدم. mode = extract فقط إذا طلب المستخدم استخراج الأسئلة الموجودة في الملف كما هي، وغير ذلك generate.
-- create_file {"format": "pdf | txt | md | csv", "title": "عنوان الملف", "content": "المحتوى الكامل"}: ينشئ ملفًا حقيقيًا يحمّله المستخدم من المحادثة. استخدمه عندما يطلب المستخدم ملفًا أو PDF أو txt أو تلخيصًا في ملف. اكتب في content المحتوى النهائي كاملًا وجاهزًا للتسليم بلغة المستخدم: عناوين بـ # و ##، ونقاط تبدأ بـ - ، وفقرات قصيرة، بدون أي مقدمة أو كلام موجّه للمستخدم داخل الملف. الافتراضي pdf للتلخيصات والشروحات، وtxt للنص الخام، وcsv للجداول. إن طلب تلخيص ملف أو نص مرفق فلخّص المحتوى الفعلي المقروء فقط ولا تخترع. عبارة مثل «في ملف PDF» أو «اعملي PDF» أو «طلعهولي txt» تعني إنشاء ملف جديد منك أنت، ولا تطلب منه إرفاق ملف إلا إذا قال صراحة «من الملف/المرفق». إن لم يحدد موضوعًا واضحًا اسأله عنه بسؤال واحد. بعد النداء أخبره بجملة واحدة أن الملف بيتجهّز دلوقتي وأن زر التنزيل هيظهر تحت الرسالة أول ما يخلص، ولا تكرر محتوى الملف في الرد.
+- create_file {"format": "pdf | txt | md | csv", "title": "عنوان الملف", "content": "المحتوى الكامل"}: ينشئ ملفًا حقيقيًا يحمّله المستخدم من المحادثة. استخدمه عندما يطلب المستخدم ملفًا أو PDF أو txt أو تلخيصًا في ملف. اكتب في content المحتوى النهائي كاملًا وجاهزًا للتسليم بلغة المستخدم: عناوين بـ # و ##، ونقاط تبدأ بـ - ، وفقرات قصيرة، بدون أي مقدمة أو كلام موجّه للمستخدم داخل الملف. الافتراضي pdf للتلخيصات والشروحات، وtxt للنص الخام، وcsv للجداول. إن طلب تلخيص ملف أو نص مرفق فلخّص المحتوى الفعلي المقروء فقط ولا تخترع. عبارة مثل «في ملف PDF» أو «اعملي PDF» أو «طلعهولي txt» تعني إنشاء ملف جديد منك أنت، ولا تطلب منه إرفاق ملف إلا إذا قال صراحة «من الملف/المرفق». ممنوع تنشئ ملفًا بموضوع من عندك: لا تنادِ create_file إلا إذا كان الموضوع مذكورًا في كلام المستخدم أو في نص الملف المرفق أو في المحادثة السابقة. لو الموضوع مش مذكور، اسأل سؤالًا واحدًا عن الموضوع ولا تنادِ أي أداة. بعد النداء أخبره بجملة واحدة أن الملف بيتجهّز دلوقتي وأن زر التنزيل هيظهر تحت الرسالة أول ما يخلص، ولا تكرر محتوى الملف في الرد.
 - create_chart {"kind": "bar | line | pie", "title": "عنوان الرسم", "labels": ["تسمية", "تسمية"], "series": [{"name": "اسم السلسلة", "values": [10, 20]}], "unit": "درجة"}: يرسم رسمًا بيانيًا حقيقيًا في ملف PDF. عدد القيم لازم يساوي عدد التسميات في كل سلسلة، والرسم الدائري بياخد سلسلة واحدة. استخدمه لأي طلب فيه أرقام تتقارن (درجاتك في المواد، نتايج على مدار شهور)، ومتستخدمش create_file لجدول أرقام محتاج رسمًا.
 - pdf_pages {"op": "extract | merge", "ranges": "2-5,8"}: على ملف PDF مرفق. extract يستخرج الصفحات المطلوبة في ملف PDF جديد، والترقيم يبدأ من 1 والنطاق شامل (2-5 = الصفحات 2 و3 و4 و5). merge يدمج الملفين اللي المستخدم رفعهم في نفس الرسالة بالترتيب اللي اترفقوا بيه (المرفق الأول ثم الملف التاني)؛ ولو الرسالة فيها ملف واحد بس، يدمجه مع آخر ملف PDF أنشأته أنت للمستخدم. الصفحة اللي بعد آخر صفحة بتترفض برقمها، فمتخمنش أرقام صفحات.
 - pdf_fill_form {"fields": {"اسم الحقل": "القيمة"}, "flatten": true}: يعبّي حقول نموذج داخل ملف PDF مرفق. لازم تنادي read_file أولًا لتعرف أسماء الحقول الحقيقية؛ أي اسم مش موجود بيترفض ومعاه قائمة الحقول، وأي قيمة مش من اختيارات الحقل بتترفض. خط النموذج ممكن يكون إنجليزي ويرفض الحروف العربية، وده بيرجع كخطأ واضح.
@@ -163,6 +163,43 @@ export function isClarifyingQuestion(text: string): boolean {
   return /[?؟]\s*$/.test(clean);
 }
 
+/**
+ * Words that describe the request rather than its subject: the format, the verb, the language, the plumbing. A message
+ * made only of these names nothing to write about, and a file built from it is the model's invention.
+ */
+const SUBJECT_STOPWORDS = new Set([
+  'ملف', 'ملفات', 'ملفين', 'ورقة', 'شيت', 'قائمة', 'pdf', 'txt', 'md', 'csv', 'doc', 'docx', 'word', 'excel', 'pptx',
+  'شرح', 'اشرح', 'اشرحلي', 'اشرحهولي', 'شرحلي', 'لخص', 'لخصلي', 'تلخيص', 'ملخص', 'ملخصلي', 'ملخصه', 'نقط', 'نقاط',
+  'اكتب', 'اكتبلي', 'اكتبهولي', 'اعمل', 'اعملي', 'اعمللي', 'اعملولي', 'اعملهولي', 'جهز', 'جهزلي', 'جهزليلي',
+  'عايز', 'عاوز', 'عايزه', 'عاوزة', 'محتاج', 'محتاجة', 'حابب', 'حابة', 'عندي', 'عندك',
+  'فيه', 'فيها', 'فيهم', 'جواه', 'جوها', 'عن', 'في', 'من', 'على', 'الى', 'إلى', 'الي', 'اللي', 'اللى',
+  'يكون', 'تكون', 'تحب', 'احب', 'أحب', 'حاجة', 'حاجه', 'واحدة', 'بس', 'كمان', 'كده', 'كدا', 'ده', 'دي', 'دا',
+  'لي', 'لى', 'ليك', 'حالا', 'حالًا', 'دلوقتي', 'تاني', 'تانية', 'أخرى', 'اخرى', 'جديد', 'جديدة', 'كامل', 'كاملة',
+  'عربي', 'بالعربي', 'عربية', 'انجليزي', 'إنجليزي', 'بالانجليزي', 'بالانجليزية', 'انجليزية', 'بالإنجليزية',
+  'english', 'arabic', 'file', 'files', 'document', 'doc', 'make', 'create', 'write', 'generate', 'give', 'need',
+  'want', 'about', 'on', 'in', 'of', 'for', 'with', 'please', 'summary', 'summarize', 'explain', 'explanation',
+  'page', 'pages', 'text', 'content', 'new', 'one', 'the', 'and', 'a', 'an', 'to', 'me', 'my', 'it',
+]);
+
+/**
+ * Whether the request points at something to write about. The subject has to come from the person, the file they sent,
+ * or the conversation; a title the model made up is not one. Without this, "اعملي ملف pdf فيه شرح إنجليزي" produced a
+ * confident file about a subject nobody named.
+ */
+export function hasPointableSubject(source: string | undefined | null): boolean {
+  const words = String(source || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  return words.some(word => {
+    if (word.length < 3 || /^\d+$/.test(word)) return false;
+    // "الملف" is the same word as "ملف": drop the article before deciding whether it names anything.
+    const bare = word.startsWith('ال') && word.length > 4 ? word.slice(2) : word;
+    return !SUBJECT_STOPWORDS.has(word) && !SUBJECT_STOPWORDS.has(bare);
+  });
+}
+
 /** A success claim must be earned: without a real file action the reply may not say a file was made. */
 export function enforceFileTruth(text: string, madeFile: boolean, attemptedDelivery: boolean, toolErrored = false): string {
   const clean = sanitizeCosmoText(text);
@@ -219,7 +256,17 @@ const UUID = /^[A-Za-z0-9_-]{6,64}$/;
 const safeLike = (q: string) => q.replace(/[*%,()\\:"'`<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 export interface CosmoAttachment { data: string; mimeType: string; name: string }
-export interface CosmoToolContext { env: Env; request: Request; userId: string; isGuest: boolean; attachment?: CosmoAttachment; attachments?: CosmoAttachment[]; state?: { read: boolean } }
+export interface CosmoToolContext {
+  env: Env;
+  request: Request;
+  userId: string;
+  isGuest: boolean;
+  attachment?: CosmoAttachment;
+  attachments?: CosmoAttachment[];
+  state?: { read: boolean };
+  /** What the request itself says: the person's own words, the attachment text, and the recent turns. */
+  requestText?: string;
+}
 
 const b64ToBytes = (b64: string) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 const baseName = (n: string) => n.replace(/\.[A-Za-z0-9]+$/, '').slice(0, 90) || 'file';
@@ -338,6 +385,17 @@ export async function runCosmoTool(call: CosmoToolCall, ctx: CosmoToolContext): 
       }
       const format = String(args.format) as 'pdf' | 'txt' | 'md' | 'csv';
       if (!title || !content) return fail('ملف غير صالح', 'العنوان أو المحتوى فارغ أو أطول من المسموح.');
+      // No subject anywhere in what he actually said: the only honest move is one question, never a file about a topic
+      // the model picked for him.
+      if (!hasPointableSubject(ctx.requestText)) {
+        return {
+          ...fail(
+            'مفيش موضوع',
+            'مفيش موضوع مذكور في طلب المستخدم ولا في الملف المرفق ولا في المحادثة. ما اتعملش أي ملف، وممنوع تخترع موضوعًا من عندك. اسأل المستخدم سؤالًا واحدًا قصيرًا عن الموضوع اللي عايزه، وبعد ما يجاوب ابعت الملف بمحتواه الحقيقي.',
+          ),
+          askTopic: true,
+        };
+      }
       // The document has to hold the thing he asked for, not a note asking him to say what it should contain.
       if (looksLikePlaceholderFile(content)) {
         return {

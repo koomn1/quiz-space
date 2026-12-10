@@ -23,6 +23,8 @@ const ctx = (attachment?: { data: string; mimeType: string; name: string }) => (
   request: new Request('https://worker.example/api/ai/chat', { headers: { Authorization: 'Bearer smoke' } }),
   userId: 'smoke-user',
   isGuest: false,
+  // The subject the file tools are asked about, in the person's own words, so the subject guard runs for real.
+  requestText: 'اعملي ملف csv فيه درجات الطلاب',
   ...(attachment ? { attachment } : {}),
 });
 const fixture = (name: string, mimeType = '') => ({ data: readFileSync(new URL(`./fixtures/${name}`, import.meta.url)).toString('base64'), mimeType, name });

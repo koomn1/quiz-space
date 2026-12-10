@@ -32,7 +32,8 @@ describe('cosmo tool calls', () => {
     expect(detectQuizIntent('ازاي أذاكر بسرعة؟')).toBeNull();
   });
   it('create_file returns a validated file action and rejects empty or guest requests', async () => {
-    const ctx = { env: {} as never, request: new Request('https://x.test'), userId: 'u1', isGuest: false };
+    // The request names the subject the file is about, so the subject guard is exercised, not bypassed.
+    const ctx = { env: {} as never, request: new Request('https://x.test'), userId: 'u1', isGuest: false, requestText: 'لخصلي مادة الأحياء عن الخلية ومكوناتها في ملف PDF' };
     expect(parseToolCall('<tool_call>{"name":"create_file","args":{"title":"t","content":"c"}}</tool_call>')?.name).toBe('create_file');
     const ok = await runCosmoTool({ name: 'create_file', args: { format: 'pdf', title: 'ملخص الخلية', content: '# الخلية\n- النواة' } }, ctx);
     expect(ok.action).toEqual({ type: 'file', format: 'pdf', title: 'ملخص الخلية', content: '# الخلية\n- النواة' });
@@ -56,7 +57,7 @@ describe('detectFileIntent', () => {
   });
 });
 
-import { enforceFileTruth, sanitizeCosmoText, COSMO_FILE_FAILED_TEXT, COSMO_ASK_TOPIC_TEXT } from './cosmoTools';
+import { enforceFileTruth, sanitizeCosmoText, COSMO_FILE_FAILED_TEXT, COSMO_ASK_TOPIC_TEXT, hasPointableSubject } from './cosmoTools';
 describe('file truth', () => {
   it('strips invented tool tags but keeps ordinary text', () => {
     const raw = 'دلوقتي هأنشئ ملف\n<create_file>\nfilename="a.pdf"\ncontent=""\n</create_file>\nتم';
@@ -86,6 +87,23 @@ describe('file truth', () => {
     expect(enforceFileTruth('الملف جاهز', true, true)).toBe('الملف جاهز');
     expect(detectFileIntent('لخص الملف ده في ملف PDF', true)).toBe(true);
     expect(detectFileIntent('لخص الملف ده في ملف PDF', false)).toBe(false);
+  });
+});
+
+describe('hasPointableSubject', () => {
+  it('refuses a request that names only a format, a verb and a language', () => {
+    expect(hasPointableSubject('اعملي ملف pdf فيه شرح إنجليزي')).toBe(false);
+    expect(hasPointableSubject('make me a pdf')).toBe(false);
+    expect(hasPointableSubject('اكتبلي ملف txt فيه ملخص')).toBe(false);
+    expect(hasPointableSubject('')).toBe(false);
+    expect(hasPointableSubject(undefined)).toBe(false);
+  });
+  it('accepts a request that names what the file is about', () => {
+    expect(hasPointableSubject('اعملي ملف PDF فيه شرح التمثيل الضوئي')).toBe(true);
+    expect(hasPointableSubject('اعملي ملف pdf عن دورة الماء في الطبيعة')).toBe(true);
+    expect(hasPointableSubject('make a pdf about photosynthesis')).toBe(true);
+    // The attachment text is part of the source, so a file built from a real document passes.
+    expect(hasPointableSubject('لخص الملف ده\nPAGE TWO\nPAGE THREE')).toBe(true);
   });
 });
 
