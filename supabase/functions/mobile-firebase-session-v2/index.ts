@@ -690,6 +690,26 @@ Deno.serve(async (request: Request) => {
       return response(await unregisterDeviceToken(context, identity.uid, body));
     }
 
+    if (action === "check_answer") {
+      const quizId = boundedString(body.quiz_id, MAX_QUIZ_ID_LENGTH);
+      const questionIndex = Number(body.question_index);
+      const selectedIndex = Number(body.selected_index);
+      if (!quizId || !Number.isInteger(questionIndex) || !Number.isInteger(selectedIndex)) return genericFailure(400);
+      // The answer key never reaches the app: the server decides, and the app
+      // gets back right or wrong plus the position the site's green check needs.
+      // A daily quiz and an essay question are refused by the function itself.
+      const check = await context.client.rpc("check_quiz_answer", {
+        p_quiz_id: quizId,
+        p_question_index: questionIndex,
+        p_selected_index: selectedIndex,
+        p_actor_uid: identity.uid,
+      });
+      if (check.error) {
+        return response({ error: "check_failed", reason: check.error.message ?? "unknown" }, 409);
+      }
+      return response({ check: check.data });
+    }
+
     if (action === "admin_overview") {
       return response({ overview: await loadAdminOverview(context, identity.uid) });
     }
