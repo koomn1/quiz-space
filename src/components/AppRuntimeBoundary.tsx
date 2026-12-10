@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { MAX_IMPORT_ATTEMPTS, recoverRouteLoad } from '../lib/routeLoadRecovery';
 
 type Props = { children: ReactNode };
 type State = { hasError: boolean; errorMessage: string };
@@ -23,6 +24,11 @@ export class AppRuntimeBoundary extends Component<Props, State> {
       // Diagnostics must never create a second runtime failure.
     }
     console.error('QuizSpace runtime error', errorCode, info.componentStack);
+    // The same stale-build case the route boundary handles, one level up: a page running an older
+    // build than the server serves can crash anywhere, not only inside a route. The recovery only
+    // reloads into a build the server actually serves and only while this tab has a reload to
+    // spend, so a real crash still ends on this screen with its code.
+    void recoverRouteLoad(MAX_IMPORT_ATTEMPTS, { isChunkError: false });
   }
 
   private retry = () => {
