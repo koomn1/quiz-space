@@ -77,14 +77,12 @@ void main() {
       reason: 'the app never reached the sign-in screen: it crashed or stayed on a loading screen',
     );
 
+    // The surface was already converted to an image at the top of this test.
+    // Converting it a second time throws "Surface already converted to an
+    // image" and kills the run before any assertion, so the frame waits here
+    // instead. The app animates continuously, so this waits a fixed frame
+    // rather than pumpAndSettle, which would never return.
     await tester.pump(const Duration(seconds: 1));
-    // The screenshot API refuses until the surface has been converted, and the
-    // app animates continuously, so this waits a fixed frame rather than
-    // pumpAndSettle, which would never return.
-    if (Platform.isAndroid) {
-      await binding.convertFlutterSurfaceToImage();
-      await tester.pump(const Duration(seconds: 1));
-    }
     await binding.takeScreenshot('01-sign-in');
 
     // Arabic labels, not placeholders.
