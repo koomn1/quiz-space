@@ -3581,7 +3581,7 @@ html.dark .gl3-cta--ghost:hover {
   height: 100%;
   width: 100%;
   object-fit: cover;
-  /* The card images are centred compositions of the brand mark, so the crop keeps the middle. */
+  /* Every card image is cut to this box's own ratio, so cover never crops one. */
   object-position: center center;
 }
 

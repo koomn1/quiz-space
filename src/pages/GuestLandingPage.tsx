@@ -178,7 +178,7 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
         ? 'حوّل أفكارك ومصادرك إلى اختبارات جاهزة للمشاركة مع الطلاب في خطوات واضحة.'
         : 'Turn ideas and sources into share-ready student quizzes through clear steps.',
       image: productAsset('/showcase/landing-shot-studio.webp'),
-      imageAlt: isAr ? 'لقطة من استوديو إنشاء الاختبارات أثناء كتابة سؤال' : 'Screenshot of the quiz studio with a question being written',
+      imageAlt: isAr ? 'شعار QuizSpace مع ظله على قوس مداري' : 'The QuizSpace mark with its shadow on an orbit arc',
       stickerCode: '1F4DA',
     },
     {
