@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { ThinkingRow } from './CosmoThinkingIndicator';
+import { ThinkingRow, waitingTasks } from './CosmoThinkingIndicator';
 import type { CosmoPalette } from './CosmoPalette';
 
 beforeAll(() => {
@@ -42,41 +42,69 @@ const THEME = {
   IS_DARK: false,
 } as unknown as CosmoPalette;
 
-describe('Cosmo waiting state', () => {
-  it('waits as one thought line in Cosmo voice, with no orb card under it', () => {
+describe('Cosmo waiting row', () => {
+  it('shows the ball and the line with no box around either', () => {
     const { container } = render(<ThinkingRow isAr theme={THEME} />);
     expect(screen.getAllByText('كوزمو بيفكر…').length).toBeGreaterThan(0);
-    // The orb and the second, explanatory line are what the thought line replaced.
-    expect(container.querySelector('[aria-label="Cosmo thinking"]')).toBeNull();
-    expect(screen.queryByText(/يعالج السياق التعليمي/)).toBeNull();
-    // It is a thought line, not a card: nothing paints a panel behind it.
-    expect(container.querySelector('.rounded-2xl')).toBeNull();
-  });
-
-  it('says what it is doing right now, in the same one line', () => {
-    render(<ThinkingRow isAr theme={THEME} state="searching" />);
-    expect(screen.getAllByText('كوزمو بيدوّر على مصادر…').length).toBeGreaterThan(0);
-    expect(screen.queryByText('كوزمو بيفكر…')).toBeNull();
+    // The ball is there...
+    expect(container.querySelector('[data-cosmo-orb]')).toBeTruthy();
+    // ...and neither the ball nor the line paints a card, border or panel behind it.
+    const ball = container.querySelector('[data-cosmo-orb]');
+    const line = container.querySelector('[data-working]');
+    expect(ball).toBeTruthy();
+    expect(line).toBeTruthy();
+    for (const node of [ball, line]) {
+      expect(node!.className).not.toMatch(/border|rounded|bg-|shadow/);
+    }
+    expect(container.querySelector('[class*="rounded-2xl"]')).toBeNull();
   });
 
   it('announces the wait to a screen reader', () => {
     render(<ThinkingRow isAr theme={THEME} state="solving" />);
     expect(screen.getByRole('status').textContent).toContain('كوزمو بيحلل السؤال…');
   });
+
+  it('lists each step that has actually run, one row per step', () => {
+    render(
+      <ThinkingRow
+        isAr
+        theme={THEME}
+        chips={[
+          { name: 'read_file', status: 'done', label: 'قرأت الملف' },
+          { name: 'web_search', status: 'running' },
+        ]}
+      />,
+    );
+    const steps = screen.getAllByRole('listitem');
+    expect(steps).toHaveLength(2);
+    expect(steps[0].textContent).toContain('قرأت الملف');
+    expect(steps[1].textContent).toContain('أبحث في الويب');
+  });
+
+  it('says it is reading the attachment before any tool reports back', () => {
+    const tasks = waitingTasks({ attachmentName: 'محاضرة.pdf', isAr: true });
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0].label).toBe('بقرأ الملف: محاضرة.pdf');
+    expect(tasks[0].status).toBe('running');
+  });
+
+  it('does not invent steps for a request that has taken none', () => {
+    expect(waitingTasks({ isAr: true })).toEqual([]);
+  });
 });
 
-describe('the thought line only exists while Cosmo is working', () => {
+describe('the waiting row only exists while Cosmo is working', () => {
   const source = readFileSync(resolve(process.cwd(), 'src/pages/AIChat.tsx'), 'utf8');
 
-  it('renders the thinking row whenever a request is in flight and no text has streamed', () => {
-    expect(source).toContain('<ThinkingRow isAr={isAr} theme={theme} state={activityState} />');
-    // Tool chips do not silence it: a request running tools is still a wait.
-    expect(source).not.toContain('liveTools.length > 0 ? null');
+  it('feeds the row the live steps instead of a plan written up front', () => {
+    expect(source).toContain('chips={liveTools}');
+    expect(source).not.toContain('AgentPlanRow');
+    expect(source).not.toContain('خطة التنفيذ');
   });
 
   it('swaps it for the streaming row the moment text arrives', () => {
     const analyzing = source.slice(source.indexOf('{/* Streaming or Thinking state */}'));
-    const block = analyzing.slice(0, analyzing.indexOf('<AgentPlanRow'));
+    const block = analyzing.slice(0, analyzing.indexOf('{/* Error state */}'));
     expect(block.indexOf('<StreamingRow')).toBeGreaterThan(-1);
     expect(block.indexOf('<StreamingRow')).toBeLessThan(block.indexOf('<ThinkingRow'));
   });

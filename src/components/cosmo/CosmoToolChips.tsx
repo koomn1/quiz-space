@@ -3,6 +3,7 @@ import { Download, FileText, Check, Loader2, AlertCircle, ArrowUpLeft } from 'lu
 import type { CosmoPalette } from './CosmoPalette';
 import { downloadCosmoFile, downloadFromLink, isLinkLive, safeFileName, uploadCosmoFile, type CosmoFileLink } from '../../lib/cosmoFile';
 import type { CosmoChartSpec } from '../../lib/cosmoChart';
+import { RUNNING_LABELS_AR } from './cosmoToolLabels';
 
 export interface CosmoToolChip { name: string; status: 'running' | 'done' | 'error'; label?: string }
 export type CosmoUiAction =
@@ -12,22 +13,6 @@ export type CosmoUiAction =
   | { type: 'generate_quiz'; topic: string; amount: number; difficulty: string; mode: 'generate' | 'extract' }
   | { type: 'file'; format: 'txt' | 'md' | 'pdf' | 'csv' | 'docx' | 'xlsx'; title: string; content?: string; link?: CosmoFileLink; building?: boolean; chart?: CosmoChartSpec; textPdf?: boolean };
 
-const RUNNING_LABELS_AR: Record<string, string> = {
-  search_my_quizzes: 'أبحث في اختباراتك...',
-  search_public_quizzes: 'أبحث في الاختبارات العامة...',
-  web_search: 'أبحث في الويب...',
-  summarize_text: 'ألخّص النص...',
-  open_page: 'أفتح الصفحة...',
-  open_quiz: 'أفتح الاختبار...',
-  explain_on_whiteboard: 'أجهّز السبورة...',
-  generate_quiz: 'أبدأ توليد الاختبار...',
-  create_file: 'أجهّز الملف...',
-  create_chart: 'أرسم الرسم البياني...',
-  read_file: 'بقرأ المرفق...',
-  pdf_pages: 'بجهّز ملف PDF...',
-  pdf_fill_form: 'بعبّي النموذج...',
-  ocr: 'بقرأ الصفحات المصوّرة...',
-};
 
 export function actionLabel(action: CosmoUiAction, isAr: boolean): string {
   if (action.type === 'quiz') return isAr ? 'افتح الاختبار' : 'Open quiz';

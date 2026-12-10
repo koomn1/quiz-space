@@ -30,11 +30,11 @@ import {
   Plus,
   PanelLeftOpen,
   ShieldCheck,
+  Star,
   ShieldAlert,
   EyeOff,
   ArrowDown,
   RotateCcw,
-  Star,
   Check,
   Copy,
   Paperclip,
@@ -66,14 +66,8 @@ import { CreatedQuizMeta } from '../components/cosmo/CosmoQuizShowcase';
 import { uploadCosmoFileWithRepair, PdfReviewError } from '../lib/cosmoFile';
 import { looksScanned, ocrAttachment } from '../lib/cosmoOcr';
 import { cosmoErrorMessage } from '../lib/cosmoErrors';
-import { CosmoToolChips, type CosmoToolChip, type CosmoUiAction } from '../components/cosmo/CosmoToolChips';
-import {
-  StreamingRow,
-  ThinkingRow,
-  AgentPlanRow,
-  AgentStep,
-  AgentStepStatus,
-} from '../components/cosmo/CosmoThinkingIndicator';
+import { type CosmoToolChip, type CosmoUiAction } from '../components/cosmo/CosmoToolChips';
+import { StreamingRow, ThinkingRow } from '../components/cosmo/CosmoThinkingIndicator';
 import { CosmoWelcomeHero } from '../components/cosmo/CosmoWelcomeHero';
 import { CosmoSidebar } from '../components/cosmo/CosmoSidebar';
 import { CosmoQuizStudioModal, PendingQuizConfig } from '../components/cosmo/CosmoQuizStudioModal';
@@ -424,11 +418,6 @@ export default function AIChat({
   const [quickSuggestions, setQuickSuggestions] = useState<QuickSuggestion[]>([]);
   const retryAttachmentRef = useRef<ChatAttachment | null>(null);
   const [activityState, setActivityState] = useState<OrbState>('working');
-  const [agentSteps, setAgentSteps] = useState<AgentStep[]>([]);
-
-  const updateAgentStep = useCallback((id: string, status: AgentStepStatus, detailAr?: string, detailEn?: string) => {
-    setAgentSteps(prev => prev.map(step => step.id === id ? { ...step, status, ...(detailAr ? { detailAr } : {}), ...(detailEn ? { detailEn } : {}) } : step));
-  }, []);
 
   // Sidebar & Conversations
   const [conversations, setConversations] = useState<AIChatConversation[]>([]);
@@ -712,14 +701,6 @@ export default function AIChat({
     const effectiveMode: CosmoMode = autoMode ? detectCosmoMode(trimmed) : selectedMode;
     const modeConfig = getModeConfig(effectiveMode);
     const wantsWebSearch = webSearchEnabled || effectiveMode === 'search' || effectiveMode === 'deep_research' || /(?:ابحث|بحث|على الإنترنت|علي الانترنت|آخر الأخبار|اخر الاخبار|مصادر|search|research|latest news|on the web)/i.test(trimmed);
-    const planSteps: AgentStep[] = [
-      { id: 'understand', titleAr: 'فهم الطلب وتحديد الهدف', titleEn: 'Understand the request', detailAr: 'تحديد المطلوب واللغة ونوع النتيجة.', detailEn: 'Identify the goal, language, and output.', icon: FileText, color: '#8B5CF6', status: 'done' },
-      { id: 'file', titleAr: activeAttachment ? `قراءة الملف: ${activeAttachment.name}` : 'فحص المدخلات', titleEn: activeAttachment ? `Read file: ${activeAttachment.name}` : 'Inspect inputs', detailAr: activeAttachment ? 'تحديد نوع الملف ثم قراءة النص أو المحتوى المرئي المتاح.' : 'تحليل السؤال والسياق قبل التنفيذ.', detailEn: activeAttachment ? 'Detect type, then read available text or visual content.' : 'Analyze the question and context before execution.', icon: FileText, color: '#06B6D4', status: activeAttachment ? 'active' : 'done' },
-      { id: 'search', titleAr: 'البحث في الويب', titleEn: 'Search the web', detailAr: wantsWebSearch ? 'سيتم استخدام مصادر حقيقية وذكر روابطها.' : 'غير مطلوب لهذا الطلب.', detailEn: wantsWebSearch ? 'Use real sources and cite their links.' : 'Not needed for this request.', icon: FileText, color: '#14B8A6', status: wantsWebSearch ? 'active' : 'pending' },
-      { id: 'solve', titleAr: 'التحليل والتنفيذ', titleEn: 'Analyze and execute', detailAr: 'اختيار المسار المناسب ثم تنفيذ الأداة المطلوبة.', detailEn: 'Choose the right path and execute the requested tool.', icon: Star, color: '#F59E0B', status: 'pending' },
-      { id: 'verify', titleAr: 'مراجعة النتيجة', titleEn: 'Verify the result', detailAr: 'التأكد من اكتمال الإجابة وعدم اختلاق معلومات.', detailEn: 'Check completeness and avoid unsupported claims.', icon: ShieldCheck, color: '#10B981', status: 'pending' },
-    ];
-    setAgentSteps(planSteps);
 
     if (!isIncognito && currentConvId) {
       const localUserMessage: LocalChatMessage = {
@@ -764,13 +745,10 @@ export default function AIChat({
 
       if (wantsWebSearch) {
         try {
-          updateAgentStep('search', 'active');
           const web = await searchCosmoWeb(trimmed);
           const sourceContext = web.results.map((result, index) => `[${index + 1}] ${result.title}\nURL: ${result.url}\n${result.snippet}`).join('\n\n');
           promptForCosmo = `${trimmed}\n\nاستخدم نتائج البحث الحديثة التالية فقط عند الحاجة. اذكر المصادر بروابطها، وميّز بوضوح بين ما وجدته في المصادر وما هو استنتاج.\n\n${sourceContext || 'لم تُرجع أداة البحث نتائج.'}`;
-          updateAgentStep('search', 'done', `تم العثور على ${web.results.length} مصدرًا صالحًا.`, `${web.results.length} valid sources found.`);
         } catch {
-          updateAgentStep('search', 'error', 'تعذر الوصول إلى البحث؛ لم أعتبر معلومات غير موثقة حقيقة.', 'Search was unavailable; unsupported claims were not treated as facts.');
           promptForCosmo = `${trimmed}\n\nملاحظة: طُلب بحث مباشر، لكن أداة البحث غير متاحة حالياً.`;
         }
       }
@@ -796,7 +774,6 @@ export default function AIChat({
           console.warn('Could not reload the stored file for this conversation:', reloadError);
         }
       }
-      updateAgentStep('file', attachmentForAI ? 'done' : 'done', attachmentForAI ? `تم ربط وقراءة ${attachmentForAI.name}.` : 'لا يوجد ملف مرفق.', attachmentForAI ? `Active file ${attachmentForAI.name} ready.` : 'No attachment provided.');
       // A photographed page or a scan has no text of its own: transcribe it first, on screen, so the answer is built on
       // the real words. The transcription replaces the second reading of the same pages further down the chain.
       let ocrText = '';
@@ -824,8 +801,6 @@ export default function AIChat({
         }
         imageUnreadable = scanned && !ocrText;
       }
-      updateAgentStep('solve', 'active');
-
       // One file, one entry. The primary slot and the second slot can hold the same upload: the same name twice, one
       // copy with no bytes while the browser is still reading it. Sending both made the server read the empty copy
       // and answer about a file it never received, which is the "Cosmo does not read my files" report.
@@ -877,8 +852,6 @@ export default function AIChat({
       );
 
       if (!fullText) throw new Error('empty');
-      updateAgentStep('solve', 'done');
-      updateAgentStep('verify', 'active');
       let fileAction = readCosmoFile(liveActionsRef.current.find(a => a.type === 'file'));
       // The bytes do not exist yet: the browser draws the PDF (or the text file) and uploads it right after this
       // message is on screen. Show that work on the card itself, so a slow file never looks like a frozen chat.
@@ -928,7 +901,6 @@ export default function AIChat({
       const quizAction = liveActionsRef.current.find((a): a is Extract<CosmoUiAction, { type: 'generate_quiz' }> => a.type === 'generate_quiz');
       const quizAttachment = activeFileAttachmentRef.current;
       setLiveTools([]);
-      updateAgentStep('verify', 'done', 'تمت مراجعة الرد قبل عرضه.', 'Response reviewed before display.');
 
       const suggestionPrompt = `أنشئ 3 أو 4 اقتراحات قصيرة للخطوة التالية. أعد JSON فقط بهذا الشكل: {"suggestions":[{"label":"نص الزر","prompt":"الطلب الكامل"}]}.\n\nسؤال المستخدم:\n${userMsg.text}\n\nرد المساعد:\n${fullText}`;
       void askAI(suggestionPrompt, { systemInstruction: 'أنت مولد اقتراحات واجهة ذكية. أعد JSON صالحًا فقط.' })
@@ -985,7 +957,7 @@ export default function AIChat({
       setStreamingText('');
       streamAbortRef.current = null;
     }
-  }, [inputText, selectedAttachment, pendingQuiz, isAnalyzing, userId, activeConversationId, isAr, webSearchEnabled, currentPage, siteStatus, messages, draftKey, autoMode, selectedMode, isIncognito, updateAgentStep]);
+  }, [inputText, selectedAttachment, pendingQuiz, isAnalyzing, userId, activeConversationId, isAr, webSearchEnabled, currentPage, siteStatus, messages, draftKey, autoMode, selectedMode, isIncognito]);
 
   const handleStopGenerating = () => {
     if (streamAbortRef.current) {
@@ -1067,7 +1039,6 @@ export default function AIChat({
     setQuizGenPercent(8);
     setQuizGenStage(isAr ? 'تجهيز الطلب وبدء التوليد...' : 'Preparing the request...');
     setActivityState(attachment ? 'working' : 'solving');
-    setAgentSteps([]);
     try {
       const sample = instruction || cfg.topic;
       const arabicLetters = (sample.match(/[\u0600-\u06ff]/g) || []).length;
@@ -1564,17 +1535,17 @@ export default function AIChat({
               {/* Streaming or Thinking state */}
               {isAnalyzing && (
                 <>
-                  {liveTools.length > 0 && !streamingText && (
-                    <div className="max-w-3xl ps-11 sm:ps-12">
-                      <CosmoToolChips chips={liveTools} theme={theme} isAr={isAr} />
-                    </div>
-                  )}
                   {streamingText ? (
                     <StreamingRow text={streamingText} theme={theme} onReveal={handleReveal} />
                   ) : (
-                    <ThinkingRow isAr={isAr} theme={theme} state={activityState} />
+                    <ThinkingRow
+                      isAr={isAr}
+                      theme={theme}
+                      state={activityState}
+                      chips={liveTools}
+                      attachmentName={activeFileAttachment?.name ?? selectedAttachment?.name ?? null}
+                    />
                   )}
-                  <AgentPlanRow steps={agentSteps} isAr={isAr} theme={theme} />
                 </>
               )}
 
