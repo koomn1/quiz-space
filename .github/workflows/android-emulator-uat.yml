@@ -17,6 +17,15 @@ on:
         required: false
         default: '34'
         type: string
+      admin_key_edit:
+        # The one stage that writes to live content: it changes a real answer
+        # key, checks the server reports the new one, and puts it back. It is
+        # off unless a person asks for it, because a run nobody is watching must
+        # not change a quiz a player could be answering.
+        description: 'Change a real answer key and restore it (1 = run that stage)'
+        required: false
+        default: '0'
+        type: string
   release:
     types: [published]
 
@@ -178,7 +187,7 @@ jobs:
           # are executed whatever the other one does, their exit codes are kept,
           # and the step still fails if either failed: a UAT hiccup must not cost
           # the parity frames, and a parity failure must not hide behind them.
-          script: bash mobile_flutter/tool/emulator_uat.sh; uat=$?; cd mobile_flutter && flutter drive --driver=integration_test/integration_test_driver.dart --target=integration_test/parity_uat_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=AI_WORKER_URL=$AI_WORKER_URL --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID --dart-define=UAT_EMAIL=$UAT_EMAIL --dart-define=UAT_PASSWORD=$UAT_PASSWORD --dart-define=UAT_ADMIN_EMAIL=$UAT_ADMIN_EMAIL --dart-define=UAT_ADMIN_PASSWORD=$UAT_ADMIN_PASSWORD; parity=$?; echo "emulator_uat=$uat parity_uat=$parity"; [ "$uat" = 0 ] && [ "$parity" = 0 ]
+          script: bash mobile_flutter/tool/emulator_uat.sh; uat=$?; cd mobile_flutter && flutter drive --driver=integration_test/integration_test_driver.dart --target=integration_test/parity_uat_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=AI_WORKER_URL=$AI_WORKER_URL --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID --dart-define=UAT_EMAIL=$UAT_EMAIL --dart-define=UAT_PASSWORD=$UAT_PASSWORD --dart-define=UAT_ADMIN_EMAIL=$UAT_ADMIN_EMAIL --dart-define=UAT_ADMIN_PASSWORD=$UAT_ADMIN_PASSWORD --dart-define=UAT_ADMIN_KEY_EDIT=${{ inputs.admin_key_edit || '0' }}; parity=$?; echo "emulator_uat=$uat parity_uat=$parity"; [ "$uat" = 0 ] && [ "$parity" = 0 ]
 
       - name: Upload screenshots and logs
         if: always()
