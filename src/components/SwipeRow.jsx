@@ -95,6 +95,9 @@ export default function SwipeRow({
   const surface = useRef(null);
   const w = useRef(360);
   const grip = useRef(null);
+  // True while the pointer sequence must not turn into a click on the row's own content:
+  // the gesture became a swipe, or the row was open and this tap only closes it.
+  const clickBlocked = useRef(false);
   const unwatch = useRef(null);
   const live = useRef({});
   const foldTimer = useRef(undefined);
@@ -229,9 +232,10 @@ export default function SwipeRow({
       hist: [],
       touch: e.pointerType === 'touch'
     };
-    try {
-      surface.current?.setPointerCapture(e.pointerId);
-    } catch {}
+    // Capturing on pointerdown retargets the following pointerup and click to the surface, so a
+    // plain tap never reached the row's own button: the row looked dead. Capture only once the
+    // gesture is a real swipe (below), and let an untouched tap through.
+    clickBlocked.current = open;
     unwatch.current?.();
     unwatch.current = watchWindow(live);
   };
@@ -244,6 +248,10 @@ export default function SwipeRow({
       if (Math.abs(dx) < HYST || Math.abs(dx) < Math.abs(dy)) return;
       g.grab = s * (g.x0 + Math.sign(dx) * HYST) - inv(exposed.get());
       g.moved = true;
+      clickBlocked.current = true;
+      try {
+        surface.current?.setPointerCapture(e.pointerId);
+      } catch {}
       root.current?.setAttribute('data-dragging', '');
     }
     const ex = map(s * e.clientX - g.grab);
@@ -398,7 +406,18 @@ export default function SwipeRow({
             </motion.div>
           ) : null}
         </motion.div>
-        <motion.div ref={surface} className="swipe-row__surface" style={{ transform: surfaceXf }} onPointerDown={down}>
+        <motion.div
+          ref={surface}
+          className="swipe-row__surface"
+          style={{ transform: surfaceXf }}
+          onPointerDown={down}
+          onClickCapture={e => {
+            if (!clickBlocked.current) return;
+            clickBlocked.current = false;
+            e.stopPropagation();
+            e.preventDefault();
+          }}
+        >
           {children}
           <button
             type="button"

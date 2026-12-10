@@ -68,3 +68,23 @@ describe('dropping a notification survives the next load', () => {
     expect(center).toContain("supabase.rpc('dismiss_own_notification', { p_id: item.id })");
   });
 });
+
+describe('a tap that is not a swipe reaches the row', () => {
+  const swipeRow = read('../components/SwipeRow.jsx');
+
+  it('does not capture the pointer on pointerdown, which swallowed every tap', () => {
+    const down = swipeRow.slice(swipeRow.indexOf('const down = e =>'), swipeRow.indexOf('const move = e =>'));
+    expect(down).not.toContain('setPointerCapture');
+  });
+
+  it('captures only once the gesture is recognised as a swipe', () => {
+    const move = swipeRow.slice(swipeRow.indexOf('const move = e =>'), swipeRow.indexOf('const up = e =>'));
+    expect(move).toContain('setPointerCapture');
+    expect(move).toContain('clickBlocked.current = true');
+  });
+
+  it('still swallows the click after a swipe, and for a tap that only closes the row', () => {
+    expect(swipeRow).toContain('onClickCapture');
+    expect(swipeRow).toContain('clickBlocked.current = open');
+  });
+});
