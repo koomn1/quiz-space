@@ -11,13 +11,17 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:quizspace_mobile/data/quizspace_repository.dart';
+import 'package:quizspace_mobile/design/qs_overlay.dart';
 import 'package:quizspace_mobile/design/qs_tokens.dart';
 import 'package:quizspace_mobile/main.dart' as app;
+import 'package:quizspace_mobile/models/quiz_models.dart';
 import 'package:quizspace_mobile/screens/auth_screen.dart';
 import 'package:quizspace_mobile/screens/native_app_shell.dart';
+import 'package:quizspace_mobile/screens/quiz_solve_screen.dart';
 
 const String _uatEmail = String.fromEnvironment('UAT_EMAIL');
 const String _uatPassword = String.fromEnvironment('UAT_PASSWORD');
@@ -37,6 +41,21 @@ Future<bool> pumpUntil(
   return false;
 }
 
+/// The frame harness: the same overlay treatment the app applies, so a captured
+/// frame shows the status bar the way a phone shows it.
+Widget frameApp({required Key key, required ThemeData theme, required Widget home}) {
+  return MaterialApp(
+    key: key,
+    debugShowCheckedModeBanner: false,
+    theme: theme,
+    builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+      value: QsOverlay.of(context),
+      child: child ?? const SizedBox.shrink(),
+    ),
+    home: home,
+  );
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
@@ -46,6 +65,9 @@ void main() {
     // The app ships light-only (main.dart pins ThemeMode.light), so the dark
     // frames are the same screen pumped in the dark theme, on the device.
     if (Platform.isAndroid) {
+      // The app draws under the system bars from its first frame; the frame
+      // harness has to be in the same mode or it captures a different phone.
+      await QsOverlay.enableEdgeToEdge();
       await binding.convertFlutterSurfaceToImage();
       await tester.pump(const Duration(seconds: 1));
     }
@@ -54,9 +76,8 @@ void main() {
       supabaseAnonKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
     );
     for (final (theme, name) in [(QsTheme.light(), 'light'), (QsTheme.dark(), 'dark')]) {
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(frameApp(
         key: ValueKey('uat-$name'),
-        debugShowCheckedModeBanner: false,
         theme: theme,
         home: AuthScreen(key: ValueKey('auth-$name'), repository: repository),
       ));
@@ -66,7 +87,49 @@ void main() {
       await tester.pump(const Duration(milliseconds: 700));
       await binding.takeScreenshot('04-signup-$name');
     }
-    debugPrint('UAT: captured the sign-up page in both themes, both tabs');
+    // One game screen, so the bar is seen over a screen that has its own
+    // header rather than only over the sign-in field. The shell wraps its
+    // routes in RTL, so the frame is wrapped the same way.
+    const gameQuiz = QuizDetailModel(
+      id: 'uat-frame',
+      title: 'اختبار تجريبي',
+      description: '',
+      questions: [
+        QuizQuestionModel(
+          text: 'ما هي عاصمة مصر؟',
+          options: ['القاهرة', 'الإسكندرية', 'أسوان', 'طنطا'],
+          correctAnswer: 'القاهرة',
+          correctIndex: 0,
+        ),
+      ],
+      category: 'عام',
+      timeLimit: 60,
+      creatorName: 'Quiz Space',
+      totalPlays: 0,
+      averageRating: 0,
+    );
+    await tester.pumpWidget(frameApp(
+      key: const ValueKey('uat-quiz'),
+      theme: QsTheme.light(),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: QuizSolveView(
+          quiz: gameQuiz,
+          page: 0,
+          answers: const <String?>[null],
+          verdicts: const <int, bool>{},
+          checking: const <int>{},
+          remainingSeconds: 42,
+          onSelect: (_) {},
+          onNext: () async {},
+          onPrevious: () {},
+          onExit: () {},
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 700));
+    await binding.takeScreenshot('05-quiz-light');
+    debugPrint('UAT: captured the sign-up page in both themes, both tabs, and one game screen');
 
     app.main();
 

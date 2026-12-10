@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'data/quizspace_repository.dart';
+import 'design/qs_overlay.dart';
 import 'design/qs_splash.dart';
 import 'design/qs_tokens.dart';
 import 'design/qs_widgets.dart';
@@ -21,6 +23,11 @@ import 'services/push_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // The page draws under the system bars from the first frame, so the status
+  // bar is the page's colour and not a platform-drawn strip across the top.
+  // Which icons sit on it is decided per theme by QsOverlay, below.
+  await QsOverlay.enableEdgeToEdge();
 
   // Before anything talks to the backend: is this the APK we signed? A definite
   // mismatch ends the process here, before the first frame is drawn, so there is
@@ -83,6 +90,12 @@ class QuizSpaceApp extends StatelessWidget {
       theme: QsTheme.light(),
       darkTheme: QsTheme.dark(),
       themeMode: ThemeMode.light,
+      // Every route inherits the status bar icons of the active theme, so a
+      // screen cannot forget them and none of them gets the platform scrim.
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: QsOverlay.of(context),
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: _home(),
     );
   }
