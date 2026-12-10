@@ -29,6 +29,8 @@ import { createQuizPdfBytes, downloadQuizPdfBytes, getQuizPdfFileName } from '..
 import { printQuizPdfPro, quizPdfProBranding, type QuizPdfVariant } from '../lib/quizPdfPro';
 import { QuizPdfExportDialog } from './QuizPdfExportDialog';
 import QuestionMedia from './QuestionMedia';
+import QuizResultConfetti from './QuizResultConfetti';
+import { isPassingQuizResult, quizResultCelebrationKey, releaseQuizResultCelebration } from '../lib/quizResultCelebration';
 
 import { translations } from '../lib/i18n';
 import { CountUp, ShinyText } from './reactbits';
@@ -1006,6 +1008,15 @@ export default function QuizResolver({
         : reportScore >= reportBasis / 2
           ? (isAr ? 'جيد جداً / مجتاز' : 'Good / pass')
           : (isAr ? 'غير كافٍ / يحتاج إعادة' : 'Not enough / retake');
+  // The same rule the grade line above just applied, in one place: the confetti fires on a pass
+  // and never on a failed, pending or not-yet-verified result.
+  const isPassingResult = isPassingQuizResult({
+    score: reportScore,
+    basis: reportBasis,
+    scoreReady: isDisplayedScoreReady,
+    pendingManualEssay: hasPendingManualEssay,
+  });
+  const celebrationKey = quizResultCelebrationKey({ quizId, userId, score: reportScore, basis: reportBasis });
   const answeredQuestionCount = currentIdx + (isAnswersFrozen ? 1 : 0);
   const progressPercent = Math.min(100, Math.round((answeredQuestionCount / quiz.questions.length) * 100));
 
@@ -1355,6 +1366,7 @@ export default function QuizResolver({
     autoSaveStartedRef.current = null;
     autoSavePromiseRef.current = null;
     setAttemptHasNoAnswers(false);
+    releaseQuizResultCelebration(celebrationKey); // a retake is a new attempt, so the same score may celebrate again
     setRating(5);
     setIsTimeOut(false);
     setEssayAnswers(new Array(quiz ? quiz.questions.length : 0).fill(''));
@@ -2227,7 +2239,11 @@ export default function QuizResolver({
           )}
 
           {/* Circular Graph and scores info card */}
-          <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-800 p-8 sm:p-12 rounded-3xl shadow-sm text-center space-y-6 print:border-none print:shadow-none">
+          <div className="relative bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-800 p-8 sm:p-12 rounded-3xl shadow-sm text-center space-y-6 print:border-none print:shadow-none">
+            {/* A burst around the card, not a curtain over the page: the layer is the card plus a
+                margin, so the score stays readable through the paper. It unmounts with this
+                screen, which is what frees the canvas. */}
+            <QuizResultConfetti celebrate={isPassingResult} celebrationKey={celebrationKey} className="-inset-x-6 -top-40 -bottom-20 z-20 print:hidden" />
 
             <div className="space-y-2">
               <BadgeCheck className="w-12 h-12 text-primary mx-auto animate-bounce" />
