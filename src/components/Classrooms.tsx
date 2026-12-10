@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Quiz } from '../types';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 import ClassroomChallengesPanel from './ClassroomChallengesPanel';
 
 // Derives an online/away/offline indicator purely from the existing
@@ -1869,7 +1870,7 @@ export default function Classrooms({
                               <p className="text-xs text-slate-400 mt-1 line-clamp-2">{cq.description}</p>
                             </div>
                             <div className="flex justify-between items-center text-xs text-slate-500 font-mono">
-                              <span>{cq.questions?.length || 0} {isAr ? 'أسئلة' : 'Questions'}</span>
+                              <span>{quizQuestionCount(cq)} {isAr ? 'أسئلة' : 'Questions'}</span>
                               <span>{cq.timeLimit ? `${cq.timeLimit} ${isAr ? 'دقيقة' : 'min'}` : (isAr ? 'بلا وقت' : 'No limit')}</span>
                             </div>
                             {isTeacher && activeClassroomView.createdBy === currentUserId && (() => {

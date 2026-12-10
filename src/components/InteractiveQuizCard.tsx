@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { downloadQuizPdfBytes } from '../lib/quizPdf';
 import { createQuizPdfPro, getQuizPdfProFileName, printQuizPdfPro, type QuizPdfVariant } from '../lib/quizPdfPro';
 import { EssayReviewModal } from './EssayReviewModal';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 
 gsap.registerPlugin(useGSAP);
 
@@ -426,10 +427,10 @@ export function InteractiveQuizCard({
           <button type="button" onClick={() => setPreviewOpen(false)} className="rounded-xl p-2 text-slate-500 hover:bg-white/70 dark:hover:bg-slate-800" aria-label={isAr ? 'إغلاق المعاينة' : 'Close preview'}><X className="h-5 w-5" /></button>
         </div>
         <div className="max-h-[calc(min(760px,92vh)-80px)] overflow-y-auto p-5">
-          <div className="mb-5 grid grid-cols-3 gap-2 text-center"><div className="rounded-2xl bg-[#007472]/10 dark:bg-[#2AC3BB]/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'الأسئلة' : 'Questions'}</p><p className="mt-1 text-lg font-black text-[#007472] dark:text-[#2AC3BB]">{quiz.questions.length}</p></div><div className="rounded-2xl bg-amber-500/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'التقييم' : 'Rating'}</p><p className="mt-1 text-lg font-black text-amber-600">{quiz.ratingsCount ? `${quiz.avgRating} ` : '—'}</p></div><div className="rounded-2xl bg-emerald-500/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'المحاولات' : 'Plays'}</p><p className="mt-1 text-lg font-black text-emerald-600">{quiz.totalPlays || 0}</p></div></div>
+          <div className="mb-5 grid grid-cols-3 gap-2 text-center"><div className="rounded-2xl bg-[#007472]/10 dark:bg-[#2AC3BB]/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'الأسئلة' : 'Questions'}</p><p className="mt-1 text-lg font-black text-[#007472] dark:text-[#2AC3BB]">{quizQuestionCount(quiz)}</p></div><div className="rounded-2xl bg-amber-500/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'التقييم' : 'Rating'}</p><p className="mt-1 text-lg font-black text-amber-600">{quiz.ratingsCount ? `${quiz.avgRating} ` : '—'}</p></div><div className="rounded-2xl bg-emerald-500/10 p-3"><p className="text-xs font-bold text-slate-500">{isAr ? 'المحاولات' : 'Plays'}</p><p className="mt-1 text-lg font-black text-emerald-600">{quiz.totalPlays || 0}</p></div></div>
           {quiz.description && <p className="mb-5 rounded-2xl bg-slate-50 p-4 text-sm leading-7 text-slate-600 dark:bg-slate-900 dark:text-slate-300">{quiz.description}</p>}
           <div className="space-y-3">{quiz.questions.slice(0, 3).map((question, index) => <div key={question.id || index} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><div className="flex gap-3"><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#007472] text-xs font-black text-white">{index + 1}</span><div className="min-w-0 flex-1"><p className="font-bold leading-7 text-slate-800 dark:text-slate-100">{question.text}</p>{Array.isArray(question.options) && question.options.length > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">{question.options.slice(0, 4).map((option, optionIndex) => <span key={`${option}-${optionIndex}`} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300"><span className="font-black text-[#007472] dark:text-[#2AC3BB]">{String.fromCharCode(65 + optionIndex)}</span>{option}</span>)}</div>}{question.type === 'essay' && <span className="mt-3 inline-flex items-center gap-1 rounded-lg bg-amber-500/10 px-2 py-1 text-xs font-black text-amber-600"><CheckCircle2 className="h-3 w-3" />{isAr ? 'سؤال مقالي' : 'Essay question'}</span>}</div></div></div>)}</div>
-          {quiz.questions.length > 3 && <p className="mt-4 text-center text-xs font-bold text-slate-500">{isAr ? `تظهر أول 3 أسئلة فقط في المعاينة — إجمالي ${quiz.questions.length} سؤالاً.` : `Showing the first 3 questions — ${quiz.questions.length} questions total.`}</p>}
+          {quiz.questions.length > 3 && <p className="mt-4 text-center text-xs font-bold text-slate-500">{isAr ? `تظهر أول 3 أسئلة فقط في المعاينة — إجمالي ${quizQuestionCount(quiz)} سؤالاً.` : `Showing the first 3 questions — ${quizQuestionCount(quiz)} questions total.`}</p>}
           <button type="button" onClick={() => { setPreviewOpen(false); onStartQuiz(quiz.id); }} className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#007472] to-[#2AC3BB] py-3.5 text-sm font-black text-white shadow-lg shadow-primary/20"><Play className="h-4 w-4 fill-white" />{isAr ? 'ابدأ الاختبار الآن' : 'Start quiz now'}</button>
         </div>
       </div>
@@ -594,7 +595,7 @@ export function InteractiveQuizCard({
           <div className="flex items-center gap-1.5 flex-row-reverse flex-wrap">
             <span className="uipro-pill-badge bg-primary/10 text-primary dark:text-[#2AC3BB] border border-primary/20 dark:border-[#2AC3BB]/30 font-black">
               <Gem className="w-3.5 h-3.5 text-amber-500" />
-              <span>{quiz.questions.length} {t?.questionsCount || (isAr ? 'أسئلة' : 'Questions')}</span>
+              <span>{quizQuestionCount(quiz)} {t?.questionsCount || (isAr ? 'أسئلة' : 'Questions')}</span>
             </span>
             {quiz.category && (
               <span className="uipro-pill-badge text-[#005f5d] dark:text-[#2AC3BB] bg-teal-500/10 dark:bg-[#2AC3BB]/10 border border-teal-500/20 dark:border-[#2AC3BB]/30">

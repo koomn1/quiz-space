@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, Download, FileText, Loader2, X } from 'lucide-react';
 import type { Quiz } from '../types';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 import { showAppMessage } from './Toast';
 import { downloadQuizPdfBytes } from '../lib/quizPdf';
 import {
@@ -114,7 +115,7 @@ export function QuizPdfExportDialog({
               {isAr ? 'تصدير الاختبار PDF' : 'Export quiz as PDF'}
             </h3>
             <p className="mt-1 line-clamp-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-              {quiz.title} · {isAr ? `${quiz.questions.length} سؤالًا` : `${quiz.questions.length} questions`}
+              {quiz.title} · {isAr ? `${quizQuestionCount(quiz)} سؤالًا` : `${quizQuestionCount(quiz)} questions`}
             </p>
           </div>
           <button

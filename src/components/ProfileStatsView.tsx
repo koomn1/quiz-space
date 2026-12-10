@@ -12,6 +12,7 @@ import {
   CartesianGrid, Tooltip
 } from 'recharts';
 import { Quiz, QuizCompletion, UserStats } from '../types';
+import { quizQuestionCount } from '../lib/quizQuestionCount';
 import { getLearningStreakStatus, isTrialSubscription, saveUserProfile, updateBadgeAndNameColor, getVerificationBadges, setActiveVerificationBadge, setProfileMark } from '../lib/db';
 import RewardsSection from './RewardsSection';
 import { UserBadge } from './UserBadge';
@@ -1238,7 +1239,7 @@ export default function ProfileStatsView({
 
                     <div className="flex items-center justify-between text-xs text-slate-500 pt-3.5 border-t border-slate-100 dark:border-slate-800">
                       <div>
-                        <span>{isAr ? 'الأسئلة:' : 'Questions:'} <strong>{quiz.questions?.length || 0}</strong></span>
+                        <span>{isAr ? 'الأسئلة:' : 'Questions:'} <strong>{quizQuestionCount(quiz)}</strong></span>
                         <span className="mx-1">•</span>
                         <span>{isAr ? `حلّه ${quiz.totalPlays || 0} طالباً` : `Completed ${quiz.totalPlays || 0} times`}</span>
                       </div>

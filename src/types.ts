@@ -29,6 +29,8 @@ export interface Quiz {
   creatorQuizFrameId?: string;
   creatorIsPremium?: boolean;
   questions: Question[];
+  /** Server-side count of questions, when the select asks for it. */
+  questionCount?: number;
   createdAt: string;
   totalPlays: number;
   avgRating: number;
