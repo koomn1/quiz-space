@@ -10,6 +10,7 @@ import {
   scrambleTiles,
   scoreSecretWordRound,
   SECRET_WORD_CATEGORIES,
+  TIME_BONUS_MAX,
   wordPoints,
 } from './secretWordEngine';
 import { SECRET_WORD_THEMES } from '../data/gameLevels';
@@ -104,13 +105,24 @@ describe('secretWordEngine', () => {
 
   it('scores the word, the clock left and the hints', () => {
     expect(wordPoints('تمساح')).toBe(50);
-    const clean = scoreSecretWordRound({ word: 'تمساح', solved: true, secondsLeft: 30, hintsUsed: 0 });
-    const hinted = scoreSecretWordRound({ word: 'تمساح', solved: true, secondsLeft: 30, hintsUsed: 2 });
+    const clean = scoreSecretWordRound({ word: 'تمساح', solved: true, secondsLeft: 30, hintsUsed: 0, clockSeconds: 45 });
+    const hinted = scoreSecretWordRound({ word: 'تمساح', solved: true, secondsLeft: 30, hintsUsed: 2, clockSeconds: 45 });
     expect(clean - hinted).toBe(2 * HINT_COST_POINTS);
     expect(clean).toBe(110);
-    expect(scoreSecretWordRound({ word: 'تمساح', solved: false, secondsLeft: 0, hintsUsed: 0 })).toBe(0);
+    expect(scoreSecretWordRound({ word: 'تمساح', solved: false, secondsLeft: 0, hintsUsed: 0, clockSeconds: 45 })).toBe(0);
     // A hint can eat the whole round but never pays negative points.
-    expect(scoreSecretWordRound({ word: 'بطة', solved: true, secondsLeft: 0, hintsUsed: 9 })).toBe(0);
+    expect(scoreSecretWordRound({ word: 'بطة', solved: true, secondsLeft: 0, hintsUsed: 9, clockSeconds: 45 })).toBe(0);
+  });
+
+  it('runs five minutes and pays the clock as a share of it', () => {
+    expect(ROUND_SECONDS).toBe(300);
+    expect(TIME_BONUS_MAX).toBe(90);
+    // Ten seconds left is ten seconds left: worth 20 points on the old clock, and
+    // a tenth of the bonus on the new one, so the economy is untouched.
+    expect(scoreSecretWordRound({ word: 'تمساح', solved: true, secondsLeft: 10, hintsUsed: 0, clockSeconds: 45 })).toBe(70);
+    expect(scoreSecretWordRound({ word: 'تمساح', solved: true, secondsLeft: 10, hintsUsed: 0, clockSeconds: 300 })).toBe(53);
+    // Never more than the old maximum, whatever the clock.
+    expect(scoreSecretWordRound({ word: 'تمساح', solved: true, secondsLeft: 9999, hintsUsed: 0, clockSeconds: 300 })).toBe(140);
   });
 
 });

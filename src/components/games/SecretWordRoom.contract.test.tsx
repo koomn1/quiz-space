@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// The room as he asked for it: the picture lives inside a frame of its own with
+// nothing of it running behind the card, the clock is five minutes, and the riddle
+// is the last thing on the card, showing only once every letter is placed.
+
+vi.mock('canvas-confetti', () => ({ default: () => {} }));
+vi.mock('gsap', () => {
+  // Motion is not what this file measures: every gsap call is a no-op that keeps
+  // its chain shape, so the letters land without an animation to wait on.
+  const chain: any = new Proxy(() => chain, { get: () => chain });
+  return { default: chain, gsap: chain };
+});
+vi.mock('../../lib/sound', () => ({ playNotificationSound: () => {} }));
+vi.mock('../../lib/miniGamesServer', () => ({
+  claimGamePlay: async () => ({ status: 'paid', coins: 0, points: 0 }),
+  fetchGameAllowance: async () => ({ remainingPlays: 3, maxPlays: 3 }),
+  playRefusalNote: () => '',
+}));
+vi.mock('../../lib/db', () => ({
+  awardGameStars: async () => null,
+  exchangeStarsForCoins: async () => null,
+}));
+
+import { SecretWordGame } from './SecretWordGame';
+import { ROUND_SECONDS, buildSecretWordRound, scoreSecretWordRound } from '../../lib/secretWordEngine';
+
+const DATE = '2026-12-11';
+
+describe('the secret word room', () => {
+  afterEach(() => cleanup());
+
+  it('gives the round five minutes', () => {
+    expect(ROUND_SECONDS).toBe(300);
+    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+    expect(screen.getByTestId('sw-timer').textContent).toContain('05:00');
+  });
+
+  it('keeps the picture inside a frame, with no art behind the card', () => {
+    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+    const frame = screen.getByTestId('sw-frame');
+    const picture = screen.getByTestId('sw-picture');
+    expect(frame.contains(picture)).toBe(true);
+    // The frame is a bordered box of its own, not a full-bleed background layer.
+    expect(frame.className).toContain('border');
+    expect(frame.className).not.toContain('absolute');
+    // The art is a portrait illustration: the frame is portrait too, so the whole
+    // picture shows instead of a cropped band of it.
+    expect(picture.className).toContain('object-cover');
+    expect(picture.className).toContain('aspect-[3/4]');
+    expect(picture.className).not.toContain('h-full');
+  });
+
+  it('shows the riddle only after the last letter is placed', async () => {
+    const round = buildSecretWordRound(DATE, 0);
+    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+
+    expect(screen.queryByTestId('sw-riddle')).toBeNull();
+
+    // The tiles as the box draws them, in order.
+    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-tile]'));
+    const used: number[] = [];
+    const pick = (letter: string) => {
+      const node = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() === letter);
+      if (!node) throw new Error(`no tile left for ${letter}`);
+      const index = Number(node.getAttribute('data-tile'));
+      used.push(tiles.indexOf(node));
+      return index;
+    };
+
+    const word = round.word.split('');
+    // Every letter but the last: the riddle stays away.
+    for (const letter of word.slice(0, -1)) {
+      fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
+    }
+    expect(screen.queryByTestId('sw-riddle')).toBeNull();
+
+    // The last letter, a wrong one, so the round is still in play and the riddle shows.
+    const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
+    expect(wrong).toBeTruthy();
+    fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
+
+    await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy());
+    expect(screen.getByTestId('sw-riddle').textContent).toContain(round.clue);
+  });
+
+  it('no longer prints the riddle above the slots', () => {
+    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
+    expect(screen.queryByTestId('sw-clue')).toBeNull();
+    // The letter count is still up top, so the player knows how long the word is.
+    expect(screen.getByTestId('sw-letter-count').textContent).toContain(String(buildSecretWordRound(DATE, 0).word.length));
+  });
+
+  it('pays the same points for the same speed on the longer clock', () => {
+    const word = 'تمساح';
+    // Half the clock gone, on the old 45 second round and on the five minute one.
+    const halfOfOld = scoreSecretWordRound({ word, solved: true, secondsLeft: 22.5, hintsUsed: 0, clockSeconds: 45 });
+    const halfOfNew = scoreSecretWordRound({ word, solved: true, secondsLeft: ROUND_SECONDS / 2, hintsUsed: 0, clockSeconds: ROUND_SECONDS });
+    expect(halfOfNew).toBe(halfOfOld);
+    // A full clock pays the old maximum, not five minutes' worth of seconds.
+    const fullOld = scoreSecretWordRound({ word, solved: true, secondsLeft: 45, hintsUsed: 0, clockSeconds: 45 });
+    const fullNew = scoreSecretWordRound({ word, solved: true, secondsLeft: ROUND_SECONDS, hintsUsed: 0, clockSeconds: ROUND_SECONDS });
+    expect(fullNew).toBe(fullOld);
+    expect(fullNew).toBe(140);
+  });
+});

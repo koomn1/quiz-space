@@ -41,8 +41,20 @@ export interface SecretWordRound {
 /** The box is 3x3: nine letters fit a 390-wide phone without shrinking the type. */
 export const BOX_SIZE = 3;
 
-/** Seconds for one word. */
-export const ROUND_SECONDS = 45;
+/** Seconds for one word: five minutes, so the clock is a limit and not a hurry. */
+export const ROUND_SECONDS = 300;
+
+/**
+ * The clock the points were priced against. The time bonus is a share of this,
+ * so a five-minute clock pays exactly what the old 45-second one paid for the
+ * same speed: finish with the whole clock left and you get TIME_BONUS_MAX either
+ * way, finish with half of it gone and you get half of it. The clock changed,
+ * the economy did not.
+ */
+export const POINTS_CLOCK_SECONDS = 45;
+
+/** The most the clock can add to a word. */
+export const TIME_BONUS_MAX = POINTS_CLOCK_SECONDS * 2;
 
 /** Points a hint takes off the round. */
 export const HINT_COST_POINTS = 20;
@@ -142,9 +154,15 @@ export function scoreSecretWordRound(input: {
   solved: boolean;
   secondsLeft: number;
   hintsUsed: number;
+  /** The clock this round ran on. Defaults to the round clock. */
+  clockSeconds?: number;
 }): number {
   if (!input.solved) return 0;
-  const base = wordPoints(input.word) + Math.round(Math.max(0, input.secondsLeft) * 2);
+  const clock = Math.max(1, input.clockSeconds ?? ROUND_SECONDS);
+  // A share of the clock, not a count of seconds, so the bonus is the same
+  // whichever clock the round runs on.
+  const share = Math.min(1, Math.max(0, input.secondsLeft / clock));
+  const base = wordPoints(input.word) + Math.round(share * TIME_BONUS_MAX);
   const penalty = Math.max(0, input.hintsUsed) * HINT_COST_POINTS;
   return Math.max(0, base - penalty);
 }

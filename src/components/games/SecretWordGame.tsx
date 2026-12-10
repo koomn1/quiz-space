@@ -212,6 +212,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         solved: didSolve,
         secondsLeft: timeLeft,
         hintsUsed,
+        clockSeconds: round.seconds,
       });
       const total = speedScore(base, tier);
       const earnedStars = didSolve ? speedStars(tier, hintsUsed) : 0;
@@ -417,6 +418,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const backdrop = backdropFor(round.categoryId);
   const art = themeById(SECRET_WORD_THEMES, round.categoryId)?.background ?? null;
   const filled = slots.filter((letter) => letter !== null).length;
+  /** Every slot is taken, so the riddle is due. */
+  const allFilled = filled === slots.length;
   const canHint = phase === 'play' && slots.some((letter, i) => letter === null && !locked[i]);
   /** A word is a play, so the ladder stops when the day's plays are gone. */
   const canContinue = !allowance || allowance.remainingPlays > 0;
@@ -437,25 +440,6 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           backgroundImage: `radial-gradient(120% 75% at 85% -10%, ${backdrop.blobs[0]}bb, rgba(6,29,29,0) 60%), radial-gradient(110% 70% at 8% 108%, ${backdrop.blobs[1]}aa, rgba(6,29,29,0) 62%)`,
         }}
       />
-      {art ? (
-        <div className="pointer-events-none absolute inset-0" aria-hidden>
-          <img
-            src={art}
-            alt=""
-            className="h-full w-full object-cover"
-            style={{ opacity: 0.9 }}
-            decoding="async"
-          />
-          {/* scrims keep the header, the clue and the footer legible over the art */}
-          <div
-            className="absolute inset-0"
-            style={{
-              backgroundImage:
-                'linear-gradient(to bottom, rgba(6,29,29,1) 0%, rgba(6,29,29,0.98) 14%, rgba(6,29,29,0.72) 24%, rgba(6,29,29,0.18) 34%, rgba(6,29,29,0) 42%), linear-gradient(to top, rgba(6,29,29,1) 0%, rgba(6,29,29,0.98) 18%, rgba(6,29,29,0.7) 30%, rgba(6,29,29,0.16) 40%, rgba(6,29,29,0) 48%)',
-            }}
-          />
-        </div>
-      ) : null}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="sw-blobs" aria-hidden="true">
         <span className="sw-blob sw-blob-a" style={{ top: '-18%', right: '-20%', width: 360, height: 360, opacity: 0.75, background: `radial-gradient(circle, ${backdrop.blobs[0]}, transparent 62%)` }} />
         <span className="sw-blob sw-blob-b" style={{ bottom: '-24%', left: '-18%', width: 330, height: 330, opacity: 0.55, background: `radial-gradient(circle, ${backdrop.blobs[1]}, transparent 64%)` }} />
@@ -533,16 +517,27 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           </div>
         </div>
 
-        {/* The clue: what the word means, and how many letters it has */}
-        <div
-          className="mt-3 rounded-2xl border border-[#2AC3BB]/25 bg-[#031717]/70 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-          data-testid="sw-clue"
-        >
-          <p className="text-[10px] font-black tracking-wider text-[#2AC3BB]">
-            الدليل · {round.word.length} حروف
-          </p>
-          <p className="mt-0.5 text-[13px] font-black leading-snug text-[#FBDFC7]">{round.clue}</p>
-        </div>
+        {/* The picture hangs in a frame of its own. The art is a portrait
+            illustration, so the frame is portrait too and the whole picture shows:
+            nothing of it runs behind the card any more. */}
+        {art ? (
+          <div
+            className="mx-auto mt-3 w-[128px] rounded-2xl border-2 border-[#2AC3BB]/45 bg-[#031717] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_18px_-12px_rgba(0,0,0,0.8)]"
+            data-testid="sw-frame"
+          >
+            <img
+              src={art}
+              alt=""
+              data-testid="sw-picture"
+              className="aspect-[3/4] w-full rounded-xl object-cover"
+              decoding="async"
+            />
+          </div>
+        ) : null}
+
+        <p className="mt-2 text-center text-[11px] font-black tracking-wider text-[#2AC3BB]" data-testid="sw-letter-count">
+          {round.word.length} حروف
+        </p>
 
         {/* The word being built, right to left */}
         <div className="mt-3 flex items-center justify-center gap-1.5" data-testid="sw-slots">
@@ -628,6 +623,18 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             <span>امسح</span>
           </button>
         </div>
+
+        {/* The riddle is the last thing on the card, and it only shows once every
+            letter is placed: the picture and the letter count are the clue until then. */}
+        {allFilled && phase === 'play' && (
+          <div
+            className="mt-3 rounded-2xl border border-[#EE8361]/45 bg-[#031717]/85 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+            data-testid="sw-riddle"
+          >
+            <p className="text-[10px] font-black tracking-wider text-[#EE8361]">الفزورة</p>
+            <p className="mt-0.5 text-[13px] font-black leading-snug text-[#FBDFC7]">{round.clue}</p>
+          </div>
+        )}
 
         {filled === 0 && cleared === 0 && phase === 'play' && (
           <p className="mt-2 text-center text-[11px] font-semibold text-[#FBDFC7]/85 [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
