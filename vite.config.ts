@@ -55,17 +55,25 @@ export default defineConfig(({ command }) => ({
       sourcemap: false,
       rollupOptions: {
         output: {
-          manualChunks: {
-            react: ['react', 'react-dom', 'react/jsx-runtime'],
-            motion: ['gsap', '@gsap/react'],
-            icons: ['lucide-react'],
-            charts: ['recharts'],
-            pdf: ['jspdf'],
-            supabase: ['@supabase/supabase-js'],
-            three: ['three', '@react-three/fiber', '@react-three/drei'],
-            'pdf-processing': ['pdfjs-dist', 'unpdf', 'pdf-lib'],
-            documents: ['mammoth', 'jszip'],
-            ai: ['openai'],
+          // A function, not a fixed object. With the object form Rollup gives each listed package its
+          // chunk and also pulls that package's dependencies into it, so when React (a dependency of
+          // three, @react-three/fiber and recharts) was not yet claimed it was absorbed into the three
+          // chunk, no react chunk was emitted, and the entry had to import the 1 MB three chunk (and
+          // charts, and pdf) on every page just to start React. Here each module is assigned by its own
+          // id and nothing is pulled in with it.
+          //
+          // Pinned: React and what React needs, and the three packages the entry itself imports
+          // (lucide-react, supabase, gsap) so they keep stable hashes across deploys.
+          // Left to Rollup's default splitting: three, @react-three, recharts, jspdf, pdfjs-dist, unpdf,
+          // pdf-lib, mammoth, jszip, openai. Only lazy routes import them, so the default puts them in
+          // chunks that only those routes load, and nothing can drag them into the entry.
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
+            if (/[\\/]node_modules[\\/](react|react-dom|scheduler|use-sync-external-store)[\\/]/.test(id)) return 'react';
+            if (/[\\/]node_modules[\\/]lucide-react[\\/]/.test(id)) return 'icons';
+            if (/[\\/]node_modules[\\/]@supabase[\\/]/.test(id)) return 'supabase';
+            if (/[\\/]node_modules[\\/](gsap|@gsap[\\/]react)[\\/]/.test(id)) return 'motion';
+            return undefined;
           },
         },
       },
