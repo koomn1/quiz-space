@@ -13,6 +13,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:quizspace_mobile/data/quizspace_repository.dart';
+import 'package:quizspace_mobile/design/qs_tokens.dart';
 import 'package:quizspace_mobile/main.dart' as app;
 import 'package:quizspace_mobile/screens/auth_screen.dart';
 import 'package:quizspace_mobile/screens/native_app_shell.dart';
@@ -40,6 +42,32 @@ void main() {
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets('the app opens on the Arabic sign-in screen, right to left', (tester) async {
+    // The sign-up page in both themes first, from the same screen the app uses.
+    // The app ships light-only (main.dart pins ThemeMode.light), so the dark
+    // frames are the same screen pumped in the dark theme, on the device.
+    if (Platform.isAndroid) {
+      await binding.convertFlutterSurfaceToImage();
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final repository = QuizSpaceRepository(
+      supabaseUrl: const String.fromEnvironment('SUPABASE_URL'),
+      supabaseAnonKey: const String.fromEnvironment('SUPABASE_ANON_KEY'),
+    );
+    for (final (theme, name) in [(QsTheme.light(), 'light'), (QsTheme.dark(), 'dark')]) {
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey('uat-$name'),
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        home: AuthScreen(key: ValueKey('auth-$name'), repository: repository),
+      ));
+      await tester.pump(const Duration(milliseconds: 700));
+      await binding.takeScreenshot('03-signin-$name');
+      await tester.tap(find.text('حساب جديد'));
+      await tester.pump(const Duration(milliseconds: 700));
+      await binding.takeScreenshot('04-signup-$name');
+    }
+    debugPrint('UAT: captured the sign-up page in both themes, both tabs');
+
     app.main();
 
     final opened = await pumpUntil(tester, find.byType(AuthScreen));

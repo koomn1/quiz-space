@@ -61,8 +61,6 @@ flutter:
     - assets/chest/
     - assets/badges/
     - assets/frames/
-    - assets/login-bg.jpg
-    - assets/login-bg-light.jpg
 
 # The launcher icon is the app's first frame on Android 12+, which draws the
 # app icon as the launch screen before Flutter starts. It uses the same mark the

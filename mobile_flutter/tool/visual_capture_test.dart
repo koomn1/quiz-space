@@ -203,8 +203,6 @@ void main() {
     await tester.runAsync(() async {
       final context = tester.element(find.byType(MaterialApp));
       await precacheImage(const AssetImage('assets/quizspace-logo.webp'), context);
-      await precacheImage(const AssetImage('assets/login-bg.jpg'), context);
-      await precacheImage(const AssetImage('assets/login-bg-light.jpg'), context);
       for (final rig in ['light', 'dark']) {
         for (final frame in ['00', '06', '12']) {
           await precacheImage(AssetImage('assets/chest/chest-$rig-$frame.png'), context);
