@@ -26,6 +26,10 @@ export interface CosmoErrorContext {
  */
 export function cosmoErrorMessage(error: unknown, isAr: boolean, context: CosmoErrorContext = {}): string {
   const raw = error instanceof Error ? error.message.trim() : '';
+  // Our own request deadline surfaces as an AbortError from fetch ("signal is aborted without reason").
+  // That is the app's clock running out, not something a student should read.
+  const name = error && typeof error === 'object' && 'name' in error ? String((error as { name: unknown }).name) : '';
+  if (name === 'AbortError' || /^signal is aborted/i.test(raw)) return isAr ? COSMO_BUSY_TEXT : COSMO_BUSY_TEXT_EN;
   const silent = !raw || raw === 'empty' || isProviderDiagnostic(raw);
   if (silent && context.imageUnreadable) return isAr ? COSMO_IMAGE_UNREADABLE_TEXT : COSMO_IMAGE_UNREADABLE_TEXT_EN;
   if (!raw || raw === 'empty') return isAr ? COSMO_GENERIC_TEXT : COSMO_GENERIC_TEXT_EN;

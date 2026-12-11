@@ -505,7 +505,10 @@ export async function askAIStream(
     return { text: result.text };
   }
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), AI_STREAM_TIMEOUT_MS);
+  // A fired timer is our own deadline running out, not the user stopping the answer: the fallback
+  // below has to tell the two apart.
+  let streamTimedOut = false;
+  const timeoutId = window.setTimeout(() => { streamTimedOut = true; controller.abort(); }, AI_STREAM_TIMEOUT_MS);
   if (options.signal) {
     if (options.signal.aborted) {
       controller.abort();
@@ -571,6 +574,12 @@ export async function askAIStream(
   } catch (error) {
     if (options.signal?.aborted) {
       return { text: fullText };
+    }
+    // Our own deadline fired. The fallback runs on a shorter budget than the server's own provider
+    // timeout, so on a slow question it cannot succeed: it only re-asks the same expensive question
+    // and doubles the wait before the same failure. End the turn here instead.
+    if (streamTimedOut) {
+      throw error;
     }
     if (!fullText) {
       return workerRequest<{ text: string }>('/api/ai/chat', { prompt, ...options }, AI_STREAM_FALLBACK_TIMEOUT_MS);
