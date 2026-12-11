@@ -4,7 +4,6 @@ import { LessonStepScanner } from '../lessonStream';
 import { extractPdfTextContent, extractQuestionsFromText } from '../documentExtraction';
 import { extractExcelText } from '../extractionJobs';
 import { parseAllowedQuestionTypes } from '../extraction/prompts';
-import { buildTranscriptionQuizPrompt } from '../transcriptionQuizPrompt';
 import { normalizeQuestions, validateGeneratedQuestions, validateStrictQuizPayload } from '../extraction/schemas';
 import { generateCerebrasText } from '../providerChain';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
@@ -516,9 +515,8 @@ export async function handleAiRoutes(
     }
     const pageMarkers = [...transcription.matchAll(/^--- صفحة (\d+) ---$/gm)].map(match => Number(match[1]));
     if (pageMarkers.length !== pageCount || pageMarkers.some((page, index) => page !== index + 1)) return json({ error: 'Page transcription is incomplete or out of order.' }, 422, headers);
-    const customInstruction = typeof body.customInstruction === 'string' ? body.customInstruction : '';
-    const allowed = parseAllowedQuestionTypes(customInstruction);
-    const prompt = buildTranscriptionQuizPrompt(transcription, customInstruction, allowed);
+    const allowed = parseAllowedQuestionTypes(typeof body.customInstruction === 'string' ? body.customInstruction : '');
+    const prompt = `أنت تؤلف اختبارًا من التفريغ الكامل أدناه. لا تلخص المصدر ولا تخترع معلومات. أخرج JSON فقط: {"title":"","description":"","questions":[{"number":1,"text":"","type":"mcq","options":["",""],"correctIndex":0,"correctAnswer":"","explanation":""}]}. يجب أن يحتوي كل سؤال على كل الحقول المطلوبة بما فيها type. يجب أن تطابق الإجابة الصحيحة الخيار المشار إليه. الأنواع المسموحة فقط: ${allowed.join(', ')}. اكتب بلغة المصدر. تعليمات إضافية: ${String(body.customInstruction || '').slice(0, 2000)}\n\nالتفريغ الكامل:\n${transcription}`;
     let lastError = 'unknown schema error';
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
