@@ -81,7 +81,7 @@ vi.mock('../reactbits/GiftBox/GiftBox', () => ({
 }));
 
 import { MysteryChestRoom } from './MysteryChestRoom';
-import { GIFT_BOX_PALETTE, GIFT_BOX_REVEAL_CAP_MS } from './QuizGiftBox';
+import { GIFT_BOX_PALETTE, GIFT_BOX_SCENE_WAIT_MS } from './QuizGiftBox';
 
 function renderRoom(props: Partial<React.ComponentProps<typeof MysteryChestRoom>> = {}) {
   return render(
@@ -168,7 +168,9 @@ describe('the chest room opens the site gift box instead of the old model', () =
       expect(screen.queryByText(/\+21 نقطة/)).toBeNull();
 
       await act(async () => {
-        vi.advanceTimersByTime(GIFT_BOX_REVEAL_CAP_MS + 100);
+        // A scene that never draws is covered by the outer wait now, not the reveal cap: the cap
+        // is measured from the first drawn frame, and there is no frame here.
+        vi.advanceTimersByTime(GIFT_BOX_SCENE_WAIT_MS + 100);
       });
 
       expect(screen.getByText(/\+21 نقطة/)).toBeTruthy();

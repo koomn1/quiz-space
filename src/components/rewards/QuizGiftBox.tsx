@@ -34,6 +34,30 @@ export const GIFT_BOX_SIZE = 448;
  */
 export const GIFT_BOX_REVEAL_CAP_MS = 4000;
 
+/**
+ * The longest a claim may wait for the scene to arrive at all.
+ *
+ * The cap above is measured from the moment the box is actually drawing, so the opening timeline
+ * always gets its budget. This one is the outer wall: if the scene never arrives (a dead chunk, a
+ * device that cannot run it), the card still appears, just later. The claim is already paid, so the
+ * reward must never be lost to a scene that never came.
+ */
+export const GIFT_BOX_SCENE_WAIT_MS = 12000;
+
+/**
+ * The scene, imported once and kept.
+ *
+ * The corner widget mounts the box on every page, so by the time a member taps it the module is
+ * usually warm and the reveal's opening costs nothing. On a cold cache it is not: three.module is
+ * about 190 KB and took 3.6 s on one measured connection, which was most of the old cap. The import
+ * is shared here so the warm-up below and the box itself cannot download it twice.
+ */
+let giftBoxScene: Promise<unknown> | null = null;
+export const loadGiftBoxScene = () => {
+  if (!giftBoxScene) giftBoxScene = import('../reactbits/GiftBox/GiftBox');
+  return giftBoxScene;
+};
+
 export interface QuizGiftBoxHandle {
   open: () => void;
   reset: () => void;
@@ -77,6 +101,8 @@ export const QuizGiftBox = forwardRef<QuizGiftBoxHandle, QuizGiftBoxProps>(funct
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [Box, setBox] = useState<any>(null);
   const [unavailable, setUnavailable] = useState(false);
+  // The scene is on screen and drawing. Only then does the reveal's budget start running.
+  const [sceneDrawing, setSceneDrawing] = useState(false);
   // The box revealed, or the cap below gave up waiting for it: either way the content is due.
   const [revealed, setRevealed] = useState(false);
   const boxRef = useRef<QuizGiftBoxHandle | null>(null);
@@ -107,7 +133,7 @@ export const QuizGiftBox = forwardRef<QuizGiftBoxHandle, QuizGiftBoxProps>(funct
       return undefined;
     }
     let alive = true;
-    loadChunkWithRecovery(() => import('../reactbits/GiftBox/GiftBox'), 'gift-box')
+    loadChunkWithRecovery(() => loadGiftBoxScene() as Promise<Record<string, unknown>>, 'gift-box')
       .then((module) => {
         if (!alive) return;
         const component = (module as any).default;
@@ -122,6 +148,47 @@ export const QuizGiftBox = forwardRef<QuizGiftBoxHandle, QuizGiftBoxProps>(funct
     };
   }, [startOpen]);
 
+  // Warm the scene while nothing depends on it. A member who taps the box a second after the page
+  // lands should not be paying for the download at that moment: the reveal then has the module in
+  // hand and its cap only has to cover the animation, not the network.
+  useEffect(() => {
+    if (startOpen || !hasWebGL()) return undefined;
+    let cancelled = false;
+    const warm = () => {
+      if (cancelled) return;
+      void loadGiftBoxScene().catch(() => {
+        /* the box itself reports a chunk that will not load */
+      });
+    };
+    const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })
+      .requestIdleCallback;
+    if (typeof idle === 'function') {
+      const id = idle(warm, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(warm, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [startOpen]);
+
+  // The scene has mounted: two frames later it is drawing, and the reveal's clock starts there.
+  useEffect(() => {
+    if (!open || unavailable || !Box) return undefined;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setSceneDrawing(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      if (second) cancelAnimationFrame(second);
+    };
+  }, [open, unavailable, Box]);
+
   // Ask the box to open. When it cannot run at all there is nothing to animate, so the content is
   // due the moment the room asks for it.
   useEffect(() => {
@@ -130,12 +197,15 @@ export const QuizGiftBox = forwardRef<QuizGiftBoxHandle, QuizGiftBoxProps>(funct
     else boxRef.current?.open();
   }, [open, Box, unavailable]);
 
-  // The wall-clock cap: the claim is already paid, so the reward is never left waiting on frames.
+  // The reveal budget. Once the scene is drawing, the published timeline gets its own cap measured
+  // from there, so a slow network cannot eat the animation. Before that, the outer wait covers a
+  // scene that never arrives. Either way the reward lands: the claim is already paid.
   useEffect(() => {
     if (!open || unavailable) return undefined;
-    const timer = window.setTimeout(() => setRevealed(true), GIFT_BOX_REVEAL_CAP_MS);
+    const budget = sceneDrawing ? GIFT_BOX_REVEAL_CAP_MS : GIFT_BOX_SCENE_WAIT_MS;
+    const timer = window.setTimeout(() => setRevealed(true), budget);
     return () => window.clearTimeout(timer);
-  }, [open, unavailable]);
+  }, [open, unavailable, sceneDrawing]);
 
   // One reveal report, whoever gets there first: the box's own callback, the cap, or a browser that
   // cannot run the scene. The room celebrates on this, so it fires exactly once and is never
