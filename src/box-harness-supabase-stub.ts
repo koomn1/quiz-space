@@ -14,10 +14,10 @@ const PRIZE = {
   type: 'coins',
   points: 250,
   coins: 120,
-  item_id: null,
-  item_name: 'إطار «المدار»',
+  item_id: 'frame_neon_orbit',
+  item_name: 'مدار نيون',
   duration_days: 7,
-  label: 'إطار «المدار» لمدة 7 أيام',
+  label: 'مدار نيون لمدة 7 أيام',
 };
 
 export function createClient() {

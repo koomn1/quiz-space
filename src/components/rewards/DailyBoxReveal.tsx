@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { Clock, Sparkles } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { claimDailyRewardBox, type RewardRarity } from '../../lib/db';
 import { QuizGiftBox } from './QuizGiftBox';
 import { QuizSpaceCoinsToken, QuizSpacePointsToken } from '../brand/QuizSpaceTokens';
+import { rewardArtwork } from '../../lib/rewardArtwork';
 
 /**
  * The daily box, opened in the middle of the screen.
@@ -45,6 +46,7 @@ interface Won {
   label: string;
   points: number;
   coins: number;
+  itemId?: string | null;
   itemName?: string | null;
   durationDays?: number | null;
 }
@@ -135,6 +137,7 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
             label: result.prize?.label || '',
             points: result.prize?.points || 0,
             coins: result.prize?.coins || 0,
+            itemId: result.prize?.itemId ?? null,
             itemName: result.prize?.itemName ?? null,
             durationDays: result.prize?.durationDays ?? null,
           });
@@ -260,7 +263,7 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
 
   const cards = useMemo(() => {
     if (!won) return [];
-    const list: { key: string; label: string; value: string; kind: 'points' | 'coins' | 'item' }[] = [];
+    const list: { key: string; label: string; value: string; kind: 'points' | 'coins' | 'item'; art?: string | null }[] = [];
     if (won.points > 0) {
       list.push({
         key: 'points',
@@ -283,6 +286,9 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
         label: won.itemName,
         value: won.durationDays ? `${won.durationDays} ${isAr ? 'يوم' : 'days'}` : isAr ? 'هدية' : 'Gift',
         kind: 'item',
+        // The frame's own artwork, the one the store shows. A reward the store has no picture
+        // for gets no picture here either: the card prints its name and nothing else.
+        art: rewardArtwork(won.itemId),
       });
     }
     return list;
@@ -359,15 +365,25 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
                           data-testid="box-gift-card"
                           className={`flex h-[150px] w-[116px] flex-col items-center justify-between rounded-[26px] border bg-gradient-to-b ${rarity.edge} ${rarity.card} px-2.5 py-4 shadow-[0_26px_46px_-18px_rgba(0,0,0,0.9)]`}
                         >
-                          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/5">
-                            {card.kind === 'points' ? (
-                              <QuizSpacePointsToken className="h-7 w-7" />
-                            ) : card.kind === 'coins' ? (
-                              <QuizSpaceCoinsToken className="h-7 w-7" />
-                            ) : (
-                              <Sparkles className="h-6 w-6 text-[#FBDFC7]" aria-hidden="true" />
-                            )}
-                          </span>
+                          {card.kind === 'item' && card.art ? (
+                            <img
+                              src={card.art}
+                              alt=""
+                              aria-hidden="true"
+                              draggable={false}
+                              className="h-14 w-14 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.55)]"
+                            />
+                          ) : card.kind === 'item' ? (
+                            <span className="h-14 w-14" aria-hidden="true" />
+                          ) : (
+                            <span className="grid h-11 w-11 place-items-center rounded-2xl bg-white/5">
+                              {card.kind === 'points' ? (
+                                <QuizSpacePointsToken className="h-7 w-7" />
+                              ) : (
+                                <QuizSpaceCoinsToken className="h-7 w-7" />
+                              )}
+                            </span>
+                          )}
                           <span className="flex flex-col items-center gap-1">
                             <span dir="ltr" className="text-xl font-black leading-none text-[#FCF6EE]">
                               {card.value}
