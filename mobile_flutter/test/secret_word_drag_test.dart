@@ -328,4 +328,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await _capture(tester, '/tmp/sw-riddle-dark.png');
   });
+
+  testWidgets('a revealed letter of the secret fills its slot and costs a star', (tester) async {
+    await _loadFonts();
+    tester.view.physicalSize = const Size(1023.75, 2215.5);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final puzzle = buildSecretWordPuzzle(seed: 11);
+    await tester.pumpWidget(_app(QsTheme.light(), SecretWordScreen(repository: _StubRepository(), seed: 11)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final geometry = _Geometry.of(tester, puzzle);
+    for (final word in puzzle.words) {
+      await _dragWord(tester, geometry, word).then((gesture) => gesture.up());
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('الفزورة'), findsOneWidget);
+
+    // The second hint is offered at the riddle and nowhere earlier.
+    final reveal = find.byKey(const ValueKey('reveal-secret-letter'));
+    expect(reveal, findsOneWidget);
+    await tester.tap(reveal);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // The first slot now holds the answer's own first letter.
+    expect(find.text(puzzle.answer[0]), findsWidgets);
+    // One star is gone: the round can no longer be three.
+    await tester.tap(find.byKey(const ValueKey('reveal-secret-letter')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text(puzzle.answer[1]), findsWidgets);
+  });
 }

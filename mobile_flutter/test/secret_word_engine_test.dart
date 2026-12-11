@@ -97,6 +97,33 @@ void main() {
     }
   });
 
+  test('no two words share a cell, and every word crosses another path', () {
+    for (var seed = 1; seed <= 60; seed++) {
+      final puzzle = buildSecretWordPuzzle(seed: seed);
+      final reason = 'seed $seed';
+
+      final seen = <(int, int)>{};
+      for (final placed in puzzle.words) {
+        for (final cell in placed.cells) {
+          expect(seen.add(cell), isTrue, reason: '$reason ${placed.word} shares $cell');
+        }
+      }
+
+      expect(everyWordCrosses(puzzle.words), isTrue,
+          reason: '$reason has a word that crosses nothing');
+      expect(crossings(puzzle.words), isNotEmpty, reason: reason);
+    }
+  });
+
+  test('a crossing is counted where the strokes meet, not where they touch', () {
+    // Two parallel runs never meet.
+    expect(wordPathsCross([(1, 0), (1, 1), (1, 2)], [(2, 0), (2, 1), (2, 2)]), isFalse);
+    // A vertical run sharing a cell with a horizontal one is a touch, not a crossing.
+    expect(wordPathsCross([(2, 0), (2, 1), (2, 2), (2, 3)], [(0, 1), (1, 1), (2, 1), (3, 1)]), isFalse);
+    // Crossing between cells: the vertical run passes between two letters.
+    expect(wordPathsCross([(2, 0), (2, 2)], [(1, 1), (3, 1)]), isTrue);
+  });
+
   test('every word runs the way Arabic reads: right to left, top to bottom',
       () {
     for (var seed = 1; seed <= 25; seed++) {

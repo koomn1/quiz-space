@@ -286,6 +286,9 @@ SecretWordPuzzle? _attempt(
   }
   if (placed.length < secretWordMinCount) return null;
   if (used != targetUsed) return null;
+  // No two words share a cell, and the paths must visibly cross: a board whose
+  // words all stand apart is not the board the game is played on.
+  if (!everyWordCrosses(placed)) return null;
 
   // What no word uses is what the player has left to work the answer out of:
   // the answer's own letters plus a few decoys. The grid is chosen to leave
@@ -366,6 +369,77 @@ bool cellsFormStraightLine(List<(int, int)> cells) {
     }
   }
   return true;
+}
+
+/// Whether two words' paths cross each other between their letters.
+///
+/// A word is a straight run of cells, so its path is one segment from its first
+/// letter to its last. Two paths cross when those segments meet at a point that
+/// is not a shared cell: the ribbons pass over one another, which is what makes a
+/// board look woven rather than stacked. Sharing a cell is a different thing and
+/// is forbidden outright, so a meeting at a cell never counts as a crossing.
+bool wordPathsCross(List<(int, int)> first, List<(int, int)> second) {
+  if (first.isEmpty || second.isEmpty) return false;
+  final shared = first.toSet().intersection(second.toSet());
+  final a1 = _point(first.first);
+  final a2 = _point(first.last);
+  final b1 = _point(second.first);
+  final b2 = _point(second.last);
+  final meeting = _segmentMeeting(a1, a2, b1, b2);
+  if (meeting == null) return false;
+  // A meeting that lands on a cell of either word is the words touching, not
+  // crossing: the strokes would overlap at a letter rather than weave.
+  for (final cell in [...first, ...second]) {
+    final p = _point(cell);
+    if ((meeting.$1 - p.$1).abs() < 1e-9 && (meeting.$2 - p.$2).abs() < 1e-9) return false;
+  }
+  // A cell intersection was rejected above; this meeting is between cells.
+  return true;
+}
+
+(double, double) _point((int, int) cell) => (cell.$2.toDouble(), cell.$1.toDouble());
+
+/// The single point where two segments cross, or null when they do not cross
+/// properly (parallel, touching at an end, or not meeting at all).
+(double, double)? _segmentMeeting((double, double) a1, (double, double) a2, (double, double) b1, (double, double) b2) {
+  final d1x = a2.$1 - a1.$1, d1y = a2.$2 - a1.$2;
+  final d2x = b2.$1 - b1.$1, d2y = b2.$2 - b1.$2;
+  final denominator = d1x * d2y - d1y * d2x;
+  if (denominator.abs() < 1e-9) return null;
+  final t = ((b1.$1 - a1.$1) * d2y - (b1.$2 - a1.$2) * d2x) / denominator;
+  final u = ((b1.$1 - a1.$1) * d1y - (b1.$2 - a1.$2) * d1x) / denominator;
+  if (t <= 0 || t >= 1 || u <= 0 || u >= 1) return null;
+  return (a1.$1 + t * d1x, a1.$2 + t * d1y);
+}
+
+/// Every pair of words on this board whose paths cross.
+List<((int, int), (int, int))> crossings(List<PlacedWord> words) {
+  final pairs = <((int, int), (int, int))>[];
+  for (var i = 0; i < words.length; i++) {
+    for (var j = i + 1; j < words.length; j++) {
+      if (wordPathsCross(words[i].cells, words[j].cells)) {
+        pairs.add((words[i].cells.first, words[j].cells.first));
+      }
+    }
+  }
+  return pairs;
+}
+
+/// Whether every word on the board crosses at least one other. A board where a
+/// word stands alone is a board whose paths do not visibly cross.
+bool everyWordCrosses(List<PlacedWord> words) {
+  if (words.length < 2) return false;
+  final crossed = <int>{};
+  for (var i = 0; i < words.length; i++) {
+    for (var j = i + 1; j < words.length; j++) {
+      if (wordPathsCross(words[i].cells, words[j].cells)) {
+        crossed
+          ..add(i)
+          ..add(j);
+      }
+    }
+  }
+  return crossed.length == words.length;
 }
 
 /// Cells between two grid points when they share a row, a column or a diagonal.

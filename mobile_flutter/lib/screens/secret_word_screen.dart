@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import '../arcade/secret_word_engine.dart';
 import '../data/quizspace_repository.dart';
 import '../design/qs_plural.dart';
+import '../design/qs_game_type.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 
@@ -41,6 +42,10 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   (int, int)? _dragStart;
   Offset? _pointer;
   int _hints = 0;
+
+  /// How many of the answer's slots the second hint has filled in. The player
+  /// fills the rest, starting at this slot.
+  int _secretLetters = 0;
   bool _riddleStage = false;
   bool _finished = false;
   bool _awarding = false;
@@ -64,6 +69,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
       _dragStart = null;
       _pointer = null;
       _hints = 0;
+      _secretLetters = 0;
       _riddleStage = false;
       _finished = false;
       _note = null;
@@ -72,13 +78,22 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     });
   }
 
-  int get _starsForBoard => _hints == 0 ? 3 : (_hints == 1 ? 2 : 1);
+  /// A revealed letter of the secret costs more than a word's start: it hands
+  /// over a letter of the thing the round is about.
+  static const int secretLetterScorePenalty = 20;
+
+  int get _starsForBoard {
+    final spent = _hints + _secretLetters;
+    if (spent == 0) return 3;
+    if (spent == 1) return 2;
+    return 1;
+  }
 
   /// The level's score: 25 a word, 150 for the answer, 20 off a hint.
   int get _boardScore {
     final base = _foundWords.length * 25;
     final answerBonus = _finished ? 150 : 0;
-    final hintPenalty = _hints * 20;
+    final hintPenalty = _hints * 20 + _secretLetters * secretLetterScorePenalty;
     final total = base + answerBonus - hintPenalty;
     return total < 0 ? 0 : total;
   }
@@ -90,7 +105,22 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
 
   List<String> get _letterBank => _bank;
 
-  String get _pickedWord => _picked.map((index) => _letterBank[index]).join();
+  /// The answer as it stands: the letters the second hint revealed, then the
+  /// ones the player picked.
+  String get _pickedWord =>
+      _puzzle.answer.substring(0, _secretLetters) +
+      _picked.map((index) => _letterBank[index]).join();
+
+  bool get _canRevealSecretLetter =>
+      !_finished && _riddleStage && _secretLetters < _puzzle.answer.length - 1;
+
+  void _revealSecretLetter() {
+    if (!_canRevealSecretLetter) return;
+    setState(() {
+      _secretLetters += 1;
+      _riddleFlash = null;
+    });
+  }
 
   /// One colour per found word, so a crossed-out word reads as one thing, the
   /// way the web draws it.
@@ -262,7 +292,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   }
 
   void _checkAnswer() {
-    if (_picked.length < _puzzle.answer.length) {
+    if (_picked.length < _puzzle.answer.length - _secretLetters) {
       setState(() => _riddleFlash = 'لسه فيه حروف ناقصة.');
       return;
     }
@@ -308,12 +338,12 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('كلمة السر', style: QsType.cardTitle(t)),
+                    Text('كلمة السر', style: GameType.heading(t)),
                     Text(
                       _riddleStage
                           ? 'لقيت كل الكلمات. الفزورة ظهرت: اختار الحروف اللي تكوّن كلمة السر.'
                           : 'اسحب صباعك على حروف الكلمة عشان تلاقيها. مفيش حرف بيتشارك بين كلمتين.',
-                      style: QsType.micro(t),
+                      style: GameType.body(t, size: 12.5, color: t.muted),
                     ),
                   ],
                 ),
@@ -393,7 +423,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                     children: [
                       Expanded(
                           child: QsGhostButton(
-                              label: 'تلميح',
+                              label: 'كشف كلمة',
                               icon: Icons.lightbulb_outline_rounded,
                               onPressed: _hint)),
                       const SizedBox(width: QsSpace.sm),
@@ -406,6 +436,9 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                   ),
                 ] else ...[
                   _RiddleCard(
+                    revealed: _secretLetters,
+                    canRevealSecret: _canRevealSecretLetter,
+                    onRevealSecret: _revealSecretLetter,
                     puzzle: _puzzle,
                     bank: _letterBank,
                     picked: _picked,
@@ -779,6 +812,9 @@ class _RiddleCard extends StatelessWidget {
     required this.onUndo,
     required this.onClear,
     required this.onCheck,
+    required this.revealed,
+    required this.canRevealSecret,
+    required this.onRevealSecret,
   });
 
   final SecretWordPuzzle puzzle;
@@ -790,6 +826,12 @@ class _RiddleCard extends StatelessWidget {
   final VoidCallback onUndo;
   final VoidCallback onClear;
   final VoidCallback onCheck;
+  final bool canRevealSecret;
+  final VoidCallback onRevealSecret;
+
+  /// How many slots the second hint has already filled. Those slots show the
+  /// answer's own letters and are not the player's to change.
+  final int revealed;
 
   @override
   Widget build(BuildContext context) {
@@ -804,7 +846,7 @@ class _RiddleCard extends StatelessWidget {
             children: [
               QsIconTile(icon: Icons.help_rounded, tone: t.gold),
               const SizedBox(width: QsSpace.sm),
-              Expanded(child: Text('الفزورة', style: QsType.cardTitle(t))),
+              Expanded(child: Text('الفزورة', style: GameType.heading(t, size: 18))),
             ],
           ),
           const SizedBox(height: QsSpace.sm),
@@ -821,23 +863,29 @@ class _RiddleCard extends StatelessWidget {
                   height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i < picked.length
-                        ? t.primary.withValues(alpha: .16)
-                        : t.surfaceStrong,
+                    color: i < revealed
+                        ? t.gold.withValues(alpha: .18)
+                        : (i - revealed < picked.length
+                            ? t.primary.withValues(alpha: .16)
+                            : t.surfaceStrong),
                     borderRadius: BorderRadius.circular(QsRadius.tile / 2),
                     border: Border.all(
-                        color: i < picked.length ? t.primary : t.border),
+                        color: i < revealed
+                            ? t.gold
+                            : (i - revealed < picked.length ? t.primary : t.border)),
                   ),
                   child: Text(
-                    i < picked.length ? bank[picked[i]] : '',
-                    style: QsType.cardTitle(t).copyWith(color: t.primary),
+                    i < revealed
+                        ? answer[i]
+                        : (i - revealed < picked.length ? bank[picked[i - revealed]] : ''),
+                    style: GameType.number(t, size: 17, color: t.primary),
                   ),
                 ),
               ],
             ],
           ),
           const SizedBox(height: QsSpace.md),
-          Text('الحروف اللي فضلت على اللوحة', style: QsType.micro(t)),
+          Text('الحروف اللي فضلت على اللوحة', style: GameType.label(t, size: 12.5, color: t.muted)),
           const SizedBox(height: QsSpace.xs),
           // Five to a row, then the rest, the way the reference lays the nine
           // letters out: the pool is the leftovers in the order they read on
@@ -882,6 +930,18 @@ class _RiddleCard extends StatelessWidget {
           if (flash != null) ...[
             const SizedBox(height: QsSpace.sm),
             Text(flash!, style: QsType.micro(t).copyWith(color: t.coral)),
+          ],
+          if (canRevealSecret) ...[
+            const SizedBox(height: QsSpace.sm),
+            SizedBox(
+              width: double.infinity,
+              child: QsGhostButton(
+                key: const ValueKey('reveal-secret-letter'),
+                label: 'كشف حرف من السر',
+                icon: Icons.key_rounded,
+                onPressed: onRevealSecret,
+              ),
+            ),
           ],
           const SizedBox(height: QsSpace.md),
           Row(
