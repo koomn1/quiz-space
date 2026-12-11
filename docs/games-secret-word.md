@@ -1,78 +1,83 @@
 # كلمة السر (secret word)
 
-A word-search game inside the arcade. Find every listed word on a 7×7 grid; the
-letters that no word uses spell the secret word. Finding words reveals the
-secret one letter at a time.
+A word-search ladder inside the arcade. The board holds the stage's words; the
+cells no word uses are the password's letters. Drag to find every word, and only
+when the last one falls do the riddle and the password's slots open.
 
-## Rules
+## The ladder
 
-- 7×7 grid, 12 words per level, 120 seconds, one hint per tap that costs 20 points.
-- Words run in all eight directions. Tap the first letter, then the last.
-- Each word found pops its cells in the order of the word and ticks it off the list.
-- The secret word is revealed one letter per word found, plus one per hint.
-- When the last word falls, the leftover letters fly into the secret slots, the
-  secret word shows, and the run is scored.
+Thirty stages, played in order. Stage 1 is open, and a stage opens once the one
+before it is cleared. The lock is enforced twice: the stages list shows a lock
+and refuses the tap, and `secret_word_clear_stage` refuses a clear for any stage
+beyond the member's highest cleared plus one.
 
-## Scoring
+A member's place belongs to the account, not the browser. `secret_word_progress`
+returns the cleared stages, the highest one, the stage that opens next and how
+many stages have gone by since the last ad, so the game opens where they left off
+on any device.
 
-`wordsFound × 25 + secondsLeft × 2 + 150 (secret solved) − 20 × hints`.
+## The stages are data
 
-Rewards come from `summarizeSecretWordRun`: coins and XP scale with the score.
+`src/lib/secretWordStages.ts` is the whole ladder: for each stage its id, title,
+type (كلاسيك or أمثال), difficulty, grid size, the line that describes the
+password, the password, the words, the grid, where each word sits and which cells
+are the password's. It is plain data with no React or DOM types, so a Flutter
+port reads the same file.
 
-## Engine (`src/lib/secretWordEngine.ts`)
+Every row closes the arithmetic: the words' letters fill the grid except for the
+password's own cells, so the leftovers always spell the password. A test builds
+all thirty boards and holds them to it: one straight line per word, no shared
+cell, leftovers exactly the password.
 
-- Five categories (`فواكه`, `حيوانات`, `بلدان عربية`, `علوم`, `لغة عربية`), each with
-  its own word bank and secret words.
-- `buildSecretWordLevel(date, levelIndex, categoryId?)` packs the grid
-  deterministically for a date and level, then fills the unused cells with the
-  secret so the leftover cells always spell it.
-- `wordBetween` resolves a pair of cells to a word, `wordCells` returns the path,
-  `wordPoints` scores a single word.
+A new stage is a row. The offline generator (`gen_layout2.mjs` in the build
+notes, not shipped) lays the words out by tiling the board into strips and
+packing each strip end to end, which is why the boards read like printed puzzles
+rather than a random scatter.
 
-## UI (`src/components/games/SecretWordGame.tsx`)
+## Rules as constants
 
-Petrol/teal/coral palette, Arabic RTL, Cairo. GSAP handles the per-cell pop, the
-wrong-pair shake and the leftover-letters flight into the secret slots.
+`src/lib/secretWordRules.ts` holds the numbers and the pure functions: stage
+count, `AD_INTERVAL_STAGES` (three), `stageUnlocked`, `nextStageAfter`, `adDue`.
+The game, the tests and a port all apply the same ones.
 
-## Found-word colours
+## Play
 
-Every word carries its own hue, and the grid paints it as a translucent wash so
-the letters stay readable and two words that cross show both. The wash runs from
-faint at the word's first letter to strong at its last, so the colour also shows
-which way the word runs. The word list uses the same colour per word, so a tint
-on the grid maps to one line in the list.
+- No clock, no daily limit. A member plays straight through.
+- One hint per tap reveals one word and costs 20 points.
+- Each found word is marked with one flat, solid stroke in its own colour, kept
+  away from the site's teal; the word list carries the same colour.
+- When the last word is found the spare cells light up, then the password slots
+  and the leftover tray arrive, and the password is spelled from those letters.
+  A wrong order shakes the slots and clears them.
 
-## Levels
+## Rewards
 
-A run is a ladder of levels. The board opens at 6×6 and grows to 7×7 once, and
-the word count climbs one per level and stops at twelve: 7, 8, 9, 10, 11, 12,
-then twelve for every level after that. The topic changes every level and cycles
-through the five categories, and each level carries its own backdrop (a wash and
-a dot field in the topic's colour) so a new level opens like a new screen.
+A cleared stage pays once, on the first clear: coins = score x 0.25 and XP =
+score x 0.4, with the same floors the arcade has always used (10 coins, 15 XP).
+Replaying a cleared stage pays nothing. Stars go through `award_game_stars`, so
+the per-stage and per-day star rules are unchanged, and `exchange_stars_for_coins`
+still trades a star for twenty coins.
 
-A run of levels counts as one of the day's three plays: only the first level
-spends an attempt. The done screen shows the level's score, the run total, and a
-button into the next level.
+There is no attempt cap any more. The old per-play daily cap
+(`claim_mini_game_play`) still governs the other games and is not used here.
 
-## The highlighter
+## Ads
 
-Found words are marked the way a highlighter would mark them: one translucent
-stroke per word, drawn from the word's first letter to its last, fading from
-faint to strong so the direction stays readable. The strokes are measured off
-the live cells, so they follow the word across the board, work in all eight
-directions, and survive a resize. They sit over the letters with a screen
-blend, which tints the cells without hiding the letters.
+After every three cleared stages one ad plays, then play carries on. The count is
+`stages_since_ad` from the database and the interval is one constant. The ad sits
+behind `src/lib/ads/rewardedAd.ts`: a provider implements `isConfigured` and
+`showRewardedAd`, and the build ships a stub that reports no provider. With no
+provider configured no ad plays, nothing waits, and the game never blocks. An ad
+pays nothing: it paces the ladder, it is not a currency.
 
-## Stars
+## Database
 
-A cleared level is worth one to three stars: three for a clean run, two with one
-hint, one with two or more, none for a level left unfinished. Stars are shown on
-the done screen and on the level's reward line.
+`supabase/migrations/20261211140000_secret_word_stages.sql` adds
+`secret_word_stage_clears` (one row per member per stage, read-only to the
+member) and `secret_word_ad_state` (the ad cursor), plus three functions:
+`secret_word_progress`, `secret_word_clear_stage` and `secret_word_ack_ad`.
+Additive only.
 
-Stars live on the database (see `supabase/migrations/20261209130000_secret_word_stars.sql`):
-`award_secret_word_stars(level, stars)` caps at three a level and nine a day and
-is idempotent per player, day and level, and `exchange_stars_for_coins(stars)`
-trades a star for twenty coins through the existing coin grant. The game calls
-both on demand: if the functions are not on the database yet the stars still
-show and the exchange panel stays hidden, so nothing offers a tap that cannot
-work.
+Everyone starts at stage 1: the stage content is new, so an old level number
+would point at a stage that did not exist under it. Coin and star balances are
+untouched.

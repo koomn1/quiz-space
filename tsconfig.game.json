@@ -14,9 +14,12 @@
   },
   "files": [
     "src/components/games/SecretWordGame.tsx",
-    "src/lib/secretWordEngine.ts",
     "src/components/games/index.ts",
-    "src/components/games/ArcadeHubModal.tsx",
+    "src/lib/secretWordStages.ts",
+    "src/lib/secretWordStageEngine.ts",
+    "src/lib/secretWordRules.ts",
+    "src/lib/secretWordProgress.ts",
+    "src/lib/ads/rewardedAd.ts",
     "src/components/rewards/ArcadeHub.tsx"
   ]
 }
