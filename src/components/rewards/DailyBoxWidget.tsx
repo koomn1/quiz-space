@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getDailyRewardBoxStatus } from '../../lib/db';
+import { shouldScheduleDailyRewardBoxStatusRefresh } from '../../lib/dailyRewardBoxStatusRefresh';
 import { QuizGiftBox, type QuizGiftBoxHandle } from './QuizGiftBox';
 import { DailyBoxReveal, type DailyBoxAnchor } from './DailyBoxReveal';
 
@@ -72,14 +73,14 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
     return () => window.clearInterval(timer);
   }, [nextAt]);
 
-  // Midnight: the countdown running out is the moment the server would answer differently, so the
-  // widget asks again once. If the box was never opened, that answer is "still open" and nothing
-  // changes, which is what it should do.
+  // The server returns now() for an unopened box, so scheduling at nextAt unconditionally
+  // creates a 1.5s RPC loop while the box is ready. Only a claimed box has a future server
+  // boundary that can change its answer; read once after that cooldown expires.
   useEffect(() => {
-    if (nextAt === null) return undefined;
+    if (!shouldScheduleDailyRewardBoxStatusRefresh(locked, nextAt)) return undefined;
     const timer = window.setTimeout(() => readState(), Math.max(0, nextAt - Date.now()) + 1500);
     return () => window.clearTimeout(timer);
-  }, [nextAt, readState]);
+  }, [locked, nextAt, readState]);
 
   // A failed read comes back on its own instead of leaving the box stuck on an old answer.
   useEffect(() => {

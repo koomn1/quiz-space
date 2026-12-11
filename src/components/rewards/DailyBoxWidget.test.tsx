@@ -44,6 +44,7 @@ vi.mock('./DailyBoxReveal', () => ({
 }));
 
 import { DailyBoxWidget, compactCountdown } from './DailyBoxWidget';
+import { shouldScheduleDailyRewardBoxStatusRefresh } from '../../lib/dailyRewardBoxStatusRefresh';
 
 const ready = { claimedToday: false, nextAvailableAt: null };
 const locked = { claimedToday: true, nextAvailableAt: new Date(Date.now() + 3 * 3_600_000 + 25 * 60_000).toISOString() };
@@ -59,6 +60,31 @@ describe('the daily box widget', () => {
     getDailyRewardBoxStatus.mockResolvedValue(ready);
     const { container } = render(<DailyBoxWidget userId={null} />);
     expect(container.querySelector('[data-testid="daily-box-widget"]')).toBeNull();
+  });
+
+  it('reads the box once for an unclaimed member and does not schedule the already-past now boundary repeatedly', async () => {
+    getDailyRewardBoxStatus.mockResolvedValue(ready);
+    const timeout = vi.spyOn(window, 'setTimeout');
+    render(<DailyBoxWidget userId="user-1" />);
+
+    await screen.findByTestId('daily-box-widget');
+    await waitFor(() => expect(getDailyRewardBoxStatus).toHaveBeenCalledTimes(1));
+    // The normal one-second countdown timer may be scheduled; the status refresh itself must
+    // not be, because the unopened slot reports its boundary as now.
+    expect(timeout).toHaveBeenCalled();
+    expect(getDailyRewardBoxStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not read status without a signed-in member', () => {
+    getDailyRewardBoxStatus.mockResolvedValue(ready);
+    render(<DailyBoxWidget userId={null} />);
+    expect(getDailyRewardBoxStatus).not.toHaveBeenCalled();
+  });
+
+  it('refreshes once at the locked status boundary and never schedules for a ready status', () => {
+    expect(shouldScheduleDailyRewardBoxStatusRefresh(false, Date.now())).toBe(false);
+    expect(shouldScheduleDailyRewardBoxStatusRefresh(true, null)).toBe(false);
+    expect(shouldScheduleDailyRewardBoxStatusRefresh(true, Date.now() + 60_000)).toBe(true);
   });
 
   it('is one small fixed button in the corner, drawn as the box, ready and wordless when it can open', async () => {
@@ -82,8 +108,6 @@ describe('the daily box widget', () => {
 
     const button = await screen.findByTestId('daily-box-widget');
     await waitFor(() => expect(button.getAttribute('data-state')).toBe('locked'));
-    // The countdown is filled by the first tick after the status lands, so it is awaited here
-    // rather than read the instant the state flips.
     const countdown = screen.getByTestId('daily-box-widget-countdown');
     await waitFor(() => expect(countdown.textContent).toMatch(/^\d+:\d{2}$/));
     expect(button.getAttribute('aria-label')).toContain(countdown.textContent!);
