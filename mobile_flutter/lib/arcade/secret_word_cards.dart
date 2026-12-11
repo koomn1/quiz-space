@@ -421,3 +421,223 @@ class _SwHintButton extends StatelessWidget {
     );
   }
 }
+
+/// The password card: the ochre key, the clue, the slots the answer goes into,
+/// and the tray the letters are picked from.
+///
+/// A slot is one of three things and the card only draws which: empty, filled by
+/// the player, or filled by the second hint and then locked. The tray is the
+/// leftover letters, each one spent once it is in a slot.
+class SwPasswordCard extends StatelessWidget {
+  const SwPasswordCard({
+    super.key,
+    required this.clue,
+    required this.sub,
+    required this.slots,
+    required this.hintSlots,
+    required this.tray,
+    required this.open,
+    required this.accent,
+    required this.onPick,
+    required this.onUndo,
+    required this.onClear,
+    required this.onCheck,
+    this.flash,
+    this.finished = false,
+  });
+
+  /// The clue line, and the small line under it.
+  final String clue;
+  final String sub;
+
+  /// What each slot holds, or null for an empty one.
+  final List<String?> slots;
+
+  /// How many slots the second hint has filled and locked.
+  final int hintSlots;
+
+  /// The letters to pick from, and whether each has been spent.
+  final List<({String letter, bool spent})> tray;
+
+  /// Whether the password phase is open. Closed, the card is plain amber and
+  /// says what is still owed.
+  final bool open;
+  final bool finished;
+  final Color accent;
+  final String? flash;
+
+  final ValueChanged<int> onPick;
+  final VoidCallback onUndo;
+  final VoidCallback onClear;
+  final VoidCallback onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return SwCard(
+      border: const Color(0xFFFDE68A),
+      gradient: open
+          ? const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFFFFBEB), Color(0xFFFFFFFF)],
+            )
+          : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: SwDesign.markSize,
+                height: SwDesign.markSize,
+                decoration: BoxDecoration(
+                  color: SwDesign.keyFill,
+                  borderRadius: BorderRadius.circular(SwDesign.markRadius),
+                  border: Border.all(color: SwDesign.keyBorder),
+                ),
+                child: const Icon(Icons.key_rounded, size: 20, color: SwDesign.keyText),
+              ),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(clue,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GameType.label(t, size: 14.7)
+                            .copyWith(fontWeight: FontWeight.w600)),
+                    Text(sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GameType.label(t, size: 12.5, color: t.muted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: QsSpace.sm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < slots.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                _SwSlot(
+                  letter: slots[i],
+                  hintFilled: i < hintSlots,
+                  accent: accent,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: QsSpace.sm),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            alignment: WrapAlignment.center,
+            children: [
+              for (var i = 0; i < tray.length; i++)
+                _SwTile(
+                  letter: tray[i].letter,
+                  spent: tray[i].spent,
+                  onTap: tray[i].spent ? null : () => onPick(i),
+                ),
+            ],
+          ),
+          if (flash != null) ...[
+            const SizedBox(height: QsSpace.xs),
+            Text(flash!, style: GameType.label(t, size: 12.5, color: t.coral)),
+          ],
+          const SizedBox(height: QsSpace.sm),
+          Row(
+            children: [
+              Expanded(child: _SwPill(label: 'تراجع', onTap: onUndo)),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(child: _SwPill(label: 'مسح الخانات', onTap: onClear)),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                child: _SwPill(
+                  label: finished ? 'خلصت' : 'تأكيد',
+                  onTap: finished ? null : onCheck,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One slot of the answer: dashed while empty, solid once filled, olive when the
+/// hint put the letter there.
+class _SwSlot extends StatelessWidget {
+  const _SwSlot({required this.letter, required this.hintFilled, required this.accent});
+
+  final String? letter;
+  final bool hintFilled;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    final filled = letter != null;
+    final fill = hintFilled
+        ? SwDesign.hintSlotFill
+        : (filled ? accent.withValues(alpha: .14) : Colors.transparent);
+    final edge = hintFilled
+        ? SwDesign.hintSlotBorder
+        : (filled ? accent : SwDesign.slotDashed);
+    final text = hintFilled ? SwDesign.hintSlotText : (filled ? accent : t.muted);
+    return Container(
+      width: 40,
+      height: 44,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: edge, width: filled || hintFilled ? 1.5 : 1),
+      ),
+      child: Text(letter ?? '',
+          style: GameType.letter(t, size: 20, color: text, weight: FontWeight.w700)),
+    );
+  }
+}
+
+/// A letter in the tray: white, one hairline with a 2px bottom edge, and dimmed
+/// to 0.35 once it is in a slot.
+class _SwTile extends StatelessWidget {
+  const _SwTile({required this.letter, required this.spent, this.onTap});
+
+  final String letter;
+  final bool spent;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return Opacity(
+      opacity: spent ? .35 : 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: SwDesign.slotDashed),
+            boxShadow: const [
+              BoxShadow(color: SwDesign.slotDashed, offset: Offset(0, 2)),
+            ],
+          ),
+          child: Text(letter,
+              style: GameType.letter(t, size: 19, color: t.text, weight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
