@@ -161,6 +161,13 @@ export function cosmoAttachmentList(body: any): CosmoAttachmentInput[] {
 /** Two files in one message: a merge needs both, and the 10 MB ceiling is for the pair, not for each file. */
 export const COSMO_MAX_ATTACHMENTS = 2;
 
+/**
+ * The chat stream sends nothing until the answer is finished, so a slow provider looks exactly like a
+ * dead connection: the browser's own budget runs out and Cloudflare drops an idle stream at about 100
+ * seconds. One comment line this often keeps both alive. It carries no data, so every SSE reader skips it.
+ */
+export const COSMO_STREAM_KEEPALIVE_MS = 10_000;
+
 export function hasCosmoAttachment(body: any): boolean {
   const needsVision = (mimeType: string) => mimeType.startsWith('image/') || mimeType === 'application/pdf';
   return Boolean(
@@ -1429,6 +1436,16 @@ ${extraInstruction}`;
     const stream = new ReadableStream({
       async start(controller) {
         const send = (payload: unknown) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+        // A provider can take a minute before it says anything. Without these, the connection is idle for
+        // that whole minute and either side may decide it is dead. Cleared before the close, and guarded,
+        // because a client that walked away leaves a closed controller behind.
+        const keepAlive = setInterval(() => {
+          try {
+            controller.enqueue(encoder.encode(': keepalive\n\n'));
+          } catch {
+            /* the client is gone; the request is over either way */
+          }
+        }, COSMO_STREAM_KEEPALIVE_MS);
         try {
           const work = [...messages];
           let result = await generateWithProviderChain(env, work, { timeoutMs: 60_000, reasoning_effort, preferInception: true });
@@ -1519,6 +1536,7 @@ ${extraInstruction}`;
           // No usable answer: close without text so the app falls back to the regular chat route.
           send({ error: 'stream_failed' });
         } finally {
+          clearInterval(keepAlive);
           controller.close();
         }
       },
