@@ -757,12 +757,13 @@ export default function App() {
     }
   };
 
-  // The daily box floats over the app, not in the home feed. It follows a signed-in member
-  // everywhere, rewards page included: the box is the same box wherever it is opened from, and
-  // hiding it on one screen made it look broken there. Only a quiz in progress and the auth
-  // screens keep it off, because both take the whole screen.
+  // The daily box floats over the app, not in the home feed. It follows a signed-in member from
+  // page to page, the rewards page included: the box is the same box wherever it is opened from,
+  // and hiding it on one screen made it look broken there. Cosmo is the one page it stays off,
+  // because that screen belongs to the composer. A quiz in progress and the auth screens keep it
+  // off too, because both take the whole screen.
   const showDailyBoxWidget = Boolean(
-    userId && authContext.isAuthenticated && !activeQuizId && !isAuthModalOpen,
+    userId && authContext.isAuthenticated && !activeQuizId && !isAuthModalOpen && activeTab !== 'aichat',
   );
 
   const refreshAfterBoxClaim = React.useCallback(async () => {
