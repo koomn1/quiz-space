@@ -104,6 +104,23 @@ then
 fi
 stop_device_sampler
 
+# The word board, played with a real drag: one finger across the letters finds
+# a word, and after the last word the pool under the riddle is the cells the
+# board left over. It runs on the device because the gesture is the thing under
+# test.
+if ! flutter drive \
+  --driver=integration_test/integration_test_driver.dart \
+  --target=integration_test/secret_word_flow_test.dart \
+  -d emulator-5554 \
+  --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+  --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+  --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
+  --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
+then
+  drives_ok=0
+  echo '::error::the secret word drag drive failed'
+fi
+
 if ! flutter drive \
   --driver=integration_test/integration_test_driver.dart \
   --target=integration_test/quiz_flow_test.dart \
