@@ -22,6 +22,7 @@ import {
   type StageClearOutcome,
 } from '../../lib/secretWordProgress';
 import { resolveAdProvider, showStageBreakAd } from '../../lib/ads/rewardedAd';
+import { colorForWord } from '../../lib/secretWordColors';
 
 export interface SecretWordGameProps {
   onClose?: () => void;
@@ -40,18 +41,6 @@ type Phase = 'find' | 'secret' | 'done';
 const WORD_POINTS = 25;
 const SECRET_BONUS = 150;
 const HINT_COST = 20;
-
-/**
- * One flat colour per found word, kept away from the site's teal so a marked
- * word never reads as the board's own light. Flat, one solid stroke, no fade.
- */
-const WORD_COLORS = [
-  { stroke: 'rgba(244, 63, 94, 0.34)', chip: '#FFE4E6', line: '#BE123C' },
-  { stroke: 'rgba(14, 165, 233, 0.32)', chip: '#E0F2FE', line: '#0369A1' },
-  { stroke: 'rgba(245, 158, 11, 0.38)', chip: '#FEF3C7', line: '#B45309' },
-  { stroke: 'rgba(132, 204, 22, 0.36)', chip: '#ECFCCB', line: '#4D7C0F' },
-  { stroke: 'rgba(249, 115, 22, 0.32)', chip: '#FFEDD5', line: '#C2410C' },
-];
 
 /** Stars a cleared stage pays: clean, one hint, or more. */
 function starsForRun(hintsUsed: number): number {
@@ -92,7 +81,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [hinted, setHinted] = useState<GridCell[] | null>(null);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [slots, setSlots] = useState<Array<number | null>>([]);
-  const [wrong, setWrong] = useState(false);
+  /** Which slots are in the wrong place after a try, or null before a try. */
+  const [wrongSlots, setWrongSlots] = useState<number[] | null>(null);
   const [outcome, setOutcome] = useState<StageClearOutcome | null>(null);
   const [claiming, setClaiming] = useState(false);
   const [stagesOpen, setStagesOpen] = useState(false);
@@ -139,7 +129,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     setHinted(null);
     setHintsUsed(0);
     setSlots(stage.password.split('').map(() => null));
-    setWrong(false);
+    setWrongSlots(null);
     setOutcome(null);
     setClaiming(false);
   }, [stage]);
@@ -184,6 +174,18 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       // Motion is a nicety; the board is already correct without it.
     }
   }, [phase]);
+
+  // A wrong arrangement shakes the slots so the miss is felt, not just read.
+  useEffect(() => {
+    if (!wrongSlots || wrongSlots.length === 0) return;
+    const slotsRow = boardRef.current?.querySelector<HTMLElement>('[data-testid="sw-slots"]');
+    if (!slotsRow) return;
+    try {
+      gsap.fromTo(slotsRow, { x: 0 }, { x: 6, duration: 0.07, repeat: 3, yoyo: true, clearProps: 'x' });
+    } catch {
+      // Motion only.
+    }
+  }, [wrongSlots]);
 
   const toast = useCallback((message: string) => {
     setNote(message);
@@ -353,31 +355,35 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     const next = [...slots];
     next[slot] = index;
     setSlots(next);
+    setWrongSlots(null);
     try {
       playNotificationSound('tap');
     } catch {}
 
-    if (next.every((value) => value !== null)) {
-      const spelled = next.map((poolIndex) => board.pool[poolIndex as number]).join('');
-      if (spelled === stage.password) {
-        finishStage(true);
-        return;
-      }
-      setWrong(true);
-      try {
-        playNotificationSound('delete');
-      } catch {}
-      timers.current.push(
-        setTimeout(() => {
-          setSlots(stage.password.split('').map(() => null));
-          setWrong(false);
-        }, 640),
-      );
+    if (!next.every((value) => value !== null)) return;
+
+    // The answer checks itself once the last slot fills, and it is forgiving: a
+    // wrong arrangement shakes, marks which letters are in the wrong place, and
+    // leaves every letter where it is so the player can move one. It costs
+    // nothing and it never ends the stage.
+    const spelled = next.map((poolIndex) => board.pool[poolIndex as number]).join('');
+    if (spelled === stage.password) {
+      setWrongSlots(null);
+      finishStage(true);
+      return;
     }
+    const misplaced = next
+      .map((poolIndex, at) => (board.pool[poolIndex as number] === stage.password[at] ? -1 : at))
+      .filter((at) => at >= 0);
+    setWrongSlots(misplaced);
+    try {
+      playNotificationSound('delete');
+    } catch {}
   };
 
   const takeBack = (slot: number) => {
     if (phase !== 'secret') return;
+    setWrongSlots(null);
     setSlots((current) => current.map((value, index) => (index >= slot ? null : value)));
   };
 
@@ -509,9 +515,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               {board.grid.map((row, rowIndex) =>
                 row.map((letter, colIndex) => {
                   const word = wordAt(rowIndex, colIndex);
-                  const color = word
-                    ? WORD_COLORS[board.words.findIndex((entry) => entry.word === word) % WORD_COLORS.length]
-                    : null;
+                  const color = word ? colorForWord(board.words.findIndex((entry) => entry.word === word)) : null;
                   const selected = isSelected(rowIndex, colIndex);
                   const spare = phase === 'secret' && isLeftover(rowIndex, colIndex);
                   return (
@@ -564,7 +568,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               <div className="flex flex-wrap gap-1.5" data-testid="sw-words">
                 {board.words.map((entry, index) => {
                   const done = found.includes(entry.word);
-                  const color = WORD_COLORS[index % WORD_COLORS.length];
+                  const color = colorForWord(index);
                   return (
                     <span
                       key={entry.word}
@@ -617,18 +621,25 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                     onClick={() => takeBack(slot)}
                     disabled={phase !== 'secret'}
                     aria-label={poolIndex === null ? `خانة ${slot + 1} فاضية` : 'شيل الحرف'}
+                    data-wrong={wrongSlots?.includes(slot) ? 'true' : undefined}
                     className={`flex h-10 w-9 items-center justify-center rounded-lg border text-[17px] font-black transition-colors ${
                       poolIndex !== null
-                        ? 'border-[#0D5C46] bg-[#E6F4EF] text-[#0D5C46]'
-                        : wrong
+                        ? wrongSlots?.includes(slot)
                           ? 'border-[#DC2626] bg-[#FEE2E2] text-[#DC2626]'
-                          : 'border-dashed border-[#C5D3CA] bg-[#FBFAF6] text-[#B7C3BC]'
+                          : 'border-[#0D5C46] bg-[#E6F4EF] text-[#0D5C46]'
+                        : 'border-dashed border-[#C5D3CA] bg-[#FBFAF6] text-[#B7C3BC]'
                     }`}
                   >
                     {poolIndex !== null ? board.pool[poolIndex] : '·'}
                   </button>
                 ))}
               </div>
+
+              {wrongSlots && wrongSlots.length > 0 && (
+                <p className="mt-1.5 text-center text-[11px] font-bold text-[#DC2626]" data-testid="sw-wrong">
+                  الحروف الحمرا مش في مكانها. دوس على الخانة تشيل الحرف وجرب تاني
+                </p>
+              )}
 
               {phase === 'secret' && (
                 <>
@@ -657,7 +668,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setSlots(stage.password.split('').map(() => null))}
+                    onClick={() => {
+                      setWrongSlots(null);
+                      setSlots(stage.password.split('').map(() => null));
+                    }}
                     disabled={usedPool.length === 0}
                     data-testid="sw-clear"
                     className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DCE5DF] bg-[#FBFAF6] px-3 py-1.5 text-[11px] font-bold text-[#52665C] disabled:opacity-40"

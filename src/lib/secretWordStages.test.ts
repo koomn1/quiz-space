@@ -47,6 +47,18 @@ describe('the thirty stages', () => {
     }
   });
 
+  it('keeps the words as they were written: no word is a mangled one', () => {
+    // Stage 2's حواوشي was reported as a typo; it is the word, and it is on the
+    // board. This holds it there.
+    expect(stageById(2)?.words).toContain('حواوشي');
+    for (const stage of SECRET_WORD_STAGES) {
+      for (const word of stage.words) {
+        // A cell holds one letter: no spaces, no tatweel, no diacritics.
+        expect(word, `stage ${stage.id}: "${word}"`).not.toMatch(/[\s\u0640\u064B-\u0652]/);
+      }
+    }
+  });
+
   it('gets harder down the ladder, never easier', () => {
     const rank = { سهل: 0, متوسط: 1, متقدم: 2, تحدي: 3 } as const;
     let lastSize = 0;

@@ -137,6 +137,48 @@ describe('the secret word room', () => {
     expect(screen.queryByTestId('sw-ad')).toBeNull();
   });
 
+  it('never loses the stage over a wrong password, and costs nothing', async () => {
+    const stage = stageById(1)!;
+    const board = buildStageBoard(stage);
+    render(<SecretWordGame userId="player-1" levelIndex={0} />);
+
+    for (const placed of board.words) drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
+    await waitFor(() => expect(screen.getByTestId('sw-pool')).toBeTruthy(), { timeout: 3000 });
+
+    // Spell it with the first two letters swapped: a real try, in the wrong order.
+    const order: number[] = [];
+    const used: number[] = [];
+    for (const letter of stage.password) {
+      const index = board.pool.findIndex((value, i) => value === letter && !used.includes(i));
+      used.push(index);
+      order.push(index);
+    }
+    [order[0], order[1]] = [order[1], order[0]];
+    for (const index of order) fireEvent.click(screen.getByTestId(`sw-pool-${index}`));
+
+    // The answer is not sent, the stage is not finished, and the letters stay put.
+    expect(server.clearSecretWordStage).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('sw-done')).toBeNull();
+    expect(screen.getByTestId('sw-wrong')).toBeTruthy();
+    expect(screen.getByTestId('sw-slot-0').dataset.wrong).toBe('true');
+    expect(screen.getByTestId('sw-slot-2').dataset.wrong).toBeUndefined();
+
+    // Take the letters back and spell it in the right order: it clears, once.
+    fireEvent.click(screen.getByTestId('sw-slot-0'));
+    const corrected: number[] = [];
+    const spent: number[] = [];
+    for (const letter of stage.password) {
+      const index = board.pool.findIndex((value, i) => value === letter && !spent.includes(i));
+      spent.push(index);
+      corrected.push(index);
+    }
+    for (const index of corrected) fireEvent.click(screen.getByTestId(`sw-pool-${index}`));
+
+    await waitFor(() => expect(screen.getByTestId('sw-done')).toBeTruthy());
+    expect(server.clearSecretWordStage).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('sw-answer').textContent).toBe(stage.password);
+  });
+
   it('counts a word once, however many times it is dragged', () => {
     const board = buildStageBoard(stageById(1)!);
     render(<SecretWordGame userId="player-1" levelIndex={0} />);
