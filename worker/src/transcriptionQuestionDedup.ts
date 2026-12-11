@@ -27,24 +27,31 @@ function contentWords(question: any): Set<string> {
 }
 
 function sameFactByConservativeOverlap(left: any, right: any): boolean {
-  const leftAnswer = normalizeArabicQuestionContent(left?.correctAnswer || left?.options?.[left?.correctIndex] || '');
-  const rightAnswer = normalizeArabicQuestionContent(right?.correctAnswer || right?.options?.[right?.correctIndex] || '');
-  return Boolean(leftAnswer) && leftAnswer === rightAnswer;
+  if (normalizeArabicQuestionContent(left?.correctAnswer) !== normalizeArabicQuestionContent(right?.correctAnswer)) return false;
+  const a = contentWords(left);
+  const b = contentWords(right);
+  if (a.size < 3 || b.size < 3) return false;
+  let shared = 0;
+  for (const word of a) if (b.has(word)) shared += 1;
+  const overlap = shared / Math.min(a.size, b.size);
+  const union = new Set([...a, ...b]).size;
+  const jaccard = shared / Math.max(1, union);
+  return overlap >= 0.8 && jaccard >= 0.65;
 }
 
 function completenessScore(question: any): number {
   const options = Array.isArray(question?.options) ? question.options : [];
-  return options.length * 1_000_000 + String(question?.explanation || '').trim().length * 1_000 + String(question?.text || '').trim().length;
+  return options.length * 100 + String(question?.text || '').trim().length + String(question?.explanation || '').trim().length * 0.2;
 }
 
-/** Merges questions with identical normalized correct answers, keeping the richest version. */
+/** Merges only pairs with the same normalized answer and very high content-word overlap. */
 export function deduplicateSimilarQuestions<T extends Record<string, any>>(questions: T[]): {
   questions: T[];
   duplicatesDropped: number;
-  duplicatePairs: Array<{ kept: T; dropped: T }>;
+  duplicatePairs: Array<{ kept: string; dropped: string }>;
 } {
   const kept: T[] = [];
-  const duplicatePairs: Array<{ kept: T; dropped: T }> = [];
+  const duplicatePairs: Array<{ kept: string; dropped: string }> = [];
   for (const question of questions) {
     const duplicateIndex = kept.findIndex(existing => sameFactByConservativeOverlap(existing, question));
     if (duplicateIndex < 0) {
@@ -54,9 +61,9 @@ export function deduplicateSimilarQuestions<T extends Record<string, any>>(quest
     const existing = kept[duplicateIndex];
     if (completenessScore(question) > completenessScore(existing)) {
       kept[duplicateIndex] = question;
-      duplicatePairs.push({ kept: question, dropped: existing });
+      duplicatePairs.push({ kept: question.text, dropped: existing.text });
     } else {
-      duplicatePairs.push({ kept: existing, dropped: question });
+      duplicatePairs.push({ kept: existing.text, dropped: question.text });
     }
   }
   return { questions: kept.map((question, index) => ({ ...question, number: index + 1 })), duplicatesDropped: duplicatePairs.length, duplicatePairs };
