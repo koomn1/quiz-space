@@ -753,7 +753,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             ))}
           </div>
           <div className="mt-1 text-[11px] font-bold text-[#8BAEAD]">
-            {levelStars > 0 ? `+${levelStars} نجمة` : 'من غير نجوم المرة دي'}
+            {levelStars > 0 ? `+${levelStars} ${levelStars === 1 ? 'نجمة' : 'نجوم'}` : 'من غير نجوم المرة دي'}
           </div>
 
           {paid?.ok && (
