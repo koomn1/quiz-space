@@ -1,27 +1,29 @@
-// «كلمة السر» — the web's SecretWordGame on the app tokens. Twelve words are
-// hidden in a 7×7 grid in all eight directions; tap the first letter and the
-// last one to claim a word, and when all twelve are found the cells no word
-// used spell the secret. Three stars for a clean board, two with one hint, one
-// with more, which is what the database pays for a cleared level.
-import 'dart:async';
-
+// «كلمة السر» — the app's word board, played by hand.
+//
+// The player drags a finger across a word's letters and the letters come away
+// with it. No two words share a letter, so every letter on the board belongs to
+// exactly one word. There is no clock: the level ends when the words are found
+// and the riddle at the end is answered. The riddle only appears once every
+// word is found, and its answer is spelled out of the letters the player
+// collected, never typed.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../arcade/speed_score.dart';
 import '../arcade/secret_word_engine.dart';
 import '../data/quizspace_repository.dart';
-import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 
-/// The clock a level runs against, the same two minutes the web gives.
-const int secretWordLevelSeconds = 120;
-
 class SecretWordScreen extends StatefulWidget {
-  const SecretWordScreen({super.key, required this.repository, this.seed});
+  const SecretWordScreen(
+      {super.key, required this.repository, this.seed, this.level = 1});
 
   final QuizSpaceRepository repository;
   final int? seed;
+
+  /// The level this board belongs to. It is what the star bank is asked to pay
+  /// for, and what a later level starts from.
+  final int level;
 
   @override
   State<SecretWordScreen> createState() => _SecretWordScreenState();
@@ -30,383 +32,905 @@ class SecretWordScreen extends StatefulWidget {
 class _SecretWordScreenState extends State<SecretWordScreen> {
   late SecretWordPuzzle _puzzle;
   final Set<String> _found = {};
-  final Set<(int, int)> _foundCells = {};
-  (int, int)? _start;
+
+  /// The cells of each found word, kept in the order the words were found.
+  final List<PlacedWord> _foundWords = [];
   final List<(int, int)> _selection = [];
+  final List<int> _picked = [];
+  (int, int)? _dragStart;
+  Offset? _pointer;
   int _hints = 0;
-  int _secondsLeft = secretWordLevelSeconds;
-  Timer? _clock;
+  bool _riddleStage = false;
   bool _finished = false;
   bool _awarding = false;
   String? _note;
   String? _flash;
+  String? _riddleFlash;
 
   @override
   void initState() {
     super.initState();
     _newBoard();
-    _startClock();
-  }
-
-  @override
-  void dispose() {
-    _clock?.cancel();
-    super.dispose();
-  }
-
-  void _startClock() {
-    _clock?.cancel();
-    _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      if (_secondsLeft <= 1) {
-        timer.cancel();
-        setState(() {
-          _secondsLeft = 0;
-          _finished = true;
-          _note = 'الوقت خلص قبل ما تكمّل. مفيش نجوم المرة دي.';
-          _flash = null;
-        });
-        return;
-      }
-      setState(() => _secondsLeft -= 1);
-    });
   }
 
   void _newBoard() {
-    _startClock();
     setState(() {
-      _secondsLeft = secretWordLevelSeconds;
       _puzzle = buildSecretWordPuzzle(seed: widget.seed);
       _found.clear();
-      _foundCells.clear();
-      _start = null;
+      _foundWords.clear();
       _selection.clear();
+      _picked.clear();
+      _dragStart = null;
+      _pointer = null;
       _hints = 0;
+      _riddleStage = false;
       _finished = false;
       _note = null;
       _flash = null;
+      _riddleFlash = null;
     });
   }
 
-  SpeedTier get _tier => speedTierFor(secretWordLevelSeconds - _secondsLeft, secretWordLevelSeconds);
+  int get _starsForBoard => _hints == 0 ? 3 : (_hints == 1 ? 2 : 1);
 
-  int get _starsForBoard => speedStars(_tier, hintsUsed: _hints);
-
-  /// The level's score, the same rule as the web's scoreSecretWordLevel: 25 a
-  /// word, 2 a second left, 150 for the secret, 20 off a hint.
+  /// The level's score: 25 a word, 150 for the answer, 20 off a hint.
   int get _boardScore {
-    final base = _found.length * 25;
-    final timeBonus = (_secondsLeft < 0 ? 0 : _secondsLeft) * 2;
-    final secretBonus = _found.length == _puzzle.words.length ? 150 : 0;
+    final base = _foundWords.length * 25;
+    final answerBonus = _finished ? 150 : 0;
     final hintPenalty = _hints * 20;
-    final total = base + timeBonus + secretBonus - hintPenalty;
+    final total = base + answerBonus - hintPenalty;
     return total < 0 ? 0 : total;
   }
 
-  String get _clockLabel {
-    final minutes = (_secondsLeft ~/ 60).toString().padLeft(2, '0');
-    final seconds = (_secondsLeft % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
+  /// The letters the answer is spelled from: the cells the words did not use,
+  /// which is the answer's own letters plus a few decoys, exactly as the grid
+  /// shows them once every word is crossed out.
+  List<String> _bank = [];
+
+  List<String> get _letterBank => _bank;
+
+  String get _pickedWord => _picked.map((index) => _letterBank[index]).join();
+
+  /// One colour per found word, so a crossed-out word reads as one thing, the
+  /// way the web draws it.
+  List<Color> get _wordColours {
+    final t = context.qs;
+    return [t.primary, t.coral, t.gold, t.secondary];
   }
 
   Future<void> _finish() async {
     if (_finished) return;
-    _clock?.cancel();
-    setState(() => _finished = true);
-    setState(() => _awarding = true);
+    setState(() {
+      _finished = true;
+      _awarding = true;
+    });
     try {
-      // The play and its payout are one row the database writes. It answers
-      // with the coins and XP it paid, and with the stars for this play of the
-      // day, so the app never counts either itself.
-      final play = await widget.repository.claimMiniGamePlay(game: 'secret_word', score: _boardScore);
+      // The play and its payout are one row the database writes, and it answers
+      // with the coins, the XP and the stars, so the app counts none of them.
+      final play = await widget.repository
+          .claimMiniGamePlay(game: 'secret_word', score: _boardScore);
       if (!mounted) return;
-      final playsToday = play.allowance == null
-          ? 1
-          : (play.allowance!.maxDailyPlays - play.allowance!.remainingPlays).clamp(1, 1 << 30);
       final award = await widget.repository.awardGameStars(
         game: 'secret_word',
-        level: playsToday,
+        level: widget.level,
         stars: _starsForBoard,
       );
       if (!mounted) return;
       final awarded = (award['stars_awarded'] as num?)?.toInt() ?? 0;
       final total = (award['total_stars'] as num?)?.toInt() ?? 0;
-      final secret = _puzzle.secretInReadingOrder;
       setState(() {
         if (!play.ok) {
-          _note = 'كلمة السر: $secret. ${play.refusalNote ?? 'الجولة ماتسجلتش.'}';
+          _note = play.refusalNote ?? 'الجولة ماتسجلتش.';
         } else if (awarded > 0) {
-          _note = 'كلمة السر: $secret. +${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة، و$awarded نجمة. رصيدك $total نجمة.';
+          _note =
+              '+${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة، و$awarded نجمة. رصيدك $total نجمة.';
         } else {
-          _note = 'كلمة السر: $secret. +${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة.';
+          _note = '+${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة.';
         }
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _note = error is MobileSessionException && error.message.trim().isNotEmpty
-            ? error.message
-            : 'تعذر تسجيل الجولة دلوقتي.';
+        _note =
+            error is MobileSessionException && error.message.trim().isNotEmpty
+                ? error.message
+                : 'تعذر تسجيل الجولة دلوقتي.';
       });
     } finally {
       if (mounted) setState(() => _awarding = false);
     }
   }
 
-  void _tapCell(int row, int column) {
-    if (_finished) return;
-    final cell = (row, column);
-    if (!_puzzle.isWordCell(row, column)) {
-      setState(() => _flash = 'الخلية دي مش جزء من أي كلمة.');
-      return;
-    }
-    if (_start == null || _selection.length > 1) {
-      setState(() {
-        _start = cell;
-        _selection
-          ..clear()
-          ..add(cell);
-        _flash = null;
-      });
-      return;
-    }
-    final path = cellsBetween(_start!, cell);
-    if (path == null || path.length < 3) {
-      setState(() {
-        _start = cell;
-        _selection
-          ..clear()
-          ..add(cell);
-        _flash = null;
-      });
-      return;
-    }
-    final word = path.map((c) => _puzzle.letterAt(c.$1, c.$2)).join();
-    final reversed = word.split('').reversed.join();
-    final match = _puzzle.words.firstWhere(
-      (placed) => !_found.contains(placed.word) && (placed.word == word || placed.word == reversed),
-      orElse: () => const PlacedWord(word: '', cells: []),
-    );
-    if (match.word.isEmpty) {
-      setState(() {
+  // ---- the drag ----------------------------------------------------------
+
+  /// The cell under a point on the board, snapping to the nearest letter so a
+  /// finger that lands between two letters still picks one.
+  (int, int) _cellAt(Offset point, double size, double gap) {
+    final pitch = size + gap;
+    final column = (point.dx / pitch).floor().clamp(0, _puzzle.columns - 1);
+    final row = (point.dy / pitch).floor().clamp(0, _puzzle.rows - 1);
+    return (row, column);
+  }
+
+  void _onDragStart(Offset point, double size, double gap) {
+    if (_riddleStage || _finished) return;
+    final cell = _cellAt(point, size, gap);
+    if (!_puzzle.isWordCell(cell.$1, cell.$2)) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _dragStart = cell;
+      _pointer = point;
+      _selection
+        ..clear()
+        ..add(cell);
+      _flash = null;
+    });
+  }
+
+  void _onDragUpdate(Offset point, double size, double gap) {
+    final start = _dragStart;
+    if (start == null) return;
+    final cell = _cellAt(point, size, gap);
+    final path = cellsBetween(start, cell);
+    setState(() {
+      _pointer = point;
+      // A finger that wanders off the line keeps the last straight run it drew
+      // instead of flickering the selection away.
+      if (path != null && path.length >= 2) {
+        if (_selection.length != path.length ||
+            !_selection.every((c) => path.contains(c))) {
+          HapticFeedback.selectionClick();
+        }
         _selection
           ..clear()
           ..addAll(path);
-        _flash = 'مش كلمة من الكلمات المخبّية.';
-        _start = null;
+      }
+    });
+  }
+
+  void _onDragEnd() {
+    if (_dragStart == null) return;
+    final path = [..._selection];
+    setState(() {
+      _dragStart = null;
+      _pointer = null;
+    });
+    if (path.length < 3) {
+      setState(() => _selection.clear());
+      return;
+    }
+    // Both sides are normalised, so a haa and a taa marbuta, or an alef with a
+    // hamza and a bare alef, can never stop a word being found.
+    final word = normaliseArabicWord(
+        path.map((cell) => _puzzle.letterAt(cell.$1, cell.$2)).join());
+    final reversed = word.split('').reversed.join();
+    PlacedWord? match;
+    for (final placed in _puzzle.words) {
+      if (_found.contains(placed.word)) continue;
+      final candidate = normaliseArabicWord(placed.word);
+      if (candidate == word || candidate == reversed) {
+        match = placed;
+        break;
+      }
+    }
+    if (match == null) {
+      setState(() {
+        _selection.clear();
+        _flash = 'دي مش كلمة من كلمات اللوحة.';
       });
       return;
     }
+    final found = match;
+    HapticFeedback.mediumImpact();
     setState(() {
-      _found.add(match.word);
-      _foundCells.addAll(match.cells);
+      _found.add(found.word);
+      _foundWords.add(found);
       _selection.clear();
-      _start = null;
       _flash = null;
     });
-    if (_found.length == _puzzle.words.length) _finish();
+    if (_found.length == _puzzle.words.length) {
+      setState(() {
+        _riddleStage = true;
+        _bank = [..._puzzle.leftoverLetters];
+        _picked.clear();
+        _riddleFlash = null;
+      });
+    }
+  }
+
+  // ---- the riddle --------------------------------------------------------
+
+  void _pickLetter(int index) {
+    if (_finished) return;
+    if (_picked.contains(index)) return;
+    if (_picked.length >= _puzzle.answer.length) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _picked.add(index);
+      _riddleFlash = null;
+    });
+  }
+
+  void _undoPick() {
+    if (_picked.isEmpty) return;
+    setState(() => _picked.removeLast());
+  }
+
+  void _checkAnswer() {
+    if (_picked.length < _puzzle.answer.length) {
+      setState(() => _riddleFlash = 'لسه فيه حروف ناقصة.');
+      return;
+    }
+    if (_pickedWord == _puzzle.answer) {
+      _finish();
+      return;
+    }
+    setState(() {
+      _riddleFlash = 'الحروف دي مش بتكوّن الكلمة. جرّب تاني.';
+      _picked.clear();
+    });
   }
 
   void _hint() {
-    if (_finished) return;
-    final remaining = _puzzle.words.where((placed) => !_found.contains(placed.word)).toList();
+    if (_finished || _riddleStage) return;
+    final remaining =
+        _puzzle.words.where((placed) => !_found.contains(placed.word)).toList();
     if (remaining.isEmpty) return;
     final pick = remaining.first;
     setState(() {
       _hints += 1;
-      _flash = 'الكلمة دي بتبدأ من (${pick.cells.first.$1 + 1}، ${pick.cells.first.$2 + 1}) في اتجاه ${pick.cells.length} حروف.';
+      _flash =
+          'الكلمة دي بتبدأ من (${pick.cells.first.$1 + 1}، ${pick.cells.first.$2 + 1}) وفيها ${pick.cells.length} حروف.';
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
-    final remaining = _puzzle.words.where((placed) => !_found.contains(placed.word)).length;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl),
-      children: [
-        Row(
-          children: [
-            QsIconTile(icon: Icons.key_rounded, tone: t.primary),
-            const SizedBox(width: QsSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('كلمة السر', style: QsType.cardTitle(t)),
-                  Text(
-                    'دوّر على ١٢ كلمة مخبّية في كل الاتجاهات. الحروف اللي مش في أي كلمة بتكوّن كلمة السر.',
-                    style: QsType.micro(t),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: QsSpace.md),
-        Row(
-          children: [
-            Expanded(child: QsStatCard(value: '${_puzzle.words.length - remaining}', label: 'كلمة اتلقت', icon: Icons.search_rounded, tone: t.primary)),
-            const SizedBox(width: QsSpace.sm),
-            Expanded(child: QsStatCard(value: '$_starsForBoard', label: 'نجوم الجولة', icon: Icons.star_rounded, tone: t.gold)),
-          ],
-        ),
-        const SizedBox(height: QsSpace.sm),
-        Row(
-          children: [
-            QsPill(
-              label: _clockLabel,
-              tone: _secondsLeft <= 20 ? QsPillTone.coral : QsPillTone.neutral,
-              filled: _secondsLeft <= 20,
-            ),
-            const SizedBox(width: QsSpace.xs),
-            QsPill(label: speedSummary(_tier), tone: QsPillTone.teal, filled: true),
-          ],
-        ),
-        const SizedBox(height: QsSpace.md),
-        // One secret letter appears for each word found, the way the web
-        // uncovers the answer letter by letter.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < _puzzle.secret.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              Container(
-                width: 30,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: i < _found.length ? t.primary.withValues(alpha: .16) : t.surfaceStrong,
-                  borderRadius: BorderRadius.circular(QsRadius.tile / 2),
-                ),
-                child: Text(
-                  i < _found.length ? _puzzle.secret[i] : '•',
-                  style: QsType.cardTitle(t).copyWith(
-                    color: i < _found.length ? t.primary : t.muted.withValues(alpha: .5),
-                  ),
+    // The board is deliberately outside any scroll view: a finger dragged
+    // across the letters must never be read as a scroll of the page.
+    return Padding(
+      padding:
+          const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, 0),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              QsIconTile(icon: Icons.key_rounded, tone: t.primary),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('كلمة السر', style: QsType.cardTitle(t)),
+                    Text(
+                      _riddleStage
+                          ? 'لقيت كل الكلمات. الفزورة ظهرت: اختار الحروف اللي تكوّن كلمة السر.'
+                          : 'اسحب صباعك على حروف الكلمة عشان تلاقيها. مفيش حرف بيتشارك بين كلمتين.',
+                      style: QsType.micro(t),
+                    ),
+                  ],
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: QsSpace.md),
+          Row(
+            children: [
+              Expanded(
+                  child: QsStatCard(
+                      value: '${_foundWords.length}/${_puzzle.words.length}',
+                      label: 'كلمة لقيتها',
+                      icon: Icons.search_rounded,
+                      tone: t.primary)),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                  child: QsStatCard(
+                      value: '${_finished ? _starsForBoard : 0}',
+                      label: 'نجوم الجولة',
+                      icon: Icons.star_rounded,
+                      tone: t.gold)),
+            ],
+          ),
+          const SizedBox(height: QsSpace.md),
+          // The board stays on screen at the riddle, smaller: the leftover
+          // cells outlined on it are the pool below, and the two have to be
+          // seen together for that to read.
+          Center(
+            child: _Board(
+              key: const Key('secret-word-board'),
+              puzzle: _puzzle,
+              foundColours: {
+                for (var i = 0; i < _foundWords.length; i++)
+                  for (final cell in _foundWords[i].cells)
+                    cell: _wordColours[i % _wordColours.length],
+              },
+              leftovers: _riddleStage || _found.length == _puzzle.words.length
+                  ? {for (final cell in _puzzle.leftoverCells) cell}
+                  : const <(int, int)>{},
+              leftoversShown: _found.length == _puzzle.words.length,
+              selection: _selection,
+              pointer: _pointer,
+              onDragStart: _onDragStart,
+              onDragUpdate: _onDragUpdate,
+              onDragEnd: _onDragEnd,
+              scale: _riddleStage ? .72 : 1,
+            ),
+          ),
+          Expanded(
+            child: ListView(
+              padding:
+                  const EdgeInsets.only(top: QsSpace.md, bottom: QsSpace.xl),
+              children: [
+                if (!_riddleStage) ...[
+                  if (_flash != null) ...[
+                    Text(_flash!,
+                        style: QsType.micro(t).copyWith(color: t.coral)),
+                    const SizedBox(height: QsSpace.sm),
+                  ],
+                  Wrap(
+                    spacing: QsSpace.xs,
+                    runSpacing: QsSpace.xs,
+                    children: [
+                      for (final placed in _puzzle.words)
+                        QsPill(
+                          label: placed.word,
+                          tone: _found.contains(placed.word)
+                              ? QsPillTone.teal
+                              : QsPillTone.neutral,
+                          filled: _found.contains(placed.word),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: QsSpace.md),
+                  Row(
+                    children: [
+                      Expanded(
+                          child: QsGhostButton(
+                              label: 'تلميح',
+                              icon: Icons.lightbulb_outline_rounded,
+                              onPressed: _hint)),
+                      const SizedBox(width: QsSpace.sm),
+                      Expanded(
+                          child: QsGhostButton(
+                              label: 'لوحة جديدة',
+                              icon: Icons.refresh_rounded,
+                              onPressed: _newBoard)),
+                    ],
+                  ),
+                ] else ...[
+                  _RiddleCard(
+                    puzzle: _puzzle,
+                    bank: _letterBank,
+                    picked: _picked,
+                    finished: _finished,
+                    flash: _riddleFlash,
+                    onPick: _pickLetter,
+                    onUndo: _undoPick,
+                    onClear: () => setState(() => _picked.clear()),
+                    onCheck: _checkAnswer,
+                  ),
+                  if (_finished) ...[
+                    const SizedBox(height: QsSpace.md),
+                    QsCard(
+                      padding: const EdgeInsets.all(QsSpace.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('كلمة السر: ${_puzzle.answer}',
+                              style: QsType.cardTitle(t)),
+                          const SizedBox(height: 4),
+                          Text(_awarding ? 'بنسجّل نجومك…' : (_note ?? ''),
+                              style: QsType.small(t)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: QsSpace.md),
+                    QsGhostButton(
+                        label: 'لوحة جديدة',
+                        icon: Icons.refresh_rounded,
+                        onPressed: _newBoard),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The grid, and the drag that pulls letters off it.
+class _Board extends StatelessWidget {
+  const _Board({
+    super.key,
+    required this.puzzle,
+    required this.foundColours,
+    required this.leftovers,
+    required this.leftoversShown,
+    required this.selection,
+    required this.pointer,
+    required this.onDragStart,
+    required this.onDragUpdate,
+    required this.onDragEnd,
+    this.scale = 1,
+  });
+
+  final SecretWordPuzzle puzzle;
+  final Map<(int, int), Color> foundColours;
+  final Set<(int, int)> leftovers;
+  final bool leftoversShown;
+  final List<(int, int)> selection;
+  final Offset? pointer;
+  final void Function(Offset point, double size, double gap) onDragStart;
+  final void Function(Offset point, double size, double gap) onDragUpdate;
+  final VoidCallback onDragEnd;
+
+  /// Below 1 the board draws smaller than the width it is given, so the riddle
+  /// can sit under it without the two scrolling apart.
+  final double scale;
+
+  static const double _gap = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth * scale;
+        final size = (width - _gap * (puzzle.columns - 1)) / puzzle.columns;
+        final height = size * puzzle.rows + _gap * (puzzle.rows - 1);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onPanStart: (details) =>
+              onDragStart(details.localPosition, size, _gap),
+          onPanUpdate: (details) =>
+              onDragUpdate(details.localPosition, size, _gap),
+          onPanEnd: (_) => onDragEnd(),
+          onPanCancel: onDragEnd,
+          // The board is a spatial grid, not a line of text: it is laid out
+          // left to right whatever the page direction, so the cell under a
+          // finger, the cell the trail is drawn over and the cell the letter
+          // belongs to are the same cell.
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: Stack(
+                children: [
+                  // Three layers, in this order on purpose: the plates the
+                  // letters sit on, then the trail the finger draws, then the
+                  // letters themselves. The line therefore runs over the plates
+                  // and under the letters, so the connection is the first thing
+                  // the eye catches and no letter is ever covered by it.
+                  Column(
+                    children: [
+                      for (var row = 0; row < puzzle.rows; row++)
+                        Padding(
+                          padding: EdgeInsets.only(
+                              bottom: row == puzzle.rows - 1 ? 0 : _gap),
+                          child: Row(
+                            children: [
+                              for (var column = 0;
+                                  column < puzzle.columns;
+                                  column++) ...[
+                                if (column > 0) const SizedBox(width: _gap),
+                                _CellPlate(
+                                  size: size,
+                                  lifted: selection.contains((row, column)),
+                                  foundColour: foundColours[(row, column)],
+                                  leftover: leftoversShown &&
+                                      leftovers.contains((row, column)),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _TrailPainter(
+                          cells: selection,
+                          size: size,
+                          gap: _gap,
+                          color: t.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Column(
+                        children: [
+                          for (var row = 0; row < puzzle.rows; row++)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                  bottom: row == puzzle.rows - 1 ? 0 : _gap),
+                              child: Row(
+                                children: [
+                                  for (var column = 0;
+                                      column < puzzle.columns;
+                                      column++) ...[
+                                    if (column > 0) const SizedBox(width: _gap),
+                                    _CellLetter(
+                                      size: size,
+                                      letter: puzzle.letterAt(row, column),
+                                      lifted: selection.contains((row, column)),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (pointer != null && selection.length > 1)
+                    Positioned(
+                      left: (pointer!.dx - 22)
+                          .clamp(0.0, constraints.maxWidth - 44),
+                      top: (pointer!.dy - 84).clamp(0.0, height - 34),
+                      child: _PulledLetters(
+                        letters: selection
+                            .map((cell) => puzzle.letterAt(cell.$1, cell.$2))
+                            .join(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TrailPainter extends CustomPainter {
+  const _TrailPainter(
+      {required this.cells,
+      required this.size,
+      required this.gap,
+      required this.color});
+
+  final List<(int, int)> cells;
+  final double size;
+  final double gap;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size canvasSize) {
+    if (cells.isEmpty) return;
+    final pitch = size + gap;
+    final points = [
+      for (final cell in cells)
+        Offset(cell.$2 * pitch + size / 2, cell.$1 * pitch + size / 2),
+    ];
+    // The connection is the point: a wide soft band under a solid line, so the
+    // letters read as tied together at a glance rather than merely lit.
+    final band = Paint()
+      ..color = color.withValues(alpha: .22)
+      ..strokeWidth = size * .92
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    final line = Paint()
+      ..color = color.withValues(alpha: .85)
+      ..strokeWidth = size * .30
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    if (points.length == 1) {
+      canvas.drawCircle(points.first, size * .46,
+          Paint()..color = color.withValues(alpha: .22));
+      canvas.drawCircle(points.first, size * .15,
+          Paint()..color = color.withValues(alpha: .85));
+      return;
+    }
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final point in points.skip(1)) {
+      path.lineTo(point.dx, point.dy);
+    }
+    canvas.drawPath(path, band);
+    canvas.drawPath(path, line);
+  }
+
+  @override
+  bool shouldRepaint(_TrailPainter old) =>
+      old.cells.length != cells.length ||
+      old.color != color ||
+      old.size != size;
+}
+
+/// The letters the finger has pulled so far, riding just above it.
+class _PulledLetters extends StatelessWidget {
+  const _PulledLetters({required this.letters});
+
+  final String letters;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return IgnorePointer(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: t.primary,
+          borderRadius: BorderRadius.circular(QsRadius.tile),
+          boxShadow: [
+            BoxShadow(
+                color: t.primary.withValues(alpha: .35),
+                blurRadius: 12,
+                offset: const Offset(0, 4))
           ],
         ),
-        const SizedBox(height: QsSpace.md),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            const gap = 4.0;
-            final size = (constraints.maxWidth - gap * (secretWordSize - 1)) / secretWordSize;
-            return Column(
+        child: Text(
+          letters,
+          style: QsType.body(t).copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.5),
+        ),
+      ),
+    );
+  }
+}
+
+class _CellPlate extends StatelessWidget {
+  const _CellPlate(
+      {required this.size,
+      required this.lifted,
+      required this.foundColour,
+      required this.leftover});
+
+  final double size;
+  final bool lifted;
+  final Color? foundColour;
+
+  /// A cell no word uses, once every word is found: the letters the answer is
+  /// worked out of, outlined so the leftovers read as one set on the board.
+  final bool leftover;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return AnimatedScale(
+      duration: const Duration(milliseconds: 110),
+      curve: QsMotion.easeOutExpo,
+      scale: lifted ? 1.06 : 1,
+      // Not an AnimatedContainer: the plate size changes when the board shrinks
+      // for the riddle, and animating width through that change overflows the
+      // row for a frame. The lift is animated by the scale above instead.
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: lifted
+              ? t.primary
+              : (foundColour?.withValues(alpha: .30) ??
+                  (leftover ? t.canvas : t.surface)),
+          borderRadius: BorderRadius.circular(QsRadius.tile / 2),
+          border: Border.all(
+            color: foundColour ?? (leftover ? t.text : t.border),
+            width: leftover && foundColour == null ? 2 : 1,
+          ),
+          boxShadow: lifted
+              ? [
+                  BoxShadow(
+                      color: t.primary.withValues(alpha: .35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3))
+                ]
+              : null,
+        ),
+      ),
+    );
+  }
+}
+
+/// The letter, drawn above the trail so the line never covers it.
+class _CellLetter extends StatelessWidget {
+  const _CellLetter(
+      {required this.size, required this.letter, required this.lifted});
+
+  final double size;
+  final String letter;
+  final bool lifted;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Center(
+        child: Text(
+          letter,
+          style: QsType.body(t).copyWith(
+            fontWeight: FontWeight.w800,
+            color: lifted ? Colors.white : t.text,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The riddle, the letters the player collected, and the slots the answer goes
+/// into. Only shown once every word on the board is found.
+class _RiddleCard extends StatelessWidget {
+  const _RiddleCard({
+    required this.puzzle,
+    required this.bank,
+    required this.picked,
+    required this.finished,
+    required this.flash,
+    required this.onPick,
+    required this.onUndo,
+    required this.onClear,
+    required this.onCheck,
+  });
+
+  final SecretWordPuzzle puzzle;
+  final List<String> bank;
+  final List<int> picked;
+  final bool finished;
+  final String? flash;
+  final ValueChanged<int> onPick;
+  final VoidCallback onUndo;
+  final VoidCallback onClear;
+  final VoidCallback onCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    final answer = puzzle.answer;
+    return QsCard(
+      padding: const EdgeInsets.all(QsSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              QsIconTile(icon: Icons.help_rounded, tone: t.gold),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(child: Text('الفزورة', style: QsType.cardTitle(t))),
+            ],
+          ),
+          const SizedBox(height: QsSpace.sm),
+          Text(puzzle.riddle.question, style: QsType.small(t)),
+          const SizedBox(height: QsSpace.md),
+          // The answer, letter by letter, filled as the player picks.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < answer.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Container(
+                  width: 34,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i < picked.length
+                        ? t.primary.withValues(alpha: .16)
+                        : t.surfaceStrong,
+                    borderRadius: BorderRadius.circular(QsRadius.tile / 2),
+                    border: Border.all(
+                        color: i < picked.length ? t.primary : t.border),
+                  ),
+                  child: Text(
+                    i < picked.length ? bank[picked[i]] : '',
+                    style: QsType.cardTitle(t).copyWith(color: t.primary),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: QsSpace.md),
+          Text('الحروف اللي فضلت على اللوحة', style: QsType.micro(t)),
+          const SizedBox(height: QsSpace.xs),
+          // Five to a row, then the rest, the way the reference lays the nine
+          // letters out: the pool is the leftovers in the order they read on
+          // the board, not a bag of tiles.
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (var row = 0; row < secretWordSize; row++)
+                for (var start = 0; start < bank.length; start += 5)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: gap),
+                    padding: EdgeInsets.only(
+                        bottom: start + 5 < bank.length ? 6 : 0),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (var column = 0; column < secretWordSize; column++) ...[
-                          if (column > 0) const SizedBox(width: gap),
-                          _Cell(
-                            size: size,
-                            letter: _puzzle.letterAt(row, column),
-                            selected: _selection.contains((row, column)),
-                            found: _foundCells.contains((row, column)),
-                            onTap: () => _tapCell(row, column),
+                        for (var i = start;
+                            i <
+                                (start + 5 < bank.length
+                                    ? start + 5
+                                    : bank.length);
+                            i++) ...[
+                          if (i > start) const SizedBox(width: 6),
+                          _LetterTile(
+                            key: ValueKey('bank-$i'),
+                            letter: bank[i],
+                            used: picked.contains(i),
+                            onTap: finished ? null : () => onPick(i),
                           ),
                         ],
                       ],
                     ),
                   ),
               ],
-            );
-          },
-        ),
-        if (_flash != null) ...[
-          const SizedBox(height: QsSpace.sm),
-          Text(_flash!, style: QsType.micro(t).copyWith(color: t.coral)),
-        ],
-        const SizedBox(height: QsSpace.md),
-        Wrap(
-          spacing: QsSpace.xs,
-          runSpacing: QsSpace.xs,
-          children: [
-            for (final placed in _puzzle.words)
-              QsPill(
-                label: placed.word,
-                tone: _found.contains(placed.word) ? QsPillTone.teal : QsPillTone.neutral,
-                filled: _found.contains(placed.word),
-              ),
-          ],
-        ),
-        const SizedBox(height: QsSpace.md),
-        Row(
-          children: [
-            Expanded(child: QsGhostButton(label: 'تلميح', icon: Icons.lightbulb_outline_rounded, onPressed: _finished ? null : _hint)),
-            const SizedBox(width: QsSpace.sm),
-            Expanded(child: QsGhostButton(label: 'لوحة جديدة', icon: Icons.refresh_rounded, onPressed: _newBoard)),
-          ],
-        ),
-        if (_finished) ...[
-          const SizedBox(height: QsSpace.md),
-          QsCard(
-            padding: const EdgeInsets.all(QsSpace.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('كلمة السر: ${_puzzle.secretInReadingOrder}', style: QsType.cardTitle(t)),
-                const SizedBox(height: 4),
-                Text(_awarding ? 'بنسجّل نجومك…' : (_note ?? ''), style: QsType.small(t)),
-              ],
             ),
           ),
+          if (flash != null) ...[
+            const SizedBox(height: QsSpace.sm),
+            Text(flash!, style: QsType.micro(t).copyWith(color: t.coral)),
+          ],
+          const SizedBox(height: QsSpace.md),
+          Row(
+            children: [
+              Expanded(
+                  child: QsGhostButton(
+                      label: 'امسح حرف',
+                      icon: Icons.backspace_outlined,
+                      onPressed: finished ? null : onUndo)),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                  child: QsGhostButton(
+                      label: 'امسح الكل',
+                      icon: Icons.clear_rounded,
+                      onPressed: finished ? null : onClear)),
+            ],
+          ),
+          const SizedBox(height: QsSpace.sm),
+          QsPrimaryButton(
+            label: 'تحقق من كلمة السر',
+            icon: Icons.check_rounded,
+            onPressed: finished ? null : onCheck,
+          ),
         ],
-      ],
+      ),
     );
   }
 }
 
-class _Cell extends StatelessWidget {
-  const _Cell({
-    required this.size,
-    required this.letter,
-    required this.selected,
-    required this.found,
-    required this.onTap,
-  });
+class _LetterTile extends StatelessWidget {
+  const _LetterTile(
+      {super.key,
+      required this.letter,
+      required this.used,
+      required this.onTap});
 
-  final double size;
   final String letter;
-  final bool selected;
-  final bool found;
-  final VoidCallback onTap;
+  final bool used;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
-    final empty = letter.isEmpty;
-    return SizedBox(
-      width: size,
-      height: size,
-      child: QsPressable(
-        borderRadius: QsRadius.tile / 2,
-        onTap: empty ? null : onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            color: selected
-                ? t.primary
-                : found
-                    ? t.primary.withValues(alpha: .18)
-                    : empty
-                        ? t.canvas
-                        : t.surface,
-            borderRadius: BorderRadius.circular(QsRadius.tile / 2),
-            border: Border.all(color: found ? t.primary : t.border),
-          ),
-          child: Center(
-            child: Text(
-              empty ? '•' : letter,
-              style: QsType.body(t).copyWith(
-                fontWeight: FontWeight.w800,
-                color: selected ? Colors.white : (empty ? t.border : t.text),
-              ),
-            ),
+    return GestureDetector(
+      onTap: used ? null : onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        width: 34,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: used ? t.surfaceStrong : t.surface,
+          borderRadius: BorderRadius.circular(QsRadius.tile / 2),
+          border: Border.all(
+              color: used ? t.border : t.primary.withValues(alpha: .45)),
+        ),
+        child: Text(
+          letter,
+          style: QsType.body(t).copyWith(
+            fontWeight: FontWeight.w800,
+            color: used ? t.muted.withValues(alpha: .4) : t.text,
           ),
         ),
       ),

@@ -1,18 +1,56 @@
-// «كلمة السر» — the board behind the web's SecretWordGame: a 7×7 grid with
-// twelve words hidden in all eight directions, and the cells no listed word
-// uses spell the secret word. Words are placed with backtracking, and a board
-// that cannot hold all twelve is thrown away and rebuilt, so a puzzle is only
-// ever returned complete.
+// «كلمة السر» — the app's word board, the way the game is actually played.
+//
+// Words are hidden in the grid in all eight directions. The player crosses them
+// out, and what is LEFT on the board when the last word falls is the set of
+// letters the secret word is worked out from: the answer's own letters plus a
+// few decoys, and nothing else. Three rules decide the shape of a board:
+//
+//  * A letter belongs to exactly one word. Words never cross and never share a
+//    cell, so a letter is found once and belongs to one word.
+//  * The cells no word uses are exactly the answer's letters plus a small set
+//    of decoys. The grid is sized to leave that many cells, never padded.
+//  * The answer is therefore always spellable from the leftovers, repeats and
+//    all, and the leftovers are what the player sees on the grid at the end.
 //
 // Letters are plain Arabic without hamza forms, tashkeel or taa marbuta, so a
-// shared cell always carries the same letter and a word can never be placed on
-// a mismatch.
+// word is always written the way it is read off the grid.
 import 'dart:math';
 
-const int secretWordSize = 7;
-const int secretWordCount = 12;
+/// The grids a board can be built on. The first one that can hold the words and
+/// leave the right number of leftover cells wins; a taller grid is the fallback
+/// when a 7×7 would have to drop too many words to leave enough letters.
+const List<(int, int)> secretWordGridSizes = [
+  (6, 6),
+  (6, 7),
+  (7, 6),
+  (7, 7),
+  (6, 8),
+  (8, 6),
+  (7, 8),
+  (8, 8),
+];
 
-/// Words that can be hidden. Three to six letters, plain letters only.
+/// The default grid, for anything that needs a number before a board exists.
+const int secretWordSize = 7;
+
+/// How many words a board carries at most, and at least.
+const int secretWordMaxCount = 12;
+const int secretWordMinCount = 6;
+
+/// The secret word is five letters, and exactly this many decoy letters sit
+/// among the leftovers beside it, so the pool under the riddle is always nine
+/// letters: the five the answer is spelled from and four that are not.
+const int secretWordAnswerLength = 5;
+const int secretWordDecoys = 4;
+
+/// How many decoy letters sit among the leftovers beyond the answer itself.
+/// A few: enough to make the choice a choice, not so many that the pool is the
+/// whole board again.
+const int secretWordMinDecoys = 2;
+const int secretWordMaxDecoys = 6;
+
+/// Words that can be hidden. Three or four letters: with no two words sharing a
+/// letter, twelve longer words do not fit on a 7×7 board.
 const List<String> secretWordBank = [
   'سماء', 'نجم', 'شمس', 'قمر', 'بحر', 'جبل', 'نور', 'علم', 'حلم', 'وطن',
   'قلب', 'عقل', 'طريق', 'صديق', 'شجرة', 'طائر', 'ماء', 'نار', 'هواء', 'ارض',
@@ -20,16 +58,78 @@ const List<String> secretWordBank = [
   'عمل', 'فكر', 'عدل', 'حق', 'خير', 'سلام', 'حب', 'ضحك', 'سفر', 'زرع',
   'سوق', 'ليل', 'نهار', 'فجر', 'ظل', 'مطر', 'ريح', 'نهر', 'حجر', 'ذهب',
   'جسر', 'مفتاح', 'سراج', 'شاطئ', 'مركب', 'حكيم', 'امير', 'وزير', 'جيش', 'سيف',
+  // Five and six letter words, so a board can be built out of long words and
+  // not only short ones: no two words share a letter, so the count follows
+  // whatever the longest words leave room for.
+  'مدرسه',
+  'مكتبه',
+  'حديقه',
+  'سياره',
+  'ملعقه',
+  'طاوله',
+  'نافذه',
+  'سفينه',
+  'حقيبه',
+  'مزرعه',
+  'سبوره',
+  'فاكهه',
+  'جامعه',
+  'مهندس',
+  'معلمه',
+  'مدينه',
+  'مشاعر',
+  'شوارع',
+  'مساجد',
+  'مكاتب',
+  'حدائق',
+  'ملاعب',
+  'مكتبات',
+  'سيارات',
+  'معلمات',
+  'طاولات',
+  'مفاتيح',
+  'مهندسه',
+  'استاذه',
 ];
 
-/// The word the leftover cells spell. Five to seven letters, plain letters only.
-const List<String> secretAnswerBank = [
-  'النجوم', 'الطريق', 'السلام', 'المفتاح', 'العلماء', 'الصديق', 'المعرفه', 'الكتاب',
+/// One riddle and the word it answers. The answer is spelled from the letters
+/// of the words the player found, never typed.
+class SecretWordRiddle {
+  const SecretWordRiddle({required this.question, required this.answer});
+
+  final String question;
+  final String answer;
+}
+
+const List<SecretWordRiddle> secretWordRiddles = [
+  SecretWordRiddle(
+    question: 'بيطلع كل ليلة في السما وبينوّر، وشكله بيتغيّر على مدار الشهر. إيه هو؟',
+    answer: 'القمر',
+  ),
+  SecretWordRiddle(
+    question: 'أقرب نجم لينا، بيصحّينا الصبح وبيغيب بالليل. إيه هو؟',
+    answer: 'الشمس',
+  ),
+  SecretWordRiddle(
+    question: 'بنقراه عشان نتعلم، وبيبقى فيه حكايات ومعلومات. إيه هو؟',
+    answer: 'القلم',
+  ),
+  SecretWordRiddle(
+    question: 'بنمشي عليه عشان نوصل من مكان لمكان، وليه بداية ونهاية. إيه هو؟',
+    answer: 'المطر',
+  ),
+  SecretWordRiddle(
+    question: 'بنفتح بيه الباب، وبيبقى معانا في جيبنا. إيه هو؟',
+    answer: 'القلب',
+  ),
+  SecretWordRiddle(
+    question: 'بترتفع فوقنا وفيها نجوم وقمر، وبنشوف منها لون أزرق بالنهار. إيه هي؟',
+    answer: 'البحر',
+  ),
 ];
 
-/// Plain letters that fill the cells no word and no secret letter uses, so
-/// the board reads as a full grid instead of showing a hole exactly where a
-/// word cannot be.
+/// Letters that fill the cells no word uses, so the board reads as a full grid
+/// and an empty gap never marks where a word is not.
 const List<String> secretFillerLetters = [
   'ا', 'ب', 'ت', 'ح', 'خ', 'ر', 'س', 'ش', 'ص', 'ط', 'ع', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي',
 ];
@@ -50,151 +150,166 @@ class PlacedWord {
 
 class SecretWordPuzzle {
   const SecretWordPuzzle({
+    required this.rows,
+    required this.columns,
     required this.letters,
     required this.words,
-    required this.secret,
-    required this.secretCells,
+    required this.riddle,
+    required this.answer,
     required this.wordCells,
+    required this.leftoverCells,
+    required this.leftoverLetters,
   });
 
-  /// Row-major grid. Every cell carries a letter: the words, the secret and
-  /// filler, so a hole never gives a word away.
+  final int rows;
+  final int columns;
+
+  /// Row-major grid. Every cell carries a letter: the words, and the leftovers
+  /// that spell the answer once the words are crossed out.
   final List<List<String?>> letters;
   final List<PlacedWord> words;
-  final String secret;
-  final List<(int, int)> secretCells;
+  final SecretWordRiddle riddle;
+  final String answer;
 
-  /// Every cell a listed word runs through.
+  /// Every cell a listed word runs through. No two words share one.
   final Set<(int, int)> wordCells;
+
+  /// The cells no word uses, in reading order, and the letters sitting in them.
+  /// This is the pool the secret word is spelled from, and it is the same set
+  /// the grid shows once every word is crossed out.
+  final List<(int, int)> leftoverCells;
+  final List<String> leftoverLetters;
 
   String letterAt(int row, int column) => letters[row][column] ?? '';
 
   bool isWordCell(int row, int column) => wordCells.contains((row, column));
 
-  /// The secret, read in reading order from the cells no listed word uses.
-  String get secretInReadingOrder {
-    final ordered = [...secretCells]..sort((a, b) => a.$1 == b.$1 ? a.$2.compareTo(b.$2) : a.$1.compareTo(b.$1));
-    return ordered.map((cell) => letterAt(cell.$1, cell.$2)).join();
-  }
+  /// Whether [cell] is one of the cells that survive the words.
+  bool isLeftoverCell((int, int) cell) => leftoverCells.contains(cell);
 }
 
 /// Builds a complete board. Throws [StateError] only if every attempt failed,
 /// which the test suite guards against.
-SecretWordPuzzle buildSecretWordPuzzle({int? seed}) {
+SecretWordPuzzle buildSecretWordPuzzle({int? seed, SecretWordRiddle? riddle}) {
   final random = Random(seed ?? DateTime.now().millisecondsSinceEpoch);
-  for (var attempt = 0; attempt < 400; attempt++) {
-    final puzzle = _attempt(random);
-    if (puzzle != null) return puzzle;
+  final chosenRiddle = riddle ?? secretWordRiddles[random.nextInt(secretWordRiddles.length)];
+  // The smallest grid that can hold the words and leave the right number of
+  // cells wins, so the board stays 7×7 unless a 7×7 would have to drop so many
+  // words that the leftovers would not cover the answer.
+  for (final size in secretWordGridSizes) {
+    SecretWordPuzzle? best;
+    for (var attempt = 0; attempt < 400; attempt++) {
+      final puzzle = _attempt(random, chosenRiddle, size);
+      if (puzzle == null) continue;
+      if (best == null || _isBetter(puzzle, best)) best = puzzle;
+      if (best.words.length >= secretWordMaxCount) break;
+    }
+    if (best != null) return best;
   }
   throw StateError('could not build a secret word board');
 }
 
-SecretWordPuzzle? _attempt(Random random) {
-  final grid = List.generate(secretWordSize, (_) => List<String?>.filled(secretWordSize, null));
-  final secret = secretAnswerBank[random.nextInt(secretAnswerBank.length)];
+/// More words wins; at the same count, more letters wins, so a board of long
+/// words beats a board of short ones.
+bool _isBetter(SecretWordPuzzle candidate, SecretWordPuzzle current) {
+  final byCount = candidate.words.length.compareTo(current.words.length);
+  if (byCount != 0) return byCount > 0;
+  return candidate.words.fold<int>(0, (sum, word) => sum + word.word.length) >
+      current.words.fold<int>(0, (sum, word) => sum + word.word.length);
+}
 
-  // Reserve scattered cells for the secret, then write its letters in reading
-  // order so the player can read it off at the end.
-  final allCells = [
-    for (var row = 0; row < secretWordSize; row++)
-      for (var column = 0; column < secretWordSize; column++) (row, column),
-  ]..shuffle(random);
-  final secretCells = allCells.take(secret.length).toList()
-    ..sort((a, b) => a.$1 == b.$1 ? a.$2.compareTo(b.$2) : a.$1.compareTo(b.$1));
-  for (var i = 0; i < secret.length; i++) {
-    grid[secretCells[i].$1][secretCells[i].$2] = secret[i];
-  }
-  final reserved = secretCells.toSet();
+SecretWordPuzzle? _attempt(Random random, SecretWordRiddle riddle, (int, int) size) {
+  final rows = size.$1;
+  final columns = size.$2;
+  final grid = List.generate(rows, (_) => List<String?>.filled(columns, null));
 
-  // Twelve words, longest first so the tight ones get the room.
-  final candidates = [...secretWordBank]..shuffle(random);
-  final chosen = <String>[];
-  for (final word in candidates) {
-    if (chosen.length == secretWordCount) break;
-    if (word.length >= 3 && word.length <= secretWordSize) chosen.add(word);
-  }
-  chosen.sort((a, b) => b.length.compareTo(a.length));
+  // Longest words first, so the board is built out of five and six letter
+  // words and the short ones only fill what is left.
+  final order = [...secretWordBank.where((word) => word.length >= 3)]..shuffle(random);
+  order.sort((a, b) => b.length.compareTo(a.length));
+
+  // What has to be left over is fixed: the answer's letters plus its decoys.
+  // Words are placed until the cells left unclaimed are exactly that many, so
+  // the grid is sized to the leftovers rather than padded after the fact.
+  final targetLeftovers = riddle.answer.length + secretWordDecoys;
+  final targetUsed = rows * columns - targetLeftovers;
 
   final placed = <PlacedWord>[];
-  bool place(int index) {
-    if (index == chosen.length) return true;
-    final word = chosen[index];
-    final spots = <(List<(int, int)>, int)>[];
-    for (final direction in secretWordDirections) {
-      for (var row = 0; row < secretWordSize; row++) {
-        for (var column = 0; column < secretWordSize; column++) {
-          final cells = <(int, int)>[];
-          var ok = true;
-          var overlap = 0;
-          for (var i = 0; i < word.length; i++) {
-            final r = row + direction.$1 * i;
-            final c = column + direction.$2 * i;
-            if (r < 0 || c < 0 || r >= secretWordSize || c >= secretWordSize) {
-              ok = false;
-              break;
-            }
-            if (reserved.contains((r, c))) {
-              ok = false;
-              break;
-            }
-            final existing = grid[r][c];
-            if (existing != null && existing != word[i]) {
-              ok = false;
-              break;
-            }
-            if (existing != null) overlap++;
-            cells.add((r, c));
-          }
-          if (ok) spots.add((cells, overlap));
-        }
-      }
-      if (spots.isEmpty) continue;
+  var used = 0;
+  for (final word in order) {
+    if (placed.length >= secretWordMaxCount) break;
+    if (used + word.length > targetUsed) continue;
+    final spots = _spotsFor(grid, word);
+    if (spots.isEmpty) continue;
+    final cells = spots[random.nextInt(spots.length)];
+    for (var i = 0; i < word.length; i++) {
+      grid[cells[i].$1][cells[i].$2] = word[i];
     }
-    spots.shuffle(random);
-    // Prefer crossing letters: a word that shares cells keeps the board tight
-    // and leaves more of the secret visible.
-    spots.sort((a, b) => b.$2.compareTo(a.$2));
-    for (final spot in spots) {
-      final touched = <(int, int)>[];
-      for (var i = 0; i < word.length; i++) {
-        final cell = spot.$1[i];
-        if (grid[cell.$1][cell.$2] == null) {
-          grid[cell.$1][cell.$2] = word[i];
-          touched.add(cell);
-        }
-      }
-      placed.add(PlacedWord(word: word, cells: spot.$1));
-      if (place(index + 1)) return true;
-      placed.removeLast();
-      for (final cell in touched) {
-        grid[cell.$1][cell.$2] = null;
-      }
-    }
-    return false;
+    placed.add(PlacedWord(word: word, cells: cells));
+    used += word.length;
   }
+  if (placed.length < secretWordMinCount) return null;
+  if (used != targetUsed) return null;
 
-  if (!place(0)) return null;
-
-  // Every letter a listed word uses has to be reachable, and the secret must
-  // still read as itself in reading order.
-  final covered = <(int, int)>{for (final word in placed) ...word.cells};
-  if (covered.intersection(reserved).isNotEmpty) return null;
-
-  // Fill every cell nobody used, so the grid looks whole and no gap marks the
-  // words. These letters never belong to a word or to the secret.
-  for (var row = 0; row < secretWordSize; row++) {
-    for (var column = 0; column < secretWordSize; column++) {
-      grid[row][column] ??= secretFillerLetters[random.nextInt(secretFillerLetters.length)];
+  // What no word uses is what the player has left to work the answer out of:
+  // the answer's own letters plus a few decoys. The grid is chosen to leave
+  // that many cells, so this is a fit test rather than a pad.
+  final leftovers = <(int, int)>[];
+  for (var row = 0; row < rows; row++) {
+    for (var column = 0; column < columns; column++) {
+      if (grid[row][column] == null) leftovers.add((row, column));
     }
+  }
+  if (leftovers.length != targetLeftovers) return null;
+  final decoyCount = secretWordDecoys;
+
+  final letters = <String>[
+    ...riddle.answer.split(''),
+    for (var i = 0; i < decoyCount; i++) secretFillerLetters[random.nextInt(secretFillerLetters.length)],
+  ]..shuffle(random);
+  final leftoverLetters = <String>[];
+  for (var i = 0; i < leftovers.length; i++) {
+    grid[leftovers[i].$1][leftovers[i].$2] = letters[i];
+    leftoverLetters.add(letters[i]);
   }
 
   return SecretWordPuzzle(
+    rows: rows,
+    columns: columns,
     letters: grid,
     words: placed,
-    secret: secret,
-    secretCells: secretCells,
-    wordCells: covered,
+    riddle: riddle,
+    answer: riddle.answer,
+    wordCells: {for (final word in placed) ...word.cells},
+    leftoverCells: leftovers,
+    leftoverLetters: leftoverLetters,
   );
+}
+
+/// Every place [word] fits without touching a cell another word already owns.
+List<List<(int, int)>> _spotsFor(List<List<String?>> grid, String word) {
+  final rows = grid.length;
+  final columns = grid.first.length;
+  final spots = <List<(int, int)>>[];
+  for (final direction in secretWordDirections) {
+    for (var row = 0; row < rows; row++) {
+      for (var column = 0; column < columns; column++) {
+        final cells = <(int, int)>[];
+        var ok = true;
+        for (var i = 0; i < word.length; i++) {
+          final r = row + direction.$1 * i;
+          final c = column + direction.$2 * i;
+          if (r < 0 || c < 0 || r >= rows || c >= columns || grid[r][c] != null) {
+            ok = false;
+            break;
+          }
+          cells.add((r, c));
+        }
+        if (ok) spots.add(cells);
+      }
+    }
+  }
+  return spots;
 }
 
 /// Whether [cells] run in a straight line in one of the eight directions.
@@ -225,4 +340,47 @@ List<(int, int)>? cellsBetween((int, int) from, (int, int) to) {
     column += dc;
   }
   return cells;
+}
+
+/// Whether [letters] carry every letter [answer] needs, counting repeats: the
+/// answer can only be spelled out of letters that are actually there.
+bool wordsCoverAnswer(Iterable<String> letters, String answer) {
+  final pool = <String, int>{};
+  for (final letter in letters) {
+    pool[letter] = (pool[letter] ?? 0) + 1;
+  }
+  for (final letter in answer.split('')) {
+    final left = (pool[letter] ?? 0) - 1;
+    if (left < 0) return false;
+    pool[letter] = left;
+  }
+  return true;
+}
+
+/// The same word written with the letters people actually type. A board is
+/// built from plain letters, but a word list and a grid can disagree on the
+/// small forms: taa marbuta against haa, the hamza forms against a bare alef,
+/// alef maqsura against yaa. Matching normalises both sides, so a word can
+/// never be unfindable because of a letter that only looks different.
+String normaliseArabicWord(String word) {
+  final buffer = StringBuffer();
+  for (final rune in word.runes) {
+    switch (String.fromCharCode(rune)) {
+      case 'أ':
+      case 'إ':
+      case 'آ':
+        buffer.write('ا');
+      case 'ى':
+        buffer.write('ي');
+      case 'ة':
+        buffer.write('ه');
+      case 'ؤ':
+        buffer.write('و');
+      case 'ئ':
+        buffer.write('ي');
+      default:
+        buffer.write(String.fromCharCode(rune));
+    }
+  }
+  return buffer.toString();
 }
