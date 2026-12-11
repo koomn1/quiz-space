@@ -97,6 +97,29 @@ void main() {
     }
   });
 
+  test('every word runs the way Arabic reads: right to left, top to bottom',
+      () {
+    for (var seed = 1; seed <= 25; seed++) {
+      final puzzle = buildSecretWordPuzzle(seed: seed);
+      for (final placed in puzzle.words) {
+        final first = placed.cells.first;
+        final last = placed.cells.last;
+        final reason = 'seed $seed, ${placed.word} ${placed.cells}';
+        if (first.$2 != last.$2) {
+          final rightmost = placed.cells
+              .map((cell) => cell.$2)
+              .reduce((a, b) => a > b ? a : b);
+          expect(first.$2, rightmost, reason: '$reason runs left to right');
+        } else {
+          final topmost = placed.cells
+              .map((cell) => cell.$1)
+              .reduce((a, b) => a < b ? a : b);
+          expect(first.$1, topmost, reason: '$reason runs bottom to top');
+        }
+      }
+    }
+  });
+
   test(
       'every riddle is five letters, and the board answers the riddle it shows',
       () {
@@ -134,9 +157,12 @@ void main() {
   });
 
   test('a straight line of two letters is not a word', () {
-    expect(cellsFormStraightLine([(0, 0), (0, 1)]), isFalse);
-    expect(cellsFormStraightLine([(0, 0), (0, 1), (0, 2)]), isTrue);
-    expect(cellsFormStraightLine([(0, 0), (1, 1), (2, 2), (3, 3)]), isTrue);
+    expect(cellsFormStraightLine([(0, 1), (0, 0)]), isFalse);
+    // Right to left is a run; left to right is a word spelled backwards and is
+    // not one of the directions a word may take.
+    expect(cellsFormStraightLine([(0, 2), (0, 1), (0, 0)]), isTrue);
+    expect(cellsFormStraightLine([(0, 0), (0, 1), (0, 2)]), isFalse);
+    expect(cellsFormStraightLine([(0, 3), (1, 2), (2, 1), (3, 0)]), isTrue);
     expect(cellsFormStraightLine([(0, 0), (1, 1), (2, 3)]), isFalse);
   });
 

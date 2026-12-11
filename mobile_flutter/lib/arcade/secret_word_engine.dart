@@ -107,7 +107,8 @@ class SecretWordRiddle {
 /// answer is not the word its question asks for is unplayable.
 const List<SecretWordRiddle> secretWordRiddles = [
   SecretWordRiddle(
-    question: 'بيطلع كل ليلة في السما وبينوّر، وشكله بيتغيّر على مدار الشهر. إيه هو؟',
+    question:
+        'بيطلع كل ليلة في السما وبينوّر، وشكله بيتغيّر على مدار الشهر. إيه هو؟',
     answer: 'القمر',
   ),
   SecretWordRiddle(
@@ -135,12 +136,40 @@ const List<SecretWordRiddle> secretWordRiddles = [
 /// Letters that fill the cells no word uses, so the board reads as a full grid
 /// and an empty gap never marks where a word is not.
 const List<String> secretFillerLetters = [
-  'ا', 'ب', 'ت', 'ح', 'خ', 'ر', 'س', 'ش', 'ص', 'ط', 'ع', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي',
+  'ا',
+  'ب',
+  'ت',
+  'ح',
+  'خ',
+  'ر',
+  'س',
+  'ش',
+  'ص',
+  'ط',
+  'ع',
+  'ق',
+  'ك',
+  'ل',
+  'م',
+  'ن',
+  'ه',
+  'و',
+  'ي',
 ];
 
 /// The eight directions a word can run in.
+/// The ways a word may run, in row and column steps.
+///
+/// Arabic is read right to left and top to bottom, so a word's first letter has
+/// to be the rightmost cell of a horizontal or diagonal run and the topmost cell
+/// of a vertical one. A board that lets a word run left to right spells it
+/// backwards, which is the first thing a player notices, so the four mirrored
+/// directions are not used at all.
 const List<(int, int)> secretWordDirections = [
-  (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1),
+  (0, -1), // right to left
+  (1, -1), // down and to the left
+  (-1, -1), // up and to the left
+  (1, 0), // top to bottom
 ];
 
 class PlacedWord {
@@ -196,7 +225,8 @@ class SecretWordPuzzle {
 /// which the test suite guards against.
 SecretWordPuzzle buildSecretWordPuzzle({int? seed, SecretWordRiddle? riddle}) {
   final random = Random(seed ?? DateTime.now().millisecondsSinceEpoch);
-  final chosenRiddle = riddle ?? secretWordRiddles[random.nextInt(secretWordRiddles.length)];
+  final chosenRiddle =
+      riddle ?? secretWordRiddles[random.nextInt(secretWordRiddles.length)];
   // The smallest grid that can hold the words and leave the right number of
   // cells wins, so the board stays 7×7 unless a 7×7 would have to drop so many
   // words that the leftovers would not cover the answer.
@@ -222,14 +252,16 @@ bool _isBetter(SecretWordPuzzle candidate, SecretWordPuzzle current) {
       current.words.fold<int>(0, (sum, word) => sum + word.word.length);
 }
 
-SecretWordPuzzle? _attempt(Random random, SecretWordRiddle riddle, (int, int) size) {
+SecretWordPuzzle? _attempt(
+    Random random, SecretWordRiddle riddle, (int, int) size) {
   final rows = size.$1;
   final columns = size.$2;
   final grid = List.generate(rows, (_) => List<String?>.filled(columns, null));
 
   // Longest words first, so the board is built out of five and six letter
   // words and the short ones only fill what is left.
-  final order = [...secretWordBank.where((word) => word.length >= 3)]..shuffle(random);
+  final order = [...secretWordBank.where((word) => word.length >= 3)]
+    ..shuffle(random);
   order.sort((a, b) => b.length.compareTo(a.length));
 
   // What has to be left over is fixed: the answer's letters plus its decoys.
@@ -269,7 +301,8 @@ SecretWordPuzzle? _attempt(Random random, SecretWordRiddle riddle, (int, int) si
 
   final letters = <String>[
     ...riddle.answer.split(''),
-    for (var i = 0; i < decoyCount; i++) secretFillerLetters[random.nextInt(secretFillerLetters.length)],
+    for (var i = 0; i < decoyCount; i++)
+      secretFillerLetters[random.nextInt(secretFillerLetters.length)],
   ]..shuffle(random);
   final leftoverLetters = <String>[];
   for (var i = 0; i < leftovers.length; i++) {
@@ -303,7 +336,11 @@ List<List<(int, int)>> _spotsFor(List<List<String?>> grid, String word) {
         for (var i = 0; i < word.length; i++) {
           final r = row + direction.$1 * i;
           final c = column + direction.$2 * i;
-          if (r < 0 || c < 0 || r >= rows || c >= columns || grid[r][c] != null) {
+          if (r < 0 ||
+              c < 0 ||
+              r >= rows ||
+              c >= columns ||
+              grid[r][c] != null) {
             ok = false;
             break;
           }
@@ -323,7 +360,8 @@ bool cellsFormStraightLine(List<(int, int)> cells) {
   final dc = cells[1].$2 - cells[0].$2;
   if (!secretWordDirections.contains((dr, dc))) return false;
   for (var i = 1; i < cells.length; i++) {
-    if (cells[i].$1 - cells[i - 1].$1 != dr || cells[i].$2 - cells[i - 1].$2 != dc) return false;
+    if (cells[i].$1 - cells[i - 1].$1 != dr ||
+        cells[i].$2 - cells[i - 1].$2 != dc) return false;
   }
   return true;
 }
@@ -332,7 +370,8 @@ bool cellsFormStraightLine(List<(int, int)> cells) {
 List<(int, int)>? cellsBetween((int, int) from, (int, int) to) {
   final dr = (to.$1 - from.$1).sign;
   final dc = (to.$2 - from.$2).sign;
-  if (dr != 0 && dc != 0 && (to.$1 - from.$1).abs() != (to.$2 - from.$2).abs()) return null;
+  if (dr != 0 && dc != 0 && (to.$1 - from.$1).abs() != (to.$2 - from.$2).abs())
+    return null;
   if (dr == 0 && dc == 0) return [from];
   final cells = <(int, int)>[];
   var row = from.$1;
