@@ -21,12 +21,17 @@ const String gameDisplayFamily = 'QsGameDisplay';
 class GameType {
   const GameType._();
 
-  /// A screen or card heading.
-  static TextStyle heading(QsTokens t, {double size = 22, Color? color}) => TextStyle(
+  /// A screen or card heading. The owner's file sets the game title at 800 and
+  /// the modal titles a step lighter, so the weight is the caller's to name.
+  static TextStyle heading(QsTokens t,
+          {double size = 22,
+          Color? color,
+          FontWeight weight = FontWeight.w700}) =>
+      TextStyle(
         fontFamily: gameDisplayFamily,
         fontSize: size,
         height: 1.25,
-        fontWeight: FontWeight.w700,
+        fontWeight: weight,
         color: color ?? t.text,
       );
 

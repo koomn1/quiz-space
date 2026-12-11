@@ -195,6 +195,15 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
       _puzzle.answer.substring(0, _secretLetters) +
       _picked.map((index) => _letterBank[index]).join();
 
+  /// The ribbon a word took when it was found, or null while it is still on the
+  /// board: the chip in the bank wears the same colour as the line over it.
+  RibbonColour? _ribbonForWord(String word) {
+    for (var i = 0; i < _foundWords.length; i++) {
+      if (_foundWords[i].word == word) return ribbonFor(i);
+    }
+    return null;
+  }
+
   bool get _canRevealSecretLetter =>
       !_finished && _riddleStage && _secretLetters < _puzzle.answer.length - 1;
 
@@ -461,7 +470,8 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                     Text(
                       'المرحلة $_stage من $secretWordStageCount'
                       '${_stageData == null ? '' : ' · ${_stageData!.title}'}',
-                      style: GameType.heading(t),
+                      style: GameType.heading(t,
+                          size: 20, weight: FontWeight.w800),
                     ),
                     Text(
                       _riddleStage
@@ -506,11 +516,14 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
             child: _Board(
               key: const Key('secret-word-board'),
               puzzle: _puzzle,
-              foundRibbons: {
+              ribbons: [
                 for (var i = 0; i < _foundWords.length; i++)
-                  for (final cell in _foundWords[i].cells)
-                    cell: ribbonFor(i),
-              },
+                  (
+                    start: _foundWords[i].cells.first,
+                    end: _foundWords[i].cells.last,
+                    colour: ribbonFor(i),
+                  ),
+              ],
               leftovers: _riddleStage || _found.length == _puzzle.words.length
                   ? {for (final cell in _puzzle.leftoverCells) cell}
                   : const <(int, int)>{},
@@ -539,12 +552,9 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                     runSpacing: QsSpace.xs,
                     children: [
                       for (final placed in _puzzle.words)
-                        QsPill(
+                        _WordChip(
                           label: placed.word,
-                          tone: _found.contains(placed.word)
-                              ? QsPillTone.teal
-                              : QsPillTone.neutral,
-                          filled: _found.contains(placed.word),
+                          ribbon: _ribbonForWord(placed.word),
                         ),
                     ],
                   ),
@@ -835,7 +845,7 @@ class _Board extends StatelessWidget {
   const _Board({
     super.key,
     required this.puzzle,
-    required this.foundRibbons,
+    required this.ribbons,
     required this.leftovers,
     required this.leftoversShown,
     required this.selection,
@@ -847,7 +857,10 @@ class _Board extends StatelessWidget {
   });
 
   final SecretWordPuzzle puzzle;
-  final Map<(int, int), RibbonColour> foundRibbons;
+
+  /// One ribbon for each found word: the line runs between the centres of the
+  /// word's two end cells, at 0.68 of a cell, under the letters.
+  final List<({(int, int) start, (int, int) end, RibbonColour colour})> ribbons;
   final Set<(int, int)> leftovers;
   final bool leftoversShown;
   final List<(int, int)> selection;
@@ -911,8 +924,6 @@ class _Board extends StatelessWidget {
                                   size: size,
                                   lifted: selection.contains(
                                       (row, puzzle.columns - 1 - column)),
-                                  foundRibbon: foundRibbons[
-                                      (row, puzzle.columns - 1 - column)],
                                   leftover: leftoversShown &&
                                       leftovers.contains(
                                           (row, puzzle.columns - 1 - column)),
@@ -922,6 +933,19 @@ class _Board extends StatelessWidget {
                           ),
                         ),
                     ],
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _RibbonPainter(
+                          ribbons: ribbons,
+                          size: size,
+                          gap: _gap,
+                          columns: puzzle.columns,
+                          dark: t.isDark,
+                        ),
+                      ),
+                    ),
                   ),
                   Positioned.fill(
                     child: IgnorePointer(
@@ -986,6 +1010,46 @@ class _Board extends StatelessWidget {
   }
 }
 
+/// The ribbons: one line per found word, between the centres of its two end
+/// cells, at 0.68 of a cell with round caps, drawn under the letters.
+class _RibbonPainter extends CustomPainter {
+  const _RibbonPainter(
+      {required this.ribbons,
+      required this.size,
+      required this.gap,
+      required this.columns,
+      required this.dark});
+
+  final List<({(int, int) start, (int, int) end, RibbonColour colour})> ribbons;
+  final double size;
+  final double gap;
+  final int columns;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size canvasSize) {
+    if (ribbons.isEmpty) return;
+    final pitch = size + gap;
+    Offset centre((int, int) cell) => Offset(
+        (columns - 1 - cell.$2) * pitch + size / 2, cell.$1 * pitch + size / 2);
+    for (final ribbon in ribbons) {
+      final paint = Paint()
+        ..color = ribbon.colour.strokeFor(dark)
+        ..strokeWidth = ribbonWidth(size)
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(centre(ribbon.start), centre(ribbon.end), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RibbonPainter old) =>
+      old.ribbons.length != ribbons.length ||
+      old.size != size ||
+      old.columns != columns ||
+      old.dark != dark;
+}
+
 class _TrailPainter extends CustomPainter {
   const _TrailPainter(
       {required this.cells,
@@ -1012,32 +1076,23 @@ class _TrailPainter extends CustomPainter {
         Offset((columns - 1 - cell.$2) * pitch + size / 2,
             cell.$1 * pitch + size / 2),
     ];
-    // The connection is the point: a wide soft band under a solid line, so the
-    // letters read as tied together at a glance rather than merely lit.
-    final band = Paint()
-      ..color = color.withValues(alpha: .22)
-      ..strokeWidth = size * .92
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
+    // The lane's spec for the finger's line: the accent at 0.32, 0.72 of a cell
+    // wide, round caps, so it reads as a highlighter drawn over the letters.
     final line = Paint()
-      ..color = color.withValues(alpha: .85)
-      ..strokeWidth = size * .30
+      ..color = color.withValues(alpha: .32)
+      ..strokeWidth = dragLineWidth(size)
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..style = PaintingStyle.stroke;
     if (points.length == 1) {
-      canvas.drawCircle(points.first, size * .46,
-          Paint()..color = color.withValues(alpha: .22));
-      canvas.drawCircle(points.first, size * .15,
-          Paint()..color = color.withValues(alpha: .85));
+      canvas.drawCircle(points.first, dragLineWidth(size) / 2,
+          Paint()..color = color.withValues(alpha: .32));
       return;
     }
     final path = Path()..moveTo(points.first.dx, points.first.dy);
     for (final point in points.skip(1)) {
       path.lineTo(point.dx, point.dy);
     }
-    canvas.drawPath(path, band);
     canvas.drawPath(path, line);
   }
 
@@ -1083,16 +1138,48 @@ class _PulledLetters extends StatelessWidget {
   }
 }
 
+/// A word in the bank. Found words wear their ribbon's chip colours with a
+/// line through the word at 0.65, so the bank and the board read as one thing.
+class _WordChip extends StatelessWidget {
+  const _WordChip({required this.label, required this.ribbon});
+
+  final String label;
+  final RibbonColour? ribbon;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    final dark = t.isDark;
+    final chip = ribbon;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: chip == null ? t.canvas : chip.chipFor(dark),
+        borderRadius: BorderRadius.circular(QsRadius.chip),
+        border: Border.all(color: chip == null ? t.border : chip.borderFor(dark)),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: QsType.body(t, size: 14.4).copyWith(
+          fontWeight: FontWeight.w600,
+          color: chip == null ? t.text : chip.textFor(dark),
+          decoration: chip == null ? null : TextDecoration.lineThrough,
+          decorationColor: chip?.textFor(dark).withValues(alpha: .65),
+          decorationThickness: 1.5,
+        ),
+      ),
+    );
+  }
+}
+
 class _CellPlate extends StatelessWidget {
   const _CellPlate(
-      {required this.size,
-      required this.lifted,
-      required this.foundRibbon,
-      required this.leftover});
+      {required this.size, required this.lifted, required this.leftover});
 
   final double size;
   final bool lifted;
-  final RibbonColour? foundRibbon;
 
   /// A cell no word uses, once every word is found: the letters the answer is
   /// worked out of, outlined so the leftovers read as one set on the board.
@@ -1112,14 +1199,11 @@ class _CellPlate extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: lifted
-              ? t.primary
-              : (foundRibbon?.chipFor(t.isDark) ??
-                  (leftover ? t.canvas : t.surface)),
+          color: lifted ? t.primary : (leftover ? t.canvas : t.surface),
           borderRadius: BorderRadius.circular(QsRadius.tile / 2),
           border: Border.all(
-            color: foundRibbon?.borderFor(t.isDark) ?? (leftover ? t.text : t.border),
-            width: leftover && foundRibbon == null ? 2 : 1,
+            color: leftover ? t.text : t.border,
+            width: leftover ? 2 : 1,
           ),
           boxShadow: lifted
               ? [
@@ -1210,7 +1294,10 @@ class _RiddleCard extends StatelessWidget {
             children: [
               QsIconTile(icon: Icons.help_rounded, tone: t.gold),
               const SizedBox(width: QsSpace.sm),
-              Expanded(child: Text('الفزورة', style: GameType.heading(t, size: 18))),
+              Expanded(
+                  child: Text('الفزورة',
+                      style: GameType.label(t, size: 17)
+                          .copyWith(fontWeight: FontWeight.w700))),
             ],
           ),
           const SizedBox(height: QsSpace.sm),

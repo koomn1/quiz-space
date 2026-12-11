@@ -767,6 +767,42 @@ Deno.serve(async (request: Request) => {
       return response({ play: await claimMiniGamePlay(context, identity.uid, body) }, 201);
     }
 
+    if (action === "secret_word_progress") {
+      // The ladder is the site's: the same rows, read through the same body.
+      const result = await context.client.rpc("secret_word_progress_for", { p_actor_uid: identity.uid });
+      if (result.error) return response({ error: "progress_unavailable", reason: result.error.message ?? "unknown" }, 503);
+      return response({ progress: result.data ?? null });
+    }
+
+    if (action === "secret_word_clear_stage") {
+      const stage = Number(body.stage);
+      const score = Number(body.score);
+      const hints = Number(body.hints_used ?? 0);
+      const wrong = Number(body.wrong_attempts ?? 0);
+      if (!Number.isInteger(stage) || stage < 1 || stage > 30 || !Number.isFinite(score)) return genericFailure(400);
+      // The stars are the database's to work out from these two counts, exactly
+      // as on the site, so a guessed password is never worth more than a clean
+      // solve.
+      const result = await context.client.rpc("secret_word_clear_stage_for", {
+        p_actor_uid: identity.uid,
+        p_stage: stage,
+        p_score: Math.max(0, Math.min(1_000_000, Math.round(score))),
+        p_hints: Math.max(0, Math.min(50, Math.round(hints))),
+        p_wrong: Math.max(0, Math.min(50, Math.round(wrong))),
+      });
+      if (result.error) return response({ error: "clear_failed", reason: result.error.message ?? "unknown" }, 409);
+      const cleared = (result.data ?? {}) as Record<string, unknown>;
+      return response({ clear: cleared, progress: cleared.progress ?? null }, 201);
+    }
+
+    if (action === "secret_word_ack_ad") {
+      const stage = Number(body.stage);
+      if (!Number.isInteger(stage) || stage < 0 || stage > 30) return genericFailure(400);
+      const result = await context.client.rpc("secret_word_ack_ad_for", { p_actor_uid: identity.uid, p_stage: stage });
+      if (result.error) return response({ error: "ack_failed", reason: result.error.message ?? "unknown" }, 409);
+      return response({ progress: result.data ?? null });
+    }
+
     if (action === "notification_preferences") {
       if (body.write === true) return response({ preferences: await updateNotificationPreferences(context, identity.uid, body) });
       return response({ preferences: await loadNotificationPreferences(context, identity.uid) });
