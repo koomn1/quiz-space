@@ -57,7 +57,8 @@ import { AdminPaymentNotificationToast } from './components/AdminPaymentNotifica
 import { useSessionPulse } from './hooks/useSessionPulse';
 import AppRoutes from './app/AppRoutes';
 import AppShell from './app/AppShell';
-import { DailyBoxWidget } from './components/rewards/DailyBoxWidget';
+import { DailyBoxWidget, type DailyBoxOpenPayload } from './components/rewards/DailyBoxWidget';
+import { DailyBoxReveal } from './components/rewards/DailyBoxReveal';
 import SEO from './components/SEO';
 import { decideTabAccess } from './lib/tabAccess';
 import { hasWhiteboardAccess } from './lib/whiteboard/access';
@@ -766,6 +767,14 @@ export default function App() {
     userId && authContext.isAuthenticated && !activeQuizId && !isAuthModalOpen && activeTab !== 'aichat',
   );
 
+  // The box's reveal is owned here, above the shell switch below: the claim refreshes the profile,
+  // and that refresh swaps the shell for the loading screen or the error screen. Inside the shell
+  // the reveal was destroyed with it, so a member could open the box and see nothing at all.
+  const [boxReveal, setBoxReveal] = React.useState<DailyBoxOpenPayload | null>(null);
+  React.useEffect(() => {
+    if (!userId) setBoxReveal(null);
+  }, [userId]);
+
   const refreshAfterBoxClaim = React.useCallback(async () => {
     if (!userId) return;
     try {
@@ -793,6 +802,21 @@ export default function App() {
         <>
           <ToastHost />
           <SEO activeTab={activeTab} lang={lang} />
+          {/* The box's reveal is mounted here, at the top of the app, not inside the shell below:
+              the claim refreshes the profile, and that refresh swaps the shell for the loading
+              screen or the error screen. Inside the shell the reveal was destroyed with it, so a
+              member could open the box and see nothing at all. Nothing here reads isStatsLoaded
+              or the bootstrap error. */}
+          {boxReveal && (
+            <DailyBoxReveal
+              anchor={boxReveal.anchor}
+              locked={boxReveal.locked}
+              nextAt={boxReveal.nextAt}
+              lang={lang}
+              onClose={() => setBoxReveal(null)}
+              onClaimed={refreshAfterBoxClaim}
+            />
+          )}
           {bootstrapError ? (
         <BootstrapErrorScreen lang={lang} failures={bootstrapFailures} onRetry={retryBootstrap} />
       ) : isBootstrapLoading ? (
@@ -904,7 +928,8 @@ export default function App() {
           <DailyBoxWidget
             userId={showDailyBoxWidget ? userId : null}
             lang={lang}
-            onBalanceChange={refreshAfterBoxClaim}
+            revealOpen={Boolean(boxReveal)}
+            onOpenReveal={setBoxReveal}
           />
         </AppShell>
 

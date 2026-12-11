@@ -1,7 +1,8 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import gsap from 'gsap';
-import { DailyBoxWidget } from './components/rewards/DailyBoxWidget';
+import { DailyBoxWidget, type DailyBoxOpenPayload } from './components/rewards/DailyBoxWidget';
+import { DailyBoxReveal } from './components/rewards/DailyBoxReveal';
 import { QuizGiftBox } from './components/rewards/QuizGiftBox';
 import './index.css';
 
@@ -21,7 +22,10 @@ if (typeof document !== 'undefined') {
 }
 
 /** A stand-in for the profile page the box floats over, so the dimming reads. */
-const Page = () => (
+const Page = () => {
+  // The reveal is the app's to own now, so the harness owns it here the same way.
+  const [boxReveal, setBoxReveal] = React.useState<DailyBoxOpenPayload | null>(null);
+  return (
   <div className={theme === 'dark' ? 'min-h-screen bg-[#031717] text-[#FCF6EE]' : 'min-h-screen bg-[#f8fafc] text-[#0f172a]'}>
     <header className={`flex items-center justify-between border-b px-4 py-3 ${theme === 'dark' ? 'border-white/10 bg-[#072424]' : 'border-slate-200 bg-white'}`}>
       <span className="text-sm font-black">Quiz Space</span>
@@ -54,9 +58,24 @@ const Page = () => (
         ))}
       </section>
     </main>
-    {new URLSearchParams(window.location.search).get('nobox') === '1' ? null : <DailyBoxWidget userId="harness-player" />}
+    {new URLSearchParams(window.location.search).get('nobox') === '1' ? null : (
+      <>
+        <DailyBoxWidget userId="harness-player" revealOpen={Boolean(boxReveal)} onOpenReveal={setBoxReveal} />
+        {boxReveal && (
+          <DailyBoxReveal
+            anchor={boxReveal.anchor}
+            locked={boxReveal.locked}
+            nextAt={boxReveal.nextAt}
+            lang="ar"
+            onClose={() => setBoxReveal(null)}
+            onClaimed={() => {}}
+          />
+        )}
+      </>
+    )}
   </div>
-);
+  );
+};
 
 const Still = () => (
   <div className="grid h-screen w-screen place-items-center bg-transparent">

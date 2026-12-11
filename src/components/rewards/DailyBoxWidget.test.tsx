@@ -113,28 +113,39 @@ describe('the daily box widget', () => {
     expect(button.getAttribute('aria-label')).toContain(countdown.textContent!);
   });
 
-  it('sends the box up into the reveal, and puts it away when the reveal closes', async () => {
+  it('hands the box position to the app instead of mounting the reveal itself', async () => {
     getDailyRewardBoxStatus.mockResolvedValue(ready);
-    render(<DailyBoxWidget userId="user-1" />);
+    const onOpenReveal = vi.fn();
+    const { rerender } = render(<DailyBoxWidget userId="user-1" onOpenReveal={onOpenReveal} />);
 
-    fireEvent.click(await screen.findByTestId('daily-box-widget'));
-    expect(screen.getByTestId('daily-box-reveal-stub')).toBeTruthy();
+    const button = await screen.findByTestId('daily-box-widget');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(button);
+    expect(onOpenReveal).toHaveBeenCalledTimes(1);
+    const payload = onOpenReveal.mock.calls[0][0] as { anchor: { cx: number; cy: number; width: number }; locked: boolean };
+    expect(payload.locked).toBe(false);
+    expect(typeof payload.anchor.cx).toBe('number');
+    expect(payload.anchor.width).toBeGreaterThan(0);
+    // The reveal is not a child of this button any more: it has to outlive the shell that holds it.
+    expect(screen.queryByTestId('daily-box-reveal-stub')).toBeNull();
+
+    rerender(<DailyBoxWidget userId="user-1" onOpenReveal={onOpenReveal} revealOpen />);
     expect(screen.getByTestId('daily-box-widget').getAttribute('aria-expanded')).toBe('true');
-
-    fireEvent.click(screen.getByTestId('daily-box-reveal-stub-close'));
-    await waitFor(() => expect(screen.queryByTestId('daily-box-reveal-stub')).toBeNull());
+    rerender(<DailyBoxWidget userId="user-1" onOpenReveal={onOpenReveal} revealOpen={false} />);
     expect(screen.getByTestId('daily-box-widget').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('answers a spent box in the corner and never opens the reveal', async () => {
     getDailyRewardBoxStatus.mockResolvedValue(locked);
-    render(<DailyBoxWidget userId="user-1" />);
+    const onOpenReveal = vi.fn();
+    render(<DailyBoxWidget userId="user-1" onOpenReveal={onOpenReveal} />);
 
     const button = await screen.findByTestId('daily-box-widget');
     await waitFor(() => expect(button.getAttribute('data-state')).toBe('locked'));
     fireEvent.click(button);
     // The refusal is the box turning in place: no overlay, no claim, nothing to dismiss.
-    expect(screen.queryByTestId('daily-box-reveal-stub')).toBeNull();
+    expect(onOpenReveal).not.toHaveBeenCalled();
     expect(button.getAttribute('aria-expanded')).toBe('false');
     // A quarter turn, and it must actually reach the box: the handle is the only route to it.
     expect(boxCalls.turns).toEqual([90]);

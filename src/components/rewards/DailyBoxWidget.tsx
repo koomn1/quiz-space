@@ -2,21 +2,35 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getDailyRewardBoxStatus } from '../../lib/db';
 import { shouldScheduleDailyRewardBoxStatusRefresh } from '../../lib/dailyRewardBoxStatusRefresh';
 import { QuizGiftBox, type QuizGiftBoxHandle } from './QuizGiftBox';
-import { DailyBoxReveal, type DailyBoxAnchor } from './DailyBoxReveal';
+import type { DailyBoxAnchor } from './DailyBoxReveal';
 
 /**
  * The daily box, floating over the app instead of sitting in the home feed.
  *
  * One small button in the bottom corner while a member is signed in: the box itself, breathing
- * while today's is unopened, dimmed with the countdown when it is not. Tapping it sends that same
- * box up to the middle of the screen, where it opens on its own backdrop. The claim, the cooldown
- * and the refusal are untouched; only the way the box arrives and opens changed.
+ * while today's is unopened, dimmed with the countdown when it is not. Tapping it asks the app to
+ * send that same box up to the middle of the screen, where it opens on its own backdrop. The
+ * claim, the cooldown and the refusal are untouched; only the way the box arrives and opens changed.
+ *
+ * The reveal is deliberately not rendered here. This widget sits inside the app shell, and the
+ * shell is replaced by the loading and error screens whenever the profile bootstrap runs again,
+ * which the claim itself triggers. The reveal is owned by App instead, above that switch, so a
+ * refresh cannot take the member's prize off the screen. This button only says where the box is.
  */
+
+export interface DailyBoxOpenPayload {
+  anchor: DailyBoxAnchor;
+  locked: boolean;
+  nextAt: number | null;
+}
 
 interface DailyBoxWidgetProps {
   userId: string | null;
   lang?: 'ar' | 'en';
-  onBalanceChange?: () => void;
+  /** True while the app is showing the reveal this button asked for. */
+  revealOpen?: boolean;
+  /** Hands the box's position to the app, which mounts the reveal above the shell switch. */
+  onOpenReveal?: (payload: DailyBoxOpenPayload) => void;
 }
 
 /** The smallest readable countdown: hours and minutes, or minutes and seconds. */
@@ -30,13 +44,17 @@ export const compactCountdown = (target: number, now: number = Date.now()): stri
     : `${minutes}:${String(seconds).padStart(2, '0')}`;
 };
 
-export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = 'ar', onBalanceChange }) => {
+export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({
+  userId,
+  lang = 'ar',
+  revealOpen = false,
+  onOpenReveal,
+}) => {
   const isAr = lang === 'ar';
   const [locked, setLocked] = useState(false);
   const [nextAt, setNextAt] = useState<number | null>(null);
   const [countdown, setCountdown] = useState('');
-  const [anchor, setAnchor] = useState<DailyBoxAnchor | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
+  const wasOpenRef = useRef(false);
   const [retryAt, setRetryAt] = useState<number | null>(null);
   const boxStageRef = useRef<HTMLSpanElement | null>(null);
   const giftRef = useRef<QuizGiftBoxHandle | null>(null);
@@ -94,28 +112,26 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
 
   /** Where the box is right now, so the reveal can start the flight from the corner it left. */
   const open = useCallback(() => {
-    if (isBusy) return;
-    setIsBusy(true);
+    if (revealOpen) return;
     const image = boxStageRef.current?.getBoundingClientRect();
     const button = buttonRef.current?.getBoundingClientRect();
+    let anchor: DailyBoxAnchor;
     if (image && image.width > 0) {
-      setAnchor({ cx: image.left + image.width / 2, cy: image.top + image.height / 2, width: image.width });
+      anchor = { cx: image.left + image.width / 2, cy: image.top + image.height / 2, width: image.width };
     } else if (button && button.width > 0) {
-      setAnchor({
-        cx: button.left + button.width / 2,
-        cy: button.top + button.height / 2,
-        width: button.width * 1.5,
-      });
+      anchor = { cx: button.left + button.width / 2, cy: button.top + button.height / 2, width: button.width * 1.5 };
     } else {
-      setAnchor({ cx: window.innerWidth - 48, cy: window.innerHeight - 56, width: 96 });
+      anchor = { cx: window.innerWidth - 48, cy: window.innerHeight - 56, width: 96 };
     }
-  }, [isBusy]);
+    onOpenReveal?.({ anchor, locked, nextAt });
+  }, [revealOpen, onOpenReveal, locked, nextAt]);
 
-  const close = useCallback(() => {
-    setAnchor(null);
-    setIsBusy(false);
-    readState();
-  }, [readState]);
+  // The reveal closed (or the claim landed and the app put it away): the box asks the server what
+  // it looks like now, once, and only when it was open before.
+  useEffect(() => {
+    if (wasOpenRef.current && !revealOpen) readState();
+    wasOpenRef.current = revealOpen;
+  }, [revealOpen, readState]);
 
   /** A spent box answers the tap itself: a quarter turn in place, and no reveal. */
   const handleTap = useCallback(() => {
@@ -125,12 +141,6 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
     }
     open();
   }, [locked, open]);
-
-  /** The claim landed while the reveal was up: the balance and the box's state both moved. */
-  const handleClaimed = useCallback(() => {
-    onBalanceChange?.();
-    readState();
-  }, [onBalanceChange, readState]);
 
   if (!userId) return null;
 
@@ -151,7 +161,7 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
         data-testid="daily-box-widget"
         data-state={locked ? 'locked' : 'ready'}
         aria-haspopup="dialog"
-        aria-expanded={Boolean(anchor)}
+        aria-expanded={revealOpen}
         aria-label={label}
         title={label}
         style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}
@@ -191,16 +201,6 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
         )}
       </button>
 
-      {anchor && (
-        <DailyBoxReveal
-          anchor={anchor}
-          locked={locked}
-          nextAt={nextAt}
-          lang={lang}
-          onClose={close}
-          onClaimed={handleClaimed}
-        />
-      )}
     </>
   );
 };

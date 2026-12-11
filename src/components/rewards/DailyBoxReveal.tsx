@@ -99,6 +99,7 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
   const haloRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const claimedRef = useRef(false);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   const [arrived, setArrived] = useState(false);
   const [phase, setPhase] = useState<Phase>('flying');
@@ -304,6 +305,39 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
     return { x: step * 124, y: Math.abs(step) * 7, rotate: -step * 11, z: -Math.abs(step) * 42 };
   };
 
+  // The cards come out of the box: each one starts inside it, small and edge-on, and swings up and
+  // out into its place in the row, one after the other. The row it settles into is the same fan as
+  // before; the depth is in the way they arrive.
+  useEffect(() => {
+    if (phase !== 'opening' || !arrived) return undefined;
+    const els = cardRefs.current.slice(0, cards.length).filter(Boolean) as HTMLDivElement[];
+    if (els.length === 0) return undefined;
+    if (reducedMotion()) return undefined;
+    const timeline = gsap.timeline();
+    els.forEach((el, index) => {
+      timeline.from(
+        el,
+        {
+          x: 0,
+          y: 84,
+          z: -300,
+          scale: 0.32,
+          rotateY: 46,
+          opacity: 0,
+          transformPerspective: 1000,
+          transformOrigin: '50% 50%',
+          duration: 0.62,
+          ease: 'back.out(1.5)',
+        },
+        index * 0.14,
+      );
+    });
+    return () => {
+      timeline.kill();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, arrived, cards.length]);
+
   return (
     <div
       ref={dialogRef}
@@ -314,7 +348,7 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
       data-testid="daily-box-reveal"
       data-phase={phase}
       onClick={onClose}
-      className="qs-dark-surface fixed inset-0 z-[80] overflow-hidden bg-[#010d0c]/90 outline-none dark:bg-[#010d0c]/86"
+      className="qs-dark-surface fixed inset-0 z-[10000] overflow-hidden bg-[#010d0c]/90 outline-none dark:bg-[#010d0c]/86"
     >
       {/* The box's own background: a pool of light it stands in, and the floor under it. */}
       <div className="pointer-events-none absolute inset-0">
@@ -362,6 +396,13 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
                         }}
                       >
                         <div
+                          ref={(el) => {
+                            cardRefs.current[index] = el;
+                          }}
+                          data-testid="box-gift-card-slot"
+                          style={{ transformStyle: 'preserve-3d' }}
+                        >
+                        <div
                           data-testid="box-gift-card"
                           className={`flex h-[150px] w-[116px] flex-col items-center justify-between rounded-[26px] border bg-gradient-to-b ${rarity.edge} ${rarity.card} px-2.5 py-4 shadow-[0_26px_46px_-18px_rgba(0,0,0,0.9)]`}
                         >
@@ -398,6 +439,7 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
                               {card.label}
                             </span>
                           </span>
+                          </div>
                         </div>
                       </div>
                     );
@@ -419,7 +461,7 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
               {isAr ? `صندوق ${rarity.name}` : `${rarity.nameEn} box`}
             </p>
           ) : null}
-          {(phase === 'refused' || phase === 'opening') && countdown && (
+          {phase === 'refused' && countdown && (
             <p className="flex items-center gap-1.5 text-[11px] font-bold text-[#8BAEAD]">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{isAr ? 'الصندوق الجديد بعد' : 'Next box in'}</span>
