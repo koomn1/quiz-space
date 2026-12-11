@@ -16,6 +16,7 @@ import { NativeAppUpdatePrompt } from './components/NativeAppUpdatePrompt.tsx';
 import { AppRuntimeBoundary } from './components/AppRuntimeBoundary.tsx';
 import './index.css';
 import { installMediaProtection } from './lib/mediaProtection';
+import { queryRetryDelayMs, shouldRetryQuery } from './lib/queryRetry';
 
 async function completeNativeAuthCallback(rawUrl: string) {
   try {
@@ -67,6 +68,11 @@ const queryClient = new QueryClient({
       // Data fetched with React Query is reused for 60 s (no refetch on every focus or remount) and refreshed in the background after that.
       staleTime: 60_000,
       refetchOnWindowFocus: true,
+      // One retry, and none for an answer that will not change by asking again. The library default
+      // is three, which on a polling query is four attempts a minute for the same failure, and each
+      // attempt of a heavy read costs the database its disk before it gives up.
+      retry: shouldRetryQuery,
+      retryDelay: queryRetryDelayMs,
     },
   },
 });

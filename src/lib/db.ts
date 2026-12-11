@@ -852,11 +852,25 @@ const QUIZ_LIST_COLUMNS = [
   'essay_grading_mode',
 ].join(',');
 
-async function fetchQuizCatalog(columns: string): Promise<Quiz[]> {
+/**
+ * How many catalog rows one list read may return.
+ *
+ * The catalog read was unbounded, ordered by created_at, and it runs on every open page: the list
+ * draws the newest quizzes, so a table that grows forever must not mean a read that grows forever.
+ * This is well above the whole catalog today, so nothing on screen changes; it is a ceiling, not a
+ * page size.
+ */
+export const QUIZ_CATALOG_LIMIT = 500;
+
+async function fetchQuizCatalog(columns: string, limit: number = QUIZ_CATALOG_LIMIT): Promise<Quiz[]> {
   let dbQuizzes: Quiz[] = [];
 
   if (isSupabaseConfigured) {
-    const { data, error } = await supabase.from('quizzes').select(columns).order('created_at', { ascending: false });
+    const { data, error } = await supabase
+      .from('quizzes')
+      .select(columns)
+      .order('created_at', { ascending: false })
+      .limit(limit);
     if (error) {
       console.error('Error fetching quizzes:', error);
     } else {

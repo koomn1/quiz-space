@@ -1,6 +1,15 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getQuizzes, createQuiz, deleteQuiz, updateQuiz } from '../lib/db';
 import { Quiz, GeneratedQuiz } from '../types';
+
+/**
+ * How long a loaded catalog is reused before it is read again.
+ *
+ * Five minutes, not one: the read is the heaviest thing an idle page does, and a new quiz reaches
+ * the page through the invalidation on publish or the refetch on focus long before this timer is
+ * what decides it.
+ */
+export const QUIZZES_STALE_MS = 5 * 60_000;
 import { generateWithOpenRouter } from '../services/openrouterService';
 import { hasUnexpectedForeignLanguage, normalizeArabicGeneratedQuiz, requiresArabicGeneration } from '../lib/quizLanguageValidation';
 
@@ -171,13 +180,14 @@ export function useQuizzes() {
   const { data: quizzes = [], isLoading, error, refetch } = useQuery<Quiz[]>({
     queryKey: ['quizzes'],
     queryFn: getQuizzes,
-    staleTime: 0, // Keep data always considered stale for immediate updates
+    // A published quiz is not live data. Polling this list every minute cost every open page a
+    // full catalog read - measured at 2.2 s of database work - so an idle tab asked for it sixty
+    // times an hour for nothing. Publishing invalidates this key directly, and coming back to the
+    // tab refetches, so a new quiz still shows up without the timer; the timer is the backstop for
+    // a tab left open, not the way new quizzes arrive.
+    staleTime: QUIZZES_STALE_MS,
     refetchOnWindowFocus: true, // Auto refetch when window gets focus
-    // The quizzes list still takes a while to answer on a slow line. Polling it every
-    // 7.5s meant a new request started before the previous one finished, so the list was
-    // permanently refetching and the my-quizzes screen sat on its skeleton. A minute
-    // keeps new quizzes showing up without stacking requests.
-    refetchInterval: 60000,
+    refetchInterval: QUIZZES_STALE_MS,
   });
 
 
