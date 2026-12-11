@@ -4,6 +4,7 @@ import {
   INCEPTION_MODEL,
   WORKERS_AI_TEXT_MODEL,
   XKIRO_VISION_MODEL,
+  CEREBRAS_VISION_MODEL,
   ZAI_VISION_MODEL,
 } from '../providerChain';
 
@@ -14,7 +15,7 @@ import {
 const PROBE_TIMEOUT_MS = 8_000;
 const PROBE_PROMPT = 'ping';
 
-export const PROBE_PROVIDERS = ['xkiro', 'inception', 'groq', 'zai', 'workers-ai-text'] as const;
+export const PROBE_PROVIDERS = ['xkiro', 'inception', 'cerebras', 'groq', 'zai', 'workers-ai-text'] as const;
 export type ProbeProvider = typeof PROBE_PROVIDERS[number];
 
 export type ProbeResult = {
@@ -29,6 +30,7 @@ export function providerHasCredentials(env: Env, provider: string): boolean {
   switch (provider) {
     case 'xkiro': return Boolean(env.XKIRO_API_KEY);
     case 'inception': return Boolean(env.INCEPTION_API_KEY);
+    case 'cerebras': return Boolean(env.CEREBRAS_API_KEY);
     case 'groq': return Boolean(env.GROQ_API_KEY);
     case 'zai': return Boolean(env.ZAI_API_KEY);
     case 'workers-ai-text': return Boolean(env.AI);
@@ -99,6 +101,11 @@ export async function probeProvider(env: Env, provider: string): Promise<ProbeRe
       if (!env.INCEPTION_API_KEY) return { ok: false, latencyMs: 0, status: null, message: 'no key' };
       return probeChatProvider('https://api.inceptionlabs.ai/v1/chat/completions', env.INCEPTION_API_KEY, {
         model: INCEPTION_MODEL, messages, max_completion_tokens: 1, reasoning_effort: 'instant',
+      });
+    case 'cerebras':
+      if (!env.CEREBRAS_API_KEY) return { ok: false, latencyMs: 0, status: null, message: 'no key' };
+      return probeChatProvider('https://api.cerebras.ai/v1/chat/completions', env.CEREBRAS_API_KEY, {
+        model: CEREBRAS_VISION_MODEL, messages, max_completion_tokens: 1,
       });
     case 'groq':
       if (!env.GROQ_API_KEY) return { ok: false, latencyMs: 0, status: null, message: 'no key' };

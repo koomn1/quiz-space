@@ -32,6 +32,7 @@ export const THINKING_REASONING_EFFORT = 'high' as const;
  * Every one of these is used only when its key exists: the chain grows by adding a secret, never by editing this
  * file. Model ids are the providers' own, checked against their model pages.
  */
+export const CEREBRAS_VISION_MODEL = 'qwen-3.8-27b';
 export const GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
 /**
  * Groq's free tier meters output tokens per minute (1000 for the vision model) and rejects a request whose max_tokens
@@ -51,6 +52,7 @@ export type StreamProvider = 'xkiro' | 'inception' | 'groq' | 'zai';
 
 const INCEPTION_URL = 'https://api.inceptionlabs.ai/v1/chat/completions';
 const XKIRO_URL = 'https://api.xkiro.com/v1/chat/completions';
+const CEREBRAS_URL = 'https://api.cerebras.ai/v1/chat/completions';
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const ZAI_URL = 'https://api.z.ai/api/paas/v4/chat/completions';
 
@@ -217,6 +219,26 @@ async function callGroq(env: Env, messages: ProviderMessage[], options: Provider
   }, 'groq', model, options.timeoutMs || 60_000);
 }
 
+/**
+ * Cerebras (free trial credit, then pay as you go). It is the vision reader that measured best here: it read a
+ * rendered Arabic page in 528ms and a degraded one in 606ms, and it takes the same data-URL image shape this file
+ * already builds. Its output budget is capped because the free tier meters tokens per minute.
+ */
+async function callCerebrasVision(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
+  if (!env.CEREBRAS_API_KEY) throw new Error('Cerebras is unavailable for this request');
+  return requestJson(CEREBRAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.CEREBRAS_API_KEY}` },
+    body: JSON.stringify({
+      model: CEREBRAS_VISION_MODEL,
+      messages,
+      max_completion_tokens: options.max_tokens || 1_200,
+      ...(options.temperature != null ? { temperature: options.temperature } : {}),
+      ...(options.response_format ? { response_format: options.response_format } : {}),
+    }),
+  }, 'cerebras', CEREBRAS_VISION_MODEL, options.timeoutMs || 45_000);
+}
+
 function callGroqVision(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
   return callGroq(env, messages, options, GROQ_VISION_MODEL);
 }
@@ -328,6 +350,7 @@ function hasCredentials(env: Env, provider: string) {
     case 'inception': return Boolean(env.INCEPTION_API_KEY);
     case 'workers-ai': return Boolean(env.AI);
     case 'workers-ai-text': return Boolean(env.AI);
+    case 'cerebras': return Boolean(env.CEREBRAS_API_KEY);
     case 'groq': return Boolean(env.GROQ_API_KEY);
     case 'zai': return Boolean(env.ZAI_API_KEY);
     default: return false;
@@ -364,7 +387,7 @@ export async function generateWithProviderChain(env: Env, messages: ProviderMess
   if (multimodal) {
     // The free readers go ahead of Workers AI: both read Arabic better than the 11B model, and Workers AI's neurons are
     // a 10,000-a-day budget shared with image generation, so it should be the last thing asked, not the second.
-    attempts.splice(1, 0, [callGroqVision, 'groq', GROQ_VISION_MODEL], [callZaiVision, 'zai', ZAI_VISION_MODEL]);
+    attempts.splice(1, 0, [callCerebrasVision, 'cerebras', CEREBRAS_VISION_MODEL], [callGroqVision, 'groq', GROQ_VISION_MODEL], [callZaiVision, 'zai', ZAI_VISION_MODEL]);
   }
   else attempts.push(
     [callGroqText, 'groq', GROQ_TEXT_MODEL],

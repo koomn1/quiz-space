@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './platform';
 import {
   GROQ_TEXT_MODEL,
+  CEREBRAS_VISION_MODEL,
   GROQ_VISION_MODEL, GROQ_VISION_MAX_TOKENS,
   ZAI_TEXT_MODEL,
   ZAI_VISION_MODEL,
@@ -110,6 +111,37 @@ describe('free provider fallbacks behind the paid chain', () => {
       type: 'image_url',
       image_url: { url: 'data:image/png;base64,iVBORw0KGgo=' },
     });
+  });
+
+  it('reads an image through Cerebras when xKiro is down, ahead of Groq', async () => {
+    const calls = stubProviderFetch((url) => {
+      if (url.includes('api.xkiro.com')) return jsonResponse({ error: 'upstream down' }, 521);
+      if (url.includes('api.cerebras.ai')) return textResponse('مدار نيون');
+      throw new Error(`Unexpected provider request: ${url}`);
+    });
+    const env = { ...baseEnv, XKIRO_API_KEY: 'xkiro-key', CEREBRAS_API_KEY: 'cerebras-key', GROQ_API_KEY: 'groq-key' } as Env;
+
+    const result = await generateWithProviderChain(env, IMAGE_MESSAGES);
+
+    expect(result.provider).toBe('cerebras');
+    expect(result.model).toBe(CEREBRAS_VISION_MODEL);
+    expect(calls.map((call) => new URL(call.url).hostname)).toEqual(['api.xkiro.com', 'api.cerebras.ai']);
+    expect(bodyOf(calls[1]).model).toBe(CEREBRAS_VISION_MODEL);
+  });
+
+  it('falls through Cerebras when the account has no credit, and parks it', async () => {
+    const calls = stubProviderFetch((url) => {
+      if (url.includes('api.xkiro.com')) return jsonResponse({ error: 'upstream down' }, 521);
+      if (url.includes('api.cerebras.ai')) return jsonResponse({ error: { message: 'Payment required' } }, 402);
+      if (url.includes('api.groq.com')) return textResponse('النص المنسوخ');
+      throw new Error(`Unexpected provider request: ${url}`);
+    });
+    const env = { ...baseEnv, XKIRO_API_KEY: 'xkiro-key', CEREBRAS_API_KEY: 'cerebras-key', GROQ_API_KEY: 'groq-key' } as Env;
+
+    const result = await generateWithProviderChain(env, IMAGE_MESSAGES);
+
+    expect(result.provider).toBe('groq');
+    expect(providerHealth().cerebras).toBeGreaterThan(Date.now());
   });
 
   it('asks Groq for a vision budget that fits its free-tier output limit', async () => {

@@ -6,6 +6,7 @@ import {
   WORKERS_AI_TEXT_MODEL,
   WORKERS_AI_VISION_MODEL,
   XKIRO_VISION_MODEL,
+  CEREBRAS_VISION_MODEL,
   ZAI_TEXT_MODEL,
   ZAI_VISION_MODEL,
 } from '../providerChain';
@@ -19,6 +20,7 @@ export function buildModelCatalog(env: Env): ModelInfo[] {
   return [
     { provider: 'xkiro', model: XKIRO_VISION_MODEL, label: 'xKiro · cohere/command-a-plus', tier: 'paid', capabilities: ['vision', 'text'], configured: Boolean(env.XKIRO_API_KEY) },
     { provider: 'inception', model: INCEPTION_MODEL, label: 'Inception · mercury-3', tier: 'paid', capabilities: ['text'], configured: Boolean(env.INCEPTION_API_KEY) },
+    { provider: 'cerebras', model: CEREBRAS_VISION_MODEL, label: 'Cerebras · qwen-3.8-27b', tier: 'free', capabilities: ['vision'], configured: Boolean(env.CEREBRAS_API_KEY) },
     { provider: 'groq', model: GROQ_VISION_MODEL, label: 'Groq · qwen3.8-27b', tier: 'free', capabilities: ['vision'], configured: Boolean(env.GROQ_API_KEY) },
     { provider: 'groq', model: GROQ_TEXT_MODEL, label: 'Groq · gpt-oss-120b', tier: 'free', capabilities: ['text'], configured: Boolean(env.GROQ_API_KEY) },
     { provider: 'zai', model: ZAI_VISION_MODEL, label: 'Z.AI · glm-4.6v-flash', tier: 'free', capabilities: ['vision'], configured: Boolean(env.ZAI_API_KEY) },
