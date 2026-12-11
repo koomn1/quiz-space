@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 
 import '../arcade/secret_word_engine.dart';
 import '../data/quizspace_repository.dart';
+import '../design/qs_plural.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 
@@ -123,9 +124,13 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
           _note = play.refusalNote ?? 'الجولة ماتسجلتش.';
         } else if (awarded > 0) {
           _note =
-              '+${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة، و$awarded نجمة. رصيدك $total نجمة.';
+              '+${play.coinsAwarded} ${arabicCoins(play.coinsAwarded)} '
+              'و+${play.xpAwarded} ${arabicXp(play.xpAwarded)}، '
+              'و$awarded ${arabicStars(awarded)}. '
+              'رصيدك $total ${arabicStars(total)}.';
         } else {
-          _note = '+${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة.';
+          _note = '+${play.coinsAwarded} ${arabicCoins(play.coinsAwarded)} '
+              'و+${play.xpAwarded} ${arabicXp(play.xpAwarded)}.';
         }
       });
     } catch (error) {
@@ -280,7 +285,8 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     setState(() {
       _hints += 1;
       _flash =
-          'الكلمة دي بتبدأ من (${pick.cells.first.$1 + 1}، ${pick.cells.first.$2 + 1}) وفيها ${pick.cells.length} حروف.';
+          'الكلمة دي بتبدأ من (${pick.cells.first.$1 + 1}، ${pick.cells.first.$2 + 1}) '
+          'وفيها ${pick.cells.length} ${arabicLetters(pick.cells.length)}.';
     });
   }
 

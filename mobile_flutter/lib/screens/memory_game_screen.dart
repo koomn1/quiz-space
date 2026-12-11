@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import '../arcade/arcade_engine.dart';
 import '../data/quizspace_repository.dart';
 import '../design/qs_motion.dart';
+import '../design/qs_plural.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 
@@ -100,9 +101,13 @@ class _MemoryGameScreenState extends State<MemoryGameScreen> {
         if (!play.ok) {
           _awardNote = play.refusalNote ?? 'الجولة ماتسجلتش.';
         } else if (awarded > 0) {
-          _awardNote = '+${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة، و$awarded نجمة. رصيدك $total نجمة.';
+          _awardNote = '+${play.coinsAwarded} ${arabicCoins(play.coinsAwarded)} '
+              'و+${play.xpAwarded} ${arabicXp(play.xpAwarded)}، '
+              'و$awarded ${arabicStars(awarded)}. '
+              'رصيدك $total ${arabicStars(total)}.';
         } else {
-          _awardNote = '+${play.coinsAwarded} عملة و+${play.xpAwarded} خبرة.';
+          _awardNote = '+${play.coinsAwarded} ${arabicCoins(play.coinsAwarded)} '
+              'و+${play.xpAwarded} ${arabicXp(play.xpAwarded)}.';
         }
       });
     } catch (error) {
@@ -179,9 +184,9 @@ class _MemoryGameScreenState extends State<MemoryGameScreen> {
         const SizedBox(height: QsSpace.md),
         Row(
           children: [
-            Expanded(child: QsStatCard(value: '$_secondsLeft', label: 'ثانية', icon: Icons.timer_outlined, tone: t.primary)),
+            Expanded(child: QsStatCard(value: '$_secondsLeft', label: arabicSeconds(_secondsLeft), icon: Icons.timer_outlined, tone: t.primary)),
             const SizedBox(width: QsSpace.sm),
-            Expanded(child: QsStatCard(value: '$_score', label: 'نقطة', icon: Icons.bolt_rounded, tone: t.coral)),
+            Expanded(child: QsStatCard(value: '$_score', label: arabicPoints(_score), icon: Icons.bolt_rounded, tone: t.coral)),
             const SizedBox(width: QsSpace.sm),
             Expanded(child: QsStatCard(value: 'x$_combo', label: 'كومبو', icon: Icons.local_fire_department_rounded, tone: t.gold)),
           ],
