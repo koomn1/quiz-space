@@ -15,7 +15,7 @@ const MAX_MODEL_CHARS = 120;
 const TIMEOUT_MS = 45_000;
 
 type Provider = 'mistral' | 'cerebras';
-type EvalBody = { action?: unknown; provider?: unknown; model?: unknown; prompt?: unknown; imageDataUrl?: unknown; imageDataUrls?: unknown };
+type EvalBody = { action?: unknown; provider?: unknown; model?: unknown; prompt?: unknown; imageDataUrl?: unknown; imageDataUrls?: unknown; maxCompletionTokens?: unknown; reasoningEffort?: unknown };
 /** More than one image is the only way to find out which account tier a key is on: the trial caps at 2, pay-as-you-go at 10. */
 const MAX_IMAGES = 10;
 
@@ -90,6 +90,14 @@ export async function handleAdminProviderEvalRoute(context: RouteContext, body: 
   if (typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > MAX_PROMPT_CHARS) {
     return json({ error: 'Invalid prompt' }, 400, headers);
   }
+  const maxCompletionTokens = input.maxCompletionTokens === undefined ? 256 : input.maxCompletionTokens;
+  if (!Number.isInteger(maxCompletionTokens) || Number(maxCompletionTokens) < 1 || Number(maxCompletionTokens) > 8192) {
+    return json({ error: 'Invalid max completion tokens' }, 400, headers);
+  }
+  const reasoningEffort = input.reasoningEffort;
+  if (reasoningEffort !== undefined && !(provider === 'cerebras' && ['none', 'low', 'medium', 'high'].includes(String(reasoningEffort)))) {
+    return json({ error: 'Invalid reasoning effort' }, 400, headers);
+  }
   const imageList = Array.isArray(input.imageDataUrls)
     ? input.imageDataUrls
     : input.imageDataUrl === undefined ? [] : [input.imageDataUrl];
@@ -108,7 +116,8 @@ export async function handleAdminProviderEvalRoute(context: RouteContext, body: 
     model: input.model.trim(),
     messages: [{ role: 'user', content }],
     temperature: 0,
-    ...(provider === 'mistral' ? { max_tokens: 256 } : { max_completion_tokens: 256 }),
+    ...(provider === 'mistral' ? { max_tokens: maxCompletionTokens } : { max_completion_tokens: maxCompletionTokens }),
+    ...(provider === 'cerebras' && reasoningEffort !== undefined ? { reasoning_effort: reasoningEffort } : {}),
   };
 
   try {
