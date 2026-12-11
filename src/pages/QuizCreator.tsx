@@ -11,8 +11,10 @@ import { createQuiz, updateQuiz, getQuizzes, getOwnedQuizWithAnswers, persistQue
 import { translations } from '../lib/i18n';
 import { getApiUrl, getAppOrigin } from '../lib/origin';
 import { supabase } from '../lib/supabaseClient';
-import { fetchWithAuth } from '../lib/authFetch';
+import { mergeScannedFigureQuestions } from '../lib/mergeScannedFigureQuestions';
 import { useQuizGenerator } from '../hooks/useQuizGenerator';
+import { ocrAttachment } from '../lib/cosmoOcr';
+import { generateQuizFromTranscription } from '../services/aiWorkerClient';
 import { showToast } from '../components/Toast';
 import { askAI, askAIStream, getRememberedExtractionJobId, clearRememberedExtractionJobId, type AiChatAttachment } from '../services/aiWorkerClient';
 import DrivePicker from '../components/DrivePicker';
@@ -1723,23 +1725,26 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           const figureFiles = await renderPdfFigurePagesToImageFiles(uploadedFile);
           for (let index = 0; index < figureFiles.length; index++) {
             setOcrProgress(prev => prev ? { ...prev, message: isAr ? `جاري قراءة الرسومات والصور داخل الملف (${index + 1} من ${figureFiles.length})...` : `Reading figures and images in the file (${index + 1} of ${figureFiles.length})...` } : prev);
-            const figurePart = await generateAndSaveQuiz({
-              type: 'file_direct',
-              fileUri: '',
-              fileUploadName: figureFiles[index].name,
-              sourceFile: figureFiles[index],
-              mimeType: 'image/jpeg',
-              totalPages: 1,
-              extractionMode: 'generate',
-              customInstruction: `${baseInstruction || ''}\nاعتمد فقط على الرسومات والصور والمخططات والجداول المصوّرة وما عليها من أسماء وبيانات في هذه الصفحات. لا تكرر أسئلة من النص العادي للصفحة. اكتب 2 إلى 3 أسئلة لكل رسم أو جدول أو مخطط.`,
-              totalQuestions: 0,
-              userId,
-              creatorName,
-              category: 'عام',
-              persist: false,
+            const figureFile = figureFiles[index];
+            const dataUrl = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onerror = () => reject(new Error('تعذر قراءة الرسم من الملف.'));
+              reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('تعذر قراءة الرسم من الملف.'));
+              reader.readAsDataURL(figureFile);
             });
-            if (Array.isArray(figurePart?.quiz?.questions) && figurePart.quiz.questions.length > 0 && Array.isArray(target?.quiz?.questions)) {
-              target.quiz.questions = [...target.quiz.questions, ...figurePart.quiz.questions];
+            const figureOcr = await ocrAttachment({ name: figureFile.name, data: dataUrl.slice(dataUrl.indexOf(',') + 1), mimeType: figureFile.type || 'image/jpeg' });
+            if (figureOcr.failed.length || figureOcr.truncated || !figureOcr.text.trim()) {
+              throw new Error('تعذر قراءة الرسم أو الصفحة كاملة للتحقق من أسئلتها.');
+            }
+            const figureQuiz = await generateQuizFromTranscription({
+              transcription: figureOcr.text,
+              pageCount: figureOcr.pages,
+              customInstruction: `${baseInstruction || ''}\nاعتمد فقط على الرسومات والصور والمخططات والجداول المصوّرة وما عليها من أسماء وبيانات. لا تكرر أسئلة من النص العادي للصفحة. اكتب 2 إلى 3 أسئلة لكل رسم أو جدول أو مخطط.`,
+            });
+            if (Array.isArray(figureQuiz?.questions) && figureQuiz.questions.length > 0 && Array.isArray(target?.quiz?.questions)) {
+              const merged = mergeScannedFigureQuestions(target.quiz.questions, figureQuiz.questions);
+              target.quiz.questions = merged.questions;
+              console.info('Scanned-PDF figure questions merged', { figureIndex: index + 1, figurePages: figureOcr.pages, figureQuestions: figureQuiz.questions.length, mergedQuestions: merged.questions.length, crossSourceDuplicatesRemoved: merged.duplicatesDropped });
             }
           }
         } catch (figureError) {
