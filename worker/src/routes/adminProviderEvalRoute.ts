@@ -15,7 +15,9 @@ const MAX_MODEL_CHARS = 120;
 const TIMEOUT_MS = 45_000;
 
 type Provider = 'mistral' | 'cerebras';
-type EvalBody = { action?: unknown; provider?: unknown; model?: unknown; prompt?: unknown; imageDataUrl?: unknown };
+type EvalBody = { action?: unknown; provider?: unknown; model?: unknown; prompt?: unknown; imageDataUrl?: unknown; imageDataUrls?: unknown };
+/** More than one image is the only way to find out which account tier a key is on: the trial caps at 2, pay-as-you-go at 10. */
+const MAX_IMAGES = 10;
 
 const PROVIDERS: Record<Provider, { key: (env: Env) => string | undefined; base: string }> = {
   mistral: { key: env => env.MISTRAL_API_KEY, base: 'https://api.mistral.ai/v1' },
@@ -88,13 +90,20 @@ export async function handleAdminProviderEvalRoute(context: RouteContext, body: 
   if (typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > MAX_PROMPT_CHARS) {
     return json({ error: 'Invalid prompt' }, 400, headers);
   }
-  if (input.imageDataUrl !== undefined && !validImageDataUrl(input.imageDataUrl)) {
-    return json({ error: 'Invalid image data URL' }, 400, headers);
+  const imageList = Array.isArray(input.imageDataUrls)
+    ? input.imageDataUrls
+    : input.imageDataUrl === undefined ? [] : [input.imageDataUrl];
+  if (imageList.length > MAX_IMAGES) return json({ error: 'Too many images' }, 400, headers);
+  for (const item of imageList) {
+    if (!validImageDataUrl(item)) return json({ error: 'Invalid image data URL' }, 400, headers);
   }
 
-  const content = input.imageDataUrl === undefined
+  const content = imageList.length === 0
     ? input.prompt
-    : [{ type: 'text', text: input.prompt }, { type: 'image_url', image_url: { url: input.imageDataUrl } }];
+    : [
+        { type: 'text', text: input.prompt },
+        ...imageList.map(url => ({ type: 'image_url', image_url: { url } })),
+      ];
   const requestBody: Record<string, unknown> = {
     model: input.model.trim(),
     messages: [{ role: 'user', content }],
@@ -121,7 +130,8 @@ export async function handleAdminProviderEvalRoute(context: RouteContext, body: 
       latencyMs,
       answer,
       usage: payload?.usage ?? null,
-      imageSubmitted: input.imageDataUrl !== undefined,
+      imageSubmitted: imageList.length > 0,
+      imageCount: imageList.length,
     }, 200, headers);
   } catch {
     return json({ provider, model: input.model.trim(), ok: false, status: null, latencyMs: null }, 200, headers);
