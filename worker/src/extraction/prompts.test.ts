@@ -122,16 +122,13 @@ describe('worker/src/extraction/prompts: Prompt Generation & Heuristics', () => 
       updated_at: new Date().toISOString(),
     };
 
-    it('generates vision prompt for literal extraction mode', () => {
-      const prompt = documentVisionPrompt(baseJob);
-      expect(prompt).toContain('The attached page image is the source of truth for language');
-      expect(prompt).toContain('lossless document extraction engine');
-    });
-
-    it('generates vision prompt for generate extraction mode', () => {
-      const prompt = documentVisionPrompt({ ...baseJob, extraction_mode: 'generate' });
-      expect(prompt).toContain('اقرأ الصفحات المرفقة بدقة وتعمق');
-      expect(prompt).toContain('IMPORTANT: detect the dominant language from the attached page itself');
+    it('generates the same read-only transcription prompt regardless of quiz mode', () => {
+      const literal = documentVisionPrompt(baseJob);
+      const generate = documentVisionPrompt({ ...baseJob, extraction_mode: 'generate' });
+      expect(literal).toContain('Read-only visual transcription');
+      expect(generate).toBe(literal);
+      expect(literal.toLowerCase()).not.toContain('generate questions');
+      expect(literal.toLowerCase()).not.toContain('create quiz');
     });
   });
 });

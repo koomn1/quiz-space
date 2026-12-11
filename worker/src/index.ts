@@ -79,7 +79,7 @@ import {
 } from './extractionJobs';
 import { publicExtractionJob, type Env, type ExtractionQueueMessage, type WorkerExecutionContext } from './platform';
 import { scheduleExtractionJob } from './queue';
-import { json, routePath } from './routes';
+import { json, routePath, isAuthenticated } from './routes';
 
 export type { Env, ExtractionQueueMessage, WorkerExecutionContext } from './platform';
 export { ProviderHealth } from './providerHealth';
@@ -96,6 +96,7 @@ const ACCOUNT_REQUIRED_AI_PATHS = new Set([
   '/api/ai/generate',
   '/api/ai/generate-file',
   '/api/ai/generate-file/stream',
+  '/api/ai/generate-from-transcription',
   '/api/ai/chat',
   '/api/ai/chat/stream',
   '/api/ai/groq',
@@ -111,6 +112,7 @@ function requestBodyLimit(path: string): number {
 
 /** The operation a failure is recorded under when the route never declared one. */
 function operationForPath(path: string): string {
+  if (path === '/api/ai/generate-from-transcription') return 'generation';
   if (path.startsWith('/api/ai/cosmo-ocr')) return 'cosmo_ocr';
   if (path.startsWith('/api/ai/cosmo')) return 'cosmo_chat';
   if (path.startsWith('/api/ai/extraction')) return 'extraction_job';

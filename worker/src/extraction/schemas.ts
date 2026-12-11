@@ -109,6 +109,33 @@ export function normalizeQuestions(value: unknown, allowedTypes: AllowedQuestion
   return questions;
 }
 
+export function validateStrictQuizPayload(value: unknown, allowedTypes: AllowedQuestionType[] = ['mcq', 'tf', 'essay']): { valid: boolean; questions: any[]; errors: string[] } {
+  const container = value && typeof value === 'object' ? value as any : null;
+  const rawQuestions = Array.isArray(container?.questions) ? container.questions : null;
+  const errors: string[] = [];
+  if (!rawQuestions?.length) return { valid: false, questions: [], errors: ['questions must be a non-empty array'] };
+  const required = ['number', 'text', 'type', 'options', 'correctIndex', 'correctAnswer', 'explanation'];
+  for (let index = 0; index < rawQuestions.length; index += 1) {
+    const q = rawQuestions[index];
+    if (!q || typeof q !== 'object' || Array.isArray(q)) { errors.push(`question ${index + 1} is not an object`); continue; }
+    for (const key of required) if (!Object.prototype.hasOwnProperty.call(q, key)) errors.push(`question ${index + 1} missing ${key}`);
+    if (!Number.isInteger(q.number) || q.number < 1) errors.push(`question ${index + 1} has invalid number`);
+    if (typeof q.text !== 'string' || !q.text.trim()) errors.push(`question ${index + 1} has invalid text`);
+    if (!allowedTypes.includes(q.type)) errors.push(`question ${index + 1} has invalid type`);
+    if (!Array.isArray(q.options) || q.options.some((option: unknown) => typeof option !== 'string')) errors.push(`question ${index + 1} has invalid options`);
+    if (q.type === 'essay') {
+      if (Array.isArray(q.options) && q.options.length !== 0) errors.push(`question ${index + 1} essay options must be empty`);
+      if (q.correctIndex !== -1) errors.push(`question ${index + 1} essay correctIndex must be -1`);
+    } else {
+      if (!Array.isArray(q.options) || q.options.length < 2) errors.push(`question ${index + 1} needs at least two options`);
+      if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= (Array.isArray(q.options) ? q.options.length : 0)) errors.push(`question ${index + 1} has invalid correctIndex`);
+      if (typeof q.correctAnswer !== 'string' || normalizeAnswerText(q.correctAnswer) !== normalizeAnswerText(q.options?.[q.correctIndex])) errors.push(`question ${index + 1} correctAnswer does not match its option`);
+    }
+    if (typeof q.correctAnswer !== 'string' || typeof q.explanation !== 'string') errors.push(`question ${index + 1} has invalid answer/explanation`);
+  }
+  return { valid: errors.length === 0, questions: rawQuestions, errors };
+}
+
 export function validateGeneratedQuestions(questions: any[]): any[] {
   return questions.filter((question) => {
     if (!question?.text || question.type === 'essay') return Boolean(question?.text);

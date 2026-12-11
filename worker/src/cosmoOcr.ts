@@ -7,7 +7,7 @@
  * is read instead). What this module owns is the transcription call and the honest reporting of a page that failed.
  */
 import type { Env } from './platform';
-import { generateWithProviderChain, ProviderChainError, WORKERS_AI_VISION_MODEL } from './providerChain';
+import { generateWithProviderChain, ProviderChainError, WORKERS_AI_VISION_MODEL, callCerebrasVision, CEREBRAS_VISION_MODEL } from './providerChain';
 
 /** Pages transcribed per document. Beyond this the caller must tell the user, never truncate silently. */
 export const COSMO_OCR_MAX_PAGES = 5;
@@ -51,9 +51,11 @@ async function ocrWithWorkersAi(env: Env, data: string, mimeType: string): Promi
 }
 
 /** Transcribes one page image. The provider chain is the proven reader for Arabic; Workers AI is the fallback. */
-export async function ocrPage(env: Env, data: string, mimeType: string): Promise<OcrReadResult> {
+export async function ocrPage(env: Env, data: string, mimeType: string, preferredProvider: 'cerebras' | undefined = undefined): Promise<OcrReadResult> {
   try {
-    const result = await generateWithProviderChain(
+    const result = preferredProvider === 'cerebras' && env.CEREBRAS_API_KEY
+      ? await callCerebrasVision(env, [{ role: 'user', content: [{ type: 'text', text: INSTRUCTION }, { type: 'image_url', image_url: { url: `data:${mimeType};base64,${data}` } }] }], { timeoutMs: 90_000, max_tokens: 4_000, temperature: 0, noReasoning: true }).then(text => ({ text, provider: 'cerebras', model: CEREBRAS_VISION_MODEL }))
+      : await generateWithProviderChain(
       env,
       [{ role: 'user', content: [{ type: 'text', text: INSTRUCTION }, { type: 'image_url', image_url: { url: `data:${mimeType};base64,${data}` } }] }],
       { timeoutMs: 90_000, max_tokens: 4_000, temperature: 0, noReasoning: true },
@@ -74,7 +76,7 @@ export async function ocrPage(env: Env, data: string, mimeType: string): Promise
  * page could not be read, because a summary missing page 3 without saying so is a wrong answer wearing a right one's
  * clothes.
  */
-export async function ocrPages(env: Env, pages: OcrPageInput[]): Promise<{
+export async function ocrPages(env: Env, pages: OcrPageInput[], visionProvider?: 'cerebras'): Promise<{
   pages: OcrPageText[];
   chars: number;
   failed: number[];
@@ -88,7 +90,7 @@ export async function ocrPages(env: Env, pages: OcrPageInput[]): Promise<{
     const pageNumber = page.page || index + 1;
     if (typeof page.text === 'string') return { page: pageNumber, text: page.text };
     try {
-      const read = await ocrPage(env, page.data || '', page.mimeType || '');
+      const read = await ocrPage(env, page.data || '', page.mimeType || '', visionProvider);
       return { page: pageNumber, text: read.text, provider: read.provider, model: read.model };
     } catch (error) {
       console.warn(`cosmo ocr page ${pageNumber} failed`, error);

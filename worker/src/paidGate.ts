@@ -15,6 +15,7 @@ import { logAiRefusal } from './services/aiLogger';
 import { json, routePath } from './routes';
 
 export const PAID_AI_PATHS: ReadonlySet<string> = new Set([
+  '/api/ai/generate-from-transcription',
   '/api/ai/chat',
   '/api/ai/chat/stream',
   '/api/ai/cosmo-file',

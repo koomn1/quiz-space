@@ -4,7 +4,8 @@ import { createQuiz } from '../lib/db';
 import { dedupeGeneratedQuestions, filterValidGeneratedQuestions } from '../lib/quizGenerationValidation';
 import { Question, Quiz, GeneratedQuiz } from '../types';
 import { generateQuizWithFallback, validateAndCleanQuiz } from './useQuizzes';
-import { createExtractionJob, getExtractionJob } from '../services/aiWorkerClient';
+import { ocrAttachment } from '../lib/cosmoOcr';
+import { createExtractionJob, getExtractionJob, generateQuizFromTranscription } from '../services/aiWorkerClient';
 
 
 export interface ProgressState {
@@ -90,6 +91,7 @@ export function useQuizGenerator() {
       sourceFile?: File;
       existingJobId?: string;
       mimeType?: string;
+      scanPdfPages?: boolean;
       totalPages?: number;
       extractionMode?: 'literal' | 'generate';
       customInstruction?: string;
@@ -108,6 +110,7 @@ export function useQuizGenerator() {
         sourceFile,
         existingJobId,
         mimeType,
+        scanPdfPages,
         totalPages,
         extractionMode,
         customInstruction,
@@ -188,6 +191,34 @@ export function useQuizGenerator() {
         finalTitle = generated.title;
         finalDescription = generated.description;
         lastGenerationError = generated.lastError;
+      } else if (type === 'file_direct' && scanPdfPages) {
+        if (existingJobId) throw new Error('تعذر استئناف مسح PDF قديم. أعد رفع الملف لإكمال القراءة.');
+    const file = sourceFile || (fileUri ? await fetch(fileUri.startsWith('data:') ? fileUri : `data:${mimeType || 'application/pdf'};base64,${fileUri}`).then(response => response.blob()).then(blob => new File([blob], fileUploadName || 'source.pdf', { type: mimeType || 'application/pdf' })) : null);
+        if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) throw new Error('تعذر العثور على ملف PDF لمسح صفحاته.');
+        const scanTimer = Date.now();
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('تعذر قراءة ملف PDF.'));
+          reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('تعذر قراءة ملف PDF.'));
+          reader.readAsDataURL(file);
+        });
+        const ocr = await ocrAttachment({ name: file.name, data: dataUrl.slice(dataUrl.indexOf(',') + 1), mimeType: 'application/pdf', visionProvider: 'cerebras' });
+        if (ocr.failed.length) throw new Error(`الصفحة ${ocr.failed[0]} ما اتقريتش. أعد المحاولة بعد التأكد من وضوح الصفحة.`);
+        const pageCount = ocr.pages;
+        const pageNumbers = Array.from({ length: pageCount }, (_, index) => index + 1);
+        const recoveredPageNumbers = [...ocr.text.matchAll(/^--- صفحة (\d+) ---$/gm)].map(match => Number(match[1]));
+        if (ocr.truncated || recoveredPageNumbers.length !== pageCount || recoveredPageNumbers.some((page, index) => page !== pageNumbers[index])) {
+          const missing = pageNumbers.find(page => !recoveredPageNumbers.includes(page)) || 1;
+          throw new Error(`الصفحة ${missing} ما اتقريتش. لم يتم إنشاء اختبار من قراءة ناقصة.`);
+        }
+        const emptyPage = ocr.text.split(/^--- صفحة \d+ ---$/m).slice(1).findIndex(page => !page.trim());
+        if (emptyPage >= 0) throw new Error(`الصفحة ${emptyPage + 1} ما اتقريتش. لم يتم إنشاء اختبار من قراءة ناقصة.`);
+        const result = await generateQuizFromTranscription({ transcription: ocr.text, pageCount, customInstruction }) as GeneratedQuiz & { warnings?: string[] };
+        console.info('Scanned-PDF quiz pipeline timing', { pageCount, ocrWallMs: ocr.wallMs, totalWallMs: Date.now() - scanTimer, transcriptionChars: ocr.text.length, warnings: result.warnings });
+        accumulatedQuestions = result.questions || [];
+        finalTitle = result.title || '';
+        finalDescription = result.description || '';
+        if (ocr.warnings?.length) console.warn('OCR transcription source-match warnings', ocr.warnings);
       } else if (type === 'file_direct') {
         setProgress({
           current: 0,

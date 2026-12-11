@@ -9,13 +9,14 @@ export const RATE_LIMIT_POLICIES = {
 } as const;
 
 export function rateLimitClass(path: string): keyof typeof RATE_LIMIT_POLICIES {
-  return path.includes('generate') || path.includes('extraction-jobs') || path === '/api/ai/search'
+  return path.includes('generate') || path === '/api/ai/cosmo-ocr' || path.includes('extraction-jobs') || path === '/api/ai/search'
     ? 'expensive'
     : 'ai';
 }
 
 export function requestBodyLimit(path: string): number {
   if (path === '/api/ai/cosmo-file') return 9 * 1024 * 1024;
+  if (path === '/api/ai/generate-from-transcription') return 12 * 1024 * 1024;
   return path === '/api/ai/generate-file' || path === '/api/ai/generate-file/stream'
     ? MAX_JSON_BODY_BYTES
     : 2 * 1024 * 1024;

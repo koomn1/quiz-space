@@ -12,9 +12,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 export const COSMO_OCR_MAX_PAGES = 50;
 const RENDER_MAX_WIDTH = 1700;
 
-export interface OcrSource { data: string; mimeType: string; name: string }
+export interface OcrSource { data: string; mimeType: string; name: string; visionProvider?: 'cerebras' }
 export interface OcrPageInput { page: number; text?: string; data?: string; mimeType?: string }
-export interface OcrOutcome { text: string; pages: number; textPages: number[]; imagePages: number[]; failed: number[]; providers: string[]; models: string[]; truncated: boolean }
+export interface OcrOutcome { text: string; pages: number; textPages: number[]; imagePages: number[]; failed: number[]; providers: string[]; models: string[]; truncated: boolean; warnings?: string[]; wallMs?: number }
 
 const bytesOf = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const OCR_IMAGE_MIME = 'image/jpeg';
@@ -47,25 +47,35 @@ async function renderPdfPage(pdf: pdfjsLib.PDFDocumentProxy, pageNumber: number)
 
 async function perPageInputs(att: OcrSource): Promise<{ pages: OcrPageInput[]; totalPages: number }> {
   const pdf = await pdfjsLib.getDocument({ data: bytesOf(att.data) }).promise;
-  const total = Math.min(pdf.numPages, COSMO_OCR_MAX_PAGES);
+  if (pdf.numPages > COSMO_OCR_MAX_PAGES) {
+    await pdf.destroy();
+    throw new Error(`هذا الملف يحتوي ${pdf.numPages} صفحة، والحد الأقصى ${COSMO_OCR_MAX_PAGES} صفحة. قسّمه إلى ملفات أصغر.`);
+  }
+  const total = pdf.numPages;
   const pages: OcrPageInput[] = [];
   for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
-    const text = textLayerItems(content.items as Array<Record<string, unknown>>);
-    if (text.trim()) pages.push({ page: pageNumber, text });
-    else pages.push(await renderPdfPage(pdf, pageNumber));
+    try {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const text = textLayerItems(content.items as Array<Record<string, unknown>>);
+      if (text.trim()) pages.push({ page: pageNumber, text });
+      else pages.push(await renderPdfPage(pdf, pageNumber));
+    } catch (error) {
+      throw new Error(`الصفحة ${pageNumber} ما اتقريتش: تعذر تجهيزها أو استخراج النص منها.`);
+    }
   }
   return { pages, totalPages: pdf.numPages };
 }
 
 /** Transcribes a single image or only image-only PDF pages, then interleaves exact text-layer pages in source order. */
 export async function ocrAttachment(att: OcrSource): Promise<OcrOutcome> {
+  const startedAt = Date.now();
+  const warningMessages: string[] = [];
   const prepared = att.mimeType.startsWith('image/')
     ? { pages: [{ page: 1, data: att.data, mimeType: att.mimeType }], totalPages: 1 }
     : await perPageInputs(att);
   const pages = prepared.pages;
-  if (!pages.length) return { text: '', pages: 0, textPages: [], imagePages: [], failed: [], providers: [], models: [], truncated: prepared.totalPages > 0 };
+  if (!pages.length) return { text: '', pages: 0, textPages: [], imagePages: [], failed: [], providers: [], models: [], truncated: prepared.totalPages > 0, warnings: [], wallMs: Date.now() - startedAt };
   const images = pages.filter((page): page is OcrPageInput & { data: string; mimeType: string } => typeof page.data === 'string' && typeof page.mimeType === 'string');
   const imageText = new Map<number, string>();
   const failed = new Set<number>();
@@ -78,26 +88,28 @@ export async function ocrAttachment(att: OcrSource): Promise<OcrOutcome> {
       const res = await fetchWithAuth(getApiUrl('/api/ai/cosmo-ocr'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pages: batch }),
+        body: JSON.stringify({ pages: batch, ...(att.visionProvider ? { visionProvider: att.visionProvider } : {}) }),
       });
       if (!res.ok) {
         const payload = await res.json().catch(() => ({})) as { error?: string };
         throw new Error(payload.error || `OCR failed (${res.status})`);
       }
-      const data = await res.json() as { pages?: Array<{ page: number; text: string; failed?: boolean }>; failed?: number[]; provider?: string; model?: string };
+      const data = await res.json() as { pages?: Array<{ page: number; text: string; failed?: boolean }>; failed?: number[]; provider?: string; model?: string; wallMs?: number };
       if (data.provider) providers.add(data.provider);
       if (data.model) models.add(data.model);
       for (const result of data.pages || []) {
-        if (result.failed) failed.add(result.page);
-        else imageText.set(result.page, result.text || '');
+        if (result.failed || !String(result.text || '').trim()) {
+          failed.add(result.page);
+          warningMessages.push(`صفحة ${result.page} فارغة أو فشل OCR.`);
+        } else imageText.set(result.page, result.text);
       }
-      for (const pageNumber of data.failed || []) failed.add(pageNumber);
+      for (const pageNumber of data.failed || []) { failed.add(pageNumber); warningMessages.push(`صفحة ${pageNumber} فشل OCR.`); }
     }
   }
   const text = pages.map(page => {
     const pageText = typeof page.text === 'string' ? page.text : imageText.get(page.page) || '';
     return pageText.trim() ? `--- صفحة ${page.page} ---\n${pageText.trim()}` : '';
-  }).filter(Boolean).join('\n\n');
+  }).join('\n\n');
   return {
     text,
     pages: pages.length,
@@ -107,6 +119,8 @@ export async function ocrAttachment(att: OcrSource): Promise<OcrOutcome> {
     providers: [...providers],
     models: [...models],
     truncated: prepared.totalPages > pages.length,
+    warnings: warningMessages,
+    wallMs: Date.now() - startedAt,
   };
 }
 

@@ -286,6 +286,10 @@ export async function controlExtractionJob(jobId: string, control: ExtractionJob
   return job;
 }
 
+export async function generateQuizFromTranscription(options: { transcription: string; pageCount: number; customInstruction?: string }): Promise<GeneratedQuiz> {
+  return workerRequest<GeneratedQuiz>('/api/ai/generate-from-transcription', options, 150_000);
+}
+
 export async function generateQuizWithProvider(
   provider: AiProvider,
   topic: string,

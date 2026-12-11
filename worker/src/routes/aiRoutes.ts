@@ -3,11 +3,14 @@ import { handleStreamingExtraction } from '../streaming';
 import { LessonStepScanner } from '../lessonStream';
 import { extractPdfTextContent, extractQuestionsFromText } from '../documentExtraction';
 import { extractExcelText } from '../extractionJobs';
+import { parseAllowedQuestionTypes } from '../extraction/prompts';
+import { normalizeQuestions, validateGeneratedQuestions, validateStrictQuizPayload } from '../extraction/schemas';
+import { generateCerebrasText } from '../providerChain';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
 import type { Env } from '../platform';
 import { extractAttachmentText, formatSourceForModel } from '../attachmentPipeline';
 import { loadCosmoAttachmentText, rememberCosmoAttachmentText } from '../cosmoAttachmentMemory';
-import { generateWithProviderChain, INCEPTION_MODEL, XKIRO_VISION_MODEL, streamProviderText } from '../providerChain';
+import { generateWithProviderChain, INCEPTION_MODEL, XKIRO_VISION_MODEL, CEREBRAS_VISION_MODEL, streamProviderText } from '../providerChain';
 import { buildEssayGradingPrompt, normalizeEssayGradeResult } from '../essayGrading';
 import { extractJson, providerContentToText } from '../services/aiJsonParser';
 import { logAiPerformance } from '../services/aiLogger';
@@ -30,7 +33,7 @@ import { canReadQuizForEssayGrade } from '../essayGradeAccess';
 import { checkAiDailyCap } from '../aiDailyCaps';
 import { latestCosmoFile } from '../cosmoFiles';
 import { COSMO_CONVERT_INSTRUCTION, COSMO_EDIT_INSTRUCTION, COSMO_MAX_TOOL_ROUNDS, COSMO_PDF_INSTRUCTION, COSMO_TOOL_INSTRUCTION, detectEditIntent, detectConvertIntent, detectPdfIntent, runCosmoEditLoop, runCosmoConvertLoop, runCosmoPdfLoop, COSMO_FILE_DONE_TEXT, fileDeliveryText, deliverFileViaTool, detectFileIntent, detectQuizIntent, enforceFileTruth, parseToolCall, runCosmoTool } from '../cosmoTools';
-import { json, routePath, type RouteContext, type RouteResult } from '../routes';
+import { json, routePath, type RouteContext, type RouteResult, isAuthenticated } from '../routes';
 
 type Provider = 'inception';
 
@@ -191,7 +194,7 @@ export async function analyzeVisualAttachment(
         content: [
           {
             type: 'text',
-            text: `${instruction}\nاسم الملف: ${name}\nاستخرج النص والمعلومات المرئية بدقة، وحافظ على لغة المصدر. أعد تحليلًا نصيًا واضحًا فقط، ولا تنشئ اختبارًا ولا تضف معلومات غير موجودة.`,
+            text: `${mimeType.startsWith('image/') || mimeType === 'application/pdf' ? 'Read only. Transcribe visible text and describe relevant visual facts faithfully in source language. Do not write quiz questions, explanations, or a finished answer.' : instruction}\nاسم الملف: ${name}\n${instruction ? `طلب النص/الدرس: ${instruction}` : ''}\nأعد تحليلًا نصيًا واضحًا فقط دون إضافة معلومات غير موجودة.`,
           },
           mimeType === 'application/pdf'
             ? { type: 'file', file: { filename: name, file_data: `data:${mimeType};base64,${data}` } }
@@ -499,6 +502,62 @@ export async function handleAiRoutes(
 ): Promise<RouteResult> {
   const path = routePath(context.request);
   const { request, env, headers, userId, authHeader, startTime } = context;
+
+  if (path === '/api/ai/generate-from-transcription') {
+    if (!isAuthenticated(userId)) return json({ error: 'Authentication required' }, 401, headers);
+    meta.setAiOperation('generation');
+    meta.setAiProvider('cerebras');
+    meta.setAiModel('gpt-oss-120b');
+    const transcription = typeof body.transcription === 'string' ? body.transcription : '';
+    const pageCount = Number(body.pageCount);
+    if (!transcription.trim() || transcription.length > 1_000_000 || !Number.isInteger(pageCount) || pageCount < 1 || pageCount > 50) {
+      return json({ error: 'Invalid page transcription.' }, 400, headers);
+    }
+    const pageMarkers = [...transcription.matchAll(/^--- صفحة (\d+) ---$/gm)].map(match => Number(match[1]));
+    if (pageMarkers.length !== pageCount || pageMarkers.some((page, index) => page !== index + 1)) return json({ error: 'Page transcription is incomplete or out of order.' }, 422, headers);
+    const allowed = parseAllowedQuestionTypes(typeof body.customInstruction === 'string' ? body.customInstruction : '');
+    const prompt = `أنت تؤلف اختبارًا من التفريغ الكامل أدناه. لا تلخص المصدر ولا تخترع معلومات. أخرج JSON فقط: {"title":"","description":"","questions":[{"number":1,"text":"","type":"mcq","options":["",""],"correctIndex":0,"correctAnswer":"","explanation":""}]}. يجب أن يحتوي كل سؤال على كل الحقول المطلوبة بما فيها type. يجب أن تطابق الإجابة الصحيحة الخيار المشار إليه. الأنواع المسموحة فقط: ${allowed.join(', ')}. اكتب بلغة المصدر. تعليمات إضافية: ${String(body.customInstruction || '').slice(0, 2000)}\n\nالتفريغ الكامل:\n${transcription}`;
+    let lastError = 'unknown schema error';
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const response = await generateCerebrasText(env, [{ role: 'user', content: prompt }], {
+          max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
+          validateResponse: text => {
+            const parsed = extractJson(text);
+            const validation = validateStrictQuizPayload(parsed, allowed);
+            if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
+          },
+        });
+        const payload: any = extractJson(response.text);
+        const validation = validateStrictQuizPayload(payload, allowed);
+        if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
+        const normalized = normalizeQuestions(payload as any, allowed);
+        const questions = validateGeneratedQuestions(normalized);
+        if (questions.length !== normalized.length) throw new Error('The answer key is invalid.');
+        const sourceWords = new Set(transcription.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || []);
+        const warnings: string[] = [];
+        for (const question of questions) {
+          const content = `${question.text || ''} ${question.correctAnswer || ''}`;
+          const tokens = content.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || [];
+          const absent = [...new Set<string>(tokens.filter((token: string) => token.length >= 4 && !sourceWords.has(token)))];
+          if (absent.length) warnings.push(`question ${question.number}: ${absent.slice(0, 6).join(', ')}`);
+        }
+        if (warnings.length) console.warn('OCR source mismatch warnings', warnings);
+        const responseBody = { title: String(payload.title || 'اختبار مستخرج من الملف'), description: String(payload.description || ''), questions, provider: `${response.provider}/${response.model}`, warnings, pageCount };
+        await logAiPerformance(env, authHeader, {
+          user_id: userId,
+          operation: 'generation',
+          provider: response.provider,
+          model: response.model,
+          status: 'success',
+          latency_ms: Date.now() - startTime,
+          total_pages: pageCount,
+        });
+        return json(responseBody, 200, headers);
+      } catch (error) { lastError = error instanceof Error ? error.message : String(error); }
+    }
+    return json({ error: `Quiz composition failed strict schema validation: ${lastError}` }, 502, headers);
+  }
 
   if (path === '/api/ai/generate') {
     meta.setAiOperation('generation');
@@ -950,6 +1009,8 @@ export async function handleAiRoutes(
     return json(explanation, 200, headers);
   }
 
+  const isLiteral = body.extractionMode !== 'generate';
+  const reasoning_effort = await getAccountReasoningEffort(request, env, userId);
   if (path === '/api/ai/generate-file/stream') {
     if (
       typeof body.fileBase64 !== 'string' ||
@@ -994,7 +1055,6 @@ export async function handleAiRoutes(
 
     const isPdf = body.mimeType === 'application/pdf';
     const isLiteral = body.extractionMode !== 'generate';
-    const reasoning_effort = await getAccountReasoningEffort(request, env, userId);
     const extraInstruction =
       typeof body.customInstruction === 'string'
         ? ` تعليمات إضافية: ${body.customInstruction.slice(0, 1000)}`
@@ -1083,6 +1143,10 @@ ${extraInstruction}`;
       }
     }
 
+    if (isPdf && !isLiteral) {
+      throw new Error('Scanned-PDF quiz generation must use the per-page transcription route.');
+    }
+
     {
       const generatedPrompt = quizPrompt('the attached source document', body.amount, []);
       try {
@@ -1132,7 +1196,7 @@ ${extraInstruction}`;
           body.fileBase64,
           body.mimeType,
           typeof body.fileName === 'string' ? body.fileName : 'uploaded-attachment',
-          isLiteral ? losslessPrompt : generatedPrompt,
+          isLiteral ? losslessPrompt : 'Transcribe visible content only; do not compose questions, explanations, or a quiz. Return the text and visible facts faithfully, preserving source language.',
         );
         const text = await providerText(
           'inception',

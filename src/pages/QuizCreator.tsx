@@ -1835,9 +1835,15 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           creatorName,
           category: 'عام',
           persist: false,
+          scanPdfPages: inferredMimeType === 'application/pdf' || uploadedFile.name.toLowerCase().endsWith('.pdf'),
         });
       } catch (extractionError: any) {
         if (activeExtractionMode !== 'literal') throw extractionError;
+        if (inferredMimeType === 'application/pdf' || uploadedFile.name.toLowerCase().endsWith('.pdf')) {
+          throw new Error(isAr
+            ? 'تعذر استخراج أسئلة مكتوبة من هذا الملف بوضع الاستخراج الحرفي. إذا كان الملف مصورًا، اختر وضع إنشاء الأسئلة ليتم نسخ كل صفحة أولًا. لم يتم إنشاء اختبار جزئي.'
+            : 'No written questions could be extracted in literal mode. If this is a scanned PDF, choose Generate mode so each page is transcribed first. No partial quiz was created.');
+        }
         setExtractionMode('generate');
         setOcrProgress(prev => prev ? {
           ...prev,
@@ -1905,6 +1911,7 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
           creatorName,
           category: 'عام',
           persist: false,
+          scanPdfPages: inferredMimeType === 'application/pdf' || uploadedFile.name.toLowerCase().endsWith('.pdf'),
         });
       }
 

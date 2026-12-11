@@ -168,6 +168,27 @@ async function callXkiro(env: Env, messages: ProviderMessage[], options: Provide
   }, 'xkiro', XKIRO_VISION_MODEL, options.timeoutMs || 90_000);
 }
 
+export async function generateCerebrasText(env: Env, messages: ProviderMessage[], options: ProviderOptions = {}): Promise<{ text: string; provider: string; model: string }> {
+  const text = await callCerebrasText(env, messages, { ...options, noReasoning: false, reasoning_effort: options.reasoning_effort || 'low' });
+  return { text, provider: 'cerebras', model: 'gpt-oss-120b' };
+}
+
+async function callCerebrasText(env: Env, messages: ProviderMessage[], options: ProviderOptions): Promise<string> {
+  if (!env.CEREBRAS_API_KEY) throw new Error('Cerebras is unavailable for this request');
+  return requestJson(CEREBRAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.CEREBRAS_API_KEY}` },
+    body: JSON.stringify({
+      model: 'gpt-oss-120b',
+      messages,
+      max_completion_tokens: options.max_tokens || 4_096,
+      reasoning_effort: options.reasoning_effort || 'low',
+      ...(options.temperature != null ? { temperature: options.temperature } : {}),
+      ...(options.response_format ? { response_format: options.response_format } : {}),
+    }),
+  }, 'cerebras', 'gpt-oss-120b', options.timeoutMs || 60_000);
+}
+
 export const WORKERS_AI_VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
 
 /**
@@ -224,7 +245,7 @@ async function callGroq(env: Env, messages: ProviderMessage[], options: Provider
  * rendered Arabic page in 528ms and a degraded one in 606ms, and it takes the same data-URL image shape this file
  * already builds. Its output budget is capped because the free tier meters tokens per minute.
  */
-async function callCerebrasVision(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
+export async function callCerebrasVision(env: Env, messages: ProviderMessage[], options: ProviderOptions) {
   if (!env.CEREBRAS_API_KEY) throw new Error('Cerebras is unavailable for this request');
   return requestJson(CEREBRAS_URL, {
     method: 'POST',

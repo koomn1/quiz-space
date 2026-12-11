@@ -1,7 +1,7 @@
 import { COSMO_FILE_MAX_BYTES, cosmoFileStatus, cosmoFilesConfigured, storeCosmoFile } from './cosmoFiles';
 import { COSMO_LIMIT_FILES_TEXT, COSMO_LIMIT_REQUESTS_TEXT, checkCosmoQuota, logCosmoFileGenerated } from './cosmoQuota';
 import { COSMO_OCR_MAX_PAGES, ocrPages, validateOcrRequest } from './cosmoOcr';
-import { describeAiFailure, logAiPerformance, safeAiErrorCategory } from './services/aiLogger';
+import { logAiPerformance, safeAiErrorCategory } from './services/aiLogger';
 import { json, type RouteContext, type RouteResult, routePath } from './routes';
 import { remapPdfToUnicode } from './cosmoTextPdf';
 
@@ -55,33 +55,28 @@ export async function handleCosmoRoutes(context: RouteContext): Promise<RouteRes
   if (path === '/api/ai/cosmo-ocr') {
     if (context.request.method !== 'POST') return json({ error: 'Method not allowed' }, 405, context.headers);
     if (context.userId === 'guest' || context.userId === 'placeholder-user') return json({ error: 'Authentication required' }, 401, context.headers);
-    const body = await context.request.json().catch(() => null);
+    const body = await context.request.json().catch(() => null) as { pages?: unknown; visionProvider?: unknown } | null;
     const check = validateOcrRequest(body);
     if (!check.ok) return json({ error: check.error || 'Invalid OCR request' }, check.status || 400, context.headers);
     const quota = await checkCosmoQuota(context.env, context.userId, 'request');
-    // The only failure mode for kind 'request' is the daily request cap.
     if (!quota.ok) return json({ error: COSMO_LIMIT_REQUESTS_TEXT, code: 'cosmo_daily_requests' }, 429, context.headers);
     const started = Date.now();
     try {
       const pages = check.pages || [];
-      const result = await ocrPages(context.env, pages);
-      // Counted as a Cosmo request: OCR is the most expensive thing one message can do, and the daily cap is what
-      // stops one account from spending the day on it. The row names the model that read the pages, never "ocr".
+      const result = await ocrPages(context.env, pages, body?.visionProvider === 'cerebras' ? 'cerebras' : undefined);
       const pageFailure = result.failures[0];
       await logAiPerformance(context.env, context.authHeader, {
         user_id: context.userId,
-        operation: 'cosmo_chat',
+        operation: 'cosmo_ocr',
         provider: result.provider || 'workers-ai',
         model: result.model || undefined,
         status: result.failed.length ? 'error' : 'success',
         latency_ms: Date.now() - started,
         total_pages: pages.filter(page => typeof page.data === 'string').length,
         error_category: pageFailure ? safeAiErrorCategory(new Error(pageFailure.message)) : undefined,
-        error_message: pageFailure
-          ? `Page ${pageFailure.page} of ${pages.length} could not be read: ${describeAiFailure(new Error(pageFailure.message))}`
-          : undefined,
+        error_message: pageFailure ? `Page ${pageFailure.page} could not be read.` : undefined,
       });
-      return json({ ...result, maxPages: COSMO_OCR_MAX_PAGES }, 200, context.headers);
+      return json({ ...result, maxPages: COSMO_OCR_MAX_PAGES, wallMs: Date.now() - started }, 200, context.headers);
     } catch (error) {
       console.error('cosmo ocr failed', error);
       return json({ error: 'Could not read the pages right now.' }, 502, context.headers);

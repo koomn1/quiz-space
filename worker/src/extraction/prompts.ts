@@ -103,8 +103,5 @@ export function generatePrompt(amount: number | null | undefined, customInstruct
 }
 
 export function documentVisionPrompt(job: ExtractionJobRow): string {
-  if (job.extraction_mode === 'generate') {
-    return `${generatePrompt(null, job.custom_instruction)}\n\nاقرأ الصفحات المرفقة بدقة وتعمق باعتبارها مادة شرح أو محتوى تعليمي، وافحص الرسوم والمخططات والمعادلات والنصوص. حدد الأسئلة بذكاء لتغطية كل النقاط الجوهرية وفق كثافة الصفحة. لا تشترط وجود أسئلة مكتوبة مسبقاً داخل الملف، ولا تقل إن الملف لا يحتوي أسئلة. IMPORTANT: detect the dominant language from the attached page itself and write the title, description, questions, options, answers, and explanations in that same language. If the page is English, every output field must be English even though these instructions contain Arabic. Do not translate. أعد JSON صالحاً فقط.`;
-  }
-  return `${extractionPrompt(job.custom_instruction)}\n\nIMPORTANT: The attached page image is the source of truth for language. Detect its dominant language from the page itself and return every title, question, option, answer, and explanation in that same language. Do not copy the Arabic language of these instructions into an English source. Do not translate.`;
+  return `Read-only visual transcription. Transcribe all visible page text faithfully in order and note relevant visual facts from diagrams/tables. Do not create questions, explanations, answers, or a quiz. Preserve the source language. If a word is unclear, mark it [unreadable]. Return text only.`;
 }

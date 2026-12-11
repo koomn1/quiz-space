@@ -10,6 +10,7 @@ import {
   resolveCorrectIndex,
   sourceFileBaseName,
   validateGeneratedQuestions,
+  validateStrictQuizPayload,
 } from './schemas';
 import { extractBalancedJson, parseJson } from './aiPipeline';
 
@@ -130,6 +131,14 @@ describe('worker/src/extraction/schemas: Normalization & Parsing', () => {
       const normalized = normalizeQuestions(essay);
       expect(normalized[0].options).toEqual([]);
       expect(normalized[0].correctIndex).toBe(-1);
+    });
+  });
+
+  describe('validateStrictQuizPayload', () => {
+    it('rejects a question missing the required type field', () => {
+      const result = validateStrictQuizPayload({ questions: [{ number: 1, text: 'Q', options: ['A', 'B'], correctIndex: 0, correctAnswer: 'A', explanation: '' }] });
+      expect(result.valid).toBe(false);
+      expect(result.errors).toContain('question 1 missing type');
     });
   });
 
