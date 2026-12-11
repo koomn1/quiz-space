@@ -9,13 +9,14 @@ import { isAuthenticated, json, routePath, type RouteContext, type RouteResult }
  * Nothing here chooses a provider for real traffic and nothing here logs a prompt, an image or a key.
  */
 export const ADMIN_PROVIDER_EVAL_PATH = '/api/ai/admin/provider-eval';
-const MAX_PROMPT_CHARS = 1000;
+const DEFAULT_MAX_PROMPT_CHARS = 1000;
+const MAX_PROMPT_CHARS = 6000;
 const MAX_IMAGE_DATA_URL_CHARS = 1_500_000;
 const MAX_MODEL_CHARS = 120;
 const TIMEOUT_MS = 45_000;
 
 type Provider = 'mistral' | 'cerebras';
-type EvalBody = { action?: unknown; provider?: unknown; model?: unknown; prompt?: unknown; imageDataUrl?: unknown; imageDataUrls?: unknown; maxCompletionTokens?: unknown; reasoningEffort?: unknown };
+type EvalBody = { action?: unknown; provider?: unknown; model?: unknown; prompt?: unknown; imageDataUrl?: unknown; imageDataUrls?: unknown; maxCompletionTokens?: unknown; reasoningEffort?: unknown; maxPromptChars?: unknown };
 /** More than one image is the only way to find out which account tier a key is on: the trial caps at 2, pay-as-you-go at 10. */
 const MAX_IMAGES = 10;
 
@@ -87,7 +88,11 @@ export async function handleAdminProviderEvalRoute(context: RouteContext, body: 
   if (typeof input.model !== 'string' || !input.model.trim() || input.model.length > MAX_MODEL_CHARS) {
     return json({ error: 'Invalid model' }, 400, headers);
   }
-  if (typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > MAX_PROMPT_CHARS) {
+  const maxPromptChars = input.maxPromptChars === undefined ? DEFAULT_MAX_PROMPT_CHARS : input.maxPromptChars;
+  if (!Number.isInteger(maxPromptChars) || Number(maxPromptChars) < 1 || Number(maxPromptChars) > MAX_PROMPT_CHARS) {
+    return json({ error: 'Invalid max prompt characters' }, 400, headers);
+  }
+  if (typeof input.prompt !== 'string' || !input.prompt.trim() || input.prompt.length > Number(maxPromptChars)) {
     return json({ error: 'Invalid prompt' }, 400, headers);
   }
   const maxCompletionTokens = input.maxCompletionTokens === undefined ? 256 : input.maxCompletionTokens;
