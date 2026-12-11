@@ -361,7 +361,9 @@ bool cellsFormStraightLine(List<(int, int)> cells) {
   if (!secretWordDirections.contains((dr, dc))) return false;
   for (var i = 1; i < cells.length; i++) {
     if (cells[i].$1 - cells[i - 1].$1 != dr ||
-        cells[i].$2 - cells[i - 1].$2 != dc) return false;
+        cells[i].$2 - cells[i - 1].$2 != dc) {
+      return false;
+    }
   }
   return true;
 }
@@ -370,8 +372,11 @@ bool cellsFormStraightLine(List<(int, int)> cells) {
 List<(int, int)>? cellsBetween((int, int) from, (int, int) to) {
   final dr = (to.$1 - from.$1).sign;
   final dc = (to.$2 - from.$2).sign;
-  if (dr != 0 && dc != 0 && (to.$1 - from.$1).abs() != (to.$2 - from.$2).abs())
+  if (dr != 0 &&
+      dc != 0 &&
+      (to.$1 - from.$1).abs() != (to.$2 - from.$2).abs()) {
     return null;
+  }
   if (dr == 0 && dc == 0) return [from];
   final cells = <(int, int)>[];
   var row = from.$1;
