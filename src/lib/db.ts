@@ -7,6 +7,7 @@ import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { isFirstAttemptNumber } from './attemptNumber';
 import { Quiz, QuizCompletion, UserStats, Question, QuestionRating, Promotion, Coupon, SubscriptionPlan, AccountCategory, CouponUsage, Season, SeasonMember, RewardsSummary, RewardLevel, RewardBadge, RewardLedgerEntry, RewardLedgerPage, PdfExportRecord, VipTier, RewardChallenge, DailyGiftStatus, WeeklyTask, WeeklyVipLeaderboardEntry, MotivationUsageSummary, MotivationUsageTab, PendingEssayReview, GlobalLeaderboardUser, PlayerCounters } from '../types';
 import { calculateUserLevel } from './levelingSystem';
+import { cairoDateKey } from './cairoDate';
 import { summarizeCompletions, PLAYER_STATS_UPDATED } from './playerStats';
 import { createSingleFlight } from './singleFlight';
 import { availableBadgeTiers, availableBadgeColors, availableNameColors, normalizeBadgeColor, normalizeBadgeTier, normalizeNameColor, BadgeTier, NameColorKey, BadgeColorKey } from '../components/PremiumNameTag';
@@ -1416,6 +1417,10 @@ export async function getRewardsSummary(userId: string): Promise<RewardsSummary>
   if (!userId || !isSupabaseConfigured) return empty;
   try {
     const today = new Date().toISOString().slice(0, 10);
+    // The daily gift is stored on the member's Cairo calendar day, so the row has to be
+    // looked up by that day. The challenge keys below stay on the UTC date they were
+    // written with; only the gift moved.
+    const cairoToday = cairoDateKey();
     const [balanceRes, levelsRes, badgesRes, earnedRes, ledgerRes, vipRes, challengeRes, giftRes] = await Promise.all([
       supabase.from('user_reward_balances').select('points, coins, level, daily_streak, last_daily_claim, vip_tier').eq('user_id', userId).maybeSingle(),
       supabase.from('reward_levels').select('level, name, name_ar, min_points').order('level'),
@@ -1424,7 +1429,7 @@ export async function getRewardsSummary(userId: string): Promise<RewardsSummary>
       supabase.from('reward_points_ledger').select('id, points, coins, event_type, event_key, reference_id, metadata, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(12),
       supabase.from('vip_tiers').select('id, name, name_ar, min_points, points_multiplier, daily_coin_bonus, challenge_slots, color, sort_order').order('min_points'),
       supabase.from('reward_challenge_templates').select('id, name, name_ar, description, description_ar, event_type, target, points_reward, coins_reward, icon, sort_order, is_active').eq('is_active', true).order('sort_order'),
-      supabase.from('daily_gift_claims').select('claim_date, day_number, points_reward, coins_reward').eq('user_id', userId).eq('claim_date', today).maybeSingle(),
+      supabase.from('daily_gift_claims').select('claim_date, day_number, points_reward, coins_reward').eq('user_id', userId).eq('claim_date', cairoToday).maybeSingle(),
     ]);
     if (balanceRes.error && balanceRes.error.code !== 'PGRST205') throw balanceRes.error;
     let points = Number(balanceRes.data?.points || 0);
@@ -1457,11 +1462,15 @@ export async function getRewardsSummary(userId: string): Promise<RewardsSummary>
     // always readable and carries last_daily_claim. Trust either signal so a
     // claimed gift never re-opens on refresh.
     const lastDailyClaim = String(balanceRes.data?.last_daily_claim || '').slice(0, 10);
-    const giftLedgerToday = recentEntries.find((e) => e.eventType === 'daily_gift' && String(e.createdAt || '').slice(0, 10) === today);
-    const giftClaimedToday = Boolean(giftRes.data) || lastDailyClaim === today || Boolean(giftLedgerToday);
+    const giftLedgerToday = recentEntries.find((e) => {
+      if (e.eventType !== 'daily_gift') return false;
+      const stamp = String(e.createdAt || '').slice(0, 10);
+      return stamp === cairoToday || stamp === today;
+    });
+    const giftClaimedToday = Boolean(giftRes.data) || lastDailyClaim === cairoToday || Boolean(giftLedgerToday);
     const dailyGift: DailyGiftStatus = {
       claimed: giftClaimedToday,
-      claimDate: giftRes.data?.claim_date || (giftClaimedToday ? today : undefined),
+      claimDate: giftRes.data?.claim_date || (giftClaimedToday ? cairoToday : undefined),
       dayNumber: giftRes.data?.day_number,
       streak: Number(balanceRes.data?.daily_streak || 0),
       points: giftRes.data?.points_reward ?? giftLedgerToday?.points,
