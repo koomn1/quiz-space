@@ -1,15 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Gift, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getDailyRewardBoxStatus } from '../../lib/db';
-import { DailyRewardBoxCard } from './DailyRewardBoxCard';
+import { DailyBoxReveal, type DailyBoxAnchor } from './DailyBoxReveal';
 
 /**
  * The daily box, floating over the app instead of sitting in the home feed.
  *
- * One small button in the bottom corner while a member is signed in: ready with a
- * slow glow when today's box is open, dimmed with the countdown when it is not.
- * Tapping it opens the box experience itself, which is the same card the home page
- * used to carry, so the claim, the cooldown, the draw and the refusal are untouched.
+ * One small button in the bottom corner while a member is signed in: the box itself, breathing
+ * while today's is unopened, dimmed with the countdown when it is not. Tapping it sends that same
+ * box up to the middle of the screen, where it opens on its own backdrop. The claim, the cooldown
+ * and the refusal are untouched; only the way the box arrives and opens changed.
  */
 
 interface DailyBoxWidgetProps {
@@ -34,8 +33,10 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
   const [locked, setLocked] = useState(false);
   const [nextAt, setNextAt] = useState<number | null>(null);
   const [countdown, setCountdown] = useState('');
-  const [isOpen, setIsOpen] = useState(false);
+  const [anchor, setAnchor] = useState<DailyBoxAnchor | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const boxImgRef = useRef<HTMLImageElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   const readState = useCallback(() => {
     if (!userId) return;
@@ -47,7 +48,7 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
         setNextAt(status.nextAvailableAt ? new Date(status.nextAvailableAt).getTime() : null);
       })
       .catch((error) => {
-        // A status that will not load leaves the box tappable: the card behind it
+        // A status that will not load leaves the box tappable: the reveal behind it
         // refuses with its own message rather than the widget hiding the box.
         console.warn('Daily box status unavailable:', error);
         if (!cancelled) setLocked(false);
@@ -59,28 +60,44 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
 
   useEffect(() => readState(), [readState]);
 
-  // Re-read after the panel closes, so a claim flips the widget to its locked state.
-  const close = useCallback(() => {
-    setIsOpen(false);
-    readState();
-  }, [readState]);
-
   useEffect(() => {
-    if (nextAt === null) return;
+    if (nextAt === null) return undefined;
     const tick = () => setCountdown(compactCountdown(nextAt));
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [nextAt]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, close]);
+  /** Where the box is right now, so the reveal can start the flight from the corner it left. */
+  const open = useCallback(() => {
+    if (isBusy) return;
+    setIsBusy(true);
+    const image = boxImgRef.current?.getBoundingClientRect();
+    const button = buttonRef.current?.getBoundingClientRect();
+    if (image && image.width > 0) {
+      setAnchor({ cx: image.left + image.width / 2, cy: image.top + image.height / 2, width: image.width });
+    } else if (button && button.width > 0) {
+      setAnchor({
+        cx: button.left + button.width / 2,
+        cy: button.top + button.height / 2,
+        width: button.width * 1.5,
+      });
+    } else {
+      setAnchor({ cx: window.innerWidth - 48, cy: window.innerHeight - 56, width: 96 });
+    }
+  }, [isBusy]);
+
+  const close = useCallback(() => {
+    setAnchor(null);
+    setIsBusy(false);
+    readState();
+  }, [readState]);
+
+  /** The claim landed while the reveal was up: the balance and the box's state both moved. */
+  const handleClaimed = useCallback(() => {
+    onBalanceChange?.();
+    readState();
+  }, [onBalanceChange, readState]);
 
   if (!userId) return null;
 
@@ -95,62 +112,53 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
   return (
     <>
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => setIsOpen(true)}
+        onClick={open}
         data-testid="daily-box-widget"
         data-state={locked ? 'locked' : 'ready'}
         aria-haspopup="dialog"
-        aria-expanded={isOpen}
+        aria-expanded={Boolean(anchor)}
         aria-label={label}
         title={label}
-        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}
-        className={`fixed right-4 z-40 grid h-15 w-15 place-items-center rounded-full border-2 shadow-[0_14px_30px_-12px_rgba(3,23,23,0.75)] transition-transform active:scale-95 ${
-          locked
-            ? 'border-white/15 bg-[#031717]/85 text-slate-400'
-            : 'border-[#2AC3BB] bg-[#031717] text-[#2AC3BB] motion-safe:animate-[boxGlow_3.2s_ease-in-out_infinite]'
-        }`}
+        style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 10px)' }}
+        className="fixed right-2 z-40 grid h-16 w-16 place-items-center rounded-full bg-transparent text-slate-400 transition-transform active:scale-95"
       >
-        <span className="grid place-items-center gap-0.5">
-          <Gift className={`h-5 w-5 ${locked ? 'opacity-70' : ''}`} aria-hidden="true" />
-          {locked && (
-            <span data-testid="daily-box-widget-countdown" className="font-mono text-[9px] font-black leading-none text-[#FBDFC7]">
-              {countdown || '—'}
-            </span>
-          )}
-        </span>
+        {!locked && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute h-11 w-11 rounded-full bg-[#2AC3BB]/40 blur-xl motion-safe:animate-[boxHalo_3.4s_ease-in-out_infinite]"
+          />
+        )}
+        <img
+          ref={boxImgRef}
+          src="/box/daily-box.webp"
+          alt=""
+          draggable={false}
+          aria-hidden="true"
+          className={`pointer-events-none h-[150%] w-[150%] max-w-none object-contain transition-[filter,opacity] duration-300 ${
+            locked ? 'opacity-45 saturate-50' : 'drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]'
+          }`}
+        />
+        {locked && (
+          <span
+            data-testid="daily-box-widget-countdown"
+            className="absolute end-0 top-0 rounded-full border border-white/10 bg-[#031717]/95 px-1.5 py-0.5 font-mono text-[9px] font-black leading-none text-[#FBDFC7]"
+          >
+            {countdown || '—'}
+          </span>
+        )}
       </button>
 
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-[70] flex items-end justify-center"
-          role="dialog"
-          aria-modal="true"
-          aria-label={isAr ? 'صندوق الجوائز اليومي' : 'Daily reward box'}
-          data-testid="daily-box-panel"
-        >
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={close} aria-hidden="true" />
-          <div className="relative w-full max-w-md px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)]">
-            <button
-              type="button"
-              onClick={close}
-              data-testid="daily-box-panel-close"
-              aria-label={isAr ? 'إغلاق' : 'Close'}
-              className="absolute -top-1 end-5 z-10 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-[#031717] text-[#FCF6EE]"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <div className="[&>section]:mb-0 [&>section]:max-w-full">
-              <DailyRewardBoxCard userId={userId} lang={lang} onBalanceChange={onBalanceChange} />
-            </div>
-            <button
-              type="button"
-              onClick={close}
-              className="mt-2 w-full rounded-2xl border border-white/15 bg-[#031717]/90 py-2.5 text-xs font-black text-[#FCF6EE]"
-            >
-              {isAr ? 'إغلاق' : 'Close'}
-            </button>
-          </div>
-        </div>
+      {anchor && (
+        <DailyBoxReveal
+          anchor={anchor}
+          locked={locked}
+          nextAt={nextAt}
+          lang={lang}
+          onClose={close}
+          onClaimed={handleClaimed}
+        />
       )}
     </>
   );

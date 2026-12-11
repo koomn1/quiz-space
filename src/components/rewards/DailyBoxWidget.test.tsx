@@ -3,9 +3,10 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The box floats over the app now. What has to hold: it is one small button, it says
-// whether the box can be opened without any text when it can, it carries the countdown
-// when it cannot, and tapping it opens the box experience in a panel that closes.
+// The box floats over the app now, as the box itself. What has to hold: it is one small button
+// in the corner, it says whether the box can be opened without any text when it can, it carries
+// the countdown when it cannot, and tapping it sends that same box up into the reveal, which is
+// the thing that closes.
 
 const getDailyRewardBoxStatus = vi.fn();
 
@@ -13,8 +14,14 @@ vi.mock('../../lib/db', () => ({
   getDailyRewardBoxStatus: (...args: unknown[]) => getDailyRewardBoxStatus(...args),
 }));
 
-vi.mock('./DailyRewardBoxCard', () => ({
-  DailyRewardBoxCard: () => <div data-testid="daily-reward-box-stub">box</div>,
+vi.mock('./DailyBoxReveal', () => ({
+  DailyBoxReveal: ({ locked, onClose }: { locked: boolean; onClose: () => void }) => (
+    <div data-testid="daily-box-reveal-stub" data-locked={String(locked)}>
+      <button type="button" data-testid="daily-box-reveal-stub-close" onClick={onClose}>
+        close
+      </button>
+    </div>
+  ),
 }));
 
 import { DailyBoxWidget, compactCountdown } from './DailyBoxWidget';
@@ -34,17 +41,19 @@ describe('the daily box widget', () => {
     expect(container.querySelector('[data-testid="daily-box-widget"]')).toBeNull();
   });
 
-  it('is one small fixed button in the corner, ready and wordless when the box is open', async () => {
+  it('is one small fixed button in the corner, drawn as the box, ready and wordless when it can open', async () => {
     getDailyRewardBoxStatus.mockResolvedValue(ready);
     render(<DailyBoxWidget userId="user-1" />);
 
     const button = await screen.findByTestId('daily-box-widget');
     expect(button.getAttribute('data-state')).toBe('ready');
     expect(button.className).toContain('fixed');
-    expect(button.className).toContain('right-4');
-    expect(button.className).toMatch(/h-1[45]\b/);
+    expect(button.className).toContain('right-2');
+    expect(button.className).toMatch(/h-1[456]\b/);
     expect(button.textContent).toBe('');
     expect(button.getAttribute('aria-label')).toContain('صندوق الجوائز اليومي');
+    // The button is the box: the still of the real model, not an icon in a circle.
+    expect(button.querySelector('img')?.getAttribute('src')).toBe('/box/daily-box.webp');
   });
 
   it('dims and shows the countdown in its smallest readable form when the box is spent', async () => {
@@ -53,32 +62,34 @@ describe('the daily box widget', () => {
 
     const button = await screen.findByTestId('daily-box-widget');
     await waitFor(() => expect(button.getAttribute('data-state')).toBe('locked'));
-    expect(button.className).toContain('text-slate-400');
+    // The countdown is filled by the first tick after the status lands, so it is awaited here
+    // rather than read the instant the state flips.
     const countdown = screen.getByTestId('daily-box-widget-countdown');
-    expect(countdown.textContent).toMatch(/^\d+:\d{2}$/);
+    await waitFor(() => expect(countdown.textContent).toMatch(/^\d+:\d{2}$/));
     expect(button.getAttribute('aria-label')).toContain(countdown.textContent!);
   });
 
-  it('opens the box experience in a panel that closes, so it is never a dead end', async () => {
+  it('sends the box up into the reveal, and puts it away when the reveal closes', async () => {
     getDailyRewardBoxStatus.mockResolvedValue(ready);
     render(<DailyBoxWidget userId="user-1" />);
 
     fireEvent.click(await screen.findByTestId('daily-box-widget'));
-    expect(screen.getByTestId('daily-box-panel')).toBeTruthy();
-    expect(screen.getByTestId('daily-reward-box-stub')).toBeTruthy();
+    expect(screen.getByTestId('daily-box-reveal-stub')).toBeTruthy();
+    expect(screen.getByTestId('daily-box-widget').getAttribute('aria-expanded')).toBe('true');
 
-    fireEvent.click(screen.getByTestId('daily-box-panel-close'));
-    expect(screen.queryByTestId('daily-box-panel')).toBeNull();
+    fireEvent.click(screen.getByTestId('daily-box-reveal-stub-close'));
+    await waitFor(() => expect(screen.queryByTestId('daily-box-reveal-stub')).toBeNull());
+    expect(screen.getByTestId('daily-box-widget').getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('closes on Escape as well as the close control', async () => {
-    getDailyRewardBoxStatus.mockResolvedValue(ready);
+  it('tells the reveal the box is spent, so it refuses instead of asking the server', async () => {
+    getDailyRewardBoxStatus.mockResolvedValue(locked);
     render(<DailyBoxWidget userId="user-1" />);
 
-    fireEvent.click(await screen.findByTestId('daily-box-widget'));
-    expect(screen.getByTestId('daily-box-panel')).toBeTruthy();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('daily-box-panel')).toBeNull());
+    const button = await screen.findByTestId('daily-box-widget');
+    await waitFor(() => expect(button.getAttribute('data-state')).toBe('locked'));
+    fireEvent.click(button);
+    expect(screen.getByTestId('daily-box-reveal-stub').getAttribute('data-locked')).toBe('true');
   });
 });
 

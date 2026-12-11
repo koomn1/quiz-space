@@ -157,7 +157,12 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
       const loop = (now: number) => {
         raf = 0;
         if (!visible || !gift) return;
-        const dt = last ? Math.min(0.034, (now - last) / 1000) : 0;
+        // The opening is a fixed piece of about 3.1 s, so it advances on the wall clock: a slow
+        // device drops frames instead of stretching the reveal, and it opens in the same time at
+        // 60 fps and at 15 fps. The idle keeps the published capped step, so a stalled tab does
+        // not make the box jump when it wakes.
+        const elapsed = last ? (now - last) / 1000 : 0;
+        const dt = Math.min(0.034, elapsed);
         last = now;
         if (state === 'closed') {
           idleTime += reduce ? 0 : dt;
@@ -166,7 +171,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
           return;
         }
         if (state === 'opening') {
-          openTime += dt;
+          openTime += elapsed;
           const t = Math.min(openTime, OPEN_END + 0.1);
           opening.render(Math.min(t, OPEN_END));
           show(t);
