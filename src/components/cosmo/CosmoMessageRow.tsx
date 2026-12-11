@@ -77,9 +77,9 @@ function MessageRowImpl({
   return (
     <div ref={rowRef} data-index={index} className="w-full">
       {msg.role === 'user' ? (
-        <div className="group flex items-end justify-end gap-3 max-w-2xl ml-auto">
+        <div className="group flex items-end justify-end gap-2 max-w-2xl ml-auto sm:gap-3">
           <div
-            className="px-4 py-2.5 rounded-[22px] rounded-br-md text-[15px] leading-7 border max-w-[88%] sm:max-w-full"
+            className="px-4 py-2.5 rounded-[22px] rounded-br-md text-[15px] leading-7 border max-w-[94%] sm:max-w-full"
             style={{
               background: theme.IS_DARK
                 ? 'linear-gradient(135deg, rgba(0,116,114,0.34), rgba(42,195,187,0.16))'
@@ -111,7 +111,7 @@ function MessageRowImpl({
               </div>
             )}
             <div className="whitespace-pre-wrap select-text">{msg.text}</div>
-            <div className="flex items-center justify-end gap-2 mt-1.5">
+            <div className="flex items-center justify-end gap-2 mt-1 sm:mt-1.5">
               {onEditMessage && (
                 <button
                   onClick={e => {
@@ -135,16 +135,16 @@ function MessageRowImpl({
             src={userPhoto}
             alt={userInitial}
             fallback={userInitial}
-            className="h-8 w-8 rounded-full flex-shrink-0 border border-[#2AC3BB]/30 shadow-sm"
+            className="h-7 w-7 rounded-full flex-shrink-0 border border-[#2AC3BB]/30 shadow-sm sm:h-8 sm:w-8"
             imageClassName="h-full w-full object-cover"
             fallbackClassName="text-sm font-semibold text-white"
           />
         </div>
       ) : (
-        <div className="flex items-start gap-3 sm:gap-3.5 max-w-3xl">
+        <div className="flex items-start gap-2 sm:gap-3.5 max-w-3xl">
           <AssistantAvatar />
           <div className="flex-1 min-w-0">
-            <div className="mb-2 flex items-center gap-2">
+            <div className="mb-1.5 flex items-center gap-2 sm:mb-2">
               <span className="text-sm font-bold tracking-wide" style={{ color: theme.FG }}>
                 {ASSISTANT_NAME_AR}
               </span>

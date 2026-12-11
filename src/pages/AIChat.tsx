@@ -1349,7 +1349,7 @@ export default function AIChat({
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative z-10">
         {/* Header Bar */}
         <header
-          className="flex-shrink-0 border-b px-3 py-3 backdrop-blur-xl sm:px-6"
+          className="flex-shrink-0 border-b px-2 py-2 backdrop-blur-xl sm:px-6 sm:py-3"
           style={{ borderColor: theme.BORDER_SOFT, background: theme.IS_DARK ? 'rgba(3, 23, 23, 0.72)' : 'rgba(248, 250, 252, 0.72)' }}
         >
           <div className="mx-auto flex w-full max-w-[56rem] items-center justify-between">
@@ -1366,7 +1366,7 @@ export default function AIChat({
               </button>
             )}
             <div className="flex items-center gap-2">
-              <div className="relative h-9 w-9 overflow-hidden rounded-[14px] border border-[#2AC3BB]/30 p-0.5" style={{ background: theme.CARD }}>
+              <div className="relative h-8 w-8 overflow-hidden rounded-[14px] border border-[#2AC3BB]/30 p-0.5 sm:h-9 sm:w-9" style={{ background: theme.CARD }}>
                 <img src={COSMO_AVATAR} alt="Cosmo AI" className="w-full h-full object-cover rounded-lg" />
               </div>
               <div>
@@ -1374,7 +1374,7 @@ export default function AIChat({
                   <span className="text-sm font-bold tracking-tight" style={{ color: theme.FG }}>{isAr ? ASSISTANT_NAME_AR : ASSISTANT_NAME_EN}</span>
                   <span className="w-2 h-2 rounded-full bg-emerald-400 motion-safe:animate-pulse" title="متصل" aria-label="متصل" />
                 </div>
-                <p className="text-xs text-slate-400 flex items-center gap-1">
+                <p className="hidden text-xs text-slate-400 sm:flex items-center gap-1">
                   <span>{isAr ? 'مساعدك الدراسي داخل QuizSpace' : 'Your study assistant in QuizSpace'}</span>
                 </p>
               </div>
@@ -1500,7 +1500,7 @@ export default function AIChat({
               onSelectStarter={title => sendMessage(title)}
             />
           ) : (
-            <div className="mx-auto w-full max-w-[56rem] space-y-7 px-3 py-5 sm:px-6 sm:py-8">
+            <div className="mx-auto w-full max-w-[56rem] space-y-4 px-2 py-3 sm:space-y-7 sm:px-6 sm:py-8">
               {messages.map((msg, i) => (
                 <MessageRow
                   key={msg.id}
@@ -1586,7 +1586,7 @@ export default function AIChat({
 
         {/* Dynamic Quick Suggestions */}
         {quickSuggestions.length > 0 && !isAnalyzing && (
-          <div className="min-w-0 shrink-0 px-3 pt-2 sm:px-4" dir={isAr ? 'rtl' : 'ltr'}>
+          <div className="min-w-0 shrink-0 px-2 pt-1 sm:px-4 sm:pt-2" dir={isAr ? 'rtl' : 'ltr'}>
             <div className="mx-auto flex w-full min-w-0 max-w-[56rem] flex-wrap items-center gap-2 pb-1">
               <span className="shrink-0 text-xs font-bold text-slate-400 whitespace-nowrap">{isAr ? 'اقتراحات سريعة:' : 'Quick ideas:'}</span>
               {quickSuggestions.map(suggestion => (
@@ -1608,7 +1608,7 @@ export default function AIChat({
         )}
 
         {/* ─── Floating Composer Pill ─── */}
-        <div ref={composerRef} className="mt-auto shrink-0 px-3 pb-[calc(0.65rem+env(safe-area-inset-bottom))] pt-2 sm:px-6 lg:pb-5">
+        <div ref={composerRef} className="mt-auto shrink-0 px-2 pb-[calc(0.4rem+env(safe-area-inset-bottom))] pt-1 sm:px-6 sm:pt-2 lg:pb-5">
           <div className="mx-auto w-full max-w-[56rem] min-w-0">
             {/* Attachment preview chip */}
             {selectedAttachment && (
@@ -1766,7 +1766,7 @@ export default function AIChat({
                 sparkBoost={isAnalyzing ? 0 : 1}
                 width={900}
                 radius={24}
-                maxRows={5}
+                maxRows={3}
                 className="me-auto ms-0 shadow-[0_12px_36px_rgba(0,0,0,0.12)] cosmo-prompt-bar"
               />
               <input type="file" ref={imageInputRef} accept="image/*" hidden aria-hidden="true" tabIndex={-1} className="hidden" style={{ display: 'none' }} onChange={e => { void handleAttachmentFile(e.target.files?.[0]); e.currentTarget.value = ''; }} />
@@ -1775,7 +1775,7 @@ export default function AIChat({
             </div>
 
             {/* Privacy & Security Guarantee Note */}
-            <div className="flex items-center justify-center gap-2 mt-2.5 text-xs text-slate-400 text-center">
+            <div className="mt-2.5 hidden items-center justify-center gap-2 text-center text-xs text-slate-400 sm:flex">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>
                 {isAr

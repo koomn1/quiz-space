@@ -56,25 +56,25 @@ export function CosmoWelcomeHero({
     : 'Ask naturally. Upload a file, request an explanation, summarize text, or search your quizzes.';
 
   return (
-    <div className="flex min-h-full px-4 py-6 sm:px-8 sm:py-10" dir={isAr ? 'rtl' : 'ltr'}>
+    <div className="flex min-h-full px-3 py-4 sm:px-8 sm:py-10" dir={isAr ? 'rtl' : 'ltr'}>
       <div className="m-auto w-full max-w-[56rem]">
         <div className="mx-auto max-w-2xl text-center">
-          <div className="relative mx-auto mb-4 h-14 w-14 overflow-hidden rounded-[22px] border border-[#2AC3BB]/40 bg-[#072424] p-1 shadow-[0_16px_40px_rgba(0,116,114,0.22)]">
+          <div className="relative mx-auto mb-2.5 h-11 w-11 overflow-hidden rounded-[18px] border border-[#2AC3BB]/40 bg-[#072424] p-1 shadow-[0_16px_40px_rgba(0,116,114,0.22)] sm:mb-4 sm:h-14 sm:w-14 sm:rounded-[22px]">
             <img src={COSMO_AVATAR} alt="Cosmo AI" className="h-full w-full rounded-[17px] object-cover" />
             <span className="absolute bottom-1 right-1 h-3 w-3 rounded-full border-2 border-[#072424] bg-emerald-400" aria-label={isAr ? 'متصل' : 'Online'} />
           </div>
-          <h1 className="mx-auto max-w-xl text-balance text-3xl font-black leading-[1.35] tracking-tight sm:text-4xl sm:leading-[1.3]" style={{ color: theme.FG }}>
+          <h1 className="mx-auto max-w-xl text-balance text-2xl font-black leading-[1.35] tracking-tight sm:text-4xl sm:leading-[1.3]" style={{ color: theme.FG }}>
             {isAr ? (
               <>إزاي أساعدك{firstName ? <> <span className="whitespace-nowrap">يا <bdi dir="auto">{firstName}</bdi>؟</span></> : '؟'}</>
             ) : (
               <>How can I help{firstName ? <>, <bdi>{firstName}</bdi></> : ''}?</>
             )}
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-7" style={{ color: theme.MUTED }}>
+          <p className="mx-auto mt-2 max-w-xl text-[13px] leading-6 sm:mt-4 sm:text-sm sm:leading-7" style={{ color: theme.MUTED }}>
             {description}
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold" style={{ color: theme.SUBTLE_TEXT }}>
+          <div className="mt-5 hidden flex-wrap items-center justify-center gap-2 text-xs font-semibold sm:flex" style={{ color: theme.SUBTLE_TEXT }}>
             <span className="rounded-full border px-3 py-1.5" style={{ borderColor: theme.BORDER_SOFT, background: theme.HOVER_SOFT }}>
               {isAr ? 'شرح واضح' : 'Clear explanations'}
             </span>
@@ -87,14 +87,14 @@ export function CosmoWelcomeHero({
           </div>
         </div>
 
-        <div className="mt-7 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid w-full grid-cols-1 gap-2 sm:mt-7 sm:grid-cols-2 sm:gap-3">
           {STARTERS.map(({ icon: Icon, title, sub, color, bg, border }) => (
             <MagneticButton
               key={title}
               type="button"
               strength={0.12}
               onClick={() => onSelectStarter(title)}
-              className="group flex min-h-[88px] w-full items-center gap-3 rounded-2xl border p-4 text-right transition-colors duration-200 hover:border-[#2AC3BB]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AC3BB] focus-visible:ring-offset-2"
+              className="group flex min-h-[60px] w-full items-center gap-3 rounded-2xl border p-3 text-right transition-colors duration-200 hover:border-[#2AC3BB]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2AC3BB] focus-visible:ring-offset-2 sm:min-h-[88px] sm:p-4"
               style={{ background: theme.CARD, borderColor: theme.BORDER, color: theme.FG }}
               aria-label={title}
             >
@@ -103,14 +103,14 @@ export function CosmoWelcomeHero({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold">{title}</span>
-                <span className="mt-1 block truncate text-xs" style={{ color: theme.MUTED }}>{sub}</span>
+                <span className="mt-1 hidden truncate text-xs sm:block" style={{ color: theme.MUTED }}>{sub}</span>
               </span>
               <ArrowUpLeft className="h-4 w-4 shrink-0 opacity-40 transition-all duration-200 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" style={{ color }} aria-hidden="true" />
             </MagneticButton>
           ))}
         </div>
 
-        <p className="mt-7 text-center text-xs" style={{ color: theme.SUBTLE_TEXT }}>
+        <p className="mt-4 hidden text-center text-xs sm:mt-7 sm:block" style={{ color: theme.SUBTLE_TEXT }}>
           {isAr ? 'أو اكتب طلبك مباشرة في مربع المحادثة بالأسفل' : 'Or write your request directly in the composer below'}
         </p>
       </div>

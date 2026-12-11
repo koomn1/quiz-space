@@ -757,11 +757,12 @@ export default function App() {
     }
   };
 
-  // The daily box floats over the app, not in the home feed. It is only there for a
-  // signed-in member, never on the games page where the old chest lived, never over a
-  // quiz in progress, and never on the auth screens.
+  // The daily box floats over the app, not in the home feed. It follows a signed-in member
+  // everywhere, rewards page included: the box is the same box wherever it is opened from, and
+  // hiding it on one screen made it look broken there. Only a quiz in progress and the auth
+  // screens keep it off, because both take the whole screen.
   const showDailyBoxWidget = Boolean(
-    userId && authContext.isAuthenticated && !activeQuizId && activeTab !== 'rewards' && !isAuthModalOpen,
+    userId && authContext.isAuthenticated && !activeQuizId && !isAuthModalOpen,
   );
 
   const refreshAfterBoxClaim = React.useCallback(async () => {
@@ -898,7 +899,7 @@ export default function App() {
         />
           {/* The widget floats over the page, so the page gets one strip of clearance at
               its end: the last button on a long screen can scroll clear of the box. */}
-          {showDailyBoxWidget && <div aria-hidden="true" className="h-24 w-full" />}
+          {showDailyBoxWidget && <div aria-hidden="true" className="h-20 w-full" />}
           <DailyBoxWidget
             userId={showDailyBoxWidget ? userId : null}
             lang={lang}
