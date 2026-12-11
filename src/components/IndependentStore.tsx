@@ -10,6 +10,7 @@ import {
   getRewardInventory,
   getRewardPaymentSettings,
   getRewardStoreItems,
+  isCurrentStoreAdmin,
   purchaseRewardItem,
 } from '../lib/db';
 import { getStoreBundleBenefitLabel, getStorePaymentMode, isStoreItemActionAvailable } from '../lib/storePricing';
@@ -151,6 +152,15 @@ function RewardPill({ rewards, lang }: { rewards: StoreRewards; lang: 'ar' | 'en
   );
 }
 
+/** The catalog RPC answers with a message instead of throwing; the panel shows that message. */
+function saveFailureMessage(message: string | undefined, lang: 'ar' | 'en'): string {
+  const isAr = lang === 'ar';
+  if (message && /super-admin permission/i.test(message)) {
+    return isAr ? 'التعديل متاح لحساب الأدمن بس.' : 'Only the admin account can edit products.';
+  }
+  return message || (isAr ? 'تعذر حفظ تعديلات المنتج.' : 'Failed to save product edits.');
+}
+
 export function IndependentStore({ userId, isPremium, planName, rewards, onRewardsChanged, lang }: { userId: string; isPremium?: boolean; planName?: string; rewards: StoreRewards; onRewardsChanged: () => void; lang: 'ar' | 'en' }) {
   const t = labels[lang];
   const [items, setItems] = React.useState<StoreItem[]>([]);
@@ -171,6 +181,9 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
   const [editItemPriceEgp, setEditItemPriceEgp] = React.useState(0);
   const [editItemMinPlan, setEditItemMinPlan] = React.useState<'free' | 'silver' | 'gold' | 'diamond'>('free');
   const [isSavingItem, setIsSavingItem] = React.useState(false);
+  // The catalog RPCs refuse non-admin accounts server-side, so the edit control is only offered
+  // when the server says this session can write. It is re-read on every load.
+  const [canEditCatalog, setCanEditCatalog] = React.useState(false);
 
   const [paymentMethod, setPaymentMethod] = React.useState<'vodafone_cash' | 'instapay'>('vodafone_cash');
   const [reference, setReference] = React.useState('');
@@ -184,11 +197,10 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
         getRewardInventory(userId),
         getRewardPaymentSettings(),
       ]);
-      const overrides = JSON.parse(localStorage.getItem('quizspace_store_overrides') || '{}');
-      const merged = (storeItems as StoreItem[]).map((it) => (overrides[it.id] ? { ...it, ...overrides[it.id] } : it));
-      setItems(merged);
+      setItems(storeItems as StoreItem[]);
       setInventory(owned);
       setSettings(paymentSettings);
+      void isCurrentStoreAdmin().then(setCanEditCatalog);
     } catch (error: any) {
       showToast('error', error?.message || 'Store unavailable');
     } finally {
@@ -224,32 +236,32 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
         min_plan: editItemMinPlan,
       };
 
-      try {
-        await adminSaveRewardFrame({
-          id: editingItem.id,
-          name: editItemName,
-          nameAr: editItemNameAr,
-          description: editItemDesc,
-          descriptionAr: editItemDescAr,
-          pricePoints: Number(editItemPricePoints),
-          priceEgp: Number(editItemPriceEgp),
-          imageUrl: (editingItem as any).image_url || '',
-          cssClass: editingItem.css_class || undefined,
-          minPlan: editItemMinPlan,
-          sortOrder: (editingItem as any).sort_order || 0,
-          isActive: true,
-        });
-      } catch (dbErr) {
-        console.debug('Direct db update fallback to local storage:', dbErr);
+      // The row is the only truth. A save that did not reach it is reported as a failure and the
+      // dialog stays open with the typed values, so a failed write can never look saved.
+      const result = await adminSaveRewardFrame({
+        id: editingItem.id,
+        name: editItemName,
+        nameAr: editItemNameAr,
+        description: editItemDesc,
+        descriptionAr: editItemDescAr,
+        pricePoints: Number(editItemPricePoints),
+        priceCoins: Number(editItemPriceCoins),
+        priceEgp: Number(editItemPriceEgp),
+        imageUrl: (editingItem as any).image_url || '',
+        cssClass: editingItem.css_class || undefined,
+        minPlan: editItemMinPlan,
+        sortOrder: (editingItem as any).sort_order || 0,
+        isActive: true,
+      }) as { success?: boolean; message?: string } | null;
+
+      if (!result?.success) {
+        showToast('error', saveFailureMessage(result?.message, lang));
+        return;
       }
 
       setItems((prev) =>
         prev.map((it) => (it.id === editingItem.id ? { ...it, ...updatedData } : it))
       );
-
-      const existingOverrides = JSON.parse(localStorage.getItem('quizspace_store_overrides') || '{}');
-      existingOverrides[editingItem.id] = updatedData;
-      localStorage.setItem('quizspace_store_overrides', JSON.stringify(existingOverrides));
 
       showToast('success', lang === 'ar' ? 'تم حفظ تعديلات المنتج بنجاح.' : 'Product updated successfully.');
       setEditingItem(null);
@@ -380,15 +392,17 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
           <button type="button" onClick={() => setDetailsItem(item)} className="flex-1 inline-flex min-h-10 items-center justify-center rounded-xl border border-[#007472]/30 bg-[#007472]/10 px-3 text-xs font-black text-[#007472] dark:border-[#2AC3BB]/30 dark:bg-[#2AC3BB]/15 dark:text-[#2AC3BB] hover:bg-[#007472]/20 dark:hover:bg-[#2AC3BB]/25 transition cursor-pointer">
             {lang === 'ar' ? 'عرض التفاصيل' : 'Details'}
           </button>
-          <button
-            type="button"
-            onClick={() => handleOpenEditItem(item)}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#EE8361]/35 bg-[#EE8361]/10 px-3 text-xs font-black text-[#EE8361] hover:bg-[#EE8361]/20 transition cursor-pointer"
-            title={lang === 'ar' ? 'تعديل المنتج وقيمته' : 'Edit item'}
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
-          </button>
+          {canEditCatalog && (
+            <button
+              type="button"
+              onClick={() => handleOpenEditItem(item)}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#EE8361]/35 bg-[#EE8361]/10 px-3 text-xs font-black text-[#EE8361] hover:bg-[#EE8361]/20 transition cursor-pointer"
+              title={lang === 'ar' ? 'تعديل المنتج وقيمته' : 'Edit item'}
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
+            </button>
+          )}
         </div>
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-200/90 pt-4 dark:border-slate-800">
           <span className="text-xs font-black">
@@ -521,7 +535,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
               <div className="relative flex h-20 items-center justify-center overflow-hidden rounded-2xl bg-teal-50/80 p-2 text-[#007472] dark:bg-[#007472]/20 dark:text-[#2AC3BB]">{bundleImage && <StoreArt item={item} image={bundleImage} imgClassName="relative h-full w-full object-contain" />}</div>
               <div className="flex items-center justify-between gap-2 mt-4">
                 <h3 className="text-base font-black text-slate-900 dark:text-white">{lang === 'ar' ? item.name_ar : item.name}</h3>
-                <button type="button" onClick={() => handleOpenEditItem(item)} className="p-1 text-slate-400 hover:text-[#EE8361]" title={lang === 'ar' ? 'تعديل المنتج' : 'Edit item'}><Edit3 className="h-4 w-4" /></button>
+                {canEditCatalog && <button type="button" onClick={() => handleOpenEditItem(item)} className="p-1 text-slate-400 hover:text-[#EE8361]" title={lang === 'ar' ? 'تعديل المنتج' : 'Edit item'}><Edit3 className="h-4 w-4" /></button>}
               </div>
               <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">{getStoreBundleBenefitLabel(item, lang)}</p>
               <button type="button" disabled={!isPurchasable || busy === item.id} onClick={() => void handleStoreAction(item)} className="mt-5 w-full rounded-2xl bg-[#EE8361] hover:brightness-110 px-3 py-2.5 text-xs font-black text-[#14100c] shadow-sm shadow-[#EE8361]/25 transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer">
@@ -548,7 +562,7 @@ export function IndependentStore({ userId, isPremium, planName, rewards, onRewar
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-base font-black text-slate-900 dark:text-white">{lang === 'ar' ? item.name_ar : item.name}</h3>
-                  <button type="button" onClick={() => handleOpenEditItem(item)} className="p-1 text-slate-400 hover:text-[#EE8361]" title={lang === 'ar' ? 'تعديل المنتج' : 'Edit item'}><Edit3 className="h-4 w-4" /></button>
+                  {canEditCatalog && <button type="button" onClick={() => handleOpenEditItem(item)} className="p-1 text-slate-400 hover:text-[#EE8361]" title={lang === 'ar' ? 'تعديل المنتج' : 'Edit item'}><Edit3 className="h-4 w-4" /></button>}
                 </div>
                 <p className="mt-1 text-xs font-semibold leading-6 text-slate-700 dark:text-slate-300">{lang === 'ar' ? item.description_ar : item.description}</p>
               </div>

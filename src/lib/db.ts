@@ -4217,6 +4217,18 @@ export async function isCurrentUserAdminForNotifications(): Promise<boolean> {
 }
 export function resetAdminNotificationCache(): void { adminCheckCache = null; }
 
+/**
+ * The catalog write RPCs check users.is_admin on the server; the store panel only offers the edit
+ * dialog when this is true, so a non-admin never gets a control that cannot work.
+ */
+export async function isCurrentStoreAdmin(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc('current_user_is_admin');
+    if (error) return false;
+    return data === true;
+  } catch { return false; }
+}
+
 export interface UserNotificationPreferences {
   emailAlerts: boolean;
   rankUpdates: boolean;
@@ -5318,6 +5330,7 @@ export interface AdminRewardFrameInput {
   description?: string;
   descriptionAr?: string;
   pricePoints: number;
+  priceCoins?: number;
   priceEgp?: number;
   imageUrl: string;
   cssClass?: string;
@@ -5335,6 +5348,7 @@ export async function adminSaveRewardFrame(frame: AdminRewardFrameInput) {
     p_description: frame.description || '',
     p_description_ar: frame.descriptionAr || '',
     p_price_points: frame.pricePoints,
+    p_price_coins: frame.priceCoins || 0,
     p_price_egp: frame.priceEgp || 0,
     p_image_url: frame.imageUrl,
     p_css_class: frame.cssClass || null,
