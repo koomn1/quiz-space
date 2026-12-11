@@ -12,6 +12,9 @@ export interface Env {
   /** Free fallback chain (see providerChain.ts). Both are optional: without them the chain is exactly what it was. */
   GROQ_API_KEY?: string;
   ZAI_API_KEY?: string;
+  /** Temporary admin provider-eval route (worker/src/routes/adminProviderEvalRoute.ts); not in the serving chain. */
+  MISTRAL_API_KEY?: string;
+  CEREBRAS_API_KEY?: string;
   /** Munsit Arabic TTS key (owner-funded credits); lessons fall back to the browser voice without it. */
   MUNSIT_API_KEY?: string;
   SPEECHIFY_API_KEY?: string;

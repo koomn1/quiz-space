@@ -46,6 +46,7 @@ import { classifyPendingQuizzes, recordSweepRun } from './quizClassification';
 const SWEEP_BUILD = 'sweep-instrumented-2';
 import { handleQueueBatch } from './queueHandler';
 import { handleAdminAiRoutes } from './routes/adminAiRoutes';
+import { handleAdminProviderEvalRoute } from './routes/adminProviderEvalRoute';
 import { flushAiModelTelemetry } from './services/aiModelTelemetry';
 import { flushProviderHealth } from './services/providerHealthClient';
 import { checkAiHealthAndAlert, expireLapsedSubscriptions } from './aiHealthAlert';
@@ -403,6 +404,9 @@ async function handler(request: Request, env: Env, _ctx: WorkerExecutionContext)
 
     const adminAiResponse = await handleAdminAiRoutes(routeContext);
     if (adminAiResponse) return adminAiResponse;
+
+    const adminProviderEvalResponse = await handleAdminProviderEvalRoute(routeContext, body);
+    if (adminProviderEvalResponse) return adminProviderEvalResponse;
 
     const aiResponse = await handleAiRoutes(routeContext, body, {
       setAiOperation: (op) => {
