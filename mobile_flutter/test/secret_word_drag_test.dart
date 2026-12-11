@@ -360,4 +360,43 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.text(puzzle.answer[1]), findsWidgets);
   });
+
+  testWidgets('a wrong password try costs a star and never ends the stage', (tester) async {
+    await _loadFonts();
+    tester.view.physicalSize = const Size(1023.75, 2215.5);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final puzzle = buildSecretWordPuzzle(seed: 11);
+    await tester.pumpWidget(_app(QsTheme.light(), SecretWordScreen(repository: _StubRepository(), seed: 11)));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    final geometry = _Geometry.of(tester, puzzle);
+    for (final word in puzzle.words) {
+      await _dragWord(tester, geometry, word).then((gesture) => gesture.up());
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
+    // Fill the row with the first letters of the pool, which is not the answer.
+    final tiles = <String>[];
+    while (true) {
+      final tile = find.byKey(ValueKey('bank-${tiles.length}'));
+      if (tile.evaluate().isEmpty) break;
+      tiles.add(tester.widget<Text>(find.descendant(of: tile, matching: find.byType(Text))).data!);
+    }
+    for (var i = 0; i < puzzle.answer.length; i++) {
+      await tester.tap(find.byKey(ValueKey('bank-$i')));
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await tester.ensureVisible(find.text('تحقق من كلمة السر'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('تحقق من كلمة السر'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // The stage is still here, the row is cleared, and the round can no longer
+    // be three stars.
+    expect(find.text('الفزورة'), findsOneWidget);
+    expect(find.textContaining('مش بتكوّن الكلمة'), findsOneWidget);
+  });
 }

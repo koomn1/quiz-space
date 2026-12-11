@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../arcade/secret_word_engine.dart';
+import '../arcade/secret_word_ribbons.dart';
 import '../data/quizspace_repository.dart';
 import '../design/qs_plural.dart';
 import '../design/qs_game_type.dart';
@@ -70,6 +71,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
       _pointer = null;
       _hints = 0;
       _secretLetters = 0;
+      _wrongTries = 0;
       _riddleStage = false;
       _finished = false;
       _note = null;
@@ -78,14 +80,21 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     });
   }
 
-  /// A revealed letter of the secret costs more than a word's start: it hands
-  /// over a letter of the thing the round is about.
-  static const int secretLetterScorePenalty = 20;
+  /// Both hints cost the same: twenty points and a star. A revealed letter of
+  /// the secret is worth more to the player, which is why it exists, not why it
+  /// would cost more.
+  static const int hintScorePenalty = 20;
+
+  /// A wrong password try is a penalty too, and never ends the stage.
+  int _wrongTries = 0;
+
+  /// A penalty is a hint used or a wrong password try: none is three stars, one
+  /// is two, two or more is one.
+  int get _penalties => _hints + _secretLetters + _wrongTries;
 
   int get _starsForBoard {
-    final spent = _hints + _secretLetters;
-    if (spent == 0) return 3;
-    if (spent == 1) return 2;
+    if (_penalties == 0) return 3;
+    if (_penalties == 1) return 2;
     return 1;
   }
 
@@ -93,7 +102,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   int get _boardScore {
     final base = _foundWords.length * 25;
     final answerBonus = _finished ? 150 : 0;
-    final hintPenalty = _hints * 20 + _secretLetters * secretLetterScorePenalty;
+    final hintPenalty = (_hints + _secretLetters) * hintScorePenalty;
     final total = base + answerBonus - hintPenalty;
     return total < 0 ? 0 : total;
   }
@@ -124,10 +133,6 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
 
   /// One colour per found word, so a crossed-out word reads as one thing, the
   /// way the web draws it.
-  List<Color> get _wordColours {
-    final t = context.qs;
-    return [t.primary, t.coral, t.gold, t.secondary];
-  }
 
   Future<void> _finish() async {
     if (_finished) return;
@@ -301,6 +306,8 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
       return;
     }
     setState(() {
+      // A wrong try costs a star and clears the row; the stage goes on.
+      _wrongTries += 1;
       _riddleFlash = 'الحروف دي مش بتكوّن الكلمة. جرّب تاني.';
       _picked.clear();
     });
@@ -376,10 +383,10 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
             child: _Board(
               key: const Key('secret-word-board'),
               puzzle: _puzzle,
-              foundColours: {
+              foundRibbons: {
                 for (var i = 0; i < _foundWords.length; i++)
                   for (final cell in _foundWords[i].cells)
-                    cell: _wordColours[i % _wordColours.length],
+                    cell: ribbonFor(i),
               },
               leftovers: _riddleStage || _found.length == _puzzle.words.length
                   ? {for (final cell in _puzzle.leftoverCells) cell}
@@ -485,7 +492,7 @@ class _Board extends StatelessWidget {
   const _Board({
     super.key,
     required this.puzzle,
-    required this.foundColours,
+    required this.foundRibbons,
     required this.leftovers,
     required this.leftoversShown,
     required this.selection,
@@ -497,7 +504,7 @@ class _Board extends StatelessWidget {
   });
 
   final SecretWordPuzzle puzzle;
-  final Map<(int, int), Color> foundColours;
+  final Map<(int, int), RibbonColour> foundRibbons;
   final Set<(int, int)> leftovers;
   final bool leftoversShown;
   final List<(int, int)> selection;
@@ -559,7 +566,7 @@ class _Board extends StatelessWidget {
                                 _CellPlate(
                                   size: size,
                                   lifted: selection.contains((row, column)),
-                                  foundColour: foundColours[(row, column)],
+                                  foundRibbon: foundRibbons[(row, column)],
                                   leftover: leftoversShown &&
                                       leftovers.contains((row, column)),
                                 ),
@@ -723,12 +730,12 @@ class _CellPlate extends StatelessWidget {
   const _CellPlate(
       {required this.size,
       required this.lifted,
-      required this.foundColour,
+      required this.foundRibbon,
       required this.leftover});
 
   final double size;
   final bool lifted;
-  final Color? foundColour;
+  final RibbonColour? foundRibbon;
 
   /// A cell no word uses, once every word is found: the letters the answer is
   /// worked out of, outlined so the leftovers read as one set on the board.
@@ -750,12 +757,12 @@ class _CellPlate extends StatelessWidget {
         decoration: BoxDecoration(
           color: lifted
               ? t.primary
-              : (foundColour?.withValues(alpha: .30) ??
+              : (foundRibbon?.chipFor(t.isDark) ??
                   (leftover ? t.canvas : t.surface)),
           borderRadius: BorderRadius.circular(QsRadius.tile / 2),
           border: Border.all(
-            color: foundColour ?? (leftover ? t.text : t.border),
-            width: leftover && foundColour == null ? 2 : 1,
+            color: foundRibbon?.borderFor(t.isDark) ?? (leftover ? t.text : t.border),
+            width: leftover && foundRibbon == null ? 2 : 1,
           ),
           boxShadow: lifted
               ? [
