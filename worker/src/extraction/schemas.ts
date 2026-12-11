@@ -48,9 +48,7 @@ export function normalizeTrueFalseOptions(questionText: string, options: string[
 }
 
 export function resolveCorrectIndex(raw: any, options: string[], type: 'mcq' | 'tf'): number {
-  const suppliedIndex = Number(raw?.correctIndex);
-  if (Number.isInteger(suppliedIndex) && suppliedIndex >= 0 && suppliedIndex < options.length) return suppliedIndex;
-  const answer = normalizeAnswerText(raw?.correctAnswer);
+  const answer = normalizeAnswerText(raw?.correctAnswer ?? raw?.correct_answer ?? raw?.answer ?? raw?.correctOption);
   if (answer) {
     const exactIndex = options.findIndex(option => normalizeAnswerText(option) === answer);
     if (exactIndex >= 0) return exactIndex;
@@ -59,6 +57,13 @@ export function resolveCorrectIndex(raw: any, options: string[], type: 'mcq' | '
       if (['خطأ', 'خاطئ', 'false', 'no', 'لا'].includes(answer)) return 1;
     }
   }
+  const rawIndex = raw?.correctIndex;
+  const suppliedIndex = typeof rawIndex === 'number'
+    ? rawIndex
+    : typeof rawIndex === 'string' && /^\s*\d+\s*$/.test(rawIndex) ? Number(rawIndex.trim()) : NaN;
+  if (Number.isInteger(suppliedIndex) && suppliedIndex >= 0 && suppliedIndex < options.length) return suppliedIndex;
+  // Accept a one-based index when the corresponding zero-based index is out of range.
+  if (Number.isInteger(suppliedIndex) && suppliedIndex >= 1 && suppliedIndex <= options.length) return suppliedIndex - 1;
   return -1;
 }
 
@@ -109,7 +114,7 @@ export function normalizeQuestions(value: unknown, allowedTypes: AllowedQuestion
   return questions;
 }
 
-export function validateStrictQuizPayload(value: unknown, allowedTypes: AllowedQuestionType[] = ['mcq', 'tf', 'essay']): { valid: boolean; questions: any[]; errors: string[] } {
+export function validateStrictQuizPayload(value: unknown, allowedTypes: AllowedQuestionType[] = ['mcq', 'tf', 'essay'], options: { allowQuestionAnswerRepair?: boolean } = {}): { valid: boolean; questions: any[]; errors: string[] } {
   const container = value && typeof value === 'object' ? value as any : null;
   const rawQuestions = Array.isArray(container?.questions) ? container.questions : null;
   const errors: string[] = [];
@@ -118,7 +123,10 @@ export function validateStrictQuizPayload(value: unknown, allowedTypes: AllowedQ
   for (let index = 0; index < rawQuestions.length; index += 1) {
     const q = rawQuestions[index];
     if (!q || typeof q !== 'object' || Array.isArray(q)) { errors.push(`question ${index + 1} is not an object`); continue; }
-    for (const key of required) if (!Object.prototype.hasOwnProperty.call(q, key)) errors.push(`question ${index + 1} missing ${key}`);
+    for (const key of required) {
+      const repairableAnswerField = options.allowQuestionAnswerRepair && q.type !== 'essay' && (key === 'correctIndex' || key === 'correctAnswer');
+      if (!repairableAnswerField && !Object.prototype.hasOwnProperty.call(q, key)) errors.push(`question ${index + 1} missing ${key}`);
+    }
     if (!Number.isInteger(q.number) || q.number < 1) errors.push(`question ${index + 1} has invalid number`);
     if (typeof q.text !== 'string' || !q.text.trim()) errors.push(`question ${index + 1} has invalid text`);
     if (!allowedTypes.includes(q.type)) errors.push(`question ${index + 1} has invalid type`);
@@ -126,14 +134,38 @@ export function validateStrictQuizPayload(value: unknown, allowedTypes: AllowedQ
     if (q.type === 'essay') {
       if (Array.isArray(q.options) && q.options.length !== 0) errors.push(`question ${index + 1} essay options must be empty`);
       if (q.correctIndex !== -1) errors.push(`question ${index + 1} essay correctIndex must be -1`);
-    } else {
+    } else if (!options.allowQuestionAnswerRepair) {
       if (!Array.isArray(q.options) || q.options.length < 2) errors.push(`question ${index + 1} needs at least two options`);
       if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= (Array.isArray(q.options) ? q.options.length : 0)) errors.push(`question ${index + 1} has invalid correctIndex`);
       if (typeof q.correctAnswer !== 'string' || normalizeAnswerText(q.correctAnswer) !== normalizeAnswerText(q.options?.[q.correctIndex])) errors.push(`question ${index + 1} correctAnswer does not match its option`);
     }
-    if (typeof q.correctAnswer !== 'string' || typeof q.explanation !== 'string') errors.push(`question ${index + 1} has invalid answer/explanation`);
+    if ((!options.allowQuestionAnswerRepair && typeof q.correctAnswer !== 'string') || typeof q.explanation !== 'string') errors.push(`question ${index + 1} has invalid answer/explanation`);
   }
   return { valid: errors.length === 0, questions: rawQuestions, errors };
+}
+
+export function repairGeneratedQuestions(questions: any[]): any[] {
+  return questions.flatMap((question) => {
+    if (!question?.text) return [];
+    if (question.type === 'essay') return [question];
+    if (!Array.isArray(question.options) || question.options.length < 2) return [];
+
+    const answerValue = question.correctAnswer ?? question.correct_answer ?? question.answer ?? question.correctOption;
+    const answer = normalizeAnswerText(answerValue);
+    const matchingAnswerIndex = answer
+      ? question.options.findIndex((option: unknown) => normalizeAnswerText(option) === answer)
+      : -1;
+    let correctIndex = matchingAnswerIndex;
+    if (correctIndex < 0 && answer && question.type === 'tf') {
+      correctIndex = resolveCorrectIndex({ correctAnswer: answerValue }, question.options, 'tf');
+    }
+    if (correctIndex < 0 && !answer) {
+      correctIndex = resolveCorrectIndex({ correctIndex: question.correctIndex }, question.options, question.type === 'tf' ? 'tf' : 'mcq');
+    }
+    if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= question.options.length) return [];
+
+    return [{ ...question, correctIndex, correctAnswer: question.options[correctIndex] }];
+  });
 }
 
 export function validateGeneratedQuestions(questions: any[]): any[] {

@@ -8,7 +8,7 @@ import { buildTranscriptionDedupPrompt } from '../transcriptionDedupPrompt';
 import { deduplicateSimilarQuestions } from '../transcriptionQuestionDedup';
 import { filterGroundedQuestions } from '../transcriptionGrounding';
 import { buildTranscriptionQuizPrompt } from '../transcriptionQuizPrompt';
-import { normalizeQuestions, validateGeneratedQuestions, validateStrictQuizPayload } from '../extraction/schemas';
+import { normalizeQuestions, repairGeneratedQuestions, validateStrictQuizPayload } from '../extraction/schemas';
 import { generateCerebrasText } from '../providerChain';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
 import type { Env } from '../platform';
@@ -529,16 +529,16 @@ export async function handleAiRoutes(
           max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
           validateResponse: text => {
             const parsed = extractJson(text);
-            const validation = validateStrictQuizPayload(parsed, allowed);
+            const validation = validateStrictQuizPayload(parsed, allowed, { allowQuestionAnswerRepair: true });
             if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
           },
         });
         const firstPayload: any = extractJson(response.text);
-        const firstValidation = validateStrictQuizPayload(firstPayload, allowed);
+        const firstValidation = validateStrictQuizPayload(firstPayload, allowed, { allowQuestionAnswerRepair: true });
         if (!firstValidation.valid) throw new Error(firstValidation.errors.slice(0, 5).join('; '));
         const firstNormalized = normalizeQuestions(firstPayload, allowed);
-        const firstCandidates = validateGeneratedQuestions(firstNormalized);
-        if (firstCandidates.length !== firstNormalized.length) throw new Error('The answer key is invalid.');
+        const firstCandidates = repairGeneratedQuestions(firstNormalized);
+        if (!firstCandidates.length) throw new Error('تعذر إنشاء الاختبار: لم يبقَ أي سؤال بإجابة صحيحة قابلة للإصلاح.');
         const candidateCountIn = firstCandidates.length;
         const transcriptDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(transcription));
         const transcriptSha256 = [...new Uint8Array(transcriptDigest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
@@ -560,16 +560,16 @@ export async function handleAiRoutes(
           max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
           validateResponse: text => {
             const parsed = extractJson(text);
-            const validation = validateStrictQuizPayload(parsed, allowed);
+            const validation = validateStrictQuizPayload(parsed, allowed, { allowQuestionAnswerRepair: true });
             if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
           },
         });
         const payload: any = extractJson(consolidatedResponse.text);
-        const finalValidation = validateStrictQuizPayload(payload, allowed);
+        const finalValidation = validateStrictQuizPayload(payload, allowed, { allowQuestionAnswerRepair: true });
         if (!finalValidation.valid) throw new Error(finalValidation.errors.slice(0, 5).join('; '));
         const normalized = normalizeQuestions(payload, allowed);
-        const validatedQuestions = validateGeneratedQuestions(normalized);
-        if (validatedQuestions.length !== normalized.length) throw new Error('The answer key is invalid.');
+        const validatedQuestions = repairGeneratedQuestions(normalized);
+        if (!validatedQuestions.length) throw new Error('تعذر إنشاء الاختبار: لم يبقَ أي سؤال بإجابة صحيحة قابلة للإصلاح.');
         const groundedFinal = filterGroundedQuestions(validatedQuestions, transcription);
         if (groundedFinal.dropped.length) {
           console.warn('Transcription grounding guard dropped consolidated candidates', groundedFinal.dropped);
@@ -615,7 +615,7 @@ export async function handleAiRoutes(
         return json(responseBody, 200, headers);
       } catch (error) { lastError = error instanceof Error ? error.message : String(error); }
     }
-    return json({ error: `Quiz composition failed strict schema validation: ${lastError}` }, 502, headers);
+    return json({ error: lastError.startsWith('تعذر إنشاء الاختبار: لم يبقَ أي سؤال بإجابة صحيحة قابلة للإصلاح.') ? lastError : `Quiz composition failed strict schema validation: ${lastError}` }, 502, headers);
   }
 
   if (path === '/api/ai/generate') {

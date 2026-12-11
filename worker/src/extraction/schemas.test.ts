@@ -7,6 +7,7 @@ import {
   normalizeQuestions,
   normalizeTrueFalseOptions,
   questionFingerprint,
+  repairGeneratedQuestions,
   resolveCorrectIndex,
   sourceFileBaseName,
   validateGeneratedQuestions,
@@ -140,6 +141,29 @@ describe('worker/src/extraction/schemas: Normalization & Parsing', () => {
       expect(result.valid).toBe(false);
       expect(result.errors).toContain('question 1 missing type');
     });
+
+    it('keeps structural validation strict while allowing answer-key repair to run per question', () => {
+      const invalidKey = { number: 1, text: 'Q', type: 'mcq', options: ['A', 'B'], correctIndex: 8, correctAnswer: 'B', explanation: '' };
+      expect(validateStrictQuizPayload({ questions: [invalidKey] }).valid).toBe(false);
+      expect(validateStrictQuizPayload({ questions: [invalidKey] }, ['mcq'], { allowQuestionAnswerRepair: true }).valid).toBe(true);
+    });
+
+    it.each([
+      ['out-of-range index', { correctIndex: 8, correctAnswer: 'B' }, 1, 'B'],
+      ['non-integer index', { correctIndex: 0.5, correctAnswer: 'B' }, 1, 'B'],
+      ['single option', { options: ['A'], correctIndex: 0, correctAnswer: 'A' }, null, null],
+      ['answer mismatch', { correctIndex: 0, correctAnswer: 'B' }, 1, 'B'],
+    ])('old strict behavior rejects %s; tolerant pass keeps the rest and repairs or drops only the bad item', (_label, overrides, expectedIndex, expectedAnswer) => {
+      const base = { number: 1, text: 'bad', type: 'mcq', options: ['A', 'B'], correctIndex: 0, correctAnswer: 'A', explanation: '' };
+      const malformed = { ...base, ...overrides, number: 1, text: `bad ${_label}` };
+      const good = { ...base, number: 2, text: 'good', correctIndex: 1, correctAnswer: 'B' };
+      expect(validateStrictQuizPayload({ questions: [malformed, good] }).valid).toBe(false);
+      expect(validateStrictQuizPayload({ questions: [malformed, good] }, ['mcq'], { allowQuestionAnswerRepair: true }).valid).toBe(true);
+      const questions = repairGeneratedQuestions(normalizeQuestions({ questions: [malformed, good] }, ['mcq']));
+      expect(questions).toHaveLength(expectedIndex === null ? 1 : 2);
+      if (expectedIndex !== null) expect(questions[0]).toMatchObject({ correctIndex: expectedIndex, correctAnswer: expectedAnswer });
+      expect(questions.at(-1)?.text).toBe('good');
+    });
   });
 
   describe('validateGeneratedQuestions', () => {
@@ -162,6 +186,44 @@ describe('worker/src/extraction/schemas: Normalization & Parsing', () => {
       expect(validateGeneratedQuestions([{ text: 'Q', type: 'mcq', options: ['Only One'], correctIndex: 0, correctAnswer: 'Only One' }])).toHaveLength(0);
       expect(validateGeneratedQuestions([{ text: 'Q', type: 'mcq', options: ['A', 'B'], correctIndex: 5, correctAnswer: 'A' }])).toHaveLength(0);
       expect(validateGeneratedQuestions([{ text: 'Q', type: 'mcq', options: ['A', 'B'], correctIndex: -1, correctAnswer: 'A' }])).toHaveLength(0);
+    });
+
+    it('repairs an out-of-range key by matching the answer text and keeps other questions', () => {
+      const result = repairGeneratedQuestions([
+        { number: 1, text: 'bad index', type: 'mcq', options: ['wrong', 'right'], correctIndex: 9, correctAnswer: 'right' },
+        { number: 2, text: 'good', type: 'mcq', options: ['x', 'y'], correctIndex: 1, correctAnswer: 'y' },
+      ]);
+      expect(result).toHaveLength(2);
+      expect(result[0]).toMatchObject({ correctIndex: 1, correctAnswer: 'right' });
+    });
+
+    it('repairs a non-integer key by matching the answer text', () => {
+      expect(repairGeneratedQuestions([{ text: 'Q', type: 'mcq', options: ['A', 'B'], correctIndex: 0.5, correctAnswer: 'B' }])[0]).toMatchObject({ correctIndex: 1, correctAnswer: 'B' });
+    });
+
+    it('drops only a question with one option and keeps valid neighbours', () => {
+      const result = repairGeneratedQuestions([
+        { text: 'one option', type: 'mcq', options: ['A'], correctIndex: 0, correctAnswer: 'A' },
+        { text: 'kept', type: 'mcq', options: ['A', 'B'], correctIndex: 0, correctAnswer: 'A' },
+      ]);
+      expect(result.map(q => q.text)).toEqual(['kept']);
+    });
+
+    it('repairs a mismatched answer/index by resolving the answer text', () => {
+      expect(repairGeneratedQuestions([{ text: 'Q', type: 'mcq', options: ['A', 'B'], correctIndex: 0, correctAnswer: 'B' }])[0]).toMatchObject({ correctIndex: 1, correctAnswer: 'B' });
+    });
+
+    it('repairs 1-based and string indexes when the answer text is absent', () => {
+      expect(repairGeneratedQuestions([{ text: 'one-based', type: 'mcq', options: ['A', 'B'], correctIndex: 2, correctAnswer: '' }])[0]).toMatchObject({ correctIndex: 1, correctAnswer: 'B' });
+      expect(repairGeneratedQuestions([{ text: 'string', type: 'mcq', options: ['A', 'B'], correctIndex: '1', correctAnswer: '' }])[0]).toMatchObject({ correctIndex: 1, correctAnswer: 'B' });
+    });
+
+    it('drops only unrepairable keys and returns an Arabic error when none are repairable', () => {
+      expect(repairGeneratedQuestions([
+        { text: 'good', type: 'mcq', options: ['A', 'B'], correctIndex: 1, correctAnswer: 'B' },
+        { text: 'bad', type: 'mcq', options: ['A', 'B'], correctIndex: 7, correctAnswer: 'unmatched' },
+      ])).toHaveLength(1);
+      expect(repairGeneratedQuestions([{ text: 'bad', type: 'mcq', options: ['A', 'B'], correctIndex: 7, correctAnswer: 'unmatched' }])).toHaveLength(0);
     });
   });
 
