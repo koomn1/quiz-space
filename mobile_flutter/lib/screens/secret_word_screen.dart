@@ -837,34 +837,40 @@ class _RiddleCard extends StatelessWidget {
           // letters out: the pool is the leftovers in the order they read on
           // the board, not a bag of tiles.
           Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var start = 0; start < bank.length; start += 5)
-                  Padding(
-                    padding: EdgeInsets.only(
-                        bottom: start + 5 < bank.length ? 6 : 0),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = start;
-                            i <
-                                (start + 5 < bank.length
-                                    ? start + 5
-                                    : bank.length);
-                            i++) ...[
-                          if (i > start) const SizedBox(width: 6),
-                          _LetterTile(
-                            key: ValueKey('bank-$i'),
-                            letter: bank[i],
-                            used: picked.contains(i),
-                            onTap: finished ? null : () => onPick(i),
-                          ),
+            child: Directionality(
+              // The board is laid out left to right, so the pool is too: the
+              // first tile is the first leftover cell, not the last one. Read
+              // against the board, the letters go in the same order.
+              textDirection: TextDirection.ltr,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var start = 0; start < bank.length; start += 5)
+                    Padding(
+                      padding: EdgeInsets.only(
+                          bottom: start + 5 < bank.length ? 6 : 0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = start;
+                              i <
+                                  (start + 5 < bank.length
+                                      ? start + 5
+                                      : bank.length);
+                              i++) ...[
+                            if (i > start) const SizedBox(width: 6),
+                            _LetterTile(
+                              key: ValueKey('bank-$i'),
+                              letter: bank[i],
+                              used: picked.contains(i),
+                              onTap: finished ? null : () => onPick(i),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           if (flash != null) ...[

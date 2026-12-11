@@ -101,6 +101,10 @@ class SecretWordRiddle {
   final String answer;
 }
 
+/// Every question is written for its own answer, and every answer is five
+/// letters. The two are one entry on purpose: a question and an answer kept in
+/// separate lists drift apart the moment either is edited, and a riddle whose
+/// answer is not the word its question asks for is unplayable.
 const List<SecretWordRiddle> secretWordRiddles = [
   SecretWordRiddle(
     question: 'بيطلع كل ليلة في السما وبينوّر، وشكله بيتغيّر على مدار الشهر. إيه هو؟',
@@ -111,19 +115,19 @@ const List<SecretWordRiddle> secretWordRiddles = [
     answer: 'الشمس',
   ),
   SecretWordRiddle(
-    question: 'بنقراه عشان نتعلم، وبيبقى فيه حكايات ومعلومات. إيه هو؟',
+    question: 'بنكتب بيه على الورق، وبيحتاج حبر عشان يشتغل. إيه هو؟',
     answer: 'القلم',
   ),
   SecretWordRiddle(
-    question: 'بنمشي عليه عشان نوصل من مكان لمكان، وليه بداية ونهاية. إيه هو؟',
+    question: 'بينزل من السما في الشتا، وبيخلّي الأرض تخضر. إيه هو؟',
     answer: 'المطر',
   ),
   SecretWordRiddle(
-    question: 'بنفتح بيه الباب، وبيبقى معانا في جيبنا. إيه هو؟',
+    question: 'بيدق جوّه صدرك من غير ما توقّفه، وبيحب. إيه هو؟',
     answer: 'القلب',
   ),
   SecretWordRiddle(
-    question: 'بترتفع فوقنا وفيها نجوم وقمر، وبنشوف منها لون أزرق بالنهار. إيه هي؟',
+    question: 'ميّة مالحه كبيرة، فيها مراكب وسمك، وبنسبح فيها. إيه هي؟',
     answer: 'البحر',
   ),
 ];

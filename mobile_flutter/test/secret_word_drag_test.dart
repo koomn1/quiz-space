@@ -22,7 +22,9 @@ import 'package:quizspace_mobile/screens/secret_word_screen.dart';
 const _boardKey = Key('secret-word-board');
 
 class _StubRepository extends QuizSpaceRepository {
-  _StubRepository() : super(supabaseUrl: 'https://offline.invalid', supabaseAnonKey: 'offline');
+  _StubRepository()
+      : super(
+            supabaseUrl: 'https://offline.invalid', supabaseAnonKey: 'offline');
 
   int plays = 0;
   int starsAwards = 0;
@@ -30,13 +32,22 @@ class _StubRepository extends QuizSpaceRepository {
   int? lastStars;
 
   @override
-  Future<MiniGamePlay> claimMiniGamePlay({required String game, required int score}) async {
+  Future<MiniGamePlay> claimMiniGamePlay(
+      {required String game, required int score}) async {
     plays += 1;
-    return const MiniGamePlay(ok: true, reason: null, coinsAwarded: 12, xpAwarded: 30, coins: 120, xp: 900, allowance: null);
+    return const MiniGamePlay(
+        ok: true,
+        reason: null,
+        coinsAwarded: 12,
+        xpAwarded: 30,
+        coins: 120,
+        xp: 900,
+        allowance: null);
   }
 
   @override
-  Future<Map<String, dynamic>> awardGameStars({required String game, required int level, required int stars}) async {
+  Future<Map<String, dynamic>> awardGameStars(
+      {required String game, required int level, required int stars}) async {
     starsAwards += 1;
     lastLevel = level;
     lastStars = stars;
@@ -46,7 +57,10 @@ class _StubRepository extends QuizSpaceRepository {
 
 Future<void> _loadFonts() async {
   const families = <String, List<String>>{
-    'QsAppFont': ['assets/fonts/QsApp-SemiBold.ttf', 'assets/fonts/QsApp-Heavy.ttf'],
+    'QsAppFont': [
+      'assets/fonts/QsApp-SemiBold.ttf',
+      'assets/fonts/QsApp-Heavy.ttf'
+    ],
     'Cairo': [
       'assets/fonts/Cairo-400.ttf',
       'assets/fonts/Cairo-600.ttf',
@@ -55,16 +69,19 @@ Future<void> _loadFonts() async {
       'assets/fonts/Cairo-900.ttf',
     ],
   };
-  const iconFont = '/tmp/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  const iconFont =
+      '/tmp/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
   if (File(iconFont).existsSync()) {
     final icons = FontLoader('MaterialIcons');
-    icons.addFont(Future.value(ByteData.view(Uint8List.fromList(File(iconFont).readAsBytesSync()).buffer)));
+    icons.addFont(Future.value(ByteData.view(
+        Uint8List.fromList(File(iconFont).readAsBytesSync()).buffer)));
     await icons.load();
   }
   for (final entry in families.entries) {
     final loader = FontLoader(entry.key);
     for (final path in entry.value) {
-      loader.addFont(Future.value(ByteData.view(Uint8List.fromList(File(path).readAsBytesSync()).buffer)));
+      loader.addFont(Future.value(ByteData.view(
+          Uint8List.fromList(File(path).readAsBytesSync()).buffer)));
     }
     await loader.load();
   }
@@ -73,15 +90,19 @@ Future<void> _loadFonts() async {
 Widget _app(ThemeData theme, Widget home) {
   return RepaintBoundary(
     child: ThemeScope(
-      notifier: ThemePref.memory(theme.brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light),
+      notifier: ThemePref.memory(theme.brightness == Brightness.dark
+          ? ThemeMode.dark
+          : ThemeMode.light),
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: theme,
         locale: const Locale('ar'),
-        builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+        builder: (context, child) =>
+            Directionality(textDirection: TextDirection.rtl, child: child!),
         home: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(padding: const EdgeInsets.only(top: 24, bottom: 24)),
+            data: MediaQuery.of(context)
+                .copyWith(padding: const EdgeInsets.only(top: 24, bottom: 24)),
             child: ColoredBox(
               color: theme.scaffoldBackgroundColor,
               child: Material(color: Colors.transparent, child: home),
@@ -94,7 +115,8 @@ Widget _app(ThemeData theme, Widget home) {
 }
 
 Future<void> _capture(WidgetTester tester, String path) async {
-  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
+  final boundary = tester
+      .renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 2.625);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -119,13 +141,16 @@ class _Geometry {
 
   Offset center((int, int) cell) {
     final pitch = size + gap;
-    return origin + Offset(cell.$2 * pitch + size / 2, cell.$1 * pitch + size / 2);
+    return origin +
+        Offset(cell.$2 * pitch + size / 2, cell.$1 * pitch + size / 2);
   }
 }
 
 /// Drags a finger across the cells of [word], stopping partway when [stopAfter]
 /// is given so a frame can be taken mid-drag.
-Future<TestGesture> _dragWord(WidgetTester tester, _Geometry geometry, PlacedWord word, {int? stopAfter}) async {
+Future<TestGesture> _dragWord(
+    WidgetTester tester, _Geometry geometry, PlacedWord word,
+    {int? stopAfter}) async {
   final points = [for (final cell in word.cells) geometry.center(cell)];
   final gesture = await tester.startGesture(points.first);
   await tester.pump(const Duration(milliseconds: 40));
@@ -138,7 +163,9 @@ Future<TestGesture> _dragWord(WidgetTester tester, _Geometry geometry, PlacedWor
 }
 
 void main() {
-  testWidgets('a drag across a word finds it, and the board stops at the riddle', (tester) async {
+  testWidgets(
+      'a drag across a word finds it, and the board stops at the riddle',
+      (tester) async {
     await _loadFonts();
     tester.view.physicalSize = const Size(1023.75, 2215.5); // 390x844 logical
     tester.view.devicePixelRatio = 2.625;
@@ -148,7 +175,8 @@ void main() {
     final repository = _StubRepository();
     final puzzle = buildSecretWordPuzzle(seed: 11);
 
-    await tester.pumpWidget(_app(QsTheme.light(), SecretWordScreen(repository: repository, seed: 11)));
+    await tester.pumpWidget(_app(
+        QsTheme.light(), SecretWordScreen(repository: repository, seed: 11)));
     await tester.pump(const Duration(milliseconds: 400));
     await _capture(tester, '/tmp/sw-board-light.png');
 
@@ -187,16 +215,47 @@ void main() {
     while (true) {
       final tile = find.byKey(ValueKey('bank-${tiles.length}'));
       if (tile.evaluate().isEmpty) break;
-      tiles.add(tester.widget<Text>(find.descendant(of: tile, matching: find.byType(Text))).data!);
+      tiles.add(tester
+          .widget<Text>(find.descendant(of: tile, matching: find.byType(Text)))
+          .data!);
     }
     expect(tiles, puzzle.leftoverLetters, reason: 'pool is not the leftovers');
-    expect(tiles.length, puzzle.answer.length + (tiles.length - puzzle.answer.length));
+    // The sequence, not just the multiset: each tile must sit to the right of
+    // the one before it, so the pool reads in the board's own direction and a
+    // flipped row cannot pass by holding the same letters.
+    var previousLeft = double.negativeInfinity;
+    var rowTop = double.negativeInfinity;
+    for (var i = 0; i < tiles.length; i++) {
+      final rect = tester.getRect(find.byKey(ValueKey('bank-$i')));
+      if (rect.top > rowTop + 1) {
+        // A new row starts back at the left edge, five to a row.
+        expect(i % 5, 0,
+            reason: 'pool row ${i ~/ 5} starts after $i tiles, not five');
+        previousLeft = double.negativeInfinity;
+        rowTop = rect.top;
+      }
+      expect(rect.left, greaterThan(previousLeft),
+          reason:
+              'pool tile $i is not to the right of tile ${i - 1}: the pool is not in board order');
+      previousLeft = rect.left;
+      rowTop = rect.top;
+    }
+    // The riddle on screen is the riddle the board answers.
+    debugPrint('riddle: ${puzzle.riddle.question} -> ${puzzle.answer}');
+    expect(find.text(puzzle.riddle.question), findsOneWidget,
+        reason: 'the riddle on screen is not the one the board holds');
+    expect(find.text(puzzle.answer), findsNothing,
+        reason: 'the answer is printed on the screen');
+    expect(tiles.length,
+        puzzle.answer.length + (tiles.length - puzzle.answer.length));
     expect(tiles.length - puzzle.answer.length, secretWordDecoys);
-    expect(wordsCoverAnswer(tiles, puzzle.answer), isTrue, reason: 'answer not spellable from the leftovers');
+    expect(wordsCoverAnswer(tiles, puzzle.answer), isTrue,
+        reason: 'answer not spellable from the leftovers');
     // And the grid shows the same letters on the same cells.
     for (var i = 0; i < puzzle.leftoverCells.length; i++) {
       final cell = puzzle.leftoverCells[i];
-      expect(puzzle.letterAt(cell.$1, cell.$2), tiles[i], reason: 'leftover cell $i differs from the pool');
+      expect(puzzle.letterAt(cell.$1, cell.$2), tiles[i],
+          reason: 'leftover cell $i differs from the pool');
     }
 
     await _capture(tester, '/tmp/sw-riddle-leftovers.png');
@@ -211,7 +270,8 @@ void main() {
 
     final repository = _StubRepository();
     final puzzle = buildSecretWordPuzzle(seed: 11);
-    await tester.pumpWidget(_app(QsTheme.light(), SecretWordScreen(repository: repository, seed: 11, level: 4)));
+    await tester.pumpWidget(_app(QsTheme.light(),
+        SecretWordScreen(repository: repository, seed: 11, level: 4)));
     await tester.pump(const Duration(milliseconds: 400));
 
     final geometry = _Geometry.of(tester, puzzle);
@@ -233,7 +293,8 @@ void main() {
     expect(repository.plays, 0);
   });
 
-  testWidgets('capture the drag, the found word and the riddle in dark', (tester) async {
+  testWidgets('capture the drag, the found word and the riddle in dark',
+      (tester) async {
     await _loadFonts();
     tester.view.physicalSize = const Size(1023.75, 2215.5); // 390x844 logical
     tester.view.devicePixelRatio = 2.625;
@@ -242,7 +303,8 @@ void main() {
 
     final repository = _StubRepository();
     final puzzle = buildSecretWordPuzzle(seed: 11);
-    await tester.pumpWidget(_app(QsTheme.dark(), SecretWordScreen(repository: repository, seed: 11)));
+    await tester.pumpWidget(_app(
+        QsTheme.dark(), SecretWordScreen(repository: repository, seed: 11)));
     await tester.pump(const Duration(milliseconds: 400));
     await _capture(tester, '/tmp/sw-board-dark.png');
 
