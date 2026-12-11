@@ -54,7 +54,7 @@ const Page = () => (
         ))}
       </section>
     </main>
-    <DailyBoxWidget userId="harness-player" />
+    {new URLSearchParams(window.location.search).get('nobox') === '1' ? null : <DailyBoxWidget userId="harness-player" />}
   </div>
 );
 

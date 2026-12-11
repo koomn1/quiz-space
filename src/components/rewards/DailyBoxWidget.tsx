@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { getDailyRewardBoxStatus } from '../../lib/db';
+import { QuizGiftBox, type QuizGiftBoxHandle } from './QuizGiftBox';
 import { DailyBoxReveal, type DailyBoxAnchor } from './DailyBoxReveal';
 
 /**
@@ -35,7 +36,9 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
   const [countdown, setCountdown] = useState('');
   const [anchor, setAnchor] = useState<DailyBoxAnchor | null>(null);
   const [isBusy, setIsBusy] = useState(false);
-  const boxImgRef = useRef<HTMLImageElement | null>(null);
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  const boxStageRef = useRef<HTMLSpanElement | null>(null);
+  const giftRef = useRef<QuizGiftBoxHandle | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
   const readState = useCallback(() => {
@@ -48,10 +51,11 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
         setNextAt(status.nextAvailableAt ? new Date(status.nextAvailableAt).getTime() : null);
       })
       .catch((error) => {
-        // A status that will not load leaves the box tappable: the reveal behind it
-        // refuses with its own message rather than the widget hiding the box.
+        // No guess. Whatever the box last knew stays on screen and the read is tried again: a
+        // status that will not load must never flip a spent box to ready, which would open it
+        // twice, nor a ready box to spent.
         console.warn('Daily box status unavailable:', error);
-        if (!cancelled) setLocked(false);
+        if (!cancelled) setRetryAt(Date.now() + 60_000);
       });
     return () => {
       cancelled = true;
@@ -68,11 +72,30 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
     return () => window.clearInterval(timer);
   }, [nextAt]);
 
+  // Midnight: the countdown running out is the moment the server would answer differently, so the
+  // widget asks again once. If the box was never opened, that answer is "still open" and nothing
+  // changes, which is what it should do.
+  useEffect(() => {
+    if (nextAt === null) return undefined;
+    const timer = window.setTimeout(() => readState(), Math.max(0, nextAt - Date.now()) + 1500);
+    return () => window.clearTimeout(timer);
+  }, [nextAt, readState]);
+
+  // A failed read comes back on its own instead of leaving the box stuck on an old answer.
+  useEffect(() => {
+    if (retryAt === null) return undefined;
+    const timer = window.setTimeout(() => {
+      setRetryAt(null);
+      readState();
+    }, Math.max(1000, retryAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [retryAt, readState]);
+
   /** Where the box is right now, so the reveal can start the flight from the corner it left. */
   const open = useCallback(() => {
     if (isBusy) return;
     setIsBusy(true);
-    const image = boxImgRef.current?.getBoundingClientRect();
+    const image = boxStageRef.current?.getBoundingClientRect();
     const button = buttonRef.current?.getBoundingClientRect();
     if (image && image.width > 0) {
       setAnchor({ cx: image.left + image.width / 2, cy: image.top + image.height / 2, width: image.width });
@@ -92,6 +115,15 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
     setIsBusy(false);
     readState();
   }, [readState]);
+
+  /** A spent box answers the tap itself: a quarter turn in place, and no reveal. */
+  const handleTap = useCallback(() => {
+    if (locked) {
+      giftRef.current?.turn(90);
+      return;
+    }
+    open();
+  }, [locked, open]);
 
   /** The claim landed while the reveal was up: the balance and the box's state both moved. */
   const handleClaimed = useCallback(() => {
@@ -114,7 +146,7 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
       <button
         ref={buttonRef}
         type="button"
-        onClick={open}
+        onClick={handleTap}
         data-testid="daily-box-widget"
         data-state={locked ? 'locked' : 'ready'}
         aria-haspopup="dialog"
@@ -130,16 +162,24 @@ export const DailyBoxWidget: React.FC<DailyBoxWidgetProps> = ({ userId, lang = '
             className="pointer-events-none absolute h-11 w-11 rounded-full bg-[#2AC3BB]/40 blur-xl motion-safe:animate-[boxHalo_3.4s_ease-in-out_infinite]"
           />
         )}
-        <img
-          ref={boxImgRef}
-          src="/box/daily-box.webp"
-          alt=""
-          draggable={false}
-          aria-hidden="true"
-          className={`pointer-events-none h-[150%] w-[150%] max-w-none object-contain transition-[filter,opacity] duration-300 ${
+        {/* The box itself, not a picture of it: the same three.js object the reveal opens, drawn
+            small and always on screen. The still is only the first paint, before the scene chunk
+            arrives, and it is a render of this same model, so the handover is invisible. */}
+        <span
+          ref={boxStageRef}
+          className={`pointer-events-none relative block h-[150%] w-[150%] transition-[filter,opacity] duration-300 ${
             locked ? 'opacity-45 saturate-50' : 'drop-shadow-[0_10px_18px_rgba(0,0,0,0.45)]'
           }`}
-        />
+        >
+          <QuizGiftBox
+            ref={giftRef}
+            open={false}
+            compact
+            openOnClick={false}
+            label={label}
+            still={<img src="/box/daily-box.webp" alt="" draggable={false} className="h-full w-full object-contain" />}
+          />
+        </span>
         {locked && (
           <span
             data-testid="daily-box-widget-countdown"

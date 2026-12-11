@@ -7,7 +7,9 @@ const nextAvailableAt = () => {
   return d.toISOString();
 };
 
-let claimed = false;
+// The harness page says which day it is: ?state=locked is a box already opened today.
+let claimed =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('state') === 'locked';
 
 const PRIZE = {
   id: 'prize-gold-coins',

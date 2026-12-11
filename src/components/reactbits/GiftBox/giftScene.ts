@@ -627,8 +627,18 @@ export const createGiftScene = ({
   pixelRatio = 1,
   distance = 4.5,
   boxColor,
-  ribbonColor
-}: { theme?: string; pixelRatio?: number; distance?: number; boxColor?: string; ribbonColor?: string } = {}) => {
+  ribbonColor,
+  shadows = true
+}: {
+  theme?: string;
+  pixelRatio?: number;
+  distance?: number;
+  boxColor?: string;
+  ribbonColor?: string;
+  /** Off for a box drawn small (the corner widget): the cast shadow map is the whole cost at 64px,
+   *  and the painted contact shadow under the box is what the eye reads anyway. */
+  shadows?: boolean;
+} = {}) => {
   const theme = THEMES[themeName] ? themeName : 'dark';
   const look = { ...THEMES[theme] };
   if (boxColor) {
@@ -777,7 +787,7 @@ export const createGiftScene = ({
 
   const key = new THREE.DirectionalLight('#ffffff', look.key);
   key.position.set(-3.3, 3.6, 1.5);
-  key.castShadow = true;
+  key.castShadow = shadows;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -1;
   key.shadow.camera.right = 1;

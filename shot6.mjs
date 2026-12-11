@@ -19,8 +19,10 @@ for (const [name, wait] of frames) {
   await page.goto(`http://127.0.0.1:5199/box-harness.html?theme=${theme}&state=${state}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-testid="daily-box-widget"]');
   await page.waitForTimeout(600);
-  await page.click('[data-testid="daily-box-widget"]', { force: true });
-  await page.waitForTimeout(wait);
+  if (wait >= 0) {
+    await page.click('[data-testid="daily-box-widget"]', { force: true });
+    await page.waitForTimeout(wait);
+  }
   await page.screenshot({ path: `/downloads/box/${theme}-${name}.png` });
   console.log('shot', name);
   await ctx.close();

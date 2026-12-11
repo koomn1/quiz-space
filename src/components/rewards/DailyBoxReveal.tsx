@@ -366,13 +366,19 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
                           className={`flex h-[150px] w-[116px] flex-col items-center justify-between rounded-[26px] border bg-gradient-to-b ${rarity.edge} ${rarity.card} px-2.5 py-4 shadow-[0_26px_46px_-18px_rgba(0,0,0,0.9)]`}
                         >
                           {card.kind === 'item' && card.art ? (
-                            <img
-                              src={card.art}
-                              alt=""
-                              aria-hidden="true"
-                              draggable={false}
-                              className="h-14 w-14 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.55)]"
-                            />
+                            // A frame is a ring around a photo, and on its own a bare ring reads as a
+                            // spinner. The quiet disc inside is the empty photo slot, so the artwork
+                            // reads as the frame it is.
+                            <span className="relative grid h-14 w-14 place-items-center">
+                              <span className="h-8 w-8 rounded-full bg-black/35 shadow-[inset_0_1px_3px_rgba(0,0,0,0.55)] ring-1 ring-inset ring-white/10" aria-hidden="true" />
+                              <img
+                                src={card.art}
+                                alt=""
+                                aria-hidden="true"
+                                draggable={false}
+                                className="absolute inset-0 h-14 w-14 object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.55)]"
+                              />
+                            </span>
                           ) : card.kind === 'item' ? (
                             <span className="h-14 w-14" aria-hidden="true" />
                           ) : (
@@ -388,7 +394,7 @@ export const DailyBoxReveal: React.FC<DailyBoxRevealProps> = ({
                             <span dir="ltr" className="text-xl font-black leading-none text-[#FCF6EE]">
                               {card.value}
                             </span>
-                            <span className="line-clamp-2 text-center text-[10px] font-bold leading-tight text-slate-300">
+                            <span className="line-clamp-2 text-center text-[11.5px] font-bold leading-snug text-slate-200">
                               {card.label}
                             </span>
                           </span>

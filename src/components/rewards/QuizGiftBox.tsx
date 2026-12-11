@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { loadChunkWithRecovery } from '../../lib/lazyChunk';
 
@@ -37,6 +37,8 @@ export const GIFT_BOX_REVEAL_CAP_MS = 4000;
 export interface QuizGiftBoxHandle {
   open: () => void;
   reset: () => void;
+  /** Turn the box itself in place, for the refusal of a day that is already spent. */
+  turn: (degrees: number) => void;
 }
 
 export interface QuizGiftBoxProps {
@@ -50,6 +52,10 @@ export interface QuizGiftBoxProps {
   label: string;
   /** The opening finished and the content is on screen. */
   onReveal?: () => void;
+  /** Drawn small and always on screen: no cast shadow map, lower pixel ratio. */
+  compact?: boolean;
+  /** The box draws its own click target when this is on. Off when the caller owns the button. */
+  openOnClick?: boolean;
   children?: ReactNode;
 }
 
@@ -64,20 +70,28 @@ function hasWebGL(): boolean {
   }
 }
 
-export function QuizGiftBox({
-  open,
-  startOpen = false,
-  still,
-  label,
-  onReveal,
-  children,
-}: QuizGiftBoxProps) {
+export const QuizGiftBox = forwardRef<QuizGiftBoxHandle, QuizGiftBoxProps>(function QuizGiftBox(
+  { open, startOpen = false, still, label, onReveal, compact = false, openOnClick = true, children },
+  ref,
+) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [Box, setBox] = useState<any>(null);
   const [unavailable, setUnavailable] = useState(false);
   // The box revealed, or the cap below gave up waiting for it: either way the content is due.
   const [revealed, setRevealed] = useState(false);
   const boxRef = useRef<QuizGiftBoxHandle | null>(null);
+  // The scene is only mounted while the box is closed and three.js can run; once the content is
+  // shown the box is gone. The handle therefore forwards to whatever is mounted right now, so a
+  // call made while it is unmounted does nothing instead of throwing.
+  useImperativeHandle(
+    ref,
+    () => ({
+      open: () => boxRef.current?.open(),
+      reset: () => boxRef.current?.reset(),
+      turn: (degrees: number) => boxRef.current?.turn(degrees),
+    }),
+    [],
+  );
   const reveal = useRef(onReveal);
   reveal.current = onReveal;
   const notified = useRef(false);
@@ -148,11 +162,13 @@ export function QuizGiftBox({
       ribbonColor={GIFT_BOX_PALETTE.ribbon}
       label={label}
       onReveal={finishReveal}
+      compact={compact}
+      openOnClick={openOnClick}
       className="h-full w-full"
     >
       {children}
     </Box>
   );
-}
+});
 
 export default QuizGiftBox;

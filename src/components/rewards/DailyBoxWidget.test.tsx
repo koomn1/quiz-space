@@ -14,6 +14,25 @@ vi.mock('../../lib/db', () => ({
   getDailyRewardBoxStatus: (...args: unknown[]) => getDailyRewardBoxStatus(...args),
 }));
 
+// The box is the real component in the app; here it only has to record what the corner asks of it.
+const boxCalls = vi.hoisted(() => ({ turns: [] as number[] }));
+
+vi.mock('./QuizGiftBox', () => ({
+  QuizGiftBox: React.forwardRef(function FakeGiftBox(props: Record<string, unknown>, ref) {
+    React.useImperativeHandle(
+      ref,
+      () => ({
+        open: () => {},
+        reset: () => {},
+        turn: (degrees: number) => boxCalls.turns.push(degrees),
+      }),
+      [],
+    );
+    // The still is what the corner shows before the scene is up, so the stub keeps it.
+    return <div data-testid="gift-box-stub">{props.still as React.ReactNode}</div>;
+  }),
+}));
+
 vi.mock('./DailyBoxReveal', () => ({
   DailyBoxReveal: ({ locked, onClose }: { locked: boolean; onClose: () => void }) => (
     <div data-testid="daily-box-reveal-stub" data-locked={String(locked)}>
@@ -32,6 +51,7 @@ const locked = { claimedToday: true, nextAvailableAt: new Date(Date.now() + 3 * 
 describe('the daily box widget', () => {
   beforeEach(() => {
     getDailyRewardBoxStatus.mockReset();
+    boxCalls.turns.length = 0;
   });
   afterEach(() => cleanup());
 
@@ -82,14 +102,18 @@ describe('the daily box widget', () => {
     expect(screen.getByTestId('daily-box-widget').getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('tells the reveal the box is spent, so it refuses instead of asking the server', async () => {
+  it('answers a spent box in the corner and never opens the reveal', async () => {
     getDailyRewardBoxStatus.mockResolvedValue(locked);
     render(<DailyBoxWidget userId="user-1" />);
 
     const button = await screen.findByTestId('daily-box-widget');
     await waitFor(() => expect(button.getAttribute('data-state')).toBe('locked'));
     fireEvent.click(button);
-    expect(screen.getByTestId('daily-box-reveal-stub').getAttribute('data-locked')).toBe('true');
+    // The refusal is the box turning in place: no overlay, no claim, nothing to dismiss.
+    expect(screen.queryByTestId('daily-box-reveal-stub')).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    // A quarter turn, and it must actually reach the box: the handle is the only route to it.
+    expect(boxCalls.turns).toEqual([90]);
   });
 });
 

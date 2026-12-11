@@ -14,6 +14,8 @@ import { createOpening, OPEN_END, TIMES } from './opening';
 export interface GiftBoxHandle {
   open: () => void;
   reset: () => void;
+  /** Turn the object in place by this many degrees, then settle back. The refusal gesture. */
+  turn: (degrees: number) => void;
 }
 
 export interface GiftBoxProps {
@@ -28,6 +30,8 @@ export interface GiftBoxProps {
   onOpen?: () => void;
   onReveal?: () => void;
   className?: string;
+  /** Drawn small and always on screen (the corner widget): no cast shadow map, lower pixel ratio. */
+  compact?: boolean;
 }
 
 const DISTANCE = 6.6;
@@ -56,20 +60,22 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
       label = 'Open the gift',
       onOpen,
       onReveal,
-      className = ''
+      className = '',
+      compact = false
     },
     ref
   ) => {
     const hostRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
-    const engine = useRef<{ open: () => void; reset: () => void } | null>(null);
+    const engine = useRef<{ open: () => void; reset: () => void; turn: (degrees: number) => void } | null>(null);
     const callbacks = useRef({ onOpen, onReveal, size, grow });
     callbacks.current = { onOpen, onReveal, size, grow };
     const [phase, setPhase] = useState<'closed' | 'opening' | 'open'>('closed');
 
     useImperativeHandle(ref, () => ({
       open: () => engine.current?.open(),
-      reset: () => engine.current?.reset()
+      reset: () => engine.current?.reset(),
+      turn: (degrees: number) => engine.current?.turn(degrees)
     }));
 
     useEffect(() => {
@@ -77,7 +83,9 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
       const content = contentRef.current;
       if (!host || !content) return undefined;
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      // A 56px box does not need a 3x backing store: one device pixel per CSS pixel keeps it sharp
+      // and keeps the corner instance cheap.
+      const pixelRatio = compact ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       let gift: any = null;
       let opening: any = null;
       const canvas = document.createElement('canvas');
@@ -85,7 +93,14 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
       canvas.setAttribute('aria-hidden', 'true');
       host.appendChild(canvas);
       try {
-        gift = createGiftScene({ theme, pixelRatio, distance: DISTANCE, boxColor, ribbonColor });
+        gift = createGiftScene({
+          theme,
+          pixelRatio,
+          distance: DISTANCE,
+          boxColor,
+          ribbonColor,
+          shadows: !compact
+        });
         gift.attach(canvas);
         opening = createOpening(gift);
       } catch {
@@ -99,6 +114,18 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
       let idleTime = 0;
       let openTime = -1;
       let visible = true;
+      // The refusal turns the object itself, not the canvas: the idle owns root.rotation.y, so the
+      // turn is an offset added on top of it, eased toward its target every frame.
+      const turn = { offset: 0, target: 0 };
+      let turnBack = 0;
+      const applyTurn = (step: number) => {
+        if (!gift) return;
+        if (turn.offset !== turn.target) {
+          turn.offset += (turn.target - turn.offset) * Math.min(1, step * 11);
+          if (Math.abs(turn.target - turn.offset) < 0.002) turn.offset = turn.target;
+        }
+        if (turn.offset) gift.root.rotation.y += turn.offset;
+      };
       let state: 'closed' | 'opening' | 'open' = 'closed';
 
       const fromFrame = () => {
@@ -157,6 +184,12 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
       const loop = (now: number) => {
         raf = 0;
         if (!visible || !gift) return;
+        // The corner instance only breathes, so it is drawn at 30 fps: half the work for a motion
+        // nobody can tell apart at this size. The opening always runs at full rate.
+        if (compact && state === 'closed' && last && now - last < 33) {
+          raf = requestAnimationFrame(loop);
+          return;
+        }
         // The opening is a fixed piece of about 3.1 s, so it advances on the wall clock: a slow
         // device drops frames instead of stretching the reveal, and it opens in the same time at
         // 60 fps and at 15 fps. The idle keeps the published capped step, so a stalled tab does
@@ -167,6 +200,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         if (state === 'closed') {
           idleTime += reduce ? 0 : dt;
           opening.renderIdle(idleTime);
+          applyTurn(dt);
           raf = requestAnimationFrame(loop);
           return;
         }
@@ -228,7 +262,19 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         start();
       };
 
-      engine.current = { open, reset };
+      const turnBy = (degrees: number) => {
+        if (state !== 'closed') return;
+        turn.target = (degrees * Math.PI) / 180;
+        window.clearTimeout(turnBack);
+        // Held for a beat, then the box comes back to face the reader: a quarter turn and back is
+        // the box saying no, and it leaves the widget where it was.
+        turnBack = window.setTimeout(() => {
+          turn.target = 0;
+        }, 520);
+        start();
+      };
+
+      engine.current = { open, reset, turn: turnBy };
       content.style.opacity = '0';
 
       const observer = new ResizeObserver(() => {
@@ -253,6 +299,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
 
       return () => {
         cancelAnimationFrame(raf);
+        window.clearTimeout(turnBack);
         observer.disconnect();
         io.disconnect();
         engine.current = null;
@@ -278,7 +325,7 @@ const GiftBox = forwardRef<GiftBoxHandle, GiftBoxProps>(
         canvas.remove();
         setPhase('closed');
       };
-    }, [theme, boxColor, ribbonColor]);
+    }, [theme, boxColor, ribbonColor, compact]);
 
     return (
       <div ref={hostRef} className={`relative h-full w-full ${className}`.trim()}>
