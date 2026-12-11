@@ -226,8 +226,10 @@ class SecretWordPuzzle {
 /// A board played from a fixed stage, the way the ladder plays it.
 ///
 /// Nothing is generated: the grid, the words and their cells come from the stage
-/// row, and the leftover cells are the stage's own password cells, so what is
-/// left on the board spells the password because it was authored that way.
+/// row, and the leftover cells are the stage's own password cells. Those cells
+/// hold exactly the password's letters, repeats counted, but the ladder shuffles
+/// their order on purpose, so what is left on the board is the answer's letters
+/// in the answer's own arrangement only after the player arranges them.
 SecretWordPuzzle puzzleFromStage(SecretWordStage stage) {
   final words = [
     for (final placed in stage.placed) PlacedWord(word: placed.word, cells: placed.cells),
