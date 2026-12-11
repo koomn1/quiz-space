@@ -1983,7 +1983,8 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
         };
 
         let fallbackResult: any;
-        if (extractedText && extractedText.length > 30) {
+        const isPdfScan = Boolean(uploadedFile && (uploadedFile.type === 'application/pdf' || uploadedFile.name.toLowerCase().endsWith('.pdf')));
+        if (extractedText && extractedText.length > 30 && !isPdfScan) {
           fallbackResult = await runFallbackGeneration({
             type: 'pasted_text',
             text: extractedText,
@@ -1994,6 +1995,28 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
             category: 'عام',
             persist: false,
           });
+        } else if (isPdfScan && uploadedFile) {
+          // Never fall back from the guarded scanned-PDF composer to extraction-jobs.
+          // That worker path does not run the source grounding guard or semantic dedup.
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('تعذر قراءة ملف PDF.'));
+            reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('تعذر قراءة ملف PDF.'));
+            reader.readAsDataURL(uploadedFile);
+          });
+          const fallbackOcr = await ocrAttachment({ name: uploadedFile.name, data: dataUrl.slice(dataUrl.indexOf(',') + 1), mimeType: 'application/pdf', visionProvider: 'cerebras' });
+          if (fallbackOcr.failed.length || fallbackOcr.truncated) throw new Error('تعذر قراءة كل صفحات PDF كاملة للتحقق من الأسئلة.');
+          const expectedPageNumbers = Array.from({ length: fallbackOcr.pages }, (_, index) => index + 1);
+          const recoveredPageNumbers = [...fallbackOcr.text.matchAll(/^--- صفحة (\d+) ---$/gm)].map(match => Number(match[1]));
+          if (recoveredPageNumbers.length !== fallbackOcr.pages || recoveredPageNumbers.some((page, index) => page !== expectedPageNumbers[index]) || fallbackOcr.text.split(/^--- صفحة \d+ ---$/m).slice(1).some(page => !page.trim())) {
+            throw new Error('تعذر التحقق من اكتمال قراءة صفحات PDF؛ لم يتم إنشاء اختبار جزئي.');
+          }
+          const composed = await generateQuizFromTranscription({
+            transcription: fallbackOcr.text,
+            pageCount: fallbackOcr.pages,
+            customInstruction: `${fallbackInstruction || 'Generate questions only from the source document, preserve its language, and do not invent information.'}\nغطِّ المحتوى كاملًا مع سؤال واحد على الأقل لكل 350 حرفًا تقريبًا، من دون تكرار أو معلومات خارج المصدر.`,
+          });
+          fallbackResult = { title: composed.title, description: composed.description, quiz: composed };
         } else if (uploadedFile && (uploadedFile.type === 'application/pdf' || uploadedFile.name.toLowerCase().endsWith('.pdf'))
           && (await renderPdfPagesToImageFiles(uploadedFile, isAr).then(async images => {
             if (!images.length) return false;
@@ -2001,25 +2024,23 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
             const perBatch = pdfCount > 0 ? Math.max(1, Math.ceil(pdfCount / images.length)) : 0;
             for (let index = 0; index < images.length; index++) {
               setOcrProgress(prev => prev ? { ...prev, percentage: 50 + Math.round((index / images.length) * 45), message: isAr ? `الملف مصوّر؛ جاري قراءة الجزء ${index + 1} من ${images.length}...` : `Scanned file: reading part ${index + 1} of ${images.length}...` } : prev);
-              const part = await generateAndSaveQuiz({
-                type: 'file_direct',
-                fileUri: '',
-                fileUploadName: images[index].name,
-                sourceFile: images[index],
-                mimeType: 'image/jpeg',
-                totalPages: 1,
-                extractionMode: 'generate',
-                customInstruction: `${fallbackInstruction || 'Generate questions only from the source document, preserve its language, and do not invent information.'}\nغطِّ كل نص ظاهر في الصفحات: اكتب سؤالًا واحدًا على الأقل لكل 350 حرفًا تقريبًا من النص (حوالي 8 إلى 10 أسئلة لصفحة مليانة)، من غير تكرار.`,
-                totalQuestions: perBatch,
-                userId,
-                creatorName,
-                category: 'عام',
-                persist: false,
+              const imageDataUrl = await new Promise<string>((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('تعذر قراءة صفحة PDF.'));
+                reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('تعذر قراءة صفحة PDF.'));
+                reader.readAsDataURL(images[index]);
               });
+              const pageOcr = await ocrAttachment({ name: images[index].name, data: imageDataUrl.slice(imageDataUrl.indexOf(',') + 1), mimeType: 'image/jpeg', visionProvider: 'cerebras' });
+              if (pageOcr.failed.length || pageOcr.truncated || !pageOcr.text.trim()) throw new Error(`تعذر قراءة صفحة PDF ${index + 1} كاملة.`);
+              const composed = await generateQuizFromTranscription({
+                transcription: pageOcr.text,
+                pageCount: pageOcr.pages,
+                customInstruction: `${fallbackInstruction || 'Generate questions only from the source document, preserve its language, and do not invent information.'}\nغطِّ المحتوى كاملًا من هذه الصفحة، من دون تكرار أو معلومات خارج المصدر.`,
+              });
+              const part = { title: composed.title, description: composed.description, quiz: composed };
               if (!merged) merged = part;
-              else if (Array.isArray(part?.quiz?.questions)) merged.quiz.questions = [...merged.quiz.questions, ...part.quiz.questions];
+              else if (Array.isArray(part.quiz.questions)) merged.quiz.questions = [...merged.quiz.questions, ...part.quiz.questions];
             }
-            if (pdfCount > 0 && merged?.quiz?.questions) merged.quiz.questions = merged.quiz.questions.slice(0, pdfCount);
             fallbackResult = merged;
             return Boolean(merged);
           }))) {
