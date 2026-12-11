@@ -11,11 +11,13 @@ import 'package:flutter/services.dart';
 
 import '../arcade/secret_word_engine.dart';
 import '../arcade/secret_word_progress.dart';
+import '../arcade/secret_word_cards.dart';
 import '../arcade/secret_word_ribbons.dart';
 import '../arcade/secret_word_stages.dart';
 import '../data/quizspace_repository.dart';
 import '../design/qs_plural.dart';
 import '../design/qs_game_type.dart';
+import '../design/qs_experiments.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 
@@ -446,9 +448,216 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     });
   }
 
+  /// The design file's page: the header card and the board card fixed, the word
+  /// bank and the password card scrolling in the space under them.
+  ///
+  /// The board is fixed rather than scrolled with the page on purpose. The game
+  /// is played by dragging a finger across it, and a vertical drag inside a
+  /// scroll view belongs to the scroll: the first few pixels of a diagonal drag
+  /// would scroll the page instead of drawing a word. The page still reads like
+  /// the file at the top, which is what a player sees first.
+  Widget _referenceBody(BuildContext context) {
+    final t = context.qs;
+    final stage = _stageData;
+    final answer = _puzzle.answer;
+    final side = _referenceBoardSide(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(
+          color: SwDesign.page,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    QsSpace.page, QsSpace.md, QsSpace.page, 0),
+                child: SwHeaderCard(
+                  title: 'كلمة السر',
+                  subtitle: 'المرحلة $_stage / $secretWordStageCount'
+                      ' • تم حل ${_progress.cleared.length}',
+                  hintsUsed: _hints + _secretLetters,
+                  clearedCount: _progress.cleared.length,
+                  stageCount: secretWordStageCount,
+                  onStages: () => setState(() => _ladderOpen = true),
+                  onSound: () {},
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    QsSpace.page, QsSpace.md, QsSpace.page, 0),
+                child: SwBoardCard(
+                  stageName: stage?.title ?? 'كلمة السر',
+                  typeLabel: stage?.type ?? '',
+                  difficulty: stage?.difficulty ?? '',
+                  foundCount: _foundWords.length,
+                  wordCount: _puzzle.words.length,
+                  liveLabel: _flash ??
+                      (_selection.isEmpty
+                          ? null
+                          : _selection
+                              .map((cell) => _puzzle.letterAt(cell.$1, cell.$2))
+                              .join()),
+                  accent: t.primary,
+                  board: SizedBox(
+                      width: side, height: side, child: _boardWidget()),
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                      QsSpace.page, QsSpace.md, QsSpace.page, QsSpace.xl),
+                  children: [
+                    if (!_riddleStage)
+                      SwWordBankCard(
+                        remaining:
+                            _puzzle.words.length - _foundWords.length,
+                        chips: [
+                          for (final placed in _puzzle.words)
+                            _WordChip(
+                                label: placed.word,
+                                ribbon: _ribbonForWord(placed.word)),
+                        ],
+                        accent: t.primary,
+                        onRevealWord: _hint,
+                        onRevealLetter: _revealSecretLetter,
+                        canRevealLetter: _canRevealSecretLetter,
+                      )
+                    else
+                      SwPasswordCard(
+                        clue: _puzzle.riddle.question,
+                        sub: '${answer.length} حروف مستنية',
+                        slots: [
+                          for (var i = 0; i < answer.length; i++)
+                            i < _secretLetters
+                                ? answer[i]
+                                : (i - _secretLetters < _picked.length
+                                    ? _letterBank[_picked[i - _secretLetters]]
+                                    : null),
+                        ],
+                        hintSlots: _secretLetters,
+                        tray: [
+                          for (var i = 0; i < _letterBank.length; i++)
+                            (
+                              letter: _letterBank[i],
+                              spent: _picked.contains(i),
+                            ),
+                        ],
+                        open: true,
+                        accent: t.primary,
+                        flash: _riddleFlash,
+                        finished: _finished,
+                        onPick: _pickLetter,
+                        onUndo: _undoPick,
+                        onClear: () => setState(() => _picked.clear()),
+                        onCheck: _checkAnswer,
+                      ),
+                    if (_finished) ...[
+                      const SizedBox(height: QsSpace.md),
+                      QsCard(
+                        padding: const EdgeInsets.all(QsSpace.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('كلمة السر: $answer',
+                                style: GameType.label(t, size: 15)
+                                    .copyWith(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 4),
+                            Text(_awarding ? 'بنسجّل نجومك…' : (_note ?? ''),
+                                style: QsType.small(t)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: QsSpace.md),
+                      Row(
+                        children: [
+                          if (_progress.isUnlocked(_stage + 1) &&
+                              _stage < secretWordStageCount) ...[
+                            Expanded(
+                                child: QsPrimaryButton(
+                                    label: 'المرحلة اللي بعدها',
+                                    icon: Icons.arrow_back_rounded,
+                                    onPressed: () => _openStage(_stage + 1))),
+                            const SizedBox(width: QsSpace.sm),
+                          ],
+                          Expanded(
+                              child: QsGhostButton(
+                                  label: 'من الأول',
+                                  icon: Icons.refresh_rounded,
+                                  onPressed: _newBoard)),
+                        ],
+                      ),
+                    ],
+                    if (!_riddleStage) ...[
+                      const SizedBox(height: QsSpace.md),
+                      QsGhostButton(
+                          label: 'من الأول',
+                          icon: Icons.refresh_rounded,
+                          onPressed: _newBoard),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_ladderOpen)
+          _LadderSheet(
+            progress: _progress,
+            current: _stage,
+            onOpen: (stage) => setState(() {
+              _ladderOpen = false;
+              _openStage(stage);
+            }),
+            onClose: () => setState(() => _ladderOpen = false),
+          ),
+      ],
+    );
+  }
+
+  /// How big the board may be: the page's width less its padding, and never so
+  /// tall that the two cards under it are pushed off the screen.
+  double _referenceBoardSide(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final byWidth = size.width - QsSpace.page * 2 - 30;
+    final byHeight = size.height * .40;
+    final side = byWidth < byHeight ? byWidth : byHeight;
+    if (side > SwDesign.boardMaxSide) return SwDesign.boardMaxSide;
+    return side < 200 ? 200 : side;
+  }
+
+  /// The board, with the ribbons the found words wear and the leftovers
+  /// outlined once every word is off it.
+  Widget _boardWidget({double scale = 1}) {
+    return Center(
+      child: _Board(
+        key: const Key('secret-word-board'),
+        puzzle: _puzzle,
+        ribbons: [
+          for (var i = 0; i < _foundWords.length; i++)
+            (
+              start: _foundWords[i].cells.first,
+              end: _foundWords[i].cells.last,
+              colour: ribbonFor(i),
+            ),
+        ],
+        leftovers: _riddleStage || _found.length == _puzzle.words.length
+            ? {for (final cell in _puzzle.leftoverCells) cell}
+            : const <(int, int)>{},
+        leftoversShown: _found.length == _puzzle.words.length,
+        selection: _selection,
+        pointer: _pointer,
+        onDragStart: _onDragStart,
+        onDragUpdate: _onDragUpdate,
+        onDragEnd: _onDragEnd,
+        scale: scale,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    if (kSecretWordReferenceLayout) return _referenceBody(context);
     // The board is deliberately outside any scroll view: a finger dragged
     // across the letters must never be read as a scroll of the page.
     return Stack(
@@ -512,30 +721,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
           // The board stays on screen at the riddle, smaller: the leftover
           // cells outlined on it are the pool below, and the two have to be
           // seen together for that to read.
-          Center(
-            child: _Board(
-              key: const Key('secret-word-board'),
-              puzzle: _puzzle,
-              ribbons: [
-                for (var i = 0; i < _foundWords.length; i++)
-                  (
-                    start: _foundWords[i].cells.first,
-                    end: _foundWords[i].cells.last,
-                    colour: ribbonFor(i),
-                  ),
-              ],
-              leftovers: _riddleStage || _found.length == _puzzle.words.length
-                  ? {for (final cell in _puzzle.leftoverCells) cell}
-                  : const <(int, int)>{},
-              leftoversShown: _found.length == _puzzle.words.length,
-              selection: _selection,
-              pointer: _pointer,
-              onDragStart: _onDragStart,
-              onDragUpdate: _onDragUpdate,
-              onDragEnd: _onDragEnd,
-              scale: _riddleStage ? .72 : 1,
-            ),
-          ),
+          _boardWidget(scale: _riddleStage ? .72 : 1),
           Expanded(
             child: ListView(
               padding:

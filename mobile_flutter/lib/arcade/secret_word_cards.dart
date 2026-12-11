@@ -254,20 +254,18 @@ class SwBoardCard extends StatelessWidget {
           ),
           const SizedBox(height: QsSpace.sm),
           Center(
-            child: ConstrainedBox(
+            // The board brings its own size: the card frames whatever square it
+            // is handed, so a short phone can give the board less room without
+            // the card overflowing.
+            child: Container(
               constraints: const BoxConstraints(maxWidth: SwDesign.boardMaxSide),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: SwDesign.card,
-                    borderRadius: BorderRadius.circular(SwDesign.boardRadius),
-                    border: Border.all(color: SwDesign.boardBorder, width: 1.5),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: board,
-                ),
+              decoration: BoxDecoration(
+                color: SwDesign.card,
+                borderRadius: BorderRadius.circular(SwDesign.boardRadius),
+                border: Border.all(color: SwDesign.boardBorder, width: 1.5),
               ),
+              clipBehavior: Clip.antiAlias,
+              child: board,
             ),
           ),
           const SizedBox(height: QsSpace.sm),
