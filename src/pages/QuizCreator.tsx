@@ -4243,7 +4243,11 @@ A computer is a digital electronic machine...
 
             {generationCoverage && activeMode === 'manual' && (
               <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-right text-sm font-bold leading-7 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200" dir="rtl">
-                تم فحص {generationCoverage.sectionsProcessed} من {generationCoverage.sectionCount} أجزاء الملف (تعذر {generationCoverage.sectionsFailed})، وأُنشئ {generationCoverage.questionsReturned} سؤالًا بعد مراجعة {generationCoverage.questionsProposed} سؤالًا مقترحًا وإصلاح {generationCoverage.questionsRepaired} مفتاح إجابة. أُسقط {generationCoverage.questionsDropped}: {generationCoverage.droppedByReason.tooFewOptions} لخيارات غير كافية، و{generationCoverage.droppedByReason.unresolvableAnswerKey} لمفتاح غير قابل للإصلاح، و{generationCoverage.droppedByReason.unsupportedGrounding} لإجابة غير مدعومة، و{generationCoverage.droppedByReason.duplicates} للتكرار. راجع الأسئلة المستلمة قبل الحفظ.
+                {generationCoverage.sectionsFailed > 0
+                  ? `مقدرتش أقرا ${generationCoverage.sectionsFailed} جزء من الملف، جرّب ترفعه تاني.`
+                  : generationCoverage.questionsDropped > 0
+                    ? `أنشأت ${generationCoverage.questionsReturned} سؤالًا من كل أجزاء الملف. اتشال ${generationCoverage.questionsDropped} سؤال لأن إجابته مش واضحة. راجعهم قبل الحفظ.`
+                    : `أنشأت ${generationCoverage.questionsReturned} سؤالًا من كل أجزاء الملف. راجعهم قبل الحفظ.`}
               </div>
             )}
 
