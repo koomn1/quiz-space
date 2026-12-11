@@ -48,10 +48,24 @@ describe('buildTranscriptionQuizPrompt', () => {
     expect(result.questions[0].number).toBe(1);
   });
 
-  it('does not merge distinct facts that share the same answer but have low content overlap', () => {
+  it('deduplicates every identical normalized correct answer even when wording differs, keeping more options then longer explanation', () => {
+    const result = deduplicateSimilarQuestions([
+      { number: 1, text: 'في أي تاريخ بدأ التنفيذ؟', type: 'mcq', correctAnswer: '9 يناير 1960', options: ['9 يناير 1960', '1964'], explanation: 'بدء التنفيذ.' },
+      { number: 2, text: 'متى بدأ مشروع السد؟', type: 'mcq', correctAnswer: '9 يناير 1960', options: ['9 يناير 1960', '1964', '1970', '1971'], explanation: 'بدأ تنفيذ المشروع في 9 يناير 1960، بينما بقية التواريخ تخص مراحل أخرى من المشروع.' },
+    ]);
+    expect(result.duplicatesDropped).toBe(1);
+    expect(result.questions).toHaveLength(1);
+    expect(result.questions[0].number).toBe(1);
+    expect(result.questions[0].text).toBe('متى بدأ مشروع السد؟');
+    expect(result.questions[0].options).toHaveLength(4);
+    expect(result.duplicatePairs[0].dropped).toMatchObject({text:'في أي تاريخ بدأ التنفيذ؟'});
+    expect(result.duplicatePairs[0].kept).toMatchObject({text:'متى بدأ مشروع السد؟'});
+  });
+
+  it('keeps questions with different normalized correct answers, even when wording overlaps', () => {
     const result = deduplicateSimilarQuestions([
       { number: 1, text: 'متى تم افتتاح السد العالي رسميا', correctAnswer: '15 يناير 1971', options: ['15 يناير 1971', '1960', '1964', '1970'] },
-      { number: 2, text: 'متى وقع افتتاح المتحف القومي في القاهرة', correctAnswer: '15 يناير 1971', options: ['15 يناير 1971', '1960', '1964', '1970'] },
+      { number: 2, text: 'متى وقع افتتاح السد العالي للمرة الأولى', correctAnswer: '9 يناير 1960', options: ['9 يناير 1960', '1971', '1964', '1970'] },
     ]);
     expect(result.duplicatesDropped).toBe(0);
     expect(result.questions).toHaveLength(2);

@@ -558,7 +558,7 @@ export async function handleAiRoutes(
         if (validatedQuestions.length !== normalized.length) throw new Error('The answer key is invalid.');
         const deterministic = deduplicateSimilarQuestions(validatedQuestions);
         if (deterministic.duplicatesDropped) {
-          console.warn('Transcription quiz deterministic near-duplicate questions removed', deterministic.duplicatePairs);
+          console.warn('Transcription quiz deterministic near-duplicate questions removed; log includes complete kept/dropped questions', deterministic.duplicatePairs);
         }
         const questions = deterministic.questions;
         const sourceWords = new Set(transcription.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || []);
