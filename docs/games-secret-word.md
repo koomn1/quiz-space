@@ -54,6 +54,60 @@ The game, the tests and a port all apply the same ones.
   takes that one letter out and the letters after it slide one slot toward the
   end, so the marks follow the letters as they move.
 
+## How a word is selected
+
+The board is played the way the reference game is played: you pull a finger (or
+the mouse) across the letters, and the whole path lights up as you go.
+
+- `pointerdown` on a cell starts the selection: one cell, lit, with the drag line
+  behind it.
+- `pointermove` rebuilds the path from that first cell to the cell under the
+  finger, every time. It does not demand a perfect line: a drag that leans mostly
+  sideways walks the row, one that leans mostly down walks the column, and
+  anything in between walks the diagonal (`dragPath` in
+  `src/lib/secretWordSelection.ts`, the same rule as the reference file). A thumb
+  that slips a row while dragging a horizontal word still finds the word, which is
+  the whole reason the rule exists.
+- The letters under the finger show in a live chip under the board, so the player
+  sees the word forming before letting go.
+- `pointerup` reads the path: two cells or more is a word. It is matched in both
+  directions, so a word laid right to left is the same word, and every cell in the
+  path has to be unused, so a found word cannot be re-found through its own
+  letters. A match draws a translucent highlighter stroke between the word's two
+  end cells, under the letters, and marks the cells found.
+- One cell is not a selection. On the board it means one letter of the password,
+  and only once every word is found: tapping a glowing leftover cell puts that
+  letter in the next empty slot. The tray still works the same way.
+
+Grid columns count from the right: the board is `direction: rtl`, so cell `0,0` is
+the top right corner, as it is in the reference.
+
+## The rules a stage keeps
+
+`src/lib/secretWordStageValidator.ts` checks every stage in the ladder, and
+`src/lib/secretWordStages.rules.test.ts` fails the build if one breaks a rule:
+
+- every word sits on one straight run of cells (row, column or diagonal, either
+  direction) that spells it;
+- no cell belongs to two words, so no word starts, ends or passes through a cell
+  another word already uses. Two words on one cell would make the second one
+  impossible to find, because a selection only counts when all its cells are
+  unused;
+- a drag across a word's own cells really finds that word, run through the game's
+  own drag and matching code;
+- the cells no word uses are exactly the cells the stage calls the password's, and
+  they hold the password's letters.
+
+The validator also reports how those leftover letters read, and the test holds them
+to shuffled. This is deliberate, do not "fix" it. The reference file deals the
+leftovers so that reading the empty cells spells the password, which hands the
+answer over the moment the last word falls and makes the password phase a
+formality. This ladder deals the same letters in a different order, so the slots
+and the wrong-place marks are the puzzle: the player arranges the letters they were
+left with. A stage whose leftovers read as the password, in the tray's order or in
+the board's right-to-left order, fails the test. The letters themselves are still
+exactly the password's, repeats counted, and that is checked too.
+
 ## The board in both themes
 
 The game is designed for the theme it is drawn in, not laid on top of it.
@@ -65,9 +119,16 @@ The game is designed for the theme it is drawn in, not laid on top of it.
 
 Every surface the game paints comes from `src/lib/secretWordSurface.ts`, one set
 per theme: cards, board, cells, spare letters, password slots, tray, clue,
-progress bar, stage list, victory panel and toast. The component takes a `theme`
-prop, publishes those tokens as CSS custom properties, and paints itself from
-them, so the stage list and the victory panel cannot drift away from the board.
+progress bar, stage list, victory panel and toast. The component publishes those
+tokens as CSS custom properties and paints itself from them, so the stage list and
+the victory panel cannot drift away from the board.
+
+Which theme it draws is the app's, not the game's: the board follows the theme
+context the game is mounted under, so the arcade passes nothing and the app's own
+switch reaches the board. The `theme` prop is only an override for a harness or a
+test. Outside the app, where there is no provider, the game reads and watches the
+document's own `dark` class. There is deliberately no default board: a default is
+what let the paper board win over the app's switch before.
 
 The word colours have a variant per theme with the same hue order, plus a second
 signal: each chip sits on one of two lightness steps, chosen by hue so the pair

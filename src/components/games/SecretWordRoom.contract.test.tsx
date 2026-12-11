@@ -23,6 +23,7 @@ vi.mock('../../lib/ads/rewardedAd', () => ({
 }));
 
 import { SecretWordGame } from './SecretWordGame';
+import { ThemeProvider, useTheme } from '../../context/ThemeContext';
 import { buildStageBoard } from '../../lib/secretWordStageEngine';
 import { stageById } from '../../lib/secretWordStages';
 import type { GridCell } from '../../lib/secretWordGrid';
@@ -206,6 +207,50 @@ describe('the secret word room', () => {
     expect(light.style.getPropertyValue('--sw-canvas')).toBe('#F3F6F4');
   });
 
+  it('draws the board in the app theme with nothing passed to the game', () => {
+    // The defect this covers: the game used to default to the paper board, so the
+    // arcade mounted it without a theme and the app's switch never reached it.
+    window.localStorage.setItem('quiz_theme_preference', 'dark');
+    render(
+      <ThemeProvider>
+        <SecretWordGame userId="player-1" levelIndex={0} />
+      </ThemeProvider>,
+    );
+
+    const game = screen.getByTestId('secret-word-game');
+    expect(game.dataset.theme).toBe('dark');
+    expect(game.style.getPropertyValue('--sw-card')).toBe('#072424');
+    expect(screen.getByTestId('sw-grid').style.background).toContain('7, 36, 36');
+    window.localStorage.clear();
+    document.documentElement.classList.remove('dark');
+  });
+
+  it('follows the app switch when the theme changes under it', () => {
+    window.localStorage.setItem('quiz_theme_preference', 'light');
+    const AppSwitch = () => {
+      const { darkMode, setDarkMode } = useTheme();
+      return (
+        <button type="button" onClick={() => setDarkMode(!darkMode)}>
+          switch
+        </button>
+      );
+    };
+    render(
+      <ThemeProvider>
+        <AppSwitch />
+        <SecretWordGame userId="player-1" levelIndex={0} />
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByTestId('secret-word-game').dataset.theme).toBe('light');
+    fireEvent.click(screen.getByText('switch'));
+    const game = screen.getByTestId('secret-word-game');
+    expect(game.dataset.theme).toBe('dark');
+    expect(game.style.getPropertyValue('--sw-card')).toBe('#072424');
+    window.localStorage.clear();
+    document.documentElement.classList.remove('dark');
+  });
+
   it('counts a word once, however many times it is dragged', () => {
     const board = buildStageBoard(stageById(1)!);
     render(<SecretWordGame userId="player-1" levelIndex={0} />);
@@ -214,5 +259,98 @@ describe('the secret word room', () => {
     drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
     expect(screen.getByTestId('sw-word-0').dataset.found).toBe('true');
     expect(screen.getByTestId('sw-word-1').dataset.found).toBe('false');
+  });
+});
+
+describe('the board is played by dragging', () => {
+  const stage = stageById(1)!;
+  const board = buildStageBoard(stage);
+  const grid = () => screen.getByTestId('sw-grid');
+
+  afterEach(() => cleanup());
+
+  it('lights every cell the finger crosses and spells them in the live chip', () => {
+    render(<SecretWordGame userId="player-1" levelIndex={0} />);
+    const placed = board.words.find((word) => word.cells.length >= 3)!;
+    const first = placed.cells[0];
+    const third = placed.cells[2];
+
+    fireEvent.pointerDown(grid(), { clientX: first.col, clientY: first.row, pointerId: 1 });
+    fireEvent.pointerMove(grid(), { clientX: third.col, clientY: third.row, pointerId: 1 });
+
+    for (const cell of placed.cells.slice(0, 3)) {
+      expect(screen.getByTestId(`sw-cell-${cell.row}-${cell.col}`).dataset.selecting).toBe('true');
+    }
+    expect(screen.getByTestId('sw-live').textContent).toContain(placed.word.slice(0, 3));
+    // Nothing is committed until the finger lifts.
+    expect(screen.getByTestId(`sw-word-${board.words.indexOf(placed)}`).dataset.found).toBe('false');
+
+    fireEvent.pointerUp(grid(), { clientX: third.col, clientY: third.row, pointerId: 1 });
+  });
+
+  it('still finds the word when the finger drifts a row off it', () => {
+    // The case that used to kill the selection: a thumb pulled along a word never
+    // travels exactly along the row, and the board has to read the lean.
+    render(<SecretWordGame userId="player-1" levelIndex={0} />);
+    const placed = board.words.find(
+      (word) => word.cells.length >= 3 && word.cells[0].row === word.cells[word.cells.length - 1].row,
+    )!;
+    const first = placed.cells[0];
+    const last = placed.cells[placed.cells.length - 1];
+    const drift = last.row + 1 < stage.size ? last.row + 1 : last.row - 1;
+
+    fireEvent.pointerDown(grid(), { clientX: first.col, clientY: first.row, pointerId: 1 });
+    fireEvent.pointerMove(grid(), { clientX: last.col, clientY: drift, pointerId: 1 });
+    fireEvent.pointerUp(grid(), { clientX: last.col, clientY: drift, pointerId: 1 });
+
+    expect(screen.getByTestId(`sw-word-${board.words.indexOf(placed)}`).dataset.found).toBe('true');
+  });
+
+  it('treats one cell as nothing while there are words still to find', () => {
+    render(<SecretWordGame userId="player-1" levelIndex={0} />);
+    const first = board.words[0].cells[0];
+
+    fireEvent.pointerDown(grid(), { clientX: first.col, clientY: first.row, pointerId: 1 });
+    fireEvent.pointerUp(grid(), { clientX: first.col, clientY: first.row, pointerId: 1 });
+
+    expect(screen.getByTestId('sw-riddle').textContent).not.toContain(stage.clue);
+    expect(board.words.map((_, index) => screen.getByTestId(`sw-word-${index}`).dataset.found)).toEqual(
+      board.words.map(() => 'false'),
+    );
+  });
+
+  it('draws the highlighter along a word once it is found', () => {
+    render(<SecretWordGame userId="player-1" levelIndex={0} />);
+    const placed = board.words[0];
+
+    drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
+
+    const ribbon = screen.getByTestId(`sw-ribbon-${placed.word}`);
+    expect(ribbon.getAttribute('stroke-linecap')).toBe('round');
+    expect(ribbon.getAttribute('stroke')).toBeTruthy();
+    expect(Number(ribbon.getAttribute('stroke-width'))).toBeGreaterThanOrEqual(18);
+  });
+
+  it('takes a letter off the board once every word is found, and only then', async () => {
+    render(<SecretWordGame userId="player-1" levelIndex={0} />);
+    const leftover = board.leftovers[0];
+    const wordCell = board.words[0].cells[0];
+
+    // A tap on a word's own cell does nothing while words remain.
+    fireEvent.pointerDown(grid(), { clientX: wordCell.col, clientY: wordCell.row, pointerId: 1 });
+    fireEvent.pointerUp(grid(), { clientX: wordCell.col, clientY: wordCell.row, pointerId: 1 });
+    expect(screen.getByTestId('sw-slot-0').textContent).toBe('·');
+
+    for (const placed of board.words) drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
+    await waitFor(() => expect(screen.getByTestId('sw-pool')).toBeTruthy(), { timeout: 3000 });
+
+    fireEvent.pointerDown(grid(), { clientX: leftover.col, clientY: leftover.row, pointerId: 1 });
+    fireEvent.pointerUp(grid(), { clientX: leftover.col, clientY: leftover.row, pointerId: 1 });
+
+    expect(screen.getByTestId('sw-slot-0').textContent).toBe(board.pool[0]);
+    // That letter is spent, so tapping the same cell again does not place it twice.
+    fireEvent.pointerDown(grid(), { clientX: leftover.col, clientY: leftover.row, pointerId: 1 });
+    fireEvent.pointerUp(grid(), { clientX: leftover.col, clientY: leftover.row, pointerId: 1 });
+    expect(screen.getByTestId('sw-slot-1').textContent).toBe('·');
   });
 });

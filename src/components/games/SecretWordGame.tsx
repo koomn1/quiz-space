@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
 import { Check, ChevronLeft, KeyRound, Lightbulb, Lock, RotateCcw, Star, Trophy, X } from 'lucide-react';
 import { playNotificationSound } from '../../lib/sound';
-import { lineCells, matchSelection, type GridCell } from '../../lib/secretWordGrid';
+import { matchSelection, type GridCell } from '../../lib/secretWordGrid';
+import { dragPath, poolIndexAtCell, ribbonLine, type RibbonStroke } from '../../lib/secretWordSelection';
 import { SECRET_WORD_STAGES, stageById, type SecretWordStage } from '../../lib/secretWordStages';
 import { buildStageBoard, type StageBoard } from '../../lib/secretWordStageEngine';
 import {
@@ -25,6 +26,7 @@ import {
 import { resolveAdProvider, showStageBreakAd } from '../../lib/ads/rewardedAd';
 import { colorsForStage, WORD_SURFACE, type WordColor, type WordTheme } from '../../lib/secretWordColors';
 import { SURFACES, surfaceVars } from '../../lib/secretWordSurface';
+import { useThemeOptional } from '../../context/ThemeContext';
 
 export interface SecretWordGameProps {
   onClose?: () => void;
@@ -35,14 +37,45 @@ export interface SecretWordGameProps {
   /** Kept for callers that used to open a dated level. The stages are fixed now. */
   initialDate?: string;
   /**
-   * Which board the word colours are drawn for. The surface styling that goes
-   * with it is a separate decision; until then the default keeps the paper board.
+   * Forces a board, for a harness or a test. Left out, the game draws in the theme
+   * it is mounted under, so the app's own switch reaches it and the arcade does not
+   * have to pass anything.
    */
   theme?: WordTheme;
   className?: string;
 }
 
 type Phase = 'find' | 'secret' | 'done';
+
+function documentIsDark(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+}
+
+/**
+ * Which board the game draws on.
+ *
+ * The app's theme is the source of truth, so whichever theme the game is mounted
+ * under is the one it draws: the arcade passes nothing and the app's switch reaches
+ * the board. An explicit `theme` prop still wins, for a harness or a test. Outside
+ * the app, where there is no provider, the document's own `dark` class is read and
+ * watched, so a board is never stuck on the wrong paper because a default won.
+ */
+function useBoardTheme(override?: WordTheme): WordTheme {
+  const app = useThemeOptional();
+  const [documentDark, setDocumentDark] = useState(documentIsDark);
+  useEffect(() => {
+    if (app || typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(() => setDocumentDark(documentIsDark()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [app]);
+  if (override) return override;
+  if (app) return app.darkMode ? 'dark' : 'light';
+  return documentDark ? 'dark' : 'light';
+}
+
+/** A stroke drawn on the board: the drag in progress, or a found word's highlighter. */
+type Stroke = RibbonStroke;
 
 /** Points one found word is worth, and what a hint takes off. */
 const WORD_POINTS = 25;
@@ -67,8 +100,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   userId,
   levelIndex,
   className = '',
-  theme = 'light',
+  theme: themeOverride,
 }) => {
+  const theme = useBoardTheme(themeOverride);
   const signedIn = Boolean(userId) && !String(userId).startsWith('guest');
 
   const [stageNumber, setStageNumber] = useState(() =>
@@ -78,7 +112,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [phase, setPhase] = useState<Phase>('find');
   const [found, setFound] = useState<string[]>([]);
   const [drag, setDrag] = useState<GridCell[] | null>(null);
-  const [trail, setTrail] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const [trail, setTrail] = useState<Stroke | null>(null);
+  /** The highlighter under each found word, measured from the laid-out board. */
+  const [ribbons, setRibbons] = useState<Array<Stroke & { key: string; color: string }>>([]);
   const [hinted, setHinted] = useState<GridCell[] | null>(null);
   const [hintsUsed, setHintsUsed] = useState(0);
   /** How many times the password was tried in the wrong order. */
@@ -213,7 +249,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     return { row, col };
   };
 
-  const cellPoint = (cell: GridCell): { x: number; y: number } | null => {
+  const cellPoint = (cell: GridCell): { x: number; y: number; size: number } | null => {
     const grid = gridRef.current;
     const node = grid?.querySelector<HTMLElement>(`[data-cell="${cell.row}-${cell.col}"]`);
     if (!grid || !node) return null;
@@ -222,8 +258,40 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     return {
       x: cellBox.left - gridBox.left + cellBox.width / 2,
       y: cellBox.top - gridBox.top + cellBox.height / 2,
+      size: cellBox.width,
     };
   };
+
+  // A found word is marked with a highlighter stroke between its two end cells,
+  // drawn under the letters the way a marker goes on the paper first. Its
+  // geometry comes from the laid-out board, so it is measured again whenever the
+  // board is resized or the phone turns.
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const measure = () => {
+      const lines: Array<Stroke & { key: string; color: string }> = [];
+      found.forEach((word) => {
+        const index = board.words.findIndex((entry) => entry.word === word);
+        const placed = board.words[index];
+        if (!placed || placed.cells.length < 2) return;
+        const from = cellPoint(placed.cells[0]);
+        const to = cellPoint(placed.cells[placed.cells.length - 1]);
+        if (!from || !to) return;
+        const color = stageColors[index] ?? stageColors[0];
+        lines.push({ key: word, color: color.stroke, ...ribbonLine(from, to, from.size) });
+      });
+      setRibbons(lines);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(grid);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [found, board, stageColors]);
 
   const finishStage = useCallback(
     (didSolve: boolean) => {
@@ -297,7 +365,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   );
 
   const beginDrag = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (phase !== 'find') return;
+    if (phase === 'done') return;
     const cell = cellFromPoint(event.clientX, event.clientY);
     if (!cell) return;
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -305,7 +373,11 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     dragCells.current = [cell];
     setDrag([cell]);
     const point = cellPoint(cell);
-    setTrail(point ? { x1: point.x, y1: point.y, x2: point.x, y2: point.y } : null);
+    setTrail(
+      point
+        ? { x1: point.x, y1: point.y, x2: point.x, y2: point.y, width: Math.max(20, point.size * 0.72) }
+        : null,
+    );
     try {
       playNotificationSound('tap');
     } catch {}
@@ -316,13 +388,17 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     if (!start) return;
     const cell = cellFromPoint(event.clientX, event.clientY);
     if (!cell) return;
-    const line = lineCells(start, cell);
-    if (!line) return;
-    dragCells.current = line;
-    setDrag(line);
+    // The path follows the finger's lean rather than demanding a perfect line,
+    // and it is rebuilt from the start cell on every move, so a drag that turns
+    // back leaves no cells behind.
+    const path = dragPath(start, cell, stage.size);
+    dragCells.current = path;
+    setDrag(path);
     const from = cellPoint(start);
     const to = cellPoint(cell);
-    if (from && to) setTrail({ x1: from.x, y1: from.y, x2: to.x, y2: to.y });
+    if (from && to) {
+      setTrail({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, width: Math.max(20, from.size * 0.72) });
+    }
   };
 
   const endDrag = () => {
@@ -333,13 +409,18 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     setDrag(null);
     setTrail(null);
     if (!start || !selection) return;
+    // One cell is not a selection. On the board it means one letter of the
+    // password, and only once every word is found: tapping a leftover letter
+    // puts it in the next empty slot.
+    if (selection.length === 1) {
+      if (phase === 'secret') {
+        const index = poolIndexAtCell(board.leftovers, selection[0]);
+        if (index !== null) placeLetter(index);
+      }
+      return;
+    }
     commitSelection(selection);
   };
-
-  const wordAt = (row: number, col: number): string | null =>
-    board.words.find(
-      (entry) => found.includes(entry.word) && entry.cells.some((cell) => cell.row === row && cell.col === col),
-    )?.word ?? null;
 
   const isSelected = (row: number, col: number) => Boolean(drag?.some((cell) => cell.row === row && cell.col === col));
   const isHinted = (row: number, col: number) => Boolean(hinted?.some((cell) => cell.row === row && cell.col === col));
@@ -533,26 +614,40 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 boxShadow: SURFACES[theme].sheetShadow,
               }}
             >
-              {trail && (
-                <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+              <svg
+                className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+                aria-hidden="true"
+                data-testid="sw-strokes"
+              >
+                {ribbons.map((line) => (
                   <line
+                    key={line.key}
+                    data-testid={`sw-ribbon-${line.key}`}
+                    x1={line.x1}
+                    y1={line.y1}
+                    x2={line.x2}
+                    y2={line.y2}
+                    stroke={line.color}
+                    strokeWidth={line.width}
+                    strokeLinecap="round"
+                  />
+                ))}
+                {trail && (
+                  <line
+                    data-testid="sw-trail"
                     x1={trail.x1}
                     y1={trail.y1}
                     x2={trail.x2}
                     y2={trail.y2}
                     stroke={accent}
-                    strokeOpacity="0.22"
-                    strokeWidth="22"
+                    strokeOpacity="0.32"
+                    strokeWidth={trail.width}
                     strokeLinecap="round"
                   />
-                </svg>
-              )}
+                )}
+              </svg>
               {board.grid.map((row, rowIndex) =>
                 row.map((letter, colIndex) => {
-                  const word = wordAt(rowIndex, colIndex);
-                  const color = word
-                    ? stageColors[board.words.findIndex((entry) => entry.word === word)]
-                    : null;
                   const selected = isSelected(rowIndex, colIndex);
                   const spare = phase === 'secret' && isLeftover(rowIndex, colIndex);
                   return (
@@ -561,16 +656,18 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                       data-cell={`${rowIndex}-${colIndex}`}
                       data-testid={`sw-cell-${rowIndex}-${colIndex}`}
                       data-leftover={spare ? 'true' : undefined}
-                      className={`flex aspect-square items-center justify-center text-[15px] font-black transition-colors duration-150 ${
+                      data-selecting={selected ? 'true' : undefined}
+                      className={`relative z-[1] flex aspect-square items-center justify-center text-[15px] font-black transition-transform duration-100 ${
                         selected
-                          ? 'text-[var(--sw-accent)]'
+                          ? 'scale-[1.08] text-[var(--sw-accent)]'
                           : spare
-                            ? 'bg-[var(--sw-spare-bg)] text-[var(--sw-spare-text)]'
+                            ? 'animate-pulse bg-[var(--sw-spare-bg)] text-[var(--sw-spare-text)]'
                             : ''
                       }`}
                       style={{
-                        background: color ? color.stroke : undefined,
-                        boxShadow: 'inset 0 0 0 0.5px #E4EAE6',
+                        boxShadow: spare
+                          ? 'inset 0 0 0 1.5px var(--sw-spare-text)'
+                          : 'inset 0 0 0 0.5px var(--sw-hairline)',
                       }}
                     >
                       {letter}
@@ -590,7 +687,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 </span>
               ) : (
                 <span className="text-[11px] font-semibold text-[var(--sw-faint)]">
-                  {phase === 'find' ? 'اسحب على الحروف لحد آخر الكلمة' : 'الحروف الفاضية تحت هي كلمة السر'}
+                  {phase === 'find' ? 'اسحب على الحروف لحد آخر الكلمة' : 'اضغط على الحروف المضيئة لتكوين كلمة السر'}
                 </span>
               )}
             </div>

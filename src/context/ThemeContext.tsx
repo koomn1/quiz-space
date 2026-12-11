@@ -195,3 +195,14 @@ export function useTheme() {
   if (!context) throw new Error('useTheme must be used within ThemeProvider');
   return context;
 }
+
+/**
+ * The same theme, for a component that can also be rendered outside the provider.
+ *
+ * A game can be mounted on its own in a harness or a test, where there is no
+ * ThemeProvider; that must not be an error, and it must not be a reason to invent a
+ * default that quietly wins over the app's own switch.
+ */
+export function useThemeOptional() {
+  return React.useContext(ThemeContext);
+}
