@@ -272,7 +272,12 @@ export default function DailyQuizCard({ lang, userId, planName, isPremium, onSta
     if (isGuestRef.current) return undefined;
     return syncRef.current();
   }, [userId, tier, isGuest]);
-  useVisibilityPolling(pollSlot, isGenerating ? 5_000 : 45_000);
+  // The card needs one read when it opens and occasional refreshes for changes made in another
+  // tab/device. A 45-second idle poll costs 80 reads per open tab per hour even though the slot
+  // changes only on completion, generation or cooldown expiry. Five minutes preserves cross-tab
+  // freshness while cutting that idle load to 12 reads/hour. During a live generation, check every
+  // 15 seconds so an in-flight result is noticed without a tight retry loop. Hidden tabs pause.
+  useVisibilityPolling(pollSlot, isGenerating ? 15_000 : 300_000);
 
   useEffect(() => {
     const id = window.setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
