@@ -137,7 +137,7 @@ describe('the secret word room', () => {
     expect(screen.queryByTestId('sw-ad')).toBeNull();
   });
 
-  it('never loses the stage over a wrong password, and costs nothing', async () => {
+  it('never loses the stage over a wrong password, and costs nothing but a star', async () => {
     const stage = stageById(1)!;
     const board = buildStageBoard(stage);
     render(<SecretWordGame userId="player-1" levelIndex={0} />);
@@ -145,7 +145,6 @@ describe('the secret word room', () => {
     for (const placed of board.words) drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
     await waitFor(() => expect(screen.getByTestId('sw-pool')).toBeTruthy(), { timeout: 3000 });
 
-    // Spell it with the first two letters swapped: a real try, in the wrong order.
     const order: number[] = [];
     const used: number[] = [];
     for (const letter of stage.password) {
@@ -153,30 +152,36 @@ describe('the secret word room', () => {
       used.push(index);
       order.push(index);
     }
-    [order[0], order[1]] = [order[1], order[0]];
+    // The last two letters swapped: a real try, wrong by one pair.
+    const last = order.length - 1;
+    [order[last], order[last - 1]] = [order[last - 1], order[last]];
     for (const index of order) fireEvent.click(screen.getByTestId(`sw-pool-${index}`));
 
-    // The answer is not sent, the stage is not finished, and the letters stay put.
+    // Nothing is sent, the stage is not finished, and the letters stay put.
     expect(server.clearSecretWordStage).not.toHaveBeenCalled();
     expect(screen.queryByTestId('sw-done')).toBeNull();
     expect(screen.getByTestId('sw-wrong')).toBeTruthy();
-    expect(screen.getByTestId('sw-slot-0').dataset.wrong).toBe('true');
-    expect(screen.getByTestId('sw-slot-2').dataset.wrong).toBeUndefined();
+    expect(screen.getByTestId(`sw-slot-${last}`).dataset.wrong).toBe('true');
+    expect(screen.getByTestId(`sw-slot-${last - 1}`).dataset.wrong).toBe('true');
+    expect(screen.getByTestId('sw-slot-0').dataset.wrong).toBeUndefined();
 
-    // Take the letters back and spell it in the right order: it clears, once.
-    fireEvent.click(screen.getByTestId('sw-slot-0'));
-    const corrected: number[] = [];
-    const spent: number[] = [];
-    for (const letter of stage.password) {
-      const index = board.pool.findIndex((value, i) => value === letter && !spent.includes(i));
-      spent.push(index);
-      corrected.push(index);
-    }
-    for (const index of corrected) fireEvent.click(screen.getByTestId(`sw-pool-${index}`));
+    // One tap takes out that one letter, the letter after it slides into its
+    // place, and the marks are worked out again on the new arrangement.
+    fireEvent.click(screen.getByTestId(`sw-slot-${last - 1}`));
+    expect(screen.getByTestId(`sw-slot-${last - 1}`).textContent).toBe(stage.password[last - 1]);
+    expect(screen.getByTestId(`sw-slot-${last}`).textContent).toBe('·');
+    expect(screen.getByTestId(`sw-slot-${last - 1}`).dataset.wrong).toBeUndefined();
 
+    // One letter back and it is right: it clears, once, and the wrong try costs
+    // the same as a hint, so two stars.
+    fireEvent.click(screen.getByTestId(`sw-pool-${order[last - 1]}`));
     await waitFor(() => expect(screen.getByTestId('sw-done')).toBeTruthy());
-    expect(server.clearSecretWordStage).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('sw-answer').textContent).toBe(stage.password);
+    expect(server.clearSecretWordStage).toHaveBeenCalledTimes(1);
+    expect(server.clearSecretWordStage).toHaveBeenCalledWith(1, expect.any(Number), 0, 1);
+    const stars = Array.from(screen.getByTestId('sw-stars').querySelectorAll('svg'));
+    expect(stars).toHaveLength(3);
+    expect(stars.filter((star) => star.getAttribute('fill') === '#D97706')).toHaveLength(2);
   });
 
   it('counts a word once, however many times it is dragged', () => {

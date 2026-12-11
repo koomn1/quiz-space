@@ -34,6 +34,21 @@ export function nextStageAfter(highestCleared: number): number {
   return Math.min(Math.max(0, Math.floor(highestCleared)) + 1, STAGE_COUNT);
 }
 
+/**
+ * Stars a cleared stage pays.
+ *
+ * Three for a clean solve, two with one hint or one wrong password, one with
+ * more. A wrong password costs what a hint costs, so a guessed answer is never
+ * worth more than an honest one. The database applies this same rule from the
+ * counts the game sends, so the stars cannot be raised from the page.
+ */
+export function starsForAttempts(hintsUsed: number, wrongAttempts: number): number {
+  const penalties = Math.max(0, Math.floor(hintsUsed) || 0) + Math.max(0, Math.floor(wrongAttempts) || 0);
+  if (penalties <= 0) return MAX_STARS_PER_STAGE;
+  if (penalties === 1) return 2;
+  return 1;
+}
+
 /** Whether an ad is owed at this point in the ladder. */
 export function adDue(stagesSinceAd: number): boolean {
   return Math.max(0, Math.floor(stagesSinceAd)) >= AD_INTERVAL_STAGES;

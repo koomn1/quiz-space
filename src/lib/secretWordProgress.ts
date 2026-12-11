@@ -93,7 +93,8 @@ export async function fetchSecretWordProgress(): Promise<SecretWordProgress | nu
 export async function clearSecretWordStage(
   stage: number,
   score: number,
-  stars: number,
+  hintsUsed: number,
+  wrongAttempts: number,
 ): Promise<StageClearOutcome> {
   const refused = (reason: ClearRefusal): StageClearOutcome => ({
     ok: false,
@@ -110,7 +111,10 @@ export async function clearSecretWordStage(
     const { data, error } = await supabase.rpc('secret_word_clear_stage', {
       p_stage: Math.max(1, Math.round(Number(stage) || 0)),
       p_score: Math.max(0, Math.round(Number(score) || 0)),
-      p_stars: Math.max(0, Math.min(3, Math.round(Number(stars) || 0))),
+      // The stars are the database's to work out from these two counts, so a
+      // guessed password cannot be worth more than a clean solve.
+      p_hints: Math.max(0, Math.round(Number(hintsUsed) || 0)),
+      p_wrong: Math.max(0, Math.round(Number(wrongAttempts) || 0)),
     });
     if (error) return refused(error.code === 'PGRST301' ? 'unauthenticated' : 'unavailable');
     if (!data || typeof data !== 'object') return refused('unavailable');

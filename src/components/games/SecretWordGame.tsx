@@ -12,6 +12,7 @@ import {
   MAX_STARS_PER_STAGE,
   nextStageAfter,
   STAGE_COUNT,
+  starsForAttempts,
   stageUnlocked,
 } from '../../lib/secretWordRules';
 import {
@@ -41,13 +42,6 @@ type Phase = 'find' | 'secret' | 'done';
 const WORD_POINTS = 25;
 const SECRET_BONUS = 150;
 const HINT_COST = 20;
-
-/** Stars a cleared stage pays: clean, one hint, or more. */
-function starsForRun(hintsUsed: number): number {
-  if (hintsUsed <= 0) return MAX_STARS_PER_STAGE;
-  if (hintsUsed === 1) return 2;
-  return 1;
-}
 
 function scoreForRun(wordsFound: number, hintsUsed: number): number {
   return Math.max(0, wordsFound * WORD_POINTS + SECRET_BONUS - hintsUsed * HINT_COST);
@@ -80,6 +74,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [trail, setTrail] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
   const [hinted, setHinted] = useState<GridCell[] | null>(null);
   const [hintsUsed, setHintsUsed] = useState(0);
+  /** How many times the password was tried in the wrong order. */
+  const [wrongAttempts, setWrongAttempts] = useState(0);
   const [slots, setSlots] = useState<Array<number | null>>([]);
   /** Which slots are in the wrong place after a try, or null before a try. */
   const [wrongSlots, setWrongSlots] = useState<number[] | null>(null);
@@ -128,6 +124,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     setTrail(null);
     setHinted(null);
     setHintsUsed(0);
+    setWrongAttempts(0);
     setSlots(stage.password.split('').map(() => null));
     setWrongSlots(null);
     setOutcome(null);
@@ -219,7 +216,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       if (finishedRef.current) return;
       finishedRef.current = true;
       const score = scoreForRun(found.length, hintsUsed);
-      const stars = starsForRun(hintsUsed);
+      const stars = starsForAttempts(hintsUsed, wrongAttempts);
       setRunScore(score);
       setPhase('done');
 
@@ -243,7 +240,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       }
 
       setClaiming(true);
-      void clearSecretWordStage(stageNumber, score, stars).then(async (result) => {
+      void clearSecretWordStage(stageNumber, score, hintsUsed, wrongAttempts).then(async (result) => {
         setClaiming(false);
         setOutcome(result);
         if (result.progress) setProgress(result.progress);
@@ -265,7 +262,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         }
       });
     },
-    [found.length, hintsUsed, onComplete, signedIn, stageNumber, toast],
+    [found.length, hintsUsed, onComplete, signedIn, stageNumber, toast, wrongAttempts],
   );
 
   const commitSelection = useCallback(
@@ -348,6 +345,12 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
   const usedPool = slots.filter((index): index is number => index !== null);
 
+  /** Which filled slots hold the wrong letter for their place. */
+  const marksFor = (next: Array<number | null>): number[] =>
+    next
+      .map((poolIndex, at) => (poolIndex !== null && board.pool[poolIndex] !== stage.password[at] ? at : -1))
+      .filter((at) => at >= 0);
+
   const placeLetter = (index: number) => {
     if (phase !== 'secret' || usedPool.includes(index)) return;
     const slot = slots.findIndex((value) => value === null);
@@ -355,7 +358,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     const next = [...slots];
     next[slot] = index;
     setSlots(next);
-    setWrongSlots(null);
+    // After a wrong try the marks follow the letters as they move, so a slot that
+    // now holds the right letter turns green before the answer is complete.
+    setWrongSlots((previous) => (previous === null ? null : marksFor(next)));
     try {
       playNotificationSound('tap');
     } catch {}
@@ -372,19 +377,27 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       finishStage(true);
       return;
     }
-    const misplaced = next
-      .map((poolIndex, at) => (board.pool[poolIndex as number] === stage.password[at] ? -1 : at))
-      .filter((at) => at >= 0);
-    setWrongSlots(misplaced);
+    setWrongAttempts((count) => count + 1);
+    setWrongSlots(marksFor(next));
     try {
       playNotificationSound('delete');
     } catch {}
   };
 
+  /**
+   * Takes one letter out. Only that letter leaves: the letters after it slide one
+   * slot toward the end and keep their order, so fixing a swap in the middle does
+   * not mean retyping the tail. The marks follow the letters as they move.
+   */
   const takeBack = (slot: number) => {
     if (phase !== 'secret') return;
-    setWrongSlots(null);
-    setSlots((current) => current.map((value, index) => (index >= slot ? null : value)));
+    setSlots((current) => {
+      const next = [...current];
+      next.splice(slot, 1);
+      next.push(null);
+      setWrongSlots((previous) => (previous === null ? null : marksFor(next)));
+      return next;
+    });
   };
 
   const openStage = (id: number) => {
@@ -724,8 +737,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             {Array.from({ length: MAX_STARS_PER_STAGE }, (_, index) => (
               <Star
                 key={index}
-                className={`h-5 w-5 ${index < starsForRun(hintsUsed) ? 'text-[#D97706]' : 'text-[#D9E2DC]'}`}
-                fill={index < starsForRun(hintsUsed) ? '#D97706' : 'transparent'}
+                className={`h-5 w-5 ${index < starsForAttempts(hintsUsed, wrongAttempts) ? 'text-[#D97706]' : 'text-[#D9E2DC]'}`}
+                fill={index < starsForAttempts(hintsUsed, wrongAttempts) ? '#D97706' : 'transparent'}
                 strokeWidth={2}
               />
             ))}

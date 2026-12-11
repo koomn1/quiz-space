@@ -48,15 +48,25 @@ The game, the tests and a port all apply the same ones.
   away from the site's teal; the word list carries the same colour.
 - When the last word is found the spare cells light up, then the password slots
   and the leftover tray arrive, and the password is spelled from those letters.
-  A wrong order shakes the slots and clears them.
+- The answer checks itself once the last slot fills, and it is forgiving: a wrong
+  order shakes, marks the letters that are out of place red and the rest green,
+  keeps every letter where it is, and costs nothing but a star. Tapping a slot
+  takes that one letter out and the letters after it slide one slot toward the
+  end, so the marks follow the letters as they move.
 
 ## Rewards
 
 A cleared stage pays once, on the first clear: coins = score x 0.25 and XP =
 score x 0.4, with the same floors the arcade has always used (10 coins, 15 XP).
-Replaying a cleared stage pays nothing. Stars go through `award_game_stars`, so
-the per-stage and per-day star rules are unchanged, and `exchange_stars_for_coins`
-still trades a star for twenty coins.
+Replaying a cleared stage pays nothing.
+
+Stars follow how the stage was played: three for a clean solve, two with one hint
+or one wrong password, one with more. A wrong password costs what a hint costs,
+so a guessed answer is never worth more than an honest one. The database works
+the stars out from the hint and wrong-password counts the game sends
+(`secret_word_clear_stage`), so the page cannot raise them. They then go through
+`award_game_stars`, so the per-stage and per-day star rules are unchanged, and
+`exchange_stars_for_coins` still trades a star for twenty coins.
 
 There is no attempt cap any more. The old per-play daily cap
 (`claim_mini_game_play`) still governs the other games and is not used here.
@@ -76,7 +86,12 @@ pays nothing: it paces the ladder, it is not a currency.
 `secret_word_stage_clears` (one row per member per stage, read-only to the
 member) and `secret_word_ad_state` (the ad cursor), plus three functions:
 `secret_word_progress`, `secret_word_clear_stage` and `secret_word_ack_ad`.
-Additive only.
+`20261211150000_secret_word_stars_from_attempts.sql` adds a clear function that
+computes the stars from the attempt counts rather than taking them from the page.
+
+That migration also leaves the older three-argument form in place as a thin
+wrapper, so a page built before it keeps working while it is still cached. **The
+wrapper is temporary: drop it once the new page has been live for a day.**
 
 Everyone starts at stage 1: the stage content is new, so an old level number
 would point at a stage that did not exist under it. Coin and star balances are
