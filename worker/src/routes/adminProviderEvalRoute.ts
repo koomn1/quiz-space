@@ -70,7 +70,7 @@ export async function handleAdminProviderEvalRoute(context: RouteContext, body: 
         method: 'GET',
         headers: { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' },
       });
-      if (!response.ok) return json({ provider, action: 'models', ok: false, status: response.status, latencyMs }, 200, headers);
+      if (!response.ok) return json({ provider, action: 'models', ok: false, status: response.status, latencyMs, errorBody: (await response.text()).slice(0, 400) }, 200, headers);
       const payload = await response.json() as { data?: Array<{ id?: unknown }> };
       const models = Array.isArray(payload?.data)
         ? payload.data.map(item => item?.id).filter((id): id is string => typeof id === 'string').slice(0, 500)
@@ -108,7 +108,7 @@ export async function handleAdminProviderEvalRoute(context: RouteContext, body: 
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(requestBody),
     });
-    if (!response.ok) return json({ provider, model: input.model.trim(), ok: false, status: response.status, latencyMs }, 200, headers);
+    if (!response.ok) return json({ provider, model: input.model.trim(), ok: false, status: response.status, latencyMs, errorBody: (await response.text()).slice(0, 400) }, 200, headers);
     const payload = await response.json() as { model?: unknown; choices?: Array<{ message?: { content?: unknown } }>; usage?: unknown };
     const choice = payload?.choices?.[0]?.message?.content;
     const answer = typeof choice === 'string' ? choice : '';
