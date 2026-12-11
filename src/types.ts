@@ -579,10 +579,23 @@ export interface GeneratedQuestion {
   imageUrl?: string;
 }
 
+export interface GenerationCoverage {
+  sourceChars: number;
+  sectionCount: number;
+  sectionsProcessed: number;
+  sectionsFailed: number;
+  questionsProposed: number;
+  questionsRepaired: number;
+  questionsDropped: number;
+  droppedByReason: { tooFewOptions: number; unresolvableAnswerKey: number; unsupportedGrounding: number; duplicates: number };
+  questionsReturned: number;
+}
+
 export interface GeneratedQuiz {
   title: string;
   description: string;
   questions: GeneratedQuestion[];
+  coverage?: GenerationCoverage;
 }
 export function getUserRoleAndPlan(stats: UserStats | null): { role: 'student' | 'teacher'; plan: 'Free' | 'Silver' | 'Gold' | 'Diamond' } {
   let plan: 'Free' | 'Silver' | 'Gold' | 'Diamond' = 'Free';

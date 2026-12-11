@@ -6,6 +6,7 @@
 import React from 'react';
 
 import { Question, Quiz } from '../types';
+import type { GenerationCoverage } from '../types';
 import { Plus, Trash2, Camera, Star, Bot, Wand2, Save, FileText, ChevronLeft, Image as ImageIcon, HelpCircle, Clock, Check, MessageSquare, User, BookOpen, Tag, FolderOpen, XCircle, Search, Crown, Eye } from 'lucide-react';
 import { createQuiz, updateQuiz, getQuizzes, getOwnedQuizWithAnswers, persistQuestionImages } from '../lib/db';
 import { translations } from '../lib/i18n';
@@ -801,6 +802,21 @@ export default function QuizCreator({
     );
     clearDuplicatesNotice();
   }, [duplicatesRemoved, isAr, clearDuplicatesNotice]);
+  const [generationCoverage, setGenerationCoverage] = React.useState<GenerationCoverage | null>(null);
+  React.useEffect(() => {
+    const handleCoverage = (event: Event) => {
+      const detail = (event as CustomEvent<GenerationCoverage>).detail;
+      if (detail) setGenerationCoverage(detail);
+    };
+    const clearCoverage = () => setGenerationCoverage(null);
+    window.addEventListener('quizspace:generation-coverage', handleCoverage);
+    window.addEventListener('quizspace:generation-coverage-clear', clearCoverage);
+    return () => {
+      window.removeEventListener('quizspace:generation-coverage', handleCoverage);
+      window.removeEventListener('quizspace:generation-coverage-clear', clearCoverage);
+    };
+  }, []);
+
   const hasCheckedPendingExtractionJob = React.useRef(false);
 
   // Synchronize extraction progress without overwriting the separate
@@ -1688,6 +1704,8 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
     setExtractedSourcePreview(null);
     setOcrError(null);
     setManualSolveOnlyNotice(null);
+    setGenerationCoverage(null);
+    window.dispatchEvent(new CustomEvent('quizspace:generation-coverage-clear'));
     setFileGuidance('');
     setFileGuidanceMessages([]);
     setFileGuidanceError(null);
@@ -4222,6 +4240,12 @@ A computer is a digital electronic machine...
             </div>
 
             {ocrError && activeMode === 'manual' && renderErrorMsg(ocrError)}
+
+            {generationCoverage && activeMode === 'manual' && (
+              <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-right text-sm font-bold leading-7 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200" dir="rtl">
+                تم فحص {generationCoverage.sectionsProcessed} من {generationCoverage.sectionCount} أجزاء الملف (تعذر {generationCoverage.sectionsFailed})، وأُنشئ {generationCoverage.questionsReturned} سؤالًا بعد مراجعة {generationCoverage.questionsProposed} سؤالًا مقترحًا وإصلاح {generationCoverage.questionsRepaired} مفتاح إجابة. أُسقط {generationCoverage.questionsDropped}: {generationCoverage.droppedByReason.tooFewOptions} لخيارات غير كافية، و{generationCoverage.droppedByReason.unresolvableAnswerKey} لمفتاح غير قابل للإصلاح، و{generationCoverage.droppedByReason.unsupportedGrounding} لإجابة غير مدعومة، و{generationCoverage.droppedByReason.duplicates} للتكرار. راجع الأسئلة المستلمة قبل الحفظ.
+              </div>
+            )}
 
             {verifiedQuestionsCount !== null && !postExtractionSolvePending && !manualSolveOnlyNotice && (
               <div className="rounded-[28px] border border-emerald-200/70 bg-emerald-50/80 p-5 shadow-sm dark:border-emerald-900/50 dark:bg-emerald-950/20" dir="rtl">

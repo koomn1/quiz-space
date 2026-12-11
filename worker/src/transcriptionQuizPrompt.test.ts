@@ -8,6 +8,8 @@ describe('buildTranscriptionQuizPrompt', () => {
     const prompt = buildTranscriptionQuizPrompt('--- صفحة 1 ---\nنص المصدر.', '');
     expect(prompt).toContain('قبل إضافة سؤال جديد');
     expect(prompt).toContain('سجّل الحقيقة التي يختبرها');
+    expect(prompt).toContain('كل حقيقة تعليمية مفيدة مختلفة في هذا الجزء');
+    expect(prompt).toContain('مرّ على النص من أوله إلى آخره');
     expect(prompt).toContain('قارن الحقيقة المقصودة دلاليًا');
     expect(prompt).toContain('ادمجهما في سؤال واحد');
   });

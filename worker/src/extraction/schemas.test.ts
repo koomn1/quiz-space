@@ -8,6 +8,7 @@ import {
   normalizeTrueFalseOptions,
   questionFingerprint,
   repairGeneratedQuestions,
+  repairGeneratedQuestionsDetailed,
   resolveCorrectIndex,
   sourceFileBaseName,
   validateGeneratedQuestions,
@@ -216,6 +217,31 @@ describe('worker/src/extraction/schemas: Normalization & Parsing', () => {
     it('repairs 1-based and string indexes when the answer text is absent', () => {
       expect(repairGeneratedQuestions([{ text: 'one-based', type: 'mcq', options: ['A', 'B'], correctIndex: 2, correctAnswer: '' }])[0]).toMatchObject({ correctIndex: 1, correctAnswer: 'B' });
       expect(repairGeneratedQuestions([{ text: 'string', type: 'mcq', options: ['A', 'B'], correctIndex: '1', correctAnswer: '' }])[0]).toMatchObject({ correctIndex: 1, correctAnswer: 'B' });
+    });
+
+
+
+    it('repairs index/answer disagreement by honoring a valid off-by-one answer letter over a wrong index', () => {
+      const result = repairGeneratedQuestionsDetailed([
+        { text: 'Arabic B', type: 'mcq', options: ['أول', 'ثان', 'ثالث', 'رابع'], correctIndex: 0, correctAnswer: 'ب' },
+        { text: 'Latin D', type: 'mcq', options: ['A', 'B', 'C', 'D'], correctIndex: 1, correctAnswer: 'D' },
+      ]);
+      expect(result.questions.map(q => q.correctIndex)).toEqual([1, 3]);
+      expect(result.repairedCount).toBe(2);
+    });
+
+    it('repairs Arabic and Latin option labels and spaced option text, reporting per-reason counts', () => {
+      const result = repairGeneratedQuestionsDetailed([
+        { text: 'Arabic letter', type: 'mcq', options: ['الأولى', 'الثانية', 'الثالثة', 'الرابعة'], correctIndex: -1, correctAnswer: 'ب' },
+        { text: 'Latin letter', type: 'mcq', options: ['alpha', 'beta', 'gamma', 'delta'], correctIndex: -1, correctAnswer: ' C ' },
+        { text: 'Whitespace', type: 'mcq', options: ['North   bank', 'South bank'], correctIndex: 0, correctAnswer: '  south   bank  ' },
+        { text: 'True false Arabic', type: 'tf', options: ['صح', 'خطأ'], correctIndex: -1, correctAnswer: '  صَحّ  ' },
+        { text: 'True false English', type: 'tf', options: ['True', 'False'], correctIndex: -1, correctAnswer: ' FALSE ' },
+      ]);
+      expect(result.questions.map(question => question.correctIndex)).toEqual([1, 2, 1, 0, 1]);
+      expect(result.repairedCount).toBe(5);
+      expect(result.droppedTooFewOptions).toBe(0);
+      expect(result.droppedUnresolvableAnswerKey).toBe(0);
     });
 
     it('drops only unrepairable keys and returns an Arabic error when none are repairable', () => {

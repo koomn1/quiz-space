@@ -3,6 +3,7 @@ import React from 'react';
 import { createQuiz } from '../lib/db';
 import { dedupeGeneratedQuestions, filterValidGeneratedQuestions } from '../lib/quizGenerationValidation';
 import { Question, Quiz, GeneratedQuiz } from '../types';
+import type { GenerationCoverage } from '../types';
 import { generateQuizWithFallback, validateAndCleanQuiz } from './useQuizzes';
 import { ocrAttachment } from '../lib/cosmoOcr';
 import { createExtractionJob, getExtractionJob, generateQuizFromTranscription } from '../services/aiWorkerClient';
@@ -122,6 +123,7 @@ export function useQuizGenerator() {
       } = params;
 
       setDuplicatesRemoved(0);
+      window.dispatchEvent(new CustomEvent('quizspace:generation-coverage-clear'));
 
       const automaticCount = totalQuestions <= 0 && type !== 'file_direct';
       const sourceLength = type === 'pasted_text' ? (text || '').length : type === 'topic' ? (topic || '').length : 0;
@@ -142,6 +144,7 @@ export function useQuizGenerator() {
       let lastGenerationError: Error | null = null;
       let finalTitle = '';
       let finalDescription = '';
+      let fileGenerationCoverage: GenerationCoverage | undefined;
 
       // Smaller responses finish more reliably under provider load and expose
       // progress after each completed batch instead of waiting at 0/N.
@@ -214,9 +217,11 @@ export function useQuizGenerator() {
         const emptyPage = ocr.text.split(/^--- صفحة \d+ ---$/m).slice(1).findIndex(page => !page.trim());
         if (emptyPage >= 0) throw new Error(`الصفحة ${emptyPage + 1} ما اتقريتش. لم يتم إنشاء اختبار من قراءة ناقصة.`);
         const result = await generateQuizFromTranscription({ transcription: ocr.text, pageCount, customInstruction }) as GeneratedQuiz & { warnings?: string[] };
-        console.info('Scanned-PDF quiz pipeline timing', { pageCount, ocrWallMs: ocr.wallMs, totalWallMs: Date.now() - scanTimer, transcriptionChars: ocr.text.length, warnings: result.warnings });
+        console.info('Scanned-PDF quiz pipeline timing', { pageCount, ocrWallMs: ocr.wallMs, totalWallMs: Date.now() - scanTimer, transcriptionChars: ocr.text.length, warnings: result.warnings, coverage: result.coverage });
         accumulatedQuestions = result.questions || [];
+        fileGenerationCoverage = result.coverage;
         finalTitle = result.title || '';
+        if (result.coverage) window.dispatchEvent(new CustomEvent('quizspace:generation-coverage', { detail: result.coverage }));
         finalDescription = result.description || '';
         if (ocr.warnings?.length) console.warn('OCR transcription source-match warnings', ocr.warnings);
       } else if (type === 'file_direct') {
@@ -490,6 +495,7 @@ export function useQuizGenerator() {
           questions: accumulatedQuestions,
           title: finalQuizTitle,
           description: finalQuizDesc,
+          coverage: fileGenerationCoverage,
         };
       }
 
@@ -521,6 +527,7 @@ export function useQuizGenerator() {
         questions: accumulatedQuestions,
         title: finalQuizTitle,
         description: finalQuizDesc,
+        coverage: fileGenerationCoverage,
       };
     },
   });

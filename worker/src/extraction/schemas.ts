@@ -47,6 +47,14 @@ export function normalizeTrueFalseOptions(questionText: string, options: string[
   return options;
 }
 
+function answerOptionMarkerIndex(answer: string): number {
+  const value = normalizeAnswerText(answer).replace(/^[([{\s]*|[)\]}\s.,،:؛]+$/gu, '').trim();
+  const markers: Record<string, number> = { a: 0, b: 1, c: 2, d: 3, 'أ': 0, 'ا': 0, 'ب': 1, 'ج': 2, 'د': 3 };
+  const marker = markers[value] ?? -1;
+  const hasExplicitLabel = /^[\[(]?[a-dأبجد][)\].:：-]?$/u.test(value);
+  return hasExplicitLabel ? marker : -1;
+}
+
 export function resolveCorrectIndex(raw: any, options: string[], type: 'mcq' | 'tf'): number {
   const answer = normalizeAnswerText(raw?.correctAnswer ?? raw?.correct_answer ?? raw?.answer ?? raw?.correctOption);
   if (answer) {
@@ -56,6 +64,8 @@ export function resolveCorrectIndex(raw: any, options: string[], type: 'mcq' | '
       if (['صح', 'صحيح', 'true', 'yes', 'نعم'].includes(answer)) return 0;
       if (['خطأ', 'خاطئ', 'false', 'no', 'لا'].includes(answer)) return 1;
     }
+    const markerIndex = answerOptionMarkerIndex(answer);
+    if (markerIndex >= 0 && markerIndex < options.length) return markerIndex;
   }
   const rawIndex = raw?.correctIndex;
   const suppliedIndex = typeof rawIndex === 'number'
@@ -144,28 +154,50 @@ export function validateStrictQuizPayload(value: unknown, allowedTypes: AllowedQ
   return { valid: errors.length === 0, questions: rawQuestions, errors };
 }
 
-export function repairGeneratedQuestions(questions: any[]): any[] {
-  return questions.flatMap((question) => {
+export interface RepairedQuestionsResult {
+  questions: any[];
+  repairedCount: number;
+  droppedTooFewOptions: number;
+  droppedUnresolvableAnswerKey: number;
+}
+
+export function repairGeneratedQuestionsDetailed(questions: any[]): RepairedQuestionsResult {
+  let repairedCount = 0;
+  let droppedTooFewOptions = 0;
+  let droppedUnresolvableAnswerKey = 0;
+  const kept = questions.flatMap((question) => {
     if (!question?.text) return [];
     if (question.type === 'essay') return [question];
-    if (!Array.isArray(question.options) || question.options.length < 2) return [];
+    if (!Array.isArray(question.options) || question.options.length < 2) {
+      droppedTooFewOptions += 1;
+      return [];
+    }
 
     const answerValue = question.correctAnswer ?? question.correct_answer ?? question.answer ?? question.correctOption;
-    const answer = normalizeAnswerText(answerValue);
-    const matchingAnswerIndex = answer
+    const explicitIndex = Number.isInteger(question.correctIndex) ? question.correctIndex : -1;
+    const optionLetterIndex = answerOptionMarkerIndex(String(answerValue ?? ''));
+    const effectiveAnswerValue = optionLetterIndex >= 0 && optionLetterIndex < question.options.length
+      ? question.options[optionLetterIndex]
+      : answerValue;
+    const answer = normalizeAnswerText(effectiveAnswerValue);
+    let correctIndex = answer
       ? question.options.findIndex((option: unknown) => normalizeAnswerText(option) === answer)
       : -1;
-    let correctIndex = matchingAnswerIndex;
-    if (correctIndex < 0 && answer && question.type === 'tf') {
-      correctIndex = resolveCorrectIndex({ correctAnswer: answerValue }, question.options, 'tf');
+    if (correctIndex < 0) correctIndex = resolveCorrectIndex({ ...question, correctAnswer: answerValue }, question.options, question.type === 'tf' ? 'tf' : 'mcq');
+    if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= question.options.length) {
+      droppedUnresolvableAnswerKey += 1;
+      return [];
     }
-    if (correctIndex < 0 && !answer) {
-      correctIndex = resolveCorrectIndex({ correctIndex: question.correctIndex }, question.options, question.type === 'tf' ? 'tf' : 'mcq');
-    }
-    if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= question.options.length) return [];
 
-    return [{ ...question, correctIndex, correctAnswer: question.options[correctIndex] }];
+    const correctAnswer = question.options[correctIndex];
+    if (question.correctIndex !== correctIndex || question.correctAnswer !== correctAnswer) repairedCount += 1;
+    return [{ ...question, correctIndex, correctAnswer }];
   });
+  return { questions: kept, repairedCount, droppedTooFewOptions, droppedUnresolvableAnswerKey };
+}
+
+export function repairGeneratedQuestions(questions: any[]): any[] {
+  return repairGeneratedQuestionsDetailed(questions).questions;
 }
 
 export function validateGeneratedQuestions(questions: any[]): any[] {

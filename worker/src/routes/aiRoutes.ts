@@ -4,11 +4,11 @@ import { LessonStepScanner } from '../lessonStream';
 import { extractPdfTextContent, extractQuestionsFromText } from '../documentExtraction';
 import { extractExcelText } from '../extractionJobs';
 import { parseAllowedQuestionTypes } from '../extraction/prompts';
-import { buildTranscriptionDedupPrompt } from '../transcriptionDedupPrompt';
 import { deduplicateSimilarQuestions } from '../transcriptionQuestionDedup';
 import { filterGroundedQuestions } from '../transcriptionGrounding';
 import { buildTranscriptionQuizPrompt } from '../transcriptionQuizPrompt';
-import { normalizeQuestions, repairGeneratedQuestions, validateStrictQuizPayload } from '../extraction/schemas';
+import { normalizeQuestions, repairGeneratedQuestionsDetailed, validateStrictQuizPayload } from '../extraction/schemas';
+import { splitTranscriptionSections } from '../transcriptionSections';
 import { generateCerebrasText } from '../providerChain';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
 import type { Env } from '../platform';
@@ -521,101 +521,176 @@ export async function handleAiRoutes(
     if (pageMarkers.length !== pageCount || pageMarkers.some((page, index) => page !== index + 1)) return json({ error: 'Page transcription is incomplete or out of order.' }, 422, headers);
     const customInstruction = typeof body.customInstruction === 'string' ? body.customInstruction : '';
     const allowed = parseAllowedQuestionTypes(customInstruction);
-    let lastError = 'unknown schema error';
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      try {
-        const compositionPrompt = buildTranscriptionQuizPrompt(transcription, customInstruction, allowed);
-        const response = await generateCerebrasText(env, [{ role: 'user', content: compositionPrompt }], {
-          max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
-          validateResponse: text => {
-            const parsed = extractJson(text);
-            const validation = validateStrictQuizPayload(parsed, allowed, { allowQuestionAnswerRepair: true });
-            if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
-          },
-        });
-        const firstPayload: any = extractJson(response.text);
-        const firstValidation = validateStrictQuizPayload(firstPayload, allowed, { allowQuestionAnswerRepair: true });
-        if (!firstValidation.valid) throw new Error(firstValidation.errors.slice(0, 5).join('; '));
-        const firstNormalized = normalizeQuestions(firstPayload, allowed);
-        const firstCandidates = repairGeneratedQuestions(firstNormalized);
-        if (!firstCandidates.length) throw new Error('تعذر إنشاء الاختبار: لم يبقَ أي سؤال بإجابة صحيحة قابلة للإصلاح.');
-        const candidateCountIn = firstCandidates.length;
-        const transcriptDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(transcription));
-        const transcriptSha256 = [...new Uint8Array(transcriptDigest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    try {
+    const sections = splitTranscriptionSections(transcription);
+    const transcriptDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(transcription));
+    const transcriptSha256 = [...new Uint8Array(transcriptDigest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+    const candidateQuestions: any[] = [];
+    let title = '';
+    let description = '';
+    let proposedQuestions = 0;
+    let repairedQuestions = 0;
+    let droppedTooFewOptions = 0;
+    let droppedUnresolvableAnswerKey = 0;
+    let droppedUnsupportedGrounding = 0;
+    let droppedDuplicateText = 0;
+    let sectionsProcessed = 0;
+    let sectionsFailed = 0;
+    let providerTrace = '';
 
-        // Guard both sides of the semantic pass: unsupported content never reaches the client, and
-        // bad candidates do not get to steer the second-pass model into another topic.
-        const groundedFirst = filterGroundedQuestions(firstCandidates, transcription);
-        if (groundedFirst.dropped.length) {
-          console.warn('Transcription grounding guard dropped candidates', groundedFirst.dropped);
+    for (const section of sections) {
+      let sectionSucceeded = false;
+      let sectionError = 'unknown schema error';
+      let attemptProposed = 0;
+      let attemptRepaired = 0;
+      let attemptDroppedOptions = 0;
+      let attemptDroppedKeys = 0;
+      let attemptDroppedGrounding = 0;
+      for (let attempt = 0; attempt < 2 && !sectionSucceeded; attempt += 1) {
+        if (attempt > 0) {
+          attemptProposed = 0;
+          attemptRepaired = 0;
+          attemptDroppedOptions = 0;
+          attemptDroppedKeys = 0;
+          attemptDroppedGrounding = 0;
         }
-        if (!groundedFirst.questions.length) throw new Error('Grounding guard rejected every generated question.');
+        try {
+          const sectionPrompt = buildTranscriptionQuizPrompt(section.text, customInstruction, allowed);
+          const firstResponse = await generateCerebrasText(env, [{ role: 'user', content: sectionPrompt }], {
+            max_tokens: 8_000, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
+            validateResponse: text => {
+              const parsed = extractJson(text);
+              const validation = validateStrictQuizPayload(parsed, allowed, { allowQuestionAnswerRepair: true });
+              if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
+            },
+          });
+          const firstPayload: any = extractJson(firstResponse.text);
+          const firstValidation = validateStrictQuizPayload(firstPayload, allowed, { allowQuestionAnswerRepair: true });
+          if (!firstValidation.valid) throw new Error(firstValidation.errors.slice(0, 5).join('; '));
+          const rawFirstQuestions = Array.isArray(firstPayload.questions) ? firstPayload.questions : [];
+          attemptProposed = rawFirstQuestions.length;
+          const firstNormalized = normalizeQuestions(firstPayload, allowed);
+          const normalizedDuplicateCount = Math.max(0, rawFirstQuestions.length - firstNormalized.length);
+          const firstRepair = repairGeneratedQuestionsDetailed(firstNormalized);
+          attemptRepaired += firstRepair.repairedCount;
+          attemptDroppedOptions += firstRepair.droppedTooFewOptions;
+          attemptDroppedKeys += firstRepair.droppedUnresolvableAnswerKey;
+          if (!firstRepair.questions.length) {
+            proposedQuestions += attemptProposed;
+            repairedQuestions += attemptRepaired;
+            droppedTooFewOptions += attemptDroppedOptions;
+            droppedUnresolvableAnswerKey += attemptDroppedKeys;
+            droppedDuplicateText += normalizedDuplicateCount;
+            sectionsProcessed += 1;
+            sectionSucceeded = true;
+            providerTrace = `${firstResponse.provider}/${firstResponse.model}`;
+            continue;
+          }
+          const groundedFirst = filterGroundedQuestions(firstRepair.questions, section.text);
+          attemptDroppedGrounding += new Set(groundedFirst.dropped.map(drop => drop.index)).size;
+          if (!groundedFirst.questions.length) {
+            proposedQuestions += attemptProposed;
+            repairedQuestions += attemptRepaired;
+            droppedTooFewOptions += attemptDroppedOptions;
+            droppedUnresolvableAnswerKey += attemptDroppedKeys;
+            droppedUnsupportedGrounding += attemptDroppedGrounding;
+            droppedDuplicateText += normalizedDuplicateCount;
+            sectionsProcessed += 1;
+            sectionSucceeded = true;
+            providerTrace = `${firstResponse.provider}/${firstResponse.model}`;
+            continue;
+          }
 
-        const secondPassPrompt = buildTranscriptionDedupPrompt(transcription, {
-          title: String(firstPayload.title || 'اختبار مستخرج من الملف'),
-          description: String(firstPayload.description || ''),
-          questions: groundedFirst.questions,
-        }, allowed);
-        const consolidatedResponse = await generateCerebrasText(env, [{ role: 'user', content: secondPassPrompt }], {
-          max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
-          validateResponse: text => {
-            const parsed = extractJson(text);
-            const validation = validateStrictQuizPayload(parsed, allowed, { allowQuestionAnswerRepair: true });
-            if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
-          },
-        });
-        const payload: any = extractJson(consolidatedResponse.text);
-        const finalValidation = validateStrictQuizPayload(payload, allowed, { allowQuestionAnswerRepair: true });
-        if (!finalValidation.valid) throw new Error(finalValidation.errors.slice(0, 5).join('; '));
-        const normalized = normalizeQuestions(payload, allowed);
-        const validatedQuestions = repairGeneratedQuestions(normalized);
-        if (!validatedQuestions.length) throw new Error('تعذر إنشاء الاختبار: لم يبقَ أي سؤال بإجابة صحيحة قابلة للإصلاح.');
-        const groundedFinal = filterGroundedQuestions(validatedQuestions, transcription);
-        if (groundedFinal.dropped.length) {
-          console.warn('Transcription grounding guard dropped consolidated candidates', groundedFinal.dropped);
+          candidateQuestions.push(...groundedFirst.questions);
+          if (!title) title = String(firstPayload.title || '');
+          if (!description) description = String(firstPayload.description || '');
+          proposedQuestions += attemptProposed;
+          repairedQuestions += attemptRepaired;
+          droppedTooFewOptions += attemptDroppedOptions;
+          droppedUnresolvableAnswerKey += attemptDroppedKeys;
+          droppedUnsupportedGrounding += attemptDroppedGrounding;
+          droppedDuplicateText += normalizedDuplicateCount;
+          sectionsProcessed += 1;
+          providerTrace = 'cerebras/gpt-oss-120b section composer';
+          sectionSucceeded = true;
+        } catch (error) {
+          sectionError = error instanceof Error ? error.message : String(error);
+          console.warn('Transcription section composition attempt failed', { section: section.index, attempt: attempt + 1, error: sectionError });
         }
-        if (!groundedFinal.questions.length) throw new Error('Grounding guard rejected every consolidated question.');
-        const deterministic = deduplicateSimilarQuestions(groundedFinal.questions);
-        if (deterministic.duplicatesDropped) {
-          console.warn('Transcription quiz deterministic near-duplicate questions removed', deterministic.duplicatePairs);
-        }
-        const questions = deterministic.questions;
-        const groundingDroppedCount = new Set([...groundedFirst.dropped, ...groundedFinal.dropped].map(drop => drop.index)).size;
-        const dedupDroppedPairs = Math.max(0, groundedFirst.questions.length - groundedFinal.questions.length) + deterministic.duplicatesDropped;
-        const sourceWords = new Set(transcription.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || []);
-        const warnings: string[] = [];
-        for (const question of questions) {
-          const content = `${question.text || ''} ${question.correctAnswer || ''}`;
-          const tokens = content.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || [];
-          const absent = [...new Set<string>(tokens.filter((token: string) => token.length >= 4 && !sourceWords.has(token)))];
-          if (absent.length) warnings.push(`question ${question.number}: ${absent.slice(0, 6).join(', ')}`);
-        }
-        if (warnings.length) console.warn('OCR source mismatch warnings', warnings);
-        const responseBody = {
-          title: String(payload.title || 'اختبار مستخرج من الملف'),
-          description: String(payload.description || ''), questions,
-          provider: `${response.provider}/${response.model}; semantic-dedup=${consolidatedResponse.provider}/${consolidatedResponse.model}`,
-          warnings, pageCount,
-        };
-        await logAiPerformance(env, authHeader, {
-          user_id: userId,
-          operation: 'generation',
-          provider: `${response.provider}/${response.model}+${consolidatedResponse.provider}/${consolidatedResponse.model}`,
-          model: response.model,
-          status: 'success',
-          latency_ms: Date.now() - startTime,
-          total_pages: pageCount,
-          transcript_chars: transcription.length,
-          transcript_sha256: transcriptSha256,
-          candidates_in: candidateCountIn,
-          kept: questions.length,
-          dropped_grounding: groundingDroppedCount,
-          dropped_dedup: dedupDroppedPairs,
-        });
-        return json(responseBody, 200, headers);
-      } catch (error) { lastError = error instanceof Error ? error.message : String(error); }
+      }
+      if (!sectionSucceeded) {
+        sectionsFailed += 1;
+        proposedQuestions += attemptProposed;
+        repairedQuestions += attemptRepaired;
+        droppedTooFewOptions += attemptDroppedOptions;
+        droppedUnresolvableAnswerKey += attemptDroppedKeys;
+        droppedUnsupportedGrounding += attemptDroppedGrounding;
+        console.warn('Transcription section skipped after retries', { section: section.index, error: sectionError });
+      }
     }
-    return json({ error: lastError.startsWith('تعذر إنشاء الاختبار: لم يبقَ أي سؤال بإجابة صحيحة قابلة للإصلاح.') ? lastError : `Quiz composition failed strict schema validation: ${lastError}` }, 502, headers);
+
+    const deduplicated = deduplicateSimilarQuestions(candidateQuestions);
+    const questions = deduplicated.questions;
+    if (!questions.length) {
+      return json({ error: 'تعذر إنشاء أسئلة من محتوى الملف. لم تُنتَج أسئلة موثوقة من أي جزء.' }, 502, headers);
+    }
+    const droppedDuplicates = deduplicated.duplicatesDropped + droppedDuplicateText;
+    const droppedTotal = droppedTooFewOptions + droppedUnresolvableAnswerKey + droppedUnsupportedGrounding + droppedDuplicates;
+    const coverage = {
+      sourceChars: transcription.length,
+      sectionCount: sections.length,
+      sectionsProcessed,
+      sectionsFailed,
+      questionsProposed: proposedQuestions,
+      questionsRepaired: repairedQuestions,
+      questionsDropped: droppedTotal,
+      questionsReturned: questions.length,
+      droppedByReason: {
+        tooFewOptions: droppedTooFewOptions,
+        unresolvableAnswerKey: droppedUnresolvableAnswerKey,
+        unsupportedGrounding: droppedUnsupportedGrounding,
+        duplicates: droppedDuplicates,
+      },
+    };
+    const sourceWords = new Set(transcription.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || []);
+    const warnings: string[] = [];
+    for (const question of questions) {
+      const content = `${question.text || ''} ${question.correctAnswer || ''}`;
+      const tokens = content.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || [];
+      const absent = [...new Set<string>(tokens.filter((token: string) => token.length >= 4 && !sourceWords.has(token)))];
+      if (absent.length) warnings.push(`question ${question.number}: ${absent.slice(0, 6).join(', ')}`);
+    }
+    if (warnings.length) console.warn('OCR source mismatch warnings', warnings);
+    if (sectionsProcessed < sections.length) console.warn('Transcription coverage incomplete', { sections: sections.length, processed: sectionsProcessed });
+    const responseBody = {
+      title: title || 'اختبار مستخرج من الملف',
+      description,
+      questions,
+      provider: providerTrace,
+      warnings,
+      pageCount,
+      coverage,
+    };
+    await logAiPerformance(env, authHeader, {
+      user_id: userId,
+      operation: 'generation',
+      provider: providerTrace,
+      model: 'gpt-oss-120b',
+      status: 'success',
+      latency_ms: Date.now() - startTime,
+      total_pages: pageCount,
+      transcript_chars: transcription.length,
+      transcript_sha256: transcriptSha256,
+      candidates_in: proposedQuestions,
+      kept: questions.length,
+      dropped_grounding: droppedUnsupportedGrounding,
+      dropped_dedup: droppedDuplicates,
+    });
+    return json(responseBody, 200, headers);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    return json({ error: `Quiz composition failed: ${detail}` }, 502, headers);
+  }
   }
 
   if (path === '/api/ai/generate') {
