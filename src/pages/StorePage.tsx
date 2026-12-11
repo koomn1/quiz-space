@@ -159,11 +159,18 @@ export default function StorePage({
 
       {/* Content Area */}
       {viewMode === 'games' ? (
-        <section className="space-y-6">
+        /* The daily box floats over this page too, so the arcade gets a strip of clearance at its
+           end on phones: the last card (the levels board) can then rest above the box instead of
+           under it. Desktop has no floating box over the content column, so no padding there. */
+        <section className="space-y-6 pb-24 sm:pb-0">
           <ArcadeHub userId={userId} onOpenStore={() => setViewMode('store')} />
         </section>
       ) : (
-        <section className="space-y-6">
+        /* Same floating box, a different problem: measured at 390x844 the stars card's two
+           convert buttons land at 732 and 784, inside the box's 770-834 band, so at rest a real
+           purchase button sat under the box. The phone gets a strip of clearance above the card
+           so both buttons start below that band. Desktop has no box over the content column. */
+        <section className="space-y-6 pt-28 sm:pt-0">
           <StarsShelf userId={userId} onChanged={() => void refresh()} />
           <IndependentStore
             userId={userId}

@@ -207,6 +207,26 @@ function readCosmoFile(v: unknown): CosmoFileAction | undefined {
 
 const localChatKey = (userId?: string | null) => `spacequiz-cosmo-${userId || 'guest'}`;
 
+// Phone-width screens get their own composer placeholder. The desktop sentence is longer than a
+// 360px field can hold, so the browser clips it mid-sentence there; the empty state already spells
+// out what Cosmo can do, so on a phone the field only has to name it.
+const PHONE_WIDTH_QUERY = '(max-width: 639px)';
+
+function usePhoneWidth(): boolean {
+  const [isPhone, setIsPhone] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia(PHONE_WIDTH_QUERY).matches;
+  });
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const query = window.matchMedia(PHONE_WIDTH_QUERY);
+    const onChange = (event: MediaQueryListEvent) => setIsPhone(event.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return isPhone;
+}
+
 function attachmentToFile(attachment: ChatAttachment): File {
   const binary = atob(attachment.data);
   const bytes = new Uint8Array(binary.length);
@@ -299,6 +319,7 @@ export default function AIChat({
   onNavigate,
 }: AIChatProps) {
   const isAr = lang === 'ar';
+  const isPhoneWidth = usePhoneWidth();
   // Effort levels per plan: Diamond all three, Gold and a live free trial medium + low, Silver/Free low only.
   type EffortKey = 'low' | 'medium' | 'high';
   const effortKeys: EffortKey[] = ['low', 'medium', 'high'];
@@ -1728,7 +1749,11 @@ export default function AIChat({
                   autoReasoning: (level) => `التفكير التلقائي: ${level}`,
                   reasoningTitle: 'مستوى التفكير يحدده اشتراكك الحالي',
                 } : undefined}
-                placeholder={isAr ? `اسأل ${ASSISTANT_NAME_AR} أي سؤال دراسي، أو اطلب تلخيص ملف، أو ابحث في اختباراتك...` : `Ask ${ASSISTANT_NAME_EN} anything, request a summary, or search your quizzes...`}
+                placeholder={
+                  isPhoneWidth
+                    ? (isAr ? `اسأل ${ASSISTANT_NAME_AR} أي سؤال دراسي...` : `Ask ${ASSISTANT_NAME_EN} about anything you are studying...`)
+                    : (isAr ? `اسأل ${ASSISTANT_NAME_AR} أي سؤال دراسي، أو اطلب تلخيص ملف، أو ابحث في اختباراتك...` : `Ask ${ASSISTANT_NAME_EN} anything, request a summary, or search your quizzes...`)
+                }
                 sources={[
                   { key: 'files', name: isAr ? 'ملفات وصور' : 'Photos & files', description: isAr ? 'ارفع من جهازك' : 'Upload from this device', icon: Paperclip, attach: true },
                   { key: 'web', name: isAr ? 'بحث في الويب' : 'Web search', description: isAr ? 'نتائج مباشرة' : 'Live results', icon: Globe },
@@ -1774,10 +1799,17 @@ export default function AIChat({
 
             </div>
 
-            {/* Privacy & Security Guarantee Note */}
-            <div className="mt-2.5 hidden items-center justify-center gap-2 text-center text-xs text-slate-400 sm:flex">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>
+            {/* Privacy & Security Guarantee Note. It stays on phones as one short line: it is
+                reassurance about the member's own files, and hiding it there traded that away for
+                twenty pixels. The full sentence still runs from sm up. */}
+            <div className="mt-1.5 flex items-start justify-center gap-1.5 text-center text-[10px] leading-tight text-slate-400 sm:mt-2.5 sm:items-center sm:gap-2 sm:text-xs">
+              <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-400 sm:mt-0 sm:h-3.5 sm:w-3.5" />
+              <span className="sm:hidden">
+                {isAr
+                  ? 'ملفاتك تُحذف بعد استخراج المحتوى، ولا تُحفظ في قاعدة البيانات.'
+                  : 'Your files are deleted after extraction and never stored in the database.'}
+              </span>
+              <span className="hidden sm:inline">
                 {isAr
                   ? 'خصوصية: الملفات تُرفع لسيرفراتنا لمعالجتها وتُحذف بعد استخراج المحتوى، ولا تُحفظ في قاعدة البيانات • المحادثة مرتبطة بحسابك.'
                   : 'Privacy: files are uploaded for processing and deleted once their content is extracted; they are not kept in the database • Chats are tied to your account.'}
