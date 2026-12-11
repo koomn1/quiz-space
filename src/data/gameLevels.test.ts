@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SECRET_WORD_THEMES, themeById, themeForLevel, themesReleasedBy } from './gameLevels';
-import { answersFor } from '../lib/secretWordEngine';
+import { answersFor } from '../lib/secretWordGrid';
 
 describe('level table', () => {
   it('keeps a row hidden until its Monday', () => {

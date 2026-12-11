@@ -81,7 +81,7 @@ describe('every step points at something real', () => {
   const rendered = renderedGuideTargets(src);
 
   it('finds the targets the app renders', () => {
-    expect(rendered.has('games-chest')).toBe(true);
+    expect(rendered.has('games-guide')).toBe(true);
     expect(rendered.size).toBeGreaterThan(10);
   });
 

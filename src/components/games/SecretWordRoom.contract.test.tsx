@@ -3,239 +3,131 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The room as he asked for it: the picture lives inside a frame of its own with
-// nothing of it running behind the card, the clock is five minutes, and the riddle
-// is the last thing on the card, showing only once every letter is placed.
+// The room as he asked for it: no clock on the board, no guessing. The player
+// drags across the grid to find every word the level asks for, and only when the
+// last one is found does the riddle appear and the secret get spelled out of the
+// letters those words are made of.
 
 vi.mock('canvas-confetti', () => ({ default: () => {} }));
 vi.mock('gsap', () => {
-  // Motion is not what this file measures: every gsap call is a no-op that keeps
-  // its chain shape, so the letters land without an animation to wait on.
   const chain: any = new Proxy(() => chain, { get: () => chain });
   return { default: chain, gsap: chain };
 });
 vi.mock('../../lib/sound', () => ({ playNotificationSound: () => {} }));
 vi.mock('../../lib/miniGamesServer', () => ({
-  claimGamePlay: async () => ({ status: 'paid', coins: 0, points: 0 }),
-  fetchGameAllowance: async () => ({ remainingPlays: 3, maxPlays: 3 }),
+  claimGamePlay: async () => ({ status: 'paid', coins: 10, points: 40, coinsAwarded: 10, xpAwarded: 16, ok: true, reason: null, allowance: null }),
+  fetchGameAllowance: async () => ({ remainingPlays: 3, maxDailyPlays: 3, canPlay: true }),
   playRefusalNote: () => '',
 }));
 vi.mock('../../lib/db', () => ({
   awardGameStars: async () => null,
   exchangeStarsForCoins: async () => null,
+  getGameProgress: async () => null,
 }));
 
 import { SecretWordGame } from './SecretWordGame';
-import { ROUND_SECONDS, buildSecretWordRound, scoreSecretWordRound } from '../../lib/secretWordEngine';
+import { buildSecretWordLevel, type GridCell } from '../../lib/secretWordGrid';
 
 const DATE = '2026-12-11';
 
-/** jsdom has no scrollIntoView; the room calls it, so it needs somewhere to go. */
-const scrollIntoView = vi.fn();
+/** jsdom has no hit testing, so a point maps to the cell with its coordinates. */
+function stubHitTesting() {
+  (document as unknown as { elementFromPoint: (x: number, y: number) => Element | null }).elementFromPoint = (
+    x: number,
+    y: number,
+  ) => document.querySelector(`[data-cell="${y}-${x}"]`);
+}
+
+/** Drags across a line of cells the way a finger would. */
+function drag(from: GridCell, to: GridCell) {
+  const grid = screen.getByTestId('sw-grid');
+  fireEvent.pointerDown(grid, { clientX: from.col, clientY: from.row, pointerId: 1 });
+  fireEvent.pointerMove(grid, { clientX: to.col, clientY: to.row, pointerId: 1 });
+  fireEvent.pointerUp(grid, { clientX: to.col, clientY: to.row, pointerId: 1 });
+}
 
 describe('the secret word room', () => {
   beforeEach(() => {
-    Element.prototype.scrollIntoView = scrollIntoView;
-    scrollIntoView.mockClear();
+    stubHitTesting();
   });
   afterEach(() => cleanup());
 
-  it('gives the round five minutes', () => {
-    expect(ROUND_SECONDS).toBe(300);
+  it('puts no clock on the board', () => {
     render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
-    expect(screen.getByTestId('sw-timer').textContent).toContain('05:00');
+    expect(screen.queryByTestId('sw-timer')).toBeNull();
+    // The level is a board and the words it asks for, and nothing counts down.
+    expect(screen.getByTestId('sw-grid')).toBeTruthy();
+    expect(screen.getByTestId('sw-progress').textContent).toContain('0');
   });
 
-  it('keeps the picture inside a frame, with no art behind the card', () => {
-    render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
-    const frame = screen.getByTestId('sw-frame');
-    const picture = screen.getByTestId('sw-picture');
-    expect(frame.contains(picture)).toBe(true);
-    // The frame is a bordered box of its own, not a full-bleed background layer.
-    expect(frame.className).toContain('border');
-    expect(frame.className).not.toContain('absolute');
-    // The art is a portrait illustration: the frame is portrait too, so the whole
-    // picture shows instead of a cropped band of it.
-    expect(picture.className).toContain('object-cover');
-    expect(picture.className).toContain('aspect-[3/4]');
-    expect(picture.className).not.toContain('h-full');
-  });
-
-  it('shows the riddle only after the last letter is placed', async () => {
-    const round = buildSecretWordRound(DATE, 0);
+  it('keeps the riddle away until every word is found', async () => {
+    const level = buildSecretWordLevel(DATE, 0);
     render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
 
     expect(screen.queryByTestId('sw-riddle')).toBeNull();
 
-    // The tiles as the box draws them, in order.
-    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-tile]'));
-    const used: number[] = [];
-    const pick = (letter: string) => {
-      const node = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() === letter);
-      if (!node) throw new Error(`no tile left for ${letter}`);
-      const index = Number(node.getAttribute('data-tile'));
-      used.push(tiles.indexOf(node));
-      return index;
-    };
+    level.words.forEach((placed, index) => {
+      drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
+      expect(screen.getByTestId(`sw-word-${index}`).dataset.found).toBe('true');
+      if (index < level.words.length - 1) {
+        // Still words to find, so still no riddle.
+        expect(screen.queryByTestId('sw-riddle')).toBeNull();
+      }
+    });
 
-    const word = round.word.split('');
-    // Every letter but the last: the riddle stays away.
-    for (const letter of word.slice(0, -1)) {
-      fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
-    }
-    expect(screen.queryByTestId('sw-riddle')).toBeNull();
-
-    // The last letter, a wrong one, so the round is still in play and the riddle shows.
-    const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
-    expect(wrong).toBeTruthy();
-    fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
-
-    await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy());
-    expect(screen.getByTestId('sw-riddle').textContent).toContain(round.clue);
+    await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy(), { timeout: 3000 });
+    expect(screen.getByTestId('sw-riddle').textContent).toContain(level.clue);
   });
 
-  it('brings the riddle into view when it appears, and only once', async () => {
-    // A phone where the end of the card is below the fold.
-    const rect = { top: 1200, bottom: 1253, left: 0, right: 300, width: 300, height: 53, x: 0, y: 1200, toJSON: () => ({}) } as unknown as DOMRect;
-    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect);
-    const scrollSpy = vi.fn();
-    const originalScrollTo = window.scrollTo;
-    window.scrollTo = scrollSpy as unknown as typeof window.scrollTo;
-
-    const round = buildSecretWordRound(DATE, 0);
+  it('takes the letters of the found words as the letters the secret is spelled from', async () => {
+    const level = buildSecretWordLevel(DATE, 0);
     render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
 
-    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-tile]'));
-    const used: number[] = [];
-    const pick = (letter: string) => {
-      const node = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() === letter);
-      if (!node) throw new Error(`no tile left for ${letter}`);
-      used.push(tiles.indexOf(node));
-      return Number(node.getAttribute('data-tile'));
-    };
+    for (const placed of level.words) drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
+    await waitFor(() => expect(screen.getByTestId('sw-secret')).toBeTruthy(), { timeout: 3000 });
 
-    const word = round.word.split('');
-    for (const letter of word.slice(0, -1)) {
-      fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
-    }
-    // No riddle yet, so nothing to scroll to.
-    expect(scrollSpy).not.toHaveBeenCalled();
-
-    const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
-    fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
-
-    await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy());
-    expect(scrollSpy).toHaveBeenCalledTimes(1);
-    const arg = scrollSpy.mock.calls[0][0] as ScrollToOptions;
-    expect(arg.behavior).toBe('smooth');
-    // The panel comes to rest with air under it: bottom 1253 in a 768 viewport, 24 of air.
-    expect(arg.top).toBe(1253 - (768 - 24));
-
-    window.scrollTo = originalScrollTo;
-    rectSpy.mockRestore();
+    // One tile for every letter of every found word.
+    const tiles = level.pool.length;
+    expect(screen.getByTestId(`sw-pool-${tiles - 1}`)).toBeTruthy();
+    expect(screen.queryByTestId(`sw-pool-${tiles}`)).toBeNull();
+    expect(screen.getAllByTestId('sw-slots')[0].children).toHaveLength(level.secret.length);
   });
 
-  it('leaves the page alone when the riddle already sits in view with air around it', async () => {
-    const rect = { top: 100, bottom: 153, left: 0, right: 300, width: 300, height: 53, x: 0, y: 100, toJSON: () => ({}) } as unknown as DOMRect;
-    const rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(rect);
-    const scrollSpy = vi.fn();
-    const originalScrollTo = window.scrollTo;
-    window.scrollTo = scrollSpy as unknown as typeof window.scrollTo;
-
-    const round = buildSecretWordRound(DATE, 0);
+  it('finishes the level when the secret is spelled from those letters', async () => {
+    const level = buildSecretWordLevel(DATE, 0);
     render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
-    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-tile]'));
+
+    for (const placed of level.words) drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
+    await waitFor(() => expect(screen.getByTestId('sw-secret')).toBeTruthy(), { timeout: 3000 });
+
+    // Pick the secret's letters out of the pool, in order.
     const used: number[] = [];
-    const pick = (letter: string) => {
-      const node = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() === letter);
-      if (!node) throw new Error(`no tile left for ${letter}`);
-      used.push(tiles.indexOf(node));
-      return Number(node.getAttribute('data-tile'));
-    };
-    const word = round.word.split('');
-    for (const letter of word.slice(0, -1)) {
-      fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
+    for (const letter of level.secret) {
+      const index = level.pool.findIndex((value, i) => value === letter && !used.includes(i));
+      expect(index).toBeGreaterThanOrEqual(0);
+      used.push(index);
+      fireEvent.click(screen.getByTestId(`sw-pool-${index}`));
     }
-    // A wrong last letter completes the row without ending the round.
-    const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
-    fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
-    await waitFor(() => expect(screen.getByTestId('sw-riddle')).toBeTruthy());
-    expect(scrollSpy).not.toHaveBeenCalled();
 
-    window.scrollTo = originalScrollTo;
-    rectSpy.mockRestore();
+    await waitFor(() => expect(screen.getByTestId('sw-done')).toBeTruthy());
+    expect(screen.getByTestId('sw-answer').textContent).toBe(level.secret);
+    // Every word found, clean: the level pays three stars.
+    expect(screen.getByTestId('sw-stars').querySelectorAll('svg')).toHaveLength(3);
   });
 
-  it('keeps the riddle up after a wrong row goes back to the box', async () => {
-    const round = buildSecretWordRound(DATE, 0);
+  it('counts a word once, however many times it is dragged', () => {
+    const level = buildSecretWordLevel(DATE, 0);
     render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
-    const tiles = Array.from(document.querySelectorAll<HTMLElement>('[data-tile]'));
-    const used: number[] = [];
-    const pick = (letter: string) => {
-      const node = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() === letter);
-      if (!node) throw new Error(`no tile left for ${letter}`);
-      used.push(tiles.indexOf(node));
-      return Number(node.getAttribute('data-tile'));
-    };
-    const word = round.word.split('');
-    for (const letter of word.slice(0, -1)) {
-      fireEvent.click(screen.getByTestId(`sw-tile-${pick(letter)}`));
-    }
-    const wrong = tiles.find((tile, i) => !used.includes(i) && (tile.textContent ?? '').trim() !== word[word.length - 1]);
-    fireEvent.click(screen.getByTestId(`sw-tile-${Number(wrong!.getAttribute('data-tile'))}`));
-
-    // The wrong row goes back to the box...
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    // The letters are back in the box, not in the slots.
-    expect(screen.getByTestId('sw-slot-0').textContent?.trim()).not.toBe(word[0]);
-    // ...and the riddle stays readable until the player starts the next row.
-    expect(screen.getByTestId('sw-riddle')).toBeTruthy();
-
-    const first = tiles.find((tile) => !(tile as HTMLElement).hasAttribute('disabled') && (tile.textContent ?? '').trim().length > 0);
-    fireEvent.click(screen.getByTestId(`sw-tile-${Number(first!.getAttribute('data-tile'))}`));
-    await waitFor(() => expect(screen.queryByTestId('sw-riddle')).toBeNull());
+    const placed = level.words[0];
+    drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
+    drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
+    expect(screen.getByTestId('sw-progress').textContent).toContain('1');
   });
 
-  it('gives the level chip and the topic their own space on the round line', () => {
-    render(<SecretWordGame initialDate={DATE} levelIndex={2} userId="player-1" />);
-    const chip = screen.getByTestId('sw-level');
-    const category = screen.getByTestId('sw-category');
-    const line = screen.getByTestId('sw-round-line');
-
-    // Both sit on the round's own line, which wraps instead of squeezing them together.
-    expect(line.contains(chip)).toBe(true);
-    expect(line.contains(category)).toBe(true);
-    expect(line.className).toContain('flex-wrap');
-    expect(line.className).toContain('gap-x-2');
-    expect(chip.className).toContain('shrink-0');
-    expect(chip.className).not.toContain('absolute');
-    expect(category.className).not.toContain('absolute');
-
-    // And that line is outside the title block, so nothing shares the title's space.
-    const title = screen.getByRole('heading', { name: 'كلمة السر' });
-    expect(title.contains(chip)).toBe(false);
-    expect(title.parentElement?.contains(chip)).toBe(false);
-    // The longest topic the room can produce is still there in full.
-    expect(category.textContent?.trim()).toBe('بلدان عربية');
-  });
-
-  it('no longer prints the riddle above the slots', () => {
+  it('leaves the board alone when the drag is not a word', () => {
     render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
-    expect(screen.queryByTestId('sw-clue')).toBeNull();
-    // The letter count is still up top, so the player knows how long the word is.
-    expect(screen.getByTestId('sw-letter-count').textContent).toContain(String(buildSecretWordRound(DATE, 0).word.length));
-  });
-
-  it('pays the same points for the same speed on the longer clock', () => {
-    const word = 'تمساح';
-    // Half the clock gone, on the old 45 second round and on the five minute one.
-    const halfOfOld = scoreSecretWordRound({ word, solved: true, secondsLeft: 22.5, hintsUsed: 0, clockSeconds: 45 });
-    const halfOfNew = scoreSecretWordRound({ word, solved: true, secondsLeft: ROUND_SECONDS / 2, hintsUsed: 0, clockSeconds: ROUND_SECONDS });
-    expect(halfOfNew).toBe(halfOfOld);
-    // A full clock pays the old maximum, not five minutes' worth of seconds.
-    const fullOld = scoreSecretWordRound({ word, solved: true, secondsLeft: 45, hintsUsed: 0, clockSeconds: 45 });
-    const fullNew = scoreSecretWordRound({ word, solved: true, secondsLeft: ROUND_SECONDS, hintsUsed: 0, clockSeconds: ROUND_SECONDS });
-    expect(fullNew).toBe(fullOld);
-    expect(fullNew).toBe(140);
+    // A diagonal run of four cells that no word was laid on.
+    drag({ row: 6, col: 0 }, { row: 3, col: 3 });
+    expect(screen.getByTestId('sw-progress').textContent).toContain('0');
   });
 });

@@ -1,19 +1,22 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { Check, ChevronLeft, Clock, KeyRound, Lightbulb, RotateCcw, Star, Trophy, X, Zap } from 'lucide-react';
+import { Check, KeyRound, Lightbulb, RotateCcw, Star, Trophy, X } from 'lucide-react';
 import { claimGamePlay, fetchGameAllowance, playRefusalNote, type GameAllowance, type PlayOutcome } from '../../lib/miniGamesServer';
 import { SECRET_WORD_THEMES, themeById, type LevelPalette } from '../../data/gameLevels';
 import {
-  buildSecretWordRound,
+  buildSecretWordLevel,
   HINT_COST_POINTS,
-  scoreSecretWordRound,
-  wordPoints,
-  type SecretWordRound,
-} from '../../lib/secretWordEngine';
+  lineCells,
+  matchSelection,
+  scoreSecretWordLevel,
+  starsForLevel,
+  WORD_POINTS,
+  type GridCell,
+  type SecretWordLevel,
+} from '../../lib/secretWordGrid';
 import { playNotificationSound } from '../../lib/sound';
 import { STAR_COIN_RATE, starsToCoins } from '../../lib/secretWordStars';
-import { SPEED_MULTIPLIER, speedScore, speedStars, speedSummary, speedTier as speedTierFor, type SpeedTier } from '../../lib/speedScore';
 
 export interface SecretWordGameProps {
   onClose?: () => void;
@@ -25,14 +28,11 @@ export interface SecretWordGameProps {
   className?: string;
 }
 
-type Phase = 'play' | 'done';
+type Phase = 'find' | 'secret' | 'done';
 
-/** The backdrop behind a round, one look per topic, so a level opens like a game screen. */
+/** The backdrop behind a level, one look per topic, so a level opens like a game screen. */
 const backdropFor = (categoryId: string): LevelPalette =>
   themeById(SECRET_WORD_THEMES, categoryId)?.palette ?? DEFAULT_PALETTE;
-
-/** Room to breathe between the riddle panel and the edge of the screen. */
-const PANEL_AIR = 24;
 
 const DEFAULT_PALETTE: LevelPalette = {
   top: 'rgba(42,195,187,0.34)',
@@ -42,8 +42,14 @@ const DEFAULT_PALETTE: LevelPalette = {
 };
 
 /**
+ * One solid colour per word, so a found word reads as one stroke. Kept away from
+ * the site's teal so a found word never looks like the board's own light.
+ */
+const WORD_COLORS = ['#EE8361', '#F2B84B', '#D98CA6', '#8FD3C7', '#FBDFC7', '#7FA8C9'];
+
+/**
  * The stars calls load on demand: the game does not need the database client to
- * draw a round, and a build without the stars functions still plays.
+ * draw a level, and a build without the stars functions still plays.
  */
 async function awardStars(level: number, stars: number) {
   try {
@@ -64,13 +70,12 @@ async function convertStars(stars: number) {
 }
 
 /**
- * «كلمة السر» — a box of scrambled letters.
+ * «كلمة السر» — the level's words hidden in a grid of letters.
  *
- * The clue says what the word means, the slots show how many letters it has,
- * and the box holds those letters shuffled together with a few that do not
- * belong. Tap the letters in order, or tap a slot to take a letter back. Solve
- * it before the clock runs out and the speed band multiplies the points; the
- * hint gives away one letter in its place for a few points.
+ * No clock, and no guessing. The player drags across the board to find every
+ * word the level asks for; a cell belongs to one word only, so no word has to be
+ * read through another. When the last word is found the riddle appears, and the
+ * secret word is spelled out of the letters those words are made of.
  */
 export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   onClose,
@@ -81,36 +86,33 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   className = '',
 }) => {
   const [levelNumber, setLevelNumber] = useState(levelIndex);
-  const round: SecretWordRound = useMemo(
-    () => buildSecretWordRound(initialDate ?? new Date().toISOString().slice(0, 10), levelNumber),
+  const level: SecretWordLevel = useMemo(
+    () => buildSecretWordLevel(initialDate ?? new Date().toISOString().slice(0, 10), levelNumber),
     [initialDate, levelNumber],
   );
 
-  const letters = round.word.split('');
-  const [slots, setSlots] = useState<Array<string | null>>(() => letters.map(() => null));
-  /** Which box tile fills each slot, so a letter can go back where it came from. */
-  const [slotTiles, setSlotTiles] = useState<Array<number | null>>(() => letters.map(() => null));
-  /** Slots the hint filled: they stay put until the round ends. */
-  const [locked, setLocked] = useState<boolean[]>(() => letters.map(() => false));
-  const [timeLeft, setTimeLeft] = useState(round.seconds);
-  const [phase, setPhase] = useState<Phase>('play');
-  const [solved, setSolved] = useState(false);
-  const [roundScore, setRoundScore] = useState(0);
-  const [runScore, setRunScore] = useState(0);
-  const [cleared, setCleared] = useState(0);
+  const [phase, setPhase] = useState<Phase>('find');
+  const [found, setFound] = useState<string[]>([]);
+  /** The line under the finger while a word is being dragged. */
+  const [drag, setDrag] = useState<GridCell[] | null>(null);
+  /** One word's cells, pulsed by the hint. */
+  const [hinted, setHinted] = useState<GridCell[] | null>(null);
   /**
-   * A row was completed. It stays true when a wrong row goes back to the box, so
-   * the riddle stays readable until the player starts the next row.
+   * The stroke under the finger, in the board's own pixels: the letters are being
+   * pulled together, not boxed in, so the run is drawn as a line through their
+   * middles that follows the hand.
    */
-  const [rowCompleted, setRowCompleted] = useState(false);
+  const [trail, setTrail] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const [secretSlots, setSecretSlots] = useState<Array<number | null>>([]);
   const [hintsUsed, setHintsUsed] = useState(0);
   const [wrongAttempt, setWrongAttempt] = useState(false);
-  const [speedTier, setSpeedTier] = useState<SpeedTier>('slow');
+  const [solved, setSolved] = useState(false);
+  const [levelScore, setLevelScore] = useState(0);
+  const [runScore, setRunScore] = useState(0);
+  const [cleared, setCleared] = useState(0);
   const [levelStars, setLevelStars] = useState(0);
-  /** What the database paid for the last finished word, or why it paid nothing. */
+  /** What the database paid for the last finished level, or why it paid nothing. */
   const [paid, setPaid] = useState<PlayOutcome | null>(null);
-  // True from the moment the run is sent until the server answers. The card shows "confirming"
-  // while this is true, so a slow or lost response never reads as "nothing was paid".
   const [claimPending, setClaimPending] = useState(false);
   const [refusalNote, setRefusalNote] = useState<string | null>(null);
   const [starBank, setStarBank] = useState<number | null>(null);
@@ -119,36 +121,37 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [allowance, setAllowance] = useState<GameAllowance | null>(null);
 
   const cardRef = useRef<HTMLDivElement | null>(null);
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const riddleRef = useRef<HTMLDivElement | null>(null);
-  /** The riddle is scrolled to once per appearance, not on every render. */
-  const riddleScrolled = useRef(false);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const startCell = useRef<GridCell | null>(null);
+  const dragCells = useRef<GridCell[] | null>(null);
   const timers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const finishedRef = useRef(false);
+  /** True once a word is found, so a late progress read never swaps the board. */
+  const playedRef = useRef(false);
 
-  // A new round starts empty, with a fresh clock. The run's score and the
-  // number of words cleared carry over.
+  // A new level starts with an empty board and no riddle. The run's score and the
+  // number of levels cleared carry over.
   useEffect(() => {
     finishedRef.current = false;
+    playedRef.current = false;
     timers.current.forEach(clearTimeout);
     timers.current = [];
-    setSlots(round.word.split('').map(() => null));
-    setSlotTiles(round.word.split('').map(() => null));
-    setRowCompleted(false);
-    setLocked(round.word.split('').map(() => false));
-    setTimeLeft(round.seconds);
+    setPhase('find');
+    setFound([]);
+    setDrag(null);
+    setHinted(null);
+    setSecretSlots(level.secret.split('').map(() => null));
     setHintsUsed(0);
-    setRoundScore(0);
-    setSolved(false);
     setWrongAttempt(false);
+    setSolved(false);
+    setLevelScore(0);
     setPaid(null);
     setClaimPending(false);
     setRefusalNote(null);
     setLevelStars(0);
     setStarBank(null);
     setExchangeNote(null);
-    setPhase('play');
-  }, [round]);
+  }, [level]);
 
   // The server knows how many plays are left today; the local counter is only
   // the instant answer while that request is in flight.
@@ -162,103 +165,74 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     };
   }, [userId]);
 
+  // Where the account left off. A cleared level already paid stars into the
+  // account, so the next level the member has not cleared is the one that opens,
+  // on any device. Until the read answers, level one is what shows; a level
+  // handed in by the caller (the harness, a link) is never overridden, and a read
+  // that lands after the player has started leaves the board alone.
+  useEffect(() => {
+    if (levelIndex > 0) return;
+    let alive = true;
+    void import('../../lib/db')
+      .then(({ getGameProgress }) => getGameProgress('secret_word'))
+      .then((progress) => {
+        if (!alive || !progress || playedRef.current) return;
+        if (progress.clearedLevels > 0) setLevelNumber(progress.clearedLevels);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [levelIndex, userId]);
+
   useEffect(() => {
     return () => {
       timers.current.forEach(clearTimeout);
     };
   }, []);
 
-  // The board breathes: the topic's colour drifts, and a round opens with its
-  // letters arriving instead of appearing. Off when the reader asks for less motion.
-  useEffect(() => {
-    const root = cardRef.current;
-    if (!root) return;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    const blobs = Array.from(root.querySelectorAll<HTMLElement>('.sw-blob'));
-    const drift = blobs.map((blob, i) =>
-      gsap.to(blob, {
-        x: i % 2 === 0 ? 24 : -20,
-        y: i % 2 === 0 ? -16 : 22,
-        scale: 1.14,
-        duration: 8 + i * 2.5,
-        repeat: -1,
-        yoyo: true,
-        ease: 'sine.inOut',
-        delay: i * 0.5,
-      }),
-    );
-    const tiles = Array.from(root.querySelectorAll<HTMLElement>('[data-tile]'));
-    const entry = tiles.length
-      ? gsap.from(tiles, {
-          // Motion only: a letter must never be invisible because an entrance
-          // was interrupted, so the tiles keep their opacity throughout.
-          scale: 0.86,
-          y: 8,
-          duration: 0.38,
-          stagger: { each: 0.03, from: 'start' },
-          ease: 'power2.out',
-          clearProps: 'transform',
-        })
-      : null;
-    return () => {
-      drift.forEach((tween) => tween.kill());
-      entry?.kill();
-    };
-  }, [round.level]);
+  // The board no longer drifts colour behind itself: the surface is the games' own
+  // teal with one soft light at the top, so nothing moves behind the letters the
+  // player is reading.
 
-  // Round clock
-  useEffect(() => {
-    if (phase !== 'play') return;
-    const id = setInterval(() => setTimeLeft((prev) => Math.max(0, prev - 1)), 1000);
-    return () => clearInterval(id);
-  }, [phase]);
-
-  const finishRound = useCallback(
+  const finishLevel = useCallback(
     (didSolve: boolean) => {
       if (finishedRef.current) return;
       finishedRef.current = true;
 
-      const tier: SpeedTier = didSolve ? speedTierFor(round.seconds - timeLeft, round.seconds) : 'timeout';
-      const base = scoreSecretWordRound({
-        word: round.word,
-        solved: didSolve,
-        secondsLeft: timeLeft,
+      const score = scoreSecretWordLevel({
+        wordsFound: found.length,
+        secretSolved: didSolve,
         hintsUsed,
-        clockSeconds: round.seconds,
       });
-      const total = speedScore(base, tier);
-      const earnedStars = didSolve ? speedStars(tier, hintsUsed) : 0;
+      const earnedStars = starsForLevel({ secretSolved: didSolve, hintsUsed });
 
-      setSpeedTier(tier);
       setSolved(didSolve);
-      setRoundScore(total);
+      setLevelScore(score);
       setLevelStars(earnedStars);
       setPhase('done');
       setStarBank(null);
-
       if (didSolve) {
-        setRunScore((prev) => prev + total);
+        setRunScore((prev) => prev + score);
         setCleared((prev) => prev + 1);
       }
 
-      // One finished word is one play. The score is the only thing this page
+      // One finished level is one play. The score is the only thing this page
       // sends: the database records the play, pays the coins and the XP, and
       // hands back what it left behind. Nothing is added or counted here.
       setPaid(null);
       setRefusalNote(null);
       setClaimPending(true);
-      void claimGamePlay('secret_word', total).then((outcome) => {
+      void claimGamePlay('secret_word', score).then((outcome) => {
         setClaimPending(false);
         setPaid(outcome);
         if (outcome.allowance) setAllowance(outcome.allowance);
         if (!outcome.ok) {
-          // Nothing was recorded, so nothing was paid: no stars on the screen
-          // either, or the page would print a number the database never wrote.
           setRefusalNote(playRefusalNote(outcome.reason));
           setLevelStars(0);
         }
         if (outcome.ok && didSolve) {
-          awardStars(round.level, earnedStars)
+          awardStars(level.level, earnedStars)
             .then((bank) => setStarBank(bank ? bank.totalStars : null))
             .catch(() => setStarBank(null));
         }
@@ -271,143 +245,175 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           timers.current.push(
             setTimeout(() => {
               confetti({
-                particleCount: 100,
+                particleCount: 110,
                 spread: 80,
                 origin: { y: 0.6 },
                 colors: ['#007472', '#2AC3BB', '#EE8361', '#FCF6EE', '#FBDFC7'],
               });
-            }, 550),
+            }, 420),
           );
         } else {
           playNotificationSound('delete');
         }
       } catch {}
     },
-    [hintsUsed, round.level, round.seconds, round.word, timeLeft, userId],
+    [found.length, hintsUsed, level.level, onComplete],
   );
 
-  // The clock running out ends the round where it stands.
-  useEffect(() => {
-    if (phase === 'play' && timeLeft <= 0) finishRound(false);
-  }, [timeLeft, phase, finishRound]);
-
-  const shake = useCallback(() => {
-    setWrongAttempt(true);
-    if (boxRef.current) {
-      gsap.fromTo(
-        boxRef.current,
-        { x: 0 },
-        { x: 6, duration: 0.06, repeat: 4, yoyo: true, clearProps: 'x', ease: 'power1.inOut' },
-      );
-    }
-    try {
-      playNotificationSound('delete');
-    } catch {}
-    timers.current.push(setTimeout(() => setWrongAttempt(false), 700));
-  }, []);
-
-  const checkAnswer = useCallback(
-    (built: string[]) => {
-      if (built.join('') === round.word) {
-        finishRound(true);
-        return;
+  const commitSelection = useCallback(
+    (cells: GridCell[]) => {
+      if (phase !== 'find') return;
+      const match = matchSelection(cells, level.grid, level.words, found);
+      if (!match) return;
+      playedRef.current = true;
+      const next = [...found, match.word];
+      setFound(next);
+      try {
+        playNotificationSound('success');
+      } catch {}
+      if (next.length === level.words.length) {
+        // Every word is found: the riddle is what the level was for.
+        timers.current.push(setTimeout(() => setPhase('secret'), 720));
       }
-      shake();
-      // The letters go back in the box, the hint's letters stay.
-      timers.current.push(
-        setTimeout(() => {
-          setSlots((prev) => prev.map((letter, i) => (locked[i] ? letter : null)));
-          setSlotTiles((prev) => prev.map((tile, i) => (locked[i] ? tile : null)));
-        }, 620),
-      );
     },
-    [finishRound, locked, round.word, shake],
+    [found, level.grid, level.words, phase],
   );
 
-  /** Tapping a letter puts it in the first empty slot; the last letter checks the word. */
-  const placeTile = (index: number) => {
-    if (phase !== 'play') return;
-    if (slotTiles.includes(index)) return;
-    const slot = slots.findIndex((letter) => letter === null);
-    if (slot < 0) return;
-
-    const nextSlots = [...slots];
-    nextSlots[slot] = round.tiles[index];
-    const nextTiles = [...slotTiles];
-    nextTiles[slot] = index;
-    setSlots(nextSlots);
-    setSlotTiles(nextTiles);
-    setRowCompleted(nextSlots.every((letter) => letter !== null));
-
-    try {
-      playNotificationSound('tap');
-    } catch {}
-
-    const tileEl = boxRef.current?.querySelector<HTMLElement>(`[data-tile="${index}"]`);
-    if (tileEl) gsap.fromTo(tileEl, { scale: 0.92 }, { scale: 1, duration: 0.2, ease: 'power2.out' });
-
-    if (nextSlots.every((letter) => letter !== null)) checkAnswer(nextSlots as string[]);
+  /** The cell under a pointer, from the grid's own cells. */
+  const cellFromPoint = (x: number, y: number): GridCell | null => {
+    const element = document.elementFromPoint(x, y) as HTMLElement | null;
+    const node = element?.closest<HTMLElement>('[data-cell]');
+    if (!node) return null;
+    const [row, col] = (node.dataset.cell ?? '').split('-').map(Number);
+    if (!Number.isFinite(row) || !Number.isFinite(col)) return null;
+    return { row, col };
   };
 
-  /** Tapping a filled slot takes that letter back, and every letter after it. */
-  const takeBack = (slot: number) => {
-    if (phase !== 'play' || locked[slot] || slots[slot] === null) return;
-    setRowCompleted(false);
-    setSlots((prev) => prev.map((letter, i) => (i >= slot ? null : letter)));
-    setSlotTiles((prev) => prev.map((tile, i) => (i >= slot ? null : tile)));
-    try {
-      playNotificationSound('tap');
-    } catch {}
+  /** Where a cell's middle sits inside the board, for the stroke under the finger. */
+  const cellPoint = (cell: GridCell): { x: number; y: number } | null => {
+    const board = gridRef.current;
+    const node = board?.querySelector<HTMLElement>(`[data-cell="${cell.row}-${cell.col}"]`);
+    if (!board || !node) return null;
+    const boardBox = board.getBoundingClientRect();
+    const cellBox = node.getBoundingClientRect();
+    return {
+      x: cellBox.left - boardBox.left + cellBox.width / 2,
+      y: cellBox.top - boardBox.top + cellBox.height / 2,
+    };
   };
 
-  const clearSlots = () => {
-    if (phase !== 'play') return;
-    setRowCompleted(false);
-    setSlots((prev) => prev.map((letter, i) => (locked[i] ? letter : null)));
-    setSlotTiles((prev) => prev.map((tile, i) => (locked[i] ? tile : null)));
+  const beginDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (phase !== 'find') return;
+    const cell = cellFromPoint(event.clientX, event.clientY);
+    if (!cell) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    startCell.current = cell;
+    dragCells.current = [cell];
+    setDrag([cell]);
+    const point = cellPoint(cell);
+    setTrail(point ? { x1: point.x, y1: point.y, x2: point.x, y2: point.y } : null);
     try {
       playNotificationSound('tap');
     } catch {}
   };
 
-  /** The hint gives away one letter in its place and takes a tile out of the box. */
+  const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    const start = startCell.current;
+    if (!start) return;
+    const cell = cellFromPoint(event.clientX, event.clientY);
+    if (!cell) return;
+    const line = lineCells(start, cell);
+    if (!line) return;
+    dragCells.current = line;
+    setDrag(line);
+    const from = cellPoint(start);
+    const to = cellPoint(cell);
+    if (from && to) setTrail({ x1: from.x, y1: from.y, x2: to.x, y2: to.y });
+  };
+
+  const endDrag = () => {
+    const start = startCell.current;
+    const selection = dragCells.current;
+    startCell.current = null;
+    dragCells.current = null;
+    setDrag(null);
+    setTrail(null);
+    if (!start || !selection) return;
+    commitSelection(selection);
+  };
+
+  /** A word already found, so the board can colour its cells. */
+  const wordAt = (row: number, col: number): string | null => {
+    const placed = level.words.find(
+      (entry) =>
+        found.includes(entry.word) &&
+        entry.cells.some((cell) => cell.row === row && cell.col === col),
+    );
+    return placed?.word ?? null;
+  };
+
+  const isSelected = (row: number, col: number) =>
+    Boolean(drag?.some((cell) => cell.row === row && cell.col === col));
+
+  const isHinted = (row: number, col: number) =>
+    Boolean(hinted?.some((cell) => cell.row === row && cell.col === col));
+
+  /** The hint shows one word the player has not found yet, and costs points. */
   const handleHint = () => {
-    if (phase !== 'play') return;
-    const slot = slots.findIndex((letter, i) => letter === null && !locked[i]);
-    if (slot < 0) return;
-    const letter = round.word[slot];
-
-    // Prefer a tile the player has not placed yet; otherwise take one back off the board.
-    let tile = round.tiles.findIndex((value, i) => value === letter && !slotTiles.includes(i));
-    let release = -1;
-    if (tile < 0) {
-      release = slotTiles.findIndex((value, i) => value !== null && round.tiles[value] === letter && !locked[i]);
-      if (release >= 0) tile = slotTiles[release] as number;
-    }
-
-    setSlots((prev) => {
-      const next = prev.map((value, i) => (i === release ? null : value));
-      next[slot] = letter;
-      setRowCompleted(next.every((value) => value !== null));
-      return next;
-    });
-    setSlotTiles((prev) => {
-      const next = prev.map((value, i) => (i === release ? null : value));
-      next[slot] = tile >= 0 ? tile : null;
-      return next;
-    });
-    setLocked((prev) => prev.map((value, i) => (i === slot ? true : value)));
+    if (phase !== 'find') return;
+    const remaining = level.words.find((entry) => !found.includes(entry.word));
+    if (!remaining) return;
+    playedRef.current = true;
     setHintsUsed((prev) => prev + 1);
-
+    setHinted(remaining.cells);
     try {
       playNotificationSound('chime');
     } catch {}
-    const slotEl = cardRef.current?.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
-    if (slotEl) gsap.fromTo(slotEl, { scale: 0.8 }, { scale: 1, duration: 0.3, ease: 'back.out(2.2)' });
+    timers.current.push(setTimeout(() => setHinted(null), 1600));
   };
 
-  /** The next level: the round effect above clears the board and the clock. */
-  const startRound = (next: number) => setLevelNumber(next);
+  const usedPool = secretSlots.filter((index): index is number => index !== null);
+  const canPlaceLetter = phase === 'secret' && usedPool.length < level.secret.length;
+
+  const placeLetter = (index: number) => {
+    if (!canPlaceLetter || usedPool.includes(index)) return;
+    const slot = secretSlots.findIndex((value) => value === null);
+    if (slot < 0) return;
+    const next = [...secretSlots];
+    next[slot] = index;
+    setSecretSlots(next);
+    try {
+      playNotificationSound('tap');
+    } catch {}
+
+    if (next.every((value) => value !== null)) {
+      const built = next.map((poolIndex) => level.pool[poolIndex as number]).join('');
+      if (built === level.secret) {
+        finishLevel(true);
+        return;
+      }
+      setWrongAttempt(true);
+      if (gridRef.current) {
+        gsap.fromTo(gridRef.current, { x: 0 }, { x: 5, duration: 0.06, repeat: 4, yoyo: true, clearProps: 'x', ease: 'power1.inOut' });
+      }
+      try {
+        playNotificationSound('delete');
+      } catch {}
+      timers.current.push(
+        setTimeout(() => {
+          setSecretSlots(level.secret.split('').map(() => null));
+          setWrongAttempt(false);
+        }, 620),
+      );
+    }
+  };
+
+  const takeBack = (slot: number) => {
+    if (phase !== 'secret') return;
+    setSecretSlots((prev) => prev.map((value, index) => (index >= slot ? null : value)));
+  };
+
+  const startLevel = (next: number) => setLevelNumber(next);
 
   const handleExchange = async () => {
     if (starBank === null || starBank < 1 || exchanging) return;
@@ -425,71 +431,26 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
     } catch {}
   };
 
-  const finishAndClose = () => onClose?.();
-
-  const minutes = Math.floor(timeLeft / 60);
-  const seconds = timeLeft % 60;
-  const timeLow = timeLeft <= 12;
-  const liveTier = speedTierFor(round.seconds - timeLeft, round.seconds);
-  const backdrop = backdropFor(round.categoryId);
-  const art = themeById(SECRET_WORD_THEMES, round.categoryId)?.background ?? null;
-  const filled = slots.filter((letter) => letter !== null).length;
-  /**
-   * The riddle is the payoff of the round, so it comes to the player instead of
-   * waiting below the fold: when it appears it scrolls itself into view, once,
-   * and comes to rest with room under it rather than flush against the edge.
-   */
-  useEffect(() => {
-    if (!rowCompleted || phase !== 'play') {
-      riddleScrolled.current = false;
-      return;
-    }
-    if (riddleScrolled.current) return;
-    riddleScrolled.current = true;
-    const el = riddleRef.current;
-    if (!el) return;
-    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-    const rect = el.getBoundingClientRect();
-    if (rect.top >= PANEL_AIR && rect.bottom <= viewportHeight - PANEL_AIR) return;
-    const delta = rect.bottom - (viewportHeight - PANEL_AIR);
-    const scroller = document.scrollingElement as HTMLElement | null;
-    const from = scroller ? scroller.scrollTop : window.scrollY;
-    window.scrollTo({ top: Math.max(0, from + delta), behavior: 'smooth' });
-  }, [rowCompleted, phase]);
-
-  const canHint = phase === 'play' && slots.some((letter, i) => letter === null && !locked[i]);
-  /** A word is a play, so the ladder stops when the day's plays are gone. */
-  const canContinue = !allowance || allowance.remainingPlays > 0;
+  const backdrop = backdropFor(level.categoryId);
+  const remaining = level.words.length - found.length;
+  const progress = level.words.length ? found.length / level.words.length : 0;
 
   return (
     <div
       ref={cardRef}
       dir="rtl"
       data-testid="secret-word-game"
-      data-level={round.level}
+      data-level={level.level}
       className={`relative mx-auto w-full max-w-md overflow-hidden rounded-[28px] font-['Cairo',sans-serif] text-[#FCF6EE] shadow-[0_24px_70px_rgba(0,0,0,0.55)] ring-1 ring-[#2AC3BB]/25 ${className}`}
-      style={{ background: `linear-gradient(165deg, ${backdrop.blobs[0]} 0%, #0a2a28 46%, #061d1d 100%)` }}
+      style={{ background: 'linear-gradient(168deg, #0a2b2a 0%, #05201f 54%, #031717 100%)' }}
     >
-      {/* Round backdrop: the topic's own light, drifting colour and a dot field */}
+      {/* The topic keeps one soft light at the top of the card, the way the arcade's own
+          cards carry their game's colour, and the surface under it stays the games'
+          deep teal in both themes instead of becoming the topic's gradient. */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          backgroundImage: `radial-gradient(120% 75% at 85% -10%, ${backdrop.blobs[0]}bb, rgba(6,29,29,0) 60%), radial-gradient(110% 70% at 8% 108%, ${backdrop.blobs[1]}aa, rgba(6,29,29,0) 62%)`,
-        }}
-      />
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" data-testid="sw-blobs" aria-hidden="true">
-        <span className="sw-blob sw-blob-a" style={{ top: '-18%', right: '-20%', width: 360, height: 360, opacity: 0.75, background: `radial-gradient(circle, ${backdrop.blobs[0]}, transparent 62%)` }} />
-        <span className="sw-blob sw-blob-b" style={{ bottom: '-24%', left: '-18%', width: 330, height: 330, opacity: 0.55, background: `radial-gradient(circle, ${backdrop.blobs[1]}, transparent 64%)` }} />
-        <span className="sw-blob" style={{ top: '34%', left: '52%', width: 260, height: 260, background: `radial-gradient(circle, ${backdrop.blobs[2]}, transparent 70%)` }} />
-        <span className="sw-blob" style={{ top: '2%', left: '16%', width: 170, height: 170, opacity: 0.3, background: `radial-gradient(circle, ${backdrop.blobs[2]}, transparent 72%)` }} />
-      </div>
-      <div
-        className="pointer-events-none absolute inset-0 opacity-40"
-        style={{
-          backgroundImage: `radial-gradient(${backdrop.dots} 1px, transparent 1px)`,
-          backgroundSize: '18px 18px',
-          maskImage: 'radial-gradient(120% 80% at 50% 0%, #000 30%, transparent 75%)',
-          WebkitMaskImage: 'radial-gradient(120% 80% at 50% 0%, #000 30%, transparent 75%)',
+          backgroundImage: `radial-gradient(78% 42% at 88% -14%, ${backdrop.blobs[0]}3d, rgba(3,23,23,0) 70%)`,
         }}
       />
 
@@ -502,50 +463,19 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             </span>
             <h2 className="text-[17px] font-black leading-tight">كلمة السر</h2>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <div
-              className={`flex items-center gap-1 rounded-xl px-2 py-1.5 font-mono text-[13px] font-bold tabular-nums ring-1 ${
-                timeLow
-                  ? 'bg-[#EE8361] text-[#072424] ring-[#EE8361]'
-                  : 'bg-[#FCF6EE] text-[#072424] ring-[#FCF6EE]'
-              }`}
-              data-testid="sw-timer"
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق اللعبة"
+              className="rounded-xl bg-white/10 p-1.5 text-[#FCF6EE] ring-1 ring-white/20 transition-colors hover:bg-white/20"
             >
-              <Clock className="h-3.5 w-3.5" strokeWidth={2.6} />
-              <span>
-                {minutes.toString().padStart(2, '0')}:{seconds.toString().padStart(2, '0')}
-              </span>
-            </div>
-            <div
-              data-testid="sw-speed-live"
-              title="سرعة الحل: خلّص بدري وخد أكتر"
-              className={`flex items-center gap-1 rounded-xl px-2 py-1.5 text-[12px] font-black ring-1 tabular-nums ${
-                liveTier === 'fast'
-                  ? 'bg-[#2AC3BB] text-[#04231f] ring-[#2AC3BB]'
-                  : liveTier === 'middle'
-                    ? 'bg-[#FBDFC7] text-[#072424] ring-[#FBDFC7]'
-                    : 'bg-[#EE8361]/20 text-[#EE8361] ring-[#EE8361]/40'
-              }`}
-            >
-              <Zap className="h-3.5 w-3.5" strokeWidth={2.6} />×{SPEED_MULTIPLIER[liveTier]}
-            </div>
-            {onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="إغلاق اللعبة"
-                className="rounded-xl p-1.5 text-[#8BAEAD] hover:bg-white/10 hover:text-[#FCF6EE]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
+              <X className="h-4 w-4" strokeWidth={2.6} />
+            </button>
+          )}
         </div>
 
-        {/* The round's own line, full width under the header: the level chip and the
-            topic each keep their own space, so the chip never sits on the topic's
-            letters and a long topic drops to its own line instead of colliding. */}
+        {/* The level's own line: the chip and the topic each keep their space. */}
         <p
           className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]"
           data-testid="sw-round-line"
@@ -554,155 +484,242 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             data-testid="sw-level"
             className="shrink-0 rounded-md bg-[#2AC3BB]/15 px-1.5 py-0.5 font-black text-[#2AC3BB]"
           >
-            المستوى {round.level}
+            المستوى {level.level}
           </span>
-          <span data-testid="sw-category" className="whitespace-nowrap">{round.category}</span>
+          <span data-testid="sw-category" className="whitespace-nowrap">{level.category}</span>
         </p>
 
-        {/* The picture hangs in a frame of its own. The art is a portrait
-            illustration, so the frame is portrait too and the whole picture shows:
-            nothing of it runs behind the card any more. */}
-        {art ? (
-          <div
-            className="mx-auto mt-3 w-[128px] rounded-2xl border-2 border-[#2AC3BB]/45 bg-[#031717] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_18px_-12px_rgba(0,0,0,0.8)]"
-            data-testid="sw-frame"
-          >
-            <img
-              src={art}
-              alt=""
-              data-testid="sw-picture"
-              className="aspect-[3/4] w-full rounded-xl object-cover"
-              decoding="async"
-            />
-          </div>
-        ) : null}
+        {(
+          <>
+            {/* How far into the level the player is, without a clock */}
+            <div className="mt-3 flex items-center gap-2">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#031717]/70 ring-1 ring-inset ring-[#2AC3BB]/20">
+                <div
+                  className="h-full rounded-full bg-[#2AC3BB] transition-[width] duration-300"
+                  style={{ width: `${Math.round(progress * 100)}%` }}
+                  data-testid="sw-progress-bar"
+                />
+              </div>
+              <span className="shrink-0 font-mono text-[11px] font-black tabular-nums text-[#FBDFC7]" data-testid="sw-progress">
+                {found.length} من {level.words.length}
+              </span>
+            </div>
 
- <p className="mt-2 text-center text-[11px] font-black text-[#2AC3BB]" data-testid="sw-letter-count">
-          {round.word.length} حروف
-        </p>
+            {/* The board. Drag across it; a cell belongs to one word only. */}
+            <div
+              ref={gridRef}
+              data-testid="sw-grid"
+              onPointerDown={beginDrag}
+              onPointerMove={moveDrag}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              className="relative mx-auto mt-3 grid w-full touch-none select-none grid-cols-7 gap-1 rounded-2xl border border-white/15 bg-white/[0.06] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)]"
+              style={{ direction: 'rtl' }}
+            >
+              {trail && (
+                <svg
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                  data-testid="sw-trail"
+                  aria-hidden="true"
+                >
+                  <line
+                    x1={trail.x1}
+                    y1={trail.y1}
+                    x2={trail.x2}
+                    y2={trail.y2}
+                    stroke="#2AC3BB"
+                    strokeOpacity="0.26"
+                    strokeWidth="24"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1={trail.x1}
+                    y1={trail.y1}
+                    x2={trail.x2}
+                    y2={trail.y2}
+                    stroke="#EAFDFB"
+                    strokeOpacity="0.75"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
+              {level.grid.map((row, rowIndex) =>
+                row.map((letter, colIndex) => {
+                  const word = wordAt(rowIndex, colIndex);
+                  const color = word ? WORD_COLORS[level.words.findIndex((entry) => entry.word === word) % WORD_COLORS.length] : null;
+                  const selected = isSelected(rowIndex, colIndex);
+                  return (
+                    <div
+                      key={`${rowIndex}-${colIndex}`}
+                      data-cell={`${rowIndex}-${colIndex}`}
+                      data-testid={`sw-cell-${rowIndex}-${colIndex}`}
+                      data-found={word ? 'true' : undefined}
+                      className={`flex aspect-square items-center justify-center rounded-lg text-[17px] font-black transition-colors duration-150 ${
+                        color
+                          ? 'text-[#072424]'
+                          : selected
+                            ? 'bg-[#2AC3BB] text-[#04231f]'
+                            : isHinted(rowIndex, colIndex)
+                              ? 'bg-[#EE8361]/40 text-[#FCF6EE] ring-1 ring-[#EE8361]'
+                              : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/20'
+                      }`}
+                      style={color ? { background: color } : undefined}
+                    >
+                      {letter}
+                    </div>
+                  );
+                }),
+              )}
+            </div>
 
-        {/* The word being built, right to left */}
-        <div className="mt-3 flex items-center justify-center gap-1.5" data-testid="sw-slots">
-          {slots.map((letter, i) => {
-            const isLocked = locked[i];
-            const isFilled = letter !== null;
-            return (
-              <button
-                key={i}
-                type="button"
-                data-slot={i}
-                data-testid={`sw-slot-${i}`}
-                onClick={() => takeBack(i)}
-                aria-label={isFilled ? `شيل الحرف ${letter}` : `خانة ${i + 1} فاضية`}
-                className={`flex h-11 w-10 items-center justify-center rounded-xl text-[20px] font-black transition-colors ${
-                  isLocked
-                    ? 'bg-[#2AC3BB] text-[#04231f] ring-1 ring-[#FBDFC7]/60'
-                    : isFilled
-                      ? 'bg-[#FBDFC7] text-[#072424] ring-1 ring-white/40'
-                      : wrongAttempt
-                        ? 'bg-[#EE8361]/25 text-transparent ring-1 ring-inset ring-[#EE8361]'
-                        : 'bg-[#031717]/80 text-transparent ring-1 ring-inset ring-[#2AC3BB]/35'
-                }`}
-              >
-                {letter ?? '•'}
-              </button>
-            );
-          })}
-        </div>
+            {phase === 'find' && (
+              <>
+                {/* The words this level asks for */}
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5" data-testid="sw-words">
+                  {level.words.map((entry, index) => {
+                    const done = found.includes(entry.word);
+                    return (
+                      <span
+                        key={entry.word}
+                        data-testid={`sw-word-${index}`}
+                        data-found={done ? 'true' : 'false'}
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-black transition-colors ${
+                          done
+                            ? 'bg-[#2AC3BB]/15 text-[#2AC3BB] line-through decoration-[#2AC3BB]/60'
+                            : 'bg-[#031717]/60 text-[#FBDFC7] ring-1 ring-inset ring-white/10'
+                        }`}
+                      >
+                        {entry.word}
+                      </span>
+                    );
+                  })}
+                </div>
 
-        {/* The box of scrambled letters */}
-        <div
-          ref={boxRef}
-          data-testid="sw-box"
-          className="mx-auto mt-3 grid w-full max-w-[286px] touch-manipulation select-none grid-cols-3 gap-2 rounded-2xl border border-white/15 bg-white/[0.07] p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-[2px]"
-        >
-          {round.tiles.map((letter, i) => {
-            const used = slotTiles.includes(i);
-            return (
-              <button
-                key={`${letter}-${i}`}
-                type="button"
-                data-tile={i}
-                data-testid={`sw-tile-${i}`}
-                onClick={() => placeTile(i)}
-                disabled={used || phase !== 'play'}
-                aria-label={used ? `الحرف ${letter} اتحط في الكلمة` : `الحرف ${letter}`}
-                className={`flex aspect-square items-center justify-center rounded-xl text-[26px] font-black transition-all ${
-                  used
-                    ? // A spent letter: the tile goes hollow and the letter drops to
-                      // the card's muted tone, so it reads as used and still legible.
-                      'scale-[0.94] bg-transparent text-[#8BAEAD] ring-1 ring-inset ring-[#2AC3BB]/25'
-                    : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/25 hover:bg-[#0F3C3C] active:scale-95'
-                }`}
-              >
-                {letter}
-              </button>
-            );
-          })}
-        </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={handleHint}
+                    disabled={remaining === 0}
+                    data-testid="sw-hint"
+                    className="flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-[#EE8361]/15 px-2.5 py-1.5 text-[11px] font-black text-[#EE8361] ring-1 ring-inset ring-[#EE8361]/40 transition-transform active:scale-[0.98] disabled:bg-transparent disabled:text-[#8BAEAD]/60 disabled:ring-white/10"
+                  >
+                    <Lightbulb className="h-3.5 w-3.5" strokeWidth={2.6} />
+                    <span>تلميح</span>
+                    <span className="font-mono text-[10px] opacity-80">−{HINT_COST_POINTS}</span>
+                  </button>
+                  <p className="text-end text-[11px] font-semibold leading-snug text-[#FBDFC7]/85 [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
+                    اسحب بإيدك على الحروف لحد آخر الكلمة
+                  </p>
+                </div>
+              </>
+            )}
 
-        {/* Controls */}
-        <div className="mt-3 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleHint}
-            disabled={!canHint}
-            data-testid="sw-hint"
-            className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#EE8361] px-3 py-2.5 text-[13px] font-black text-[#072424] transition-transform active:scale-[0.98] disabled:bg-[#0C3232] disabled:text-[#8BAEAD]"
-          >
-            <Lightbulb className="h-4 w-4" strokeWidth={2.6} />
-            <span>اكشف حرف</span>
-            <span className="font-mono text-[11px] opacity-70">−{HINT_COST_POINTS}</span>
-          </button>
-          <button
-            type="button"
-            onClick={clearSlots}
-            disabled={phase !== 'play' || filled === 0}
-            data-testid="sw-clear"
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-[#0C3232] px-3 py-2.5 text-[13px] font-black text-[#FBDFC7] ring-1 ring-inset ring-[#2AC3BB]/25 transition-transform active:scale-[0.98] disabled:text-[#8BAEAD]/60"
-          >
-            <RotateCcw className="h-4 w-4" strokeWidth={2.6} />
-            <span>امسح</span>
-          </button>
-        </div>
+            {phase === 'secret' && (
+              <div className="mt-3" data-testid="sw-secret">
+                {/* The riddle, and only now */}
+                <div className="rounded-2xl border border-[#EE8361]/45 bg-[#031717]/85 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                  <p className="text-[10px] font-black text-[#EE8361]">الفزورة</p>
+                  <p className="mt-0.5 text-[14px] font-black leading-snug text-[#FBDFC7]" data-testid="sw-riddle">
+                    {level.clue}
+                  </p>
+                </div>
 
-        {/* The riddle is the last thing on the card, and it only shows once every
-            letter is placed: the picture and the letter count are the clue until then. */}
-        {rowCompleted && phase === 'play' && (
-          <div
-            ref={riddleRef}
-            className="mt-3 rounded-2xl border border-[#EE8361]/45 bg-[#031717]/85 px-3 py-2 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-            data-testid="sw-riddle"
-          >
- <p className="text-[10px] font-black text-[#EE8361]">الفزورة</p>
-            <p className="mt-0.5 text-[13px] font-black leading-snug text-[#FBDFC7]">{round.clue}</p>
-          </div>
-        )}
+                {/* The word being spelled, right to left */}
+                <div className="mt-3 flex items-center justify-center gap-1.5" data-testid="sw-slots">
+                  {secretSlots.map((poolIndex, slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      data-slot={slot}
+                      data-testid={`sw-slot-${slot}`}
+                      onClick={() => takeBack(slot)}
+                      aria-label={poolIndex === null ? `خانة ${slot + 1} فاضية` : `شيل الحرف`}
+                      className={`flex h-11 w-10 items-center justify-center rounded-xl text-[20px] font-black transition-colors ${
+                        poolIndex !== null
+                          ? 'bg-[#FBDFC7] text-[#072424] ring-1 ring-white/40'
+                          : wrongAttempt
+                            ? 'bg-[#EE8361]/25 text-[#EE8361]/70 ring-1 ring-inset ring-[#EE8361]'
+                            : 'bg-[#031717]/80 text-[#8BAEAD]/45 ring-1 ring-inset ring-[#2AC3BB]/35'
+                      }`}
+                    >
+                      {poolIndex !== null ? level.pool[poolIndex] : '•'}
+                    </button>
+                  ))}
+                </div>
 
-        {filled === 0 && cleared === 0 && phase === 'play' && (
-          <p className="mt-2 text-center text-[11px] font-semibold text-[#FBDFC7]/85 [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
-            دوس على الحروف بالترتيب، من اليمين للشمال
-          </p>
-        )}
+                {/* The letters the found words are made of, one row per word, so
+                    the pool reads as the words it came from and not as a wall. */}
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1.5" data-testid="sw-pool">
+                  {level.words.map((entry, wordIndex) => {
+                    const offset = level.words
+                      .slice(0, wordIndex)
+                      .reduce((total, word) => total + word.word.length, 0);
+                    return (
+                      <React.Fragment key={entry.word}>
+                        {wordIndex > 0 && <span aria-hidden="true" className="h-6 w-px bg-white/15" />}
+                        <div className="flex items-center gap-1" data-testid={`sw-pool-word-${wordIndex}`}>
+                        {entry.word.split('').map((letter, letterIndex) => {
+                          const index = offset + letterIndex;
+                          const used = usedPool.includes(index);
+                          return (
+                            <button
+                              key={`${letter}-${index}`}
+                              type="button"
+                              data-pool={index}
+                              data-testid={`sw-pool-${index}`}
+                              onClick={() => placeLetter(index)}
+                              disabled={used || phase !== 'secret'}
+                              aria-label={used ? `الحرف ${letter} اتحط في الكلمة` : `الحرف ${letter}`}
+                              className={`flex h-8 w-8 items-center justify-center rounded-lg text-[16px] font-black transition-all ${
+                                used
+                                  ? 'bg-transparent text-[#8BAEAD]/50 ring-1 ring-inset ring-[#2AC3BB]/15'
+                                  : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/25 active:scale-95'
+                              }`}
+                            >
+                              {letter}
+                            </button>
+                          );
+                        })}
+                        </div>
+                      </React.Fragment>
+                    );
+                  })}
+                </div>
 
-        {wrongAttempt && (
-          <p className="mt-2 text-center text-[11px] font-bold text-[#EE8361]" data-testid="sw-wrong">
-            مش الكلمة، جرّب ترتيب تاني
-          </p>
+                {wrongAttempt && (
+                  <p className="mt-2 text-center text-[11px] font-bold text-[#EE8361]" data-testid="sw-wrong">
+                    مش الكلمة، جرّب ترتيب تاني
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setSecretSlots(level.secret.split('').map(() => null))}
+                  disabled={usedPool.length === 0}
+                  data-testid="sw-clear"
+                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-[12px] font-black text-[#FCF6EE] ring-1 ring-inset ring-white/25 transition-transform active:scale-[0.98] disabled:text-[#9DBDBB] disabled:ring-white/15"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.6} />
+                  <span>امسح</span>
+                </button>
+              </div>
+            )}
+          </>
         )}
 
         <div className="mt-2 flex items-center justify-between border-t border-[#2AC3BB]/25 pt-2 text-[11px] font-bold text-[#FBDFC7] [text-shadow:0_1px_3px_rgba(0,0,0,0.72)]">
-          <span>
+          <span data-testid="sw-allowance">
             {allowance
               ? `محاولات النهارده: ${allowance.remainingPlays} من ${allowance.maxDailyPlays}`
-              : 'محاولات النهارده: …'}
+              : 'محاولات النهارده: —'}
           </span>
           <span className="flex items-center gap-1.5">
             <span className="font-mono tabular-nums" data-testid="sw-score">
               {runScore}
             </span>
             <span>نقطة</span>
-            {cleared > 0 && <span className="text-[#2AC3BB]">خلصت {cleared} كلمة</span>}
+            {cleared > 0 && <span className="text-[#2AC3BB]">خلصت {cleared} مستوى</span>}
           </span>
         </div>
       </div>
@@ -713,32 +730,22 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           data-testid="sw-done"
         >
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#007472] text-[#FBDFC7] ring-1 ring-[#2AC3BB]/50">
-            {solved ? (
-              <Trophy className="h-7 w-7" strokeWidth={2.2} />
-            ) : (
-              <Clock className="h-7 w-7" strokeWidth={2.2} />
-            )}
+            {solved ? <Trophy className="h-7 w-7" strokeWidth={2.2} /> : <X className="h-7 w-7" strokeWidth={2.2} />}
           </div>
- <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-bold text-[#8BAEAD]">
-            <span>المستوى {round.level}</span>
-            <span>{round.category}</span>
+          <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-bold text-[#8BAEAD]">
+            <span>المستوى {level.level}</span>
+            <span>{level.category}</span>
           </div>
           <div className="mt-1 text-[34px] font-black leading-tight text-[#FBDFC7]" data-testid="sw-answer">
-            {round.word}
+            {level.secret}
           </div>
           <div className="mt-1 max-w-[260px] text-[11px] font-semibold leading-snug text-[#8BAEAD]">
-            {round.clue}
+            {level.clue}
           </div>
-          <div className="mt-1 font-mono text-[15px] font-black text-[#FCF6EE]">
-            {solved ? `${roundScore} نقطة` : 'الوقت خلص'}
-          </div>
+          <div className="mt-1 font-mono text-[15px] font-black text-[#FCF6EE]">{levelScore} نقطة</div>
           <div className="mt-1 flex items-center justify-center gap-2 text-[12px] font-semibold text-[#8BAEAD]">
-            <span>{wordPoints(round.word)} نقطة للكلمة</span>
+            <span>{found.length} كلمة × {WORD_POINTS}</span>
             <span>مجموع الرحلة {runScore} نقطة</span>
-          </div>
-          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#2AC3BB]/15 px-3 py-1 text-[11px] font-black text-[#2AC3BB]" data-testid="sw-speed">
-            <Clock className="h-3 w-3" strokeWidth={2.6} />
-            {speedSummary(speedTier)}
           </div>
 
           <div className="mt-3 flex items-center justify-center gap-1" data-testid="sw-stars">
@@ -751,7 +758,6 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               />
             ))}
           </div>
-
           <div className="mt-1 text-[11px] font-bold text-[#8BAEAD]">
             {levelStars > 0 ? `+${levelStars} نجمة` : 'من غير نجوم المرة دي'}
           </div>
@@ -798,35 +804,20 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 data-testid="sw-exchange"
                 className="mt-1.5 w-full rounded-lg bg-[#007472] py-2 text-[12px] font-black text-[#FCF6EE] disabled:bg-[#0C3232] disabled:text-[#8BAEAD]"
               >
-                {starBank < 1
-                  ? 'مفيش نجوم تحوّلها'
-                  : `حوّل ${starBank} نجمة لـ${starsToCoins(starBank)} عملة`}
+                {starBank < 1 ? 'مفيش نجوم تحوّلها' : `حوّل ${starBank} نجمة لـ${starsToCoins(starBank)} عملة`}
               </button>
-              {exchangeNote && (
-                <div className="mt-1 text-center text-[10px] font-bold text-[#2AC3BB]">{exchangeNote}</div>
-              )}
+              {exchangeNote && <div className="mt-1 text-center text-[10px] font-bold text-[#2AC3BB]">{exchangeNote}</div>}
             </div>
           )}
 
           <button
             type="button"
-            onClick={() => startRound(levelNumber + 1)}
-            disabled={!canContinue}
+            onClick={() => startLevel(levelNumber + 1)}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#2AC3BB] px-4 py-2.5 text-[13px] font-black text-[#031717] transition-transform active:scale-95"
             data-testid="sw-next"
-            className="mt-4 flex w-full max-w-[280px] items-center justify-center gap-1 rounded-xl bg-[#2AC3BB] py-3 text-[15px] font-black text-[#072424] active:scale-[0.98] disabled:bg-[#0C3232] disabled:text-[#8BAEAD]"
-          >
-            <span>{canContinue ? `المستوى ${round.level + 1}` : 'خلصت محاولات النهارده'}</span>
-            <ChevronLeft className="h-4 w-4" strokeWidth={3} />
-          </button>
-
-          <button
-            type="button"
-            onClick={finishAndClose}
-            data-testid="sw-done-btn"
-            className="mt-2 flex w-full max-w-[280px] items-center justify-center gap-1 rounded-xl bg-[#EE8361] py-3 text-[15px] font-black text-[#072424] active:scale-[0.98]"
           >
             <Check className="h-4 w-4" strokeWidth={3} />
-            <span>تم</span>
+            المستوى اللي بعده
           </button>
         </div>
       )}

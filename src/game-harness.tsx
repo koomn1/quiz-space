@@ -5,7 +5,7 @@ import { CosmicMatchGame } from './components/games/CosmicMatchGame';
 import { DailySpinWheel } from './components/games/DailySpinWheel';
 import { ArcadeHub } from './components/rewards/ArcadeHub';
 import { MysteryChestRoom } from './components/rewards/MysteryChestRoom';
-import { buildSecretWordRound } from './lib/secretWordEngine';
+import { buildSecretWordLevel } from './lib/secretWordGrid';
 import './harness.css';
 
 const params = new URLSearchParams(window.location.search);
@@ -21,7 +21,7 @@ if (typeof document !== 'undefined') {
 }
 
 const Harness = () => {
-  const round = useMemo(() => buildSecretWordRound(date, levelIndex), []);
+  const round = useMemo(() => buildSecretWordLevel(date, levelIndex), []);
   (window as unknown as Record<string, unknown>).__harnessRound = round;
 
   return (

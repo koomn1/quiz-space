@@ -1741,6 +1741,24 @@ export async function getSecretWordStars(userId: string): Promise<number | null>
 }
 
 /**
+ * Where the account left off in a game.
+ *
+ * A cleared level already pays stars that are stored on the account per game
+ * and level; this reads them back, so a member picks up at the next level on
+ * any device instead of opening at level one every visit. Null when the
+ * function is not on the database yet, and the game then opens at level one.
+ */
+export async function getGameProgress(game: string): Promise<{ clearedLevels: number; stars: number } | null> {
+  if (!isSupabaseConfigured) return null;
+  const { data, error } = await supabase.rpc('my_game_progress', { p_game: game });
+  if (error) return null;
+  return {
+    clearedLevels: Number(data?.cleared_levels || 0),
+    stars: Number(data?.stars || 0),
+  };
+}
+
+/**
  * Stars from any arcade game. One shared bank: the same column the secret-word
  * stars land in. Null when the function is not deployed, so a game still plays.
  */

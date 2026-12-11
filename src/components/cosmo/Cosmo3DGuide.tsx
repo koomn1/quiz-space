@@ -4,29 +4,29 @@ import gsap from 'gsap';
 import { RobotModel } from '../guide/RobotModel';
 import { useGuideOverlayOpen } from '../guide/guideBus';
 
+type GuideRoom = 'spin' | 'secret' | 'memory' | 'leaderboard';
+
 interface Cosmo3DGuideProps {
-  onNavigateToTarget: (targetRoom: 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard') => void;
-  targetRoom?: 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard';
-  suggestedActionTitleAr?: string;
-  suggestedActionTitleEn?: string;
-  isDailyClaimed?: boolean;
+  onNavigateToTarget: (targetRoom: GuideRoom) => void;
+  targetRoom?: GuideRoom;
+  /**
+   * The home page's daily box has not been opened yet. The robot then says where
+   * the box is; it never opens the old gift-box room, which is gone from the hub.
+   */
+  boxWaiting?: boolean;
 }
 
 export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
   onNavigateToTarget,
-  targetRoom = 'chest',
-  suggestedActionTitleAr = 'افتح صندوق المفاجآت اليومي',
-  suggestedActionTitleEn = 'Open Daily Mystery Chest',
-  isDailyClaimed = false,
+  targetRoom = 'secret',
+  boxWaiting = false,
 }) => {
   const guideOpen = useGuideOverlayOpen();
   const [isVisible, setIsVisible] = useState(true);
   const [isCelebrating, setIsCelebrating] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Auto-adapt prompt based on state
-  const target = isDailyClaimed ? 'secret' : targetRoom;
-  const actionText = isDailyClaimed ? 'العب كلمة السر' : suggestedActionTitleAr;
+  const actionText = 'العب كلمة السر';
 
   const handleActionClick = () => {
     setIsCelebrating(true);
@@ -38,11 +38,11 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
         yoyo: true,
         repeat: 1,
         onComplete: () => {
-          onNavigateToTarget(target);
+          onNavigateToTarget(targetRoom);
         },
       });
     } else {
-      onNavigateToTarget(target);
+      onNavigateToTarget(targetRoom);
     }
   };
 
@@ -100,9 +100,9 @@ export const Cosmo3DGuide: React.FC<Cosmo3DGuideProps> = ({
         </div>
 
         <p className="text-sm font-bold leading-snug text-[#FCF6EE]">
-          {isDailyClaimed
-            ? 'أحسنت يا بطل! فتحت هدية اليوم، يلا نلعب كلمة السر ونجمع نقاط أكثر؟'
-            : 'فيه حاجة جديدة النهاردة، نروح نشوفها مع بعض؟'}
+          {boxWaiting
+            ? 'صندوق هدايا النهاردة مستنيك في الصفحة الرئيسية. تعال نلعب كلمة السر الأول ونجمع نجوم؟'
+            : 'كل مستوى بتخلصه في كلمة السر بيجيب نجوم، والنجوم بتتحوّل لعملات في المتجر.'}
         </p>
         </div>
       </div>

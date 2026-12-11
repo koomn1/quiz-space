@@ -18,7 +18,6 @@ import { QuizSpacePointsToken, QuizSpaceCoinsToken, QuizSpaceXpToken } from '../
 import { Cosmo3DGuide } from '../cosmo/Cosmo3DGuide';
 import { GAME_ART } from '../../data/gameLevels';
 import { backdropStyle, useNarrowLayout } from '../../lib/gameBackdrop';
-import { MysteryChestRoom } from './MysteryChestRoom';
 import { DailySpinWheel } from '../games/DailySpinWheel';
 import { SecretWordGame } from '../games/SecretWordGame';
 import { CosmicMatchGame } from '../games/CosmicMatchGame';
@@ -28,7 +27,7 @@ import { getRewardsSummary, getUserProfileStats } from '../../lib/db';
 import { playerStatsFromUserStats, PLAYER_STATS_UPDATED } from '../../lib/playerStats';
 import { RewardsSummary } from '../../types';
 
-export type ArcadeRoom = 'lobby' | 'chest' | 'spin' | 'secret' | 'memory' | 'leaderboard';
+export type ArcadeRoom = 'lobby' | 'spin' | 'secret' | 'memory' | 'leaderboard';
 
 interface ArcadeHubProps {
   userId: string;
@@ -214,14 +213,14 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
         {/* ROOM 1: ARCADE LOBBY */}
         {currentRoom === 'lobby' && (
           <div className="space-y-4 sm:space-y-6">
-            {/* 3D Cosmo Character Guide */}
-            {/* The chest room is entered from the guide. Its own card is gone from the
-                hub: a gift box on the games page is exactly what the coupon spec rules out. */}
-            <div data-guide="games-chest">
+            {/* The games guide. Its button opens a game: the old gift-box room is gone
+                from the hub, and the daily box lives on the home page. When the box is
+                still waiting the robot says where it is instead of opening it here. */}
+            <div data-guide="games-guide">
               <Cosmo3DGuide
                 onNavigateToTarget={(target) => navigateToRoom(target)}
-                targetRoom="chest"
-                isDailyClaimed={isDailyClaimed !== false}
+                targetRoom="secret"
+                boxWaiting={isDailyClaimed === false}
               />
             </div>
 
@@ -285,7 +284,7 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
                 <div className="mt-3 space-y-1.5 sm:mt-5">
                   <h3 className="text-xl font-black text-[#FCF6EE]">كلمة السر</h3>
                   <p className="text-xs font-semibold text-slate-300 leading-relaxed">
-                    مربّع فيه حروف متلخبطة ووقت بيجري. ركّب الكلمة من الحروف، ولما تكمّل آخر حرف تظهر الفزورة اللي توصفها. اكسب نقاط على السرعة.
+                    دوّر على كلمات المستوى في شبكة حروف بالشد، من غير وقت. ولما تلاقيها كلها تظهر الفزورة وتكوّن كلمة السر من حروفها.
                   </p>
                 </div>
 
@@ -385,21 +384,6 @@ export const ArcadeHub: React.FC<ArcadeHubProps> = ({
               </div>
             </div>
           </div>
-        )}
-
-        {/* ROOM 2: DEDICATED MYSTERY CHEST ROOM */}
-        {currentRoom === 'chest' && (
-          <MysteryChestRoom
-            isDailyClaimed={isDailyClaimed === true}
-            onBackToLobby={() => navigateToRoom('lobby')}
-            onRewardClaimed={handleRewardClaimed}
-            streakDays={summary?.dailyStreak || 1}
-            claimedReward={
-              summary?.dailyGift?.points !== undefined || summary?.dailyGift?.coins !== undefined
-                ? { points: Number(summary?.dailyGift?.points || 0), coins: Number(summary?.dailyGift?.coins || 0) }
-                : null
-            }
-          />
         )}
 
         {/* ROOM 3: DEDICATED SPIN WHEEL ROOM */}

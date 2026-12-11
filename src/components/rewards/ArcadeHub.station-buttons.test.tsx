@@ -48,11 +48,12 @@ describe('the games page carries no gift box', () => {
     expect(source).not.toContain('صندوق الغموض اليومي');
   });
 
-  it('still has one way into the chest room: the guide that opens it', () => {
-    // The card is gone but the room is not orphaned: the guide keeps its anchor
-    // and still navigates to the chest room, so the tour step and the room both
-    // survive the card's removal.
-    expect(html).toContain('data-guide="games-chest"');
-    expect(source).toContain("targetRoom=\"chest\"");
+  it('takes the old chest room out of the guide too', () => {
+    // The card was removed and the guide's button used to open the room the card
+    // led to. The room is gone from the hub, so the button opens a game instead.
+    expect(html).toContain('data-guide="games-guide"');
+    expect(source).toContain('targetRoom="secret"');
+    expect(source).not.toContain('targetRoom="chest"');
+    expect(source).not.toContain('MysteryChestRoom');
   });
 });

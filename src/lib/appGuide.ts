@@ -101,9 +101,9 @@ export const TAB_GUIDES: Record<string, TabGuide> = {
     steps: [
       { target: 'games-hub-head', title: t('ركن الألعاب', 'The games corner'), body: t('هنا بتلعب وتكسب عملات ونقاط. هعرّفك على كل حاجة فيه.', 'Play here and earn coins and points. I will show you around.') },
       { target: 'games-stats', title: t('شريط مستواك', 'Your status bar'), body: t('مستواك وعملاتك ونقاطك بتتحدث هنا وإنت بتلعب.', 'Your level, coins and points update here as you play.') },
-      { target: 'games-chest', title: t('هدية كل يوم', 'A gift every day'), body: t('صندوق الغموض اليومي بيتفتح مرة في اليوم، وكل يوم ورا التاني الهدية بتكبر لحد اليوم السابع.', 'You open the daily mystery chest once a day, and the gift grows each day in a row up to day seven.') },
+      { target: 'games-guide', title: t('مرشد الألعاب', 'The games guide'), body: t('الروبوت بيعرّفك بالألعاب وبيوديك على طول لكلمة السر. صندوق الهدايا اليومي بقى في الصفحة الرئيسية.', 'The robot shows you the games and takes you straight to the secret word. The daily gift box now lives on the home page.') },
       { target: 'games-wheel', title: t('عجلة الحظ الكونية', 'Cosmic lucky wheel'), body: t('لفة واحدة في اليوم، وبتكسب بيها عملات أو نقاط خبرة.', 'One spin a day, and it pays coins or XP.') },
-      { target: 'games-secret', title: t('كلمة السر', 'Secret word'), body: t('لعبة كلمات: بتلاقي كلمات مخبية في الشبكة، والحروف المميزة بتكوّن كلمة السر.', 'A word game: find the hidden words in the grid, and the marked letters spell the secret word.') },
+      { target: 'games-secret', title: t('كلمة السر', 'Secret word'), body: t('شدّ على الحروف في الشبكة ولاقي كل كلمات المستوى من غير وقت. ولما تلاقيها كلها تظهر الفزورة وتكوّن كلمة السر من حروفها.', 'Drag across the grid and find every word in the level, with no clock. When they are all found the riddle appears and you spell the secret from their letters.') },
       { target: 'games-memory', title: t('تطابق الذاكرة', 'Memory match'), body: t('اقلب البطاقات وطابق الرموز قبل ما الوقت يخلص.', 'Flip the cards and match the symbols before time runs out.') },
       { target: 'games-leaderboard', title: t('المتصدرين', 'Leaderboard'), body: t('شوف ترتيبك بين اللاعبين ومستواك.', 'See your rank among players and your level.') },
     ],
