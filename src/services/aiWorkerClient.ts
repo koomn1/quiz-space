@@ -13,8 +13,14 @@ interface WorkerError {
 // The Worker uses the configured two-provider routing. Keep the client alive long
 // enough for the Worker to finish instead of surfacing a false cancellation.
 const AI_REQUEST_TIMEOUT_MS = 150_000;
+// How long the stream may go without a single byte before the connection is treated as dead. The route
+// sends a keepalive every 10s while a provider is thinking, so only a real dead connection reaches this.
 const AI_STREAM_TIMEOUT_MS = 60_000;
 const AI_STREAM_FALLBACK_TIMEOUT_MS = 30_000;
+// A file turn runs the provider chain once per tool round, so a working answer can legitimately take
+// minutes. This is the backstop that stops a stream which keeps dribbling bytes forever, not the
+// deadline that catches a failure: that one is the idle window above.
+const AI_STREAM_TOTAL_CAP_MS = 600_000;
 
 async function workerRequest<T>(path: string, body: unknown, timeoutMs = AI_REQUEST_TIMEOUT_MS): Promise<T> {
   const controller = new AbortController();
@@ -508,7 +514,20 @@ export async function askAIStream(
   // A fired timer is our own deadline running out, not the user stopping the answer: the fallback
   // below has to tell the two apart.
   let streamTimedOut = false;
-  const timeoutId = window.setTimeout(() => { streamTimedOut = true; controller.abort(); }, AI_STREAM_TIMEOUT_MS);
+  const startedAt = Date.now();
+  let idleTimer = 0;
+  // The clock that matters is time since the last byte, not time since the request: a provider that is
+  // thinking sends keepalives, and only a silent connection should be given up on. The cap is the
+  // ceiling that a stream cannot outlive no matter how steadily it dribbles.
+  const armDeadline = () => {
+    window.clearTimeout(idleTimer);
+    const leftUnderCap = AI_STREAM_TOTAL_CAP_MS - (Date.now() - startedAt);
+    idleTimer = window.setTimeout(
+      () => { streamTimedOut = true; controller.abort(); },
+      Math.max(0, Math.min(AI_STREAM_TIMEOUT_MS, leftUnderCap)),
+    );
+  };
+  armDeadline();
   if (options.signal) {
     if (options.signal.aborted) {
       controller.abort();
@@ -563,6 +582,7 @@ export async function askAIStream(
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
+      armDeadline();
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop() || '';
@@ -586,7 +606,7 @@ export async function askAIStream(
     }
     throw error;
   } finally {
-    window.clearTimeout(timeoutId);
+    window.clearTimeout(idleTimer);
   }
 
   if (options.signal?.aborted) {
