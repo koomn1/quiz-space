@@ -54,6 +54,33 @@ The game, the tests and a port all apply the same ones.
   takes that one letter out and the letters after it slide one slot toward the
   end, so the marks follow the letters as they move.
 
+## The board in both themes
+
+The game is designed for the theme it is drawn in, not laid on top of it.
+
+- Light: a pale page, white cards, and a paper board with a hairline edge.
+- Dark: the arcade's own dark family (canvas `#031717`, card `#072424`), with the
+  board a sheet lifted one step above the cards (`#0C3232`), a hairline edge and a
+  soft shadow, so it reads as paper lying in the dark rather than as a hole.
+
+Every surface the game paints comes from `src/lib/secretWordSurface.ts`, one set
+per theme: cards, board, cells, spare letters, password slots, tray, clue,
+progress bar, stage list, victory panel and toast. The component takes a `theme`
+prop, publishes those tokens as CSS custom properties, and paints itself from
+them, so the stage list and the victory panel cannot drift away from the board.
+
+The word colours have a variant per theme with the same hue order, plus a second
+signal: each chip sits on one of two lightness steps, chosen by hue so the pair
+whose hues are closest never shares a step. A test holds every stage to it: any
+two chips are either 14 degrees apart in hue or 6 points apart in lightness.
+
+Contrast is measured, not assumed (`src/lib/colorContrast.ts`): chip text against
+its chip, the letter against the stroke over the board, the stroke against the
+board, body, secondary and quiet text on the cards, filled and wrong slots, tray,
+spare cells, toast, the accent as text and as a button, stars and coins. The dark
+sheet has to stand off the page; the light sheet is white on pale and relies on
+its edge and shadow.
+
 ## Rewards
 
 A cleared stage pays once, on the first clear: coins = score x 0.25 and XP =

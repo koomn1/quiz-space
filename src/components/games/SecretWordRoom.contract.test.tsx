@@ -181,7 +181,29 @@ describe('the secret word room', () => {
     expect(server.clearSecretWordStage).toHaveBeenCalledWith(1, expect.any(Number), 0, 1);
     const stars = Array.from(screen.getByTestId('sw-stars').querySelectorAll('svg'));
     expect(stars).toHaveLength(3);
-    expect(stars.filter((star) => star.getAttribute('fill') === '#D97706')).toHaveLength(2);
+    expect(stars.filter((star) => star.getAttribute('fill') === 'var(--sw-star)')).toHaveLength(2);
+  });
+
+  it('takes a theme without any other change', () => {
+    const { unmount } = render(<SecretWordGame userId="player-1" levelIndex={0} theme="dark" />);
+    const game = screen.getByTestId('secret-word-game');
+    expect(game.dataset.theme).toBe('dark');
+    // The board itself follows the theme; the surface styling around it is the
+    // separate decision and is not touched here.
+    const grid = screen.getByTestId('sw-grid');
+    expect(grid.style.background).toContain('7, 36, 36');
+    // The surfaces around it come from the same theme: cards, sheet edge, slots.
+    expect(game.style.getPropertyValue('--sw-card')).toBe('#072424');
+    expect(game.style.getPropertyValue('--sw-sheet-edge')).toBe('#2A5B56');
+    expect(game.style.getPropertyValue('--sw-slot-filled-bg')).toBe('#103F3A');
+    unmount();
+
+    render(<SecretWordGame userId="player-1" levelIndex={0} />);
+    const light = screen.getByTestId('secret-word-game');
+    expect(light.dataset.theme).toBe('light');
+    expect(screen.getByTestId('sw-grid').style.background).toContain('251, 250, 246');
+    expect(light.style.getPropertyValue('--sw-card')).toBe('#FFFFFF');
+    expect(light.style.getPropertyValue('--sw-canvas')).toBe('#F3F6F4');
   });
 
   it('counts a word once, however many times it is dragged', () => {

@@ -23,7 +23,8 @@ import {
   type StageClearOutcome,
 } from '../../lib/secretWordProgress';
 import { resolveAdProvider, showStageBreakAd } from '../../lib/ads/rewardedAd';
-import { colorForWord } from '../../lib/secretWordColors';
+import { colorsForStage, WORD_SURFACE, type WordColor, type WordTheme } from '../../lib/secretWordColors';
+import { SURFACES, surfaceVars } from '../../lib/secretWordSurface';
 
 export interface SecretWordGameProps {
   onClose?: () => void;
@@ -33,6 +34,11 @@ export interface SecretWordGameProps {
   levelIndex?: number;
   /** Kept for callers that used to open a dated level. The stages are fixed now. */
   initialDate?: string;
+  /**
+   * Which board the word colours are drawn for. The surface styling that goes
+   * with it is a separate decision; until then the default keeps the paper board.
+   */
+  theme?: WordTheme;
   className?: string;
 }
 
@@ -61,6 +67,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   userId,
   levelIndex,
   className = '',
+  theme = 'light',
 }) => {
   const signedIn = Boolean(userId) && !String(userId).startsWith('guest');
 
@@ -88,6 +95,13 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
 
   const stage: SecretWordStage = stageById(stageNumber) ?? SECRET_WORD_STAGES[0];
   const board: StageBoard = useMemo(() => buildStageBoard(stage), [stage]);
+  // One colour per word, spread as far apart as the palette allows for this
+  // stage's word count, resolved for the board the game is drawn on.
+  const stageColors: WordColor[] = useMemo(
+    () => colorsForStage(stage.id, board.words.length, theme),
+    [stage.id, board.words.length, theme],
+  );
+  const surface = WORD_SURFACE[theme] ?? WORD_SURFACE.light;
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -422,7 +436,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       dir="rtl"
       data-testid="secret-word-game"
       data-stage={stage.id}
-      className={`relative mx-auto w-full max-w-3xl overflow-hidden rounded-[26px] bg-[#F3F6F4] font-['Cairo',sans-serif] text-[#14241D] shadow-[0_18px_50px_rgba(3,23,23,0.45)] ring-1 ring-black/5 ${className}`}
+      data-theme={theme}
+      className={`relative mx-auto w-full max-w-3xl overflow-hidden rounded-[26px] bg-[var(--sw-canvas)] font-['Cairo',sans-serif] text-[var(--sw-text)] ${className}`}
+      style={{ ...surfaceVars(theme), boxShadow: '0 18px 50px rgba(3, 23, 23, 0.45)' }}
     >
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-40"
@@ -437,7 +453,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="رجوع للردهة"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#DCE5DF] bg-white text-[#52665C] transition-colors hover:border-[#C5D3CA]"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--sw-border)] bg-[var(--sw-card)] text-[var(--sw-muted)] transition-colors hover:border-[var(--sw-edge)]"
               >
                 <ChevronLeft className="h-4 w-4 rotate-180" strokeWidth={2.6} />
               </button>
@@ -450,9 +466,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             </span>
             <div>
               <h2 className="text-[17px] font-black leading-tight">كلمة السر</h2>
-              <p className="text-[11px] font-semibold text-[#52665C]" data-testid="sw-stage-line">
+              <p className="text-[11px] font-semibold text-[var(--sw-muted)]" data-testid="sw-stage-line">
                 المرحلة {stage.id} من {STAGE_COUNT}
-                <span className="mx-1 text-[#C5D3CA]">·</span>
+                <span className="mx-1 text-[var(--sw-edge)]">·</span>
                 خلّصت {clearedCount}
               </p>
             </div>
@@ -461,13 +477,13 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             type="button"
             onClick={() => setStagesOpen(true)}
             data-testid="sw-stages"
-            className="flex items-center gap-1.5 rounded-xl border border-[#DCE5DF] bg-white px-3 py-1.5 text-[12px] font-black text-[#14241D] transition-colors hover:border-[#C5D3CA]"
+            className="flex items-center gap-1.5 rounded-xl border border-[var(--sw-border)] bg-[var(--sw-card)] px-3 py-1.5 text-[12px] font-black text-[var(--sw-text)] transition-colors hover:border-[var(--sw-edge)]"
           >
             <span className="grid grid-cols-2 gap-0.5">
-              <span className="h-1.5 w-1.5 rounded-[2px] bg-[#52665C]" />
-              <span className="h-1.5 w-1.5 rounded-[2px] bg-[#52665C]" />
-              <span className="h-1.5 w-1.5 rounded-[2px] bg-[#52665C]" />
-              <span className="h-1.5 w-1.5 rounded-[2px] bg-[#52665C]" />
+              <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--sw-muted)]" />
+              <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--sw-muted)]" />
+              <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--sw-muted)]" />
+              <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--sw-muted)]" />
             </span>
             المراحل
           </button>
@@ -482,16 +498,16 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             >
               {stage.type}
             </span>
-            <span className="rounded-full border border-[#DCE5DF] bg-white px-2 py-0.5 text-[10px] font-bold text-[#52665C]">
+            <span className="rounded-full border border-[var(--sw-border)] bg-[var(--sw-card)] px-2 py-0.5 text-[10px] font-bold text-[var(--sw-muted)]">
               {stage.difficulty}
             </span>
           </div>
-          <span className="rounded-full border border-[#DCE5DF] bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#52665C]">
+          <span className="rounded-full border border-[var(--sw-border)] bg-[var(--sw-card)] px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[var(--sw-muted)]">
             {found.length} من {board.words.length} كلمات
           </span>
         </div>
 
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E3EAE5]">
+        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sw-track)]">
           <div
             className="h-full rounded-full transition-[width] duration-300"
             style={{ width: `${Math.round(progressRatio * 100)}%`, background: accent }}
@@ -500,7 +516,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         </div>
 
         <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-          <section className="rounded-2xl border border-[#DCE5DF] bg-white p-3 shadow-[0_1px_2px_rgba(20,36,29,0.04)]">
+          <section className="rounded-2xl border border-[var(--sw-border)] bg-[var(--sw-card)] p-3 shadow-[0_1px_2px_rgba(20,36,29,0.04)]">
             <div
               ref={gridRef}
               data-testid="sw-grid"
@@ -508,8 +524,14 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               onPointerMove={moveDrag}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
-              className="relative mx-auto grid w-full touch-none select-none overflow-hidden rounded-xl border border-[#C5D3CA] bg-[#FBFAF6]"
-              style={{ direction: 'rtl', gridTemplateColumns: `repeat(${stage.size}, minmax(0, 1fr))` }}
+              className="relative mx-auto grid w-full touch-none select-none overflow-hidden rounded-xl border border-[var(--sw-sheet-edge)]"
+              style={{
+                direction: 'rtl',
+                gridTemplateColumns: `repeat(${stage.size}, minmax(0, 1fr))`,
+                background: surface.board,
+                color: surface.letter,
+                boxShadow: SURFACES[theme].sheetShadow,
+              }}
             >
               {trail && (
                 <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
@@ -528,7 +550,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               {board.grid.map((row, rowIndex) =>
                 row.map((letter, colIndex) => {
                   const word = wordAt(rowIndex, colIndex);
-                  const color = word ? colorForWord(board.words.findIndex((entry) => entry.word === word)) : null;
+                  const color = word
+                    ? stageColors[board.words.findIndex((entry) => entry.word === word)]
+                    : null;
                   const selected = isSelected(rowIndex, colIndex);
                   const spare = phase === 'secret' && isLeftover(rowIndex, colIndex);
                   return (
@@ -539,10 +563,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                       data-leftover={spare ? 'true' : undefined}
                       className={`flex aspect-square items-center justify-center text-[15px] font-black transition-colors duration-150 ${
                         selected
-                          ? 'text-[#0D5C46]'
+                          ? 'text-[var(--sw-accent)]'
                           : spare
-                            ? 'bg-[#FEF3C7] text-[#92400E]'
-                            : 'text-[#14241D]'
+                            ? 'bg-[var(--sw-spare-bg)] text-[var(--sw-spare-text)]'
+                            : ''
                       }`}
                       style={{
                         background: color ? color.stroke : undefined,
@@ -565,7 +589,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   {drag.map((cell) => board.grid[cell.row][cell.col]).join('')}
                 </span>
               ) : (
-                <span className="text-[11px] font-semibold text-[#768A80]">
+                <span className="text-[11px] font-semibold text-[var(--sw-faint)]">
                   {phase === 'find' ? 'اسحب على الحروف لحد آخر الكلمة' : 'الحروف الفاضية تحت هي كلمة السر'}
                 </span>
               )}
@@ -573,22 +597,22 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           </section>
 
           <div className="flex flex-col gap-3">
-            <section className="rounded-2xl border border-[#DCE5DF] bg-white p-3">
-              <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-[#52665C]">
+            <section className="rounded-2xl border border-[var(--sw-border)] bg-[var(--sw-card)] p-3">
+              <div className="mb-2 flex items-center justify-between text-[11px] font-bold text-[var(--sw-muted)]">
                 <span>الكلمات المطلوبة</span>
                 <span style={{ color: accent }}>{remaining === 0 ? 'خلصت الكلمات' : `فاضل ${remaining}`}</span>
               </div>
               <div className="flex flex-wrap gap-1.5" data-testid="sw-words">
                 {board.words.map((entry, index) => {
                   const done = found.includes(entry.word);
-                  const color = colorForWord(index);
+                  const color = stageColors[index];
                   return (
                     <span
                       key={entry.word}
                       data-testid={`sw-word-${index}`}
                       data-found={done ? 'true' : 'false'}
                       className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold transition-colors ${
-                        done ? 'line-through' : 'border-[#E4EAE6] bg-[#FBFAF6] text-[#14241D]'
+                        done ? 'line-through' : 'border-[var(--sw-hairline)] bg-[var(--sw-sheet)] text-[var(--sw-text)]'
                       }`}
                       style={done ? { background: color.chip, borderColor: color.line, color: color.line } : undefined}
                     >
@@ -604,23 +628,23 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   onClick={handleHint}
                   disabled={remaining === 0}
                   data-testid="sw-hint"
-                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DCE5DF] bg-[#FBFAF6] px-3 py-1.5 text-[11px] font-bold text-[#52665C] transition-colors hover:border-[#C5D3CA] disabled:opacity-40"
+                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--sw-border)] bg-[var(--sw-sheet)] px-3 py-1.5 text-[11px] font-bold text-[var(--sw-muted)] transition-colors hover:border-[var(--sw-edge)] disabled:opacity-40"
                 >
                   <Lightbulb className="h-3.5 w-3.5" strokeWidth={2.6} />
                   <span>كشف كلمة</span>
-                  <span className="font-mono text-[10px] text-[#768A80]">−{HINT_COST}</span>
+                  <span className="font-mono text-[10px] text-[var(--sw-faint)]">−{HINT_COST}</span>
                 </button>
               )}
             </section>
 
             <section
-              className="rounded-2xl border bg-white p-3"
+              className="rounded-2xl border bg-[var(--sw-card)] p-3"
               style={{ borderColor: phase === 'secret' ? `${accent}55` : '#DCE5DF' }}
             >
               <p className="text-[12px] font-bold leading-snug" data-testid="sw-riddle">
                 {phase === 'secret' ? stage.clue : 'الفزورة هتظهر لما تجمع كل الكلمات'}
               </p>
-              <p className="mt-0.5 text-[10px] font-semibold text-[#768A80]">
+              <p className="mt-0.5 text-[10px] font-semibold text-[var(--sw-faint)]">
                 {phase === 'secret' ? 'رتّب الحروف المتبقية في الشبكة' : `${stage.password.length} حروف مستنية`}
               </p>
 
@@ -638,9 +662,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                     className={`flex h-10 w-9 items-center justify-center rounded-lg border text-[17px] font-black transition-colors ${
                       poolIndex !== null
                         ? wrongSlots?.includes(slot)
-                          ? 'border-[#DC2626] bg-[#FEE2E2] text-[#DC2626]'
-                          : 'border-[#0D5C46] bg-[#E6F4EF] text-[#0D5C46]'
-                        : 'border-dashed border-[#C5D3CA] bg-[#FBFAF6] text-[#B7C3BC]'
+                          ? 'border-[var(--sw-slot-wrong-border)] bg-[var(--sw-slot-wrong-bg)] text-[var(--sw-slot-wrong-text)]'
+                          : 'border-[var(--sw-accent)] bg-[var(--sw-accent-wash)] text-[var(--sw-accent)]'
+                        : 'border-dashed border-[var(--sw-edge)] bg-[var(--sw-sheet)] text-[var(--sw-slot-empty-text)]'
                     }`}
                   >
                     {poolIndex !== null ? board.pool[poolIndex] : '·'}
@@ -649,7 +673,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               </div>
 
               {wrongSlots && wrongSlots.length > 0 && (
-                <p className="mt-1.5 text-center text-[11px] font-bold text-[#DC2626]" data-testid="sw-wrong">
+                <p className="mt-1.5 text-center text-[11px] font-bold text-[var(--sw-slot-wrong-text)]" data-testid="sw-wrong">
                   الحروف الحمرا مش في مكانها. دوس على الخانة تشيل الحرف وجرب تاني
                 </p>
               )}
@@ -670,8 +694,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                           aria-label={used ? `الحرف ${letter} اتحط` : `الحرف ${letter}`}
                           className={`flex h-8 w-8 items-center justify-center rounded-lg border text-[15px] font-black transition-all ${
                             used
-                              ? 'border-[#E4EAE6] bg-transparent text-[#C5D3CA]'
-                              : 'border-[#C5D3CA] bg-white text-[#14241D] shadow-[0_1px_0_#DCE5DF] active:scale-95'
+                              ? 'border-[var(--sw-hairline)] bg-transparent text-[var(--sw-edge)]'
+                              : 'border-[var(--sw-edge)] bg-[var(--sw-card)] text-[var(--sw-text)] shadow-[0_1px_0_#DCE5DF] active:scale-95'
                           }`}
                         >
                           {letter}
@@ -687,7 +711,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                     }}
                     disabled={usedPool.length === 0}
                     data-testid="sw-clear"
-                    className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#DCE5DF] bg-[#FBFAF6] px-3 py-1.5 text-[11px] font-bold text-[#52665C] disabled:opacity-40"
+                    className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--sw-border)] bg-[var(--sw-sheet)] px-3 py-1.5 text-[11px] font-bold text-[var(--sw-muted)] disabled:opacity-40"
                   >
                     <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.6} />
                     امسح الخانات
@@ -698,7 +722,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           </div>
         </div>
 
-        <div className="mt-2 flex items-center justify-between border-t border-[#E4EAE6] pt-2 text-[11px] font-bold text-[#52665C]">
+        <div className="mt-2 flex items-center justify-between border-t border-[var(--sw-hairline)] pt-2 text-[11px] font-bold text-[var(--sw-muted)]">
           <span data-testid="sw-cleared">خلصت {clearedCount} من {STAGE_COUNT}</span>
           <span className="flex items-center gap-1.5">
             <span className="font-mono tabular-nums" data-testid="sw-score">{runScore}</span>
@@ -708,14 +732,15 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       </div>
 
       {note && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 rounded-xl bg-[#14241D] px-3 py-2 text-center text-[11px] font-bold text-white">
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 rounded-xl bg-[var(--sw-toast-bg)] px-3 py-2 text-center text-[11px] font-bold text-[var(--sw-toast-text)]">
           {note}
         </div>
       )}
 
       {phase === 'done' && (
         <div
-          className="absolute inset-0 z-30 flex flex-col items-center justify-center overflow-y-auto bg-[#F3F6F4]/97 px-6 py-5 text-center backdrop-blur-sm"
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center overflow-y-auto px-6 py-5 text-center backdrop-blur-sm"
+          style={{ background: SURFACES[theme].overlay }}
           data-testid="sw-done"
         >
           <div
@@ -724,43 +749,43 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           >
             <Trophy className="h-7 w-7" strokeWidth={2.2} />
           </div>
-          <p className="mt-2 text-[11px] font-bold text-[#768A80]">
+          <p className="mt-2 text-[11px] font-bold text-[var(--sw-faint)]">
             المرحلة {stage.id} · {stage.title}
           </p>
           <div className="mt-1 text-[32px] font-black leading-tight" data-testid="sw-answer">
             {stage.password}
           </div>
-          <p className="mt-1 max-w-[280px] text-[11px] font-semibold leading-snug text-[#52665C]">{stage.clue}</p>
+          <p className="mt-1 max-w-[280px] text-[11px] font-semibold leading-snug text-[var(--sw-muted)]">{stage.clue}</p>
           <div className="mt-1 font-mono text-[14px] font-black">{runScore} نقطة</div>
 
           <div className="mt-2 flex items-center gap-1" data-testid="sw-stars">
             {Array.from({ length: MAX_STARS_PER_STAGE }, (_, index) => (
               <Star
                 key={index}
-                className={`h-5 w-5 ${index < starsForAttempts(hintsUsed, wrongAttempts) ? 'text-[#D97706]' : 'text-[#D9E2DC]'}`}
-                fill={index < starsForAttempts(hintsUsed, wrongAttempts) ? '#D97706' : 'transparent'}
+                className={`h-5 w-5 ${index < starsForAttempts(hintsUsed, wrongAttempts) ? 'text-[var(--sw-star)]' : 'text-[var(--sw-hairline)]'}`}
+                fill={index < starsForAttempts(hintsUsed, wrongAttempts) ? 'var(--sw-star)' : 'transparent'}
                 strokeWidth={2}
               />
             ))}
           </div>
 
           {claiming && (
-            <p className="mt-2 text-[11px] font-bold text-[#768A80]" data-testid="sw-claiming">
+            <p className="mt-2 text-[11px] font-bold text-[var(--sw-faint)]" data-testid="sw-claiming">
               بنحفظ المرحلة في حسابك
             </p>
           )}
 
           {outcome?.ok && (
             <div className="mt-3 flex w-full max-w-[260px] gap-2" data-testid="sw-paid">
-              <div className="flex-1 rounded-xl border border-[#E4EAE6] bg-white py-2">
-                <div className="text-[10px] font-bold text-[#768A80]">عملات</div>
-                <div className="font-mono text-[16px] font-black text-[#B45309]" dir="ltr">
+              <div className="flex-1 rounded-xl border border-[var(--sw-hairline)] bg-[var(--sw-card)] py-2">
+                <div className="text-[10px] font-bold text-[var(--sw-faint)]">عملات</div>
+                <div className="font-mono text-[16px] font-black text-[var(--sw-coin)]" dir="ltr">
                   +{outcome.coinsAwarded}
                 </div>
               </div>
-              <div className="flex-1 rounded-xl border border-[#E4EAE6] bg-white py-2">
-                <div className="text-[10px] font-bold text-[#768A80]">خبرة</div>
-                <div className="font-mono text-[16px] font-black text-[#0D5C46]" dir="ltr">
+              <div className="flex-1 rounded-xl border border-[var(--sw-hairline)] bg-[var(--sw-card)] py-2">
+                <div className="text-[10px] font-bold text-[var(--sw-faint)]">خبرة</div>
+                <div className="font-mono text-[16px] font-black text-[var(--sw-accent)]" dir="ltr">
                   +{outcome.xpAwarded}
                 </div>
               </div>
@@ -768,11 +793,11 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           )}
 
           {outcome?.ok && outcome.alreadyCleared && (
-            <p className="mt-2 text-[11px] font-bold text-[#768A80]">المرحلة دي كانت متخلصة قبل كده</p>
+            <p className="mt-2 text-[11px] font-bold text-[var(--sw-faint)]">المرحلة دي كانت متخلصة قبل كده</p>
           )}
 
           {!signedIn && (
-            <p className="mt-2 max-w-[260px] text-[11px] font-bold text-[#768A80]">
+            <p className="mt-2 max-w-[260px] text-[11px] font-bold text-[var(--sw-faint)]">
               سجّل الدخول عشان تقدمك يتحفظ في حسابك
             </p>
           )}
@@ -781,7 +806,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             <button
               type="button"
               onClick={() => setStageNumber(stage.id)}
-              className="rounded-xl border border-[#DCE5DF] bg-white px-4 py-2 text-[12px] font-black text-[#14241D]"
+              className="rounded-xl border border-[var(--sw-border)] bg-[var(--sw-card)] px-4 py-2 text-[12px] font-black text-[var(--sw-text)]"
             >
               العبها تاني
             </button>
@@ -790,7 +815,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 type="button"
                 onClick={() => openStage(nextStage)}
                 data-testid="sw-next"
-                className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[12px] font-black text-white"
+                className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[12px] font-black text-[var(--sw-on-accent)]"
                 style={{ background: accent }}
               >
                 <Check className="h-4 w-4" strokeWidth={3} />
@@ -798,7 +823,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               </button>
             )}
             {atLadderEnd && (
-              <span className="rounded-xl border border-[#DCE5DF] bg-white px-4 py-2 text-[12px] font-black text-[#0D5C46]">
+              <span className="rounded-xl border border-[var(--sw-border)] bg-[var(--sw-card)] px-4 py-2 text-[12px] font-black text-[var(--sw-accent)]">
                 خلّصت المراحل الثلاثين
               </span>
             )}
@@ -809,8 +834,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       {adPlaying && (
         <div className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-[#031717]/92 text-center text-white" data-testid="sw-ad">
           <span className="text-[12px] font-bold">استنى لحظة، الإعلان شغال</span>
-          <span className="h-1 w-32 overflow-hidden rounded-full bg-white/20">
-            <span className="block h-full w-1/2 animate-pulse rounded-full bg-white/70" />
+          <span className="h-1 w-32 overflow-hidden rounded-full bg-[var(--sw-card)]/20">
+            <span className="block h-full w-1/2 animate-pulse rounded-full bg-[var(--sw-card)]/70" />
           </span>
         </div>
       )}
@@ -823,14 +848,14 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
             if (event.target === event.currentTarget) setStagesOpen(false);
           }}
         >
-          <div className="max-h-[80%] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#DCE5DF] bg-white p-3">
+          <div className="max-h-[80%] w-full max-w-lg overflow-y-auto rounded-2xl border border-[var(--sw-border)] bg-[var(--sw-card)] p-3">
             <div className="mb-2 flex items-center justify-between">
               <h3 className="text-[15px] font-black">المراحل</h3>
               <button
                 type="button"
                 onClick={() => setStagesOpen(false)}
                 aria-label="إغلاق"
-                className="rounded-lg border border-[#DCE5DF] p-1.5 text-[#52665C]"
+                className="rounded-lg border border-[var(--sw-border)] p-1.5 text-[var(--sw-muted)]"
               >
                 <X className="h-4 w-4" strokeWidth={2.6} />
               </button>
@@ -849,26 +874,26 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                     data-cleared={cleared ? 'true' : 'false'}
                     className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-start transition-colors ${
                       entry.id === stage.id
-                        ? 'border-[#0D5C46] bg-[#E6F4EF]'
+                        ? 'border-[var(--sw-accent)] bg-[var(--sw-accent-wash)]'
                         : open
-                          ? 'border-[#DCE5DF] bg-[#FBFAF6]'
-                          : 'border-[#E4EAE6] bg-[#F3F6F4] opacity-70'
+                          ? 'border-[var(--sw-border)] bg-[var(--sw-sheet)]'
+                          : 'border-[var(--sw-hairline)] bg-[var(--sw-canvas)] opacity-70'
                     }`}
                   >
                     <span className="min-w-0">
                       <span className="block truncate text-[12px] font-black">
                         {entry.id}. {entry.title}
                       </span>
-                      <span className="block text-[10px] font-semibold text-[#768A80]">
+                      <span className="block text-[10px] font-semibold text-[var(--sw-faint)]">
                         {entry.difficulty} · {entry.words.length} كلمات
                       </span>
                     </span>
                     {cleared ? (
-                      <Check className="h-4 w-4 shrink-0 text-[#0D5C46]" strokeWidth={3} />
+                      <Check className="h-4 w-4 shrink-0 text-[var(--sw-accent)]" strokeWidth={3} />
                     ) : open ? (
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-[#0D5C46]" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--sw-accent)]" />
                     ) : (
-                      <Lock className="h-4 w-4 shrink-0 text-[#9AA9A1]" strokeWidth={2.2} />
+                      <Lock className="h-4 w-4 shrink-0 text-[var(--sw-faint)]" strokeWidth={2.2} />
                     )}
                   </button>
                 );
