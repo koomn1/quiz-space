@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Env } from './platform';
 import {
   GROQ_TEXT_MODEL,
-  GROQ_VISION_MODEL,
+  GROQ_VISION_MODEL, GROQ_VISION_MAX_TOKENS,
   ZAI_TEXT_MODEL,
   ZAI_VISION_MODEL,
   WORKERS_AI_TEXT_MODEL,
@@ -110,6 +110,20 @@ describe('free provider fallbacks behind the paid chain', () => {
       type: 'image_url',
       image_url: { url: 'data:image/png;base64,iVBORw0KGgo=' },
     });
+  });
+
+  it('asks Groq for a vision budget that fits its free-tier output limit', async () => {
+    const calls = stubProviderFetch((url) => {
+      if (url.includes('api.xkiro.com')) return jsonResponse({ error: 'rate limited' }, 429);
+      if (url.includes('api.groq.com')) return textResponse('النص المنسوخ');
+      throw new Error(`Unexpected provider request: ${url}`);
+    });
+    const env = { ...baseEnv, XKIRO_API_KEY: 'xkiro-key', GROQ_API_KEY: 'groq-key' } as Env;
+
+    await generateWithProviderChain(env, IMAGE_MESSAGES, { max_tokens: 8_000 });
+
+    const groqCall = calls.find((call) => call.url.includes('api.groq.com'));
+    expect(bodyOf(groqCall!).max_completion_tokens).toBe(GROQ_VISION_MAX_TOKENS);
   });
 
   it('uses Groq for images too, so a spent xKiro quota does not stop page reading', async () => {

@@ -27,6 +27,15 @@ export const HEALTHY_PROBE_INTERVAL_MS = 30 * 60_000;
 export const PARKED_PROBE_BASE_MS = 5 * 60_000;
 export const PARKED_PROBE_MAX_MS = 30 * 60_000;
 export const UNCONFIGURED_PROBE_INTERVAL_MS = 60 * 60_000;
+/**
+ * How many failures in a row park a provider even when the failure is not a spent quota.
+ *
+ * A 5xx is usually a moment, which is why one of them must not park anything. But xKiro answered HTTP 521 on 276
+ * consecutive attempts while its state still read "up", so it stayed first in every chain and every request paid for
+ * it before reaching a provider that could answer. Three in a row is not a moment; the parked cadence re-probes it,
+ * and one good answer puts it straight back in its normal place.
+ */
+export const PARK_AFTER_FAILURES = 3;
 const MIN_ALARM_DELAY_MS = 30_000;
 
 export type ProviderStatus = 'up' | 'parked' | 'unconfigured' | 'unknown';
@@ -84,8 +93,8 @@ export function initialState(env: Env, now = Date.now()): ProviderHealthMap {
 
 /**
  * Folds one observation - a probe result or a real attempt reported by the chain - into the shared state.
- * Only a spent quota or a rejected key parks a provider; a 5xx or an empty completion is treated as a moment and
- * merely brought forward for the next probe.
+ * A spent quota or a rejected key parks a provider at once; a 5xx or an empty completion is treated as a moment and
+ * merely brought forward for the next probe, until the same provider has failed PARK_AFTER_FAILURES times in a row.
  */
 export function applyOutcome(
   previous: ProviderProbeState | undefined,
@@ -112,8 +121,8 @@ export function applyOutcome(
     Object.assign(new Error(failure.message || 'probe failed'), { status: failure.status ?? undefined }),
     failure.status ?? undefined,
   ).category;
-  const parks = category === 'rate_limit' || category === 'auth';
   const consecutiveFailures = base.consecutiveFailures + 1;
+  const parks = category === 'rate_limit' || category === 'auth' || consecutiveFailures >= PARK_AFTER_FAILURES;
   const status: ProviderStatus = parks ? 'parked' : (base.status === 'up' ? 'up' : 'unknown');
   return {
     ...base,

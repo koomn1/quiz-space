@@ -6,6 +6,7 @@ import {
   PARKED_PROBE_MAX_MS,
   UNCONFIGURED_PROBE_INTERVAL_MS,
   applyOutcome,
+  PARK_AFTER_FAILURES,
   initialState,
   nextAlarmAt,
   nextProbeDelay,
@@ -62,6 +63,16 @@ describe('applyOutcome', () => {
     expect(Date.parse(String(upstream.nextProbeAt))).toBe(now + PARKED_PROBE_BASE_MS);
     const empty = applyOutcome({ ...upstream, status: 'up' }, { ok: false, error: { message: 'returned an empty response' } }, now);
     expect(empty.status).toBe('up');
+  });
+
+  it('parks a provider that keeps answering 5xx, so it stops leading every chain', () => {
+    const now = Date.parse('2026-12-11T08:00:00Z');
+    let state = applyOutcome(undefined, { ok: false, error: { status: 521, message: 'error code: 521' } }, now);
+    state = applyOutcome(state, { ok: false, error: { status: 521, message: 'error code: 521' } }, now);
+    expect(state.status).not.toBe('parked');
+    state = applyOutcome(state, { ok: false, error: { status: 521, message: 'error code: 521' } }, now);
+    expect(state.status).toBe('parked');
+    expect(state.consecutiveFailures).toBe(PARK_AFTER_FAILURES);
   });
 
   it('clears the parked state when the same provider answers again', () => {

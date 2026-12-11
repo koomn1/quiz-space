@@ -33,6 +33,12 @@ export const THINKING_REASONING_EFFORT = 'high' as const;
  * file. Model ids are the providers' own, checked against their model pages.
  */
 export const GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
+/**
+ * Groq's free tier meters output tokens per minute (1000 for the vision model) and rejects a request whose max_tokens
+ * exceeds that budget outright with a 429 "Request too large ... OTPM: Limit 1000". The vision call therefore asks for
+ * a budget that fits, which is what lets the better Arabic reader serve an image at all.
+ */
+export const GROQ_VISION_MAX_TOKENS = 900;
 export const GROQ_TEXT_MODEL = 'openai/gpt-oss-120b';
 export const ZAI_VISION_MODEL = 'glm-4.6v-flash';
 export const ZAI_TEXT_MODEL = 'glm-4.7-flash';
@@ -195,13 +201,16 @@ async function callWorkersAiVision(env: Env, messages: ProviderMessage[], option
  */
 async function callGroq(env: Env, messages: ProviderMessage[], options: ProviderOptions, model: string) {
   if (!env.GROQ_API_KEY) throw new Error('Groq is unavailable for this request');
+  const maxTokens = model === GROQ_VISION_MODEL
+    ? Math.min(options.max_tokens || GROQ_VISION_MAX_TOKENS, GROQ_VISION_MAX_TOKENS)
+    : (options.max_tokens || 8_000);
   return requestJson(GROQ_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.GROQ_API_KEY}` },
     body: JSON.stringify({
       model,
       messages,
-      max_completion_tokens: options.max_tokens || 8_000,
+      max_completion_tokens: maxTokens,
       ...(options.temperature != null ? { temperature: options.temperature } : {}),
       ...(options.response_format ? { response_format: options.response_format } : {}),
     }),
