@@ -11,12 +11,13 @@ import { generateWithProviderChain, ProviderChainError, WORKERS_AI_VISION_MODEL 
 
 /** Pages transcribed per document. Beyond this the caller must tell the user, never truncate silently. */
 export const COSMO_OCR_MAX_PAGES = 5;
+export const COSMO_OCR_DOCUMENT_MAX_PAGES = 50;
 /** ~4 MB of image per page, base64. A phone photo of one page sits far below this. */
 export const COSMO_OCR_PAGE_MAX_B64 = 5_600_000;
 export const COSMO_OCR_MIME = ['image/jpeg', 'image/png', 'image/webp'] as const;
 
-export interface OcrPageInput { data: string; mimeType: string }
-export interface OcrPageText { page: number; text: string }
+export interface OcrPageInput { page: number; text?: string; data?: string; mimeType?: string }
+export interface OcrPageText { page: number; text: string; failed?: boolean; provider?: string; model?: string }
 /** Which model read a page. A row that says only "ocr" tells an admin nothing about what actually happened. */
 export interface OcrReadResult { text: string; provider: string; model: string }
 export interface OcrPageFailure { page: number; provider: string; model: string; message: string }
@@ -82,34 +83,35 @@ export async function ocrPages(env: Env, pages: OcrPageInput[]): Promise<{
   failures: OcrPageFailure[];
 }> {
   const capped = pages.slice(0, COSMO_OCR_MAX_PAGES);
-  const readers: OcrReadResult[] = [];
   const failures: OcrPageFailure[] = [];
-  const results = await Promise.all(capped.map(async (page, index): Promise<OcrPageText & { failed?: boolean }> => {
+  const results = await Promise.all(capped.map(async (page, index): Promise<OcrPageText> => {
+    const pageNumber = page.page || index + 1;
+    if (typeof page.text === 'string') return { page: pageNumber, text: page.text };
     try {
-      const read = await ocrPage(env, page.data, page.mimeType);
-      readers.push(read);
-      return { page: index + 1, text: read.text };
+      const read = await ocrPage(env, page.data || '', page.mimeType || '');
+      return { page: pageNumber, text: read.text, provider: read.provider, model: read.model };
     } catch (error) {
-      console.warn(`cosmo ocr page ${index + 1} failed`, error);
+      console.warn(`cosmo ocr page ${pageNumber} failed`, error);
       const asked = error instanceof ProviderChainError ? error.failures : [];
       failures.push({
-        page: index + 1,
+        page: pageNumber,
         provider: asked.map((failure) => failure.provider).join(', '),
         model: asked.map((failure) => failure.model).join(', '),
         message: error instanceof Error ? error.message : String(error),
       });
-      return { page: index + 1, text: '', failed: true };
+      return { page: pageNumber, text: '', failed: true };
     }
   }));
-  const failed = results.filter((r) => r.failed).map((r) => r.page);
-  const text = results.map((r) => r.text).join('\n\n');
-  const names = (pick: (read: { provider: string; model: string }) => string) => [...new Set([...readers.map(pick), ...failures.map(pick)])].filter(Boolean).join(', ');
+  results.sort((a, b) => a.page - b.page);
+  const failed = results.filter(r => r.failed).map(r => r.page);
+  const text = results.map(r => r.text).join('\n\n');
+  const names = (pick: (read: OcrPageText) => string) => [...new Set(results.map(pick).filter(Boolean))].join(', ');
   return {
-    pages: results.map(({ page, text: t }) => ({ page, text: t })),
+    pages: results,
     chars: text.length,
     failed,
-    provider: names((read) => read.provider),
-    model: names((read) => read.model),
+    provider: names(read => read.provider),
+    model: names(read => read.model),
     failures,
   };
 }
@@ -124,13 +126,26 @@ export function validateOcrRequest(body: unknown): OcrRequestCheck {
   if (!Array.isArray(pages) || !pages.length) return { ok: false, status: 400, error: 'No pages to read.' };
   if (pages.length > COSMO_OCR_MAX_PAGES) return { ok: false, status: 400, error: `At most ${COSMO_OCR_MAX_PAGES} pages per document.` };
   const clean: OcrPageInput[] = [];
-  for (const page of pages) {
-    const data = (page as { data?: unknown })?.data;
-    const mimeType = String((page as { mimeType?: unknown })?.mimeType || '').toLowerCase();
-    if (typeof data !== 'string' || !data) return { ok: false, status: 400, error: 'A page arrived without image data.' };
+  const seen = new Set<number>();
+  for (let index = 0; index < pages.length; index += 1) {
+    const page = pages[index] as { page?: unknown; text?: unknown; data?: unknown; mimeType?: unknown };
+    const pageNumber = Number(page?.page ?? index + 1);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > COSMO_OCR_DOCUMENT_MAX_PAGES || seen.has(pageNumber)) {
+      return { ok: false, status: 400, error: 'Invalid page order.' };
+    }
+    seen.add(pageNumber);
+    if (typeof page?.text === 'string') {
+      if (!page.text.trim() || page.text.length > 200_000) return { ok: false, status: 400, error: 'A text page is empty or too large.' };
+      clean.push({ page: pageNumber, text: page.text });
+      continue;
+    }
+    const data = page?.data;
+    const mimeType = String(page?.mimeType || '').toLowerCase();
+    if (typeof data !== 'string' || !data) return { ok: false, status: 400, error: 'A page arrived without text or image data.' };
     if (!(COSMO_OCR_MIME as readonly string[]).includes(mimeType)) return { ok: false, status: 415, error: 'Unsupported image type.' };
     if (data.length > COSMO_OCR_PAGE_MAX_B64) return { ok: false, status: 413, error: 'A page image is too large.' };
-    clean.push({ data, mimeType });
+    clean.push({ page: pageNumber, data, mimeType });
   }
+  clean.sort((a, b) => a.page - b.page);
   return { ok: true, pages: clean };
 }

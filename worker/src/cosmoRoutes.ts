@@ -75,7 +75,7 @@ export async function handleCosmoRoutes(context: RouteContext): Promise<RouteRes
         model: result.model || undefined,
         status: result.failed.length ? 'error' : 'success',
         latency_ms: Date.now() - started,
-        total_pages: pages.length,
+        total_pages: pages.filter(page => typeof page.data === 'string').length,
         error_category: pageFailure ? safeAiErrorCategory(new Error(pageFailure.message)) : undefined,
         error_message: pageFailure
           ? `Page ${pageFailure.page} of ${pages.length} could not be read: ${describeAiFailure(new Error(pageFailure.message))}`

@@ -1,10 +1,10 @@
 import { describe, expect, it, afterEach, vi } from 'vitest';
-import { cleanOcrText, COSMO_OCR_MAX_PAGES, ocrPages, validateOcrRequest } from './cosmoOcr';
+import { cleanOcrText, COSMO_OCR_DOCUMENT_MAX_PAGES, COSMO_OCR_MAX_PAGES, ocrPages, validateOcrRequest } from './cosmoOcr';
 import { XKIRO_VISION_MODEL } from './providerChain';
 import type { Env } from './platform';
 
 const env = { XKIRO_API_KEY: 'test-key', SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', ALLOWED_ORIGIN: '*' } as unknown as Env;
-const page = (data = 'aGVsbG8=') => ({ data, mimeType: 'image/jpeg' });
+const page = (data = 'aGVsbG8=', pageNumber = 1) => ({ page: pageNumber, data, mimeType: 'image/jpeg' });
 
 function reply(text: string) {
   return { ok: true, json: async () => ({ choices: [{ message: { content: text } }] }) } as unknown as Response;
@@ -50,18 +50,39 @@ describe('validateOcrRequest', () => {
     expect(huge.status).toBe(413);
   });
 
-  it('accepts five ordinary pages', () => {
-    const ok = validateOcrRequest({ pages: Array.from({ length: COSMO_OCR_MAX_PAGES }, () => page()) });
+  it('accepts later document page numbers within the document cap', () => {
+    const ok = validateOcrRequest({ pages: [{ page: 48, data: 'aGVsbG8=', mimeType: 'image/jpeg' }] });
     expect(ok.ok).toBe(true);
+    expect(COSMO_OCR_DOCUMENT_MAX_PAGES).toBe(50);
+  });
+
+  it('accepts text-only pages and mixed pages in page order', () => {
+    const ok = validateOcrRequest({ pages: [{ page: 2, data: 'aGVsbG8=', mimeType: 'image/jpeg' }, { page: 1, text: 'نص الصفحة الأولى' }] });
+    expect(ok.ok).toBe(true);
+    expect(ok.pages?.map(p => p.page)).toEqual([1, 2]);
+    expect(ok.pages?.[0].text).toBe('نص الصفحة الأولى');
   });
 });
 
 describe('ocrPages', () => {
+  it('keeps text-layer pages free and sends only image pages to providers', async () => {
+    let calls = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => { calls += 1; return reply('نص من الصورة'); }));
+    const result = await ocrPages(env, [
+      { page: 1, text: 'النص الأصلي من الصفحة الأولى' },
+      { page: 2, data: 'aGVsbG8=', mimeType: 'image/jpeg' },
+      { page: 3, text: 'النص الأصلي من الصفحة الثالثة' },
+    ]);
+    expect(calls).toBe(1);
+    expect(result.pages.map(p => p.page)).toEqual([1, 2, 3]);
+    expect(result.pages.map(p => p.text)).toEqual(['النص الأصلي من الصفحة الأولى', 'نص من الصورة', 'النص الأصلي من الصفحة الثالثة']);
+  });
+
   it('transcribes every page in order and reports the character count', async () => {
     const texts = ['الصفحة الأولى', 'Page two', 'الثالثة'];
     let call = 0;
     vi.stubGlobal('fetch', vi.fn(async () => reply(texts[call++])));
-    const result = await ocrPages(env, [page(), page(), page()]);
+    const result = await ocrPages(env, [page('aGVsbG8=', 1), page('aGVsbG8=', 2), page('aGVsbG8=', 3)]);
     expect(result.pages.map((p) => p.text)).toEqual(texts);
     expect(result.failed).toEqual([]);
     expect(result.chars).toBe(texts.join('\n\n').length);
@@ -91,7 +112,7 @@ describe('ocrPages', () => {
       if (call === 2) return { ok: false, status: 500, json: async () => ({}) } as unknown as Response;
       return reply(`صفحة ${call}`);
     }));
-    const result = await ocrPages(env, [page(), page(), page()]);
+    const result = await ocrPages(env, [page('aGVsbG8=', 1), page('aGVsbG8=', 2), page('aGVsbG8=', 3)]);
     expect(result.failed).toEqual([2]);
     expect(result.pages[0].text).toBe('صفحة 1');
     expect(result.pages[1].text).toBe('');
@@ -101,7 +122,7 @@ describe('ocrPages', () => {
   it('never asks for more than the page cap, even when the client sends more', async () => {
     const fetchMock = vi.fn(async () => reply('نص'));
     vi.stubGlobal('fetch', fetchMock);
-    const result = await ocrPages(env, Array.from({ length: COSMO_OCR_MAX_PAGES + 3 }, () => page()));
+    const result = await ocrPages(env, Array.from({ length: COSMO_OCR_MAX_PAGES + 3 }, (_, i) => page('aGVsbG8=', i + 1)));
     expect(fetchMock).toHaveBeenCalledTimes(COSMO_OCR_MAX_PAGES);
     expect(result.pages).toHaveLength(COSMO_OCR_MAX_PAGES);
   });

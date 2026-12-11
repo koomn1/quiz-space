@@ -64,7 +64,7 @@ import { COSMO_AVATAR } from '../components/cosmo/CosmoAvatar';
 import { MessageRow, Message } from '../components/cosmo/CosmoMessageRow';
 import { CreatedQuizMeta } from '../components/cosmo/CosmoQuizShowcase';
 import { uploadCosmoFileWithRepair, PdfReviewError } from '../lib/cosmoFile';
-import { looksScanned, ocrAttachment } from '../lib/cosmoOcr';
+import { ocrAttachment, ocrCaveat } from '../lib/cosmoOcr';
 import { cosmoErrorMessage } from '../lib/cosmoErrors';
 import { type CosmoToolChip, type CosmoUiAction } from '../components/cosmo/CosmoToolChips';
 import { StreamingRow, ThinkingRow } from '../components/cosmo/CosmoThinkingIndicator';
@@ -780,16 +780,19 @@ export default function AIChat({
       if (attachmentForAI) {
         let scanned = false;
         try {
-          if (await looksScanned(attachmentForAI)) {
-            scanned = true;
+          const isPdf = attachmentForAI.mimeType === 'application/pdf' || /\.pdf$/i.test(attachmentForAI.name);
+          const isImage = attachmentForAI.mimeType.startsWith('image/');
+          if (isPdf || isImage) {
             liveToolsRef.current = [...liveToolsRef.current, { name: 'ocr', status: 'running' }];
             setLiveTools([...liveToolsRef.current]);
             const ocr = await ocrAttachment(attachmentForAI);
             ocrText = ocr.text;
-            const readLabel = ocr.pages === 1
-              ? (isAr ? 'قرأت الصفحة من الصورة' : 'Read the page from the picture')
-              : (isAr ? `قرأت ${ocr.pages} صفحات من المرفق` : `Read ${ocr.pages} pages from the attachment`);
-            const label = ocr.text ? readLabel : (isAr ? 'الصفحة مفيهاش نص مقروء' : 'No readable text in the pages');
+            if (ocr.failed.length || ocr.truncated) promptForCosmo += ocrCaveat(ocr);
+            scanned = ocr.imagePages.length > 0;
+            const imageCount = ocr.imagePages.length;
+            const textCount = ocr.textPages.length;
+            const splitLabel = isAr ? `قرأت ${textCount} صفحات كنص و${imageCount} كصور` : `Read ${textCount} pages as text and ${imageCount} as images`;
+            const label = ocr.text ? `${splitLabel}${ocr.truncated ? (isAr ? `، أول ${ocr.pages} صفحة فقط` : `, first ${ocr.pages} pages only`) : ''}` : (isAr ? 'الصفحة مفيهاش نص مقروء' : 'No readable text in the pages');
             liveToolsRef.current = [...liveToolsRef.current.filter(c => !(c.name === 'ocr' && c.status === 'running')), { name: 'ocr', status: ocr.text ? 'done' : 'error', label }];
             setLiveTools([...liveToolsRef.current]);
           }

@@ -1,90 +1,119 @@
 /**
- * Reading a photographed or scanned page. The worker has no canvas, so the browser is what turns a PDF page into an
- * image; the transcription itself happens on the worker, which owns the model call and the page cap.
- *
- * Only the pages that need it go through here: a PDF with a real text layer is read by its own text, not by OCR.
+ * Per-page PDF reading for Cosmo. Pages with a usable text layer stay as text; only pages without one are rasterized.
+ * The worker transcribes only those images, so mixed handouts preserve both page order and the source's exact text.
  */
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
+import { pdfItemsToText } from '../../worker/src/pdfTextLines';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
 
-/** Matches the worker's cap. Five pages of a scan is a lecture handout; more than that is a different feature. */
-export const COSMO_OCR_MAX_PAGES = 5;
+/** Hard ceiling for all pages in one attachment. At $0.0007/image-page, worst case is $0.035 per document. */
+export const COSMO_OCR_MAX_PAGES = 50;
 const RENDER_MAX_WIDTH = 1700;
 
 export interface OcrSource { data: string; mimeType: string; name: string }
-export interface OcrOutcome { text: string; pages: number; failed: number[] }
+export interface OcrPageInput { page: number; text?: string; data?: string; mimeType?: string }
+export interface OcrOutcome { text: string; pages: number; textPages: number[]; imagePages: number[]; failed: number[]; providers: string[]; models: string[]; truncated: boolean }
 
 const bytesOf = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const OCR_IMAGE_MIME = 'image/jpeg';
+const OCR_BATCH_PAGES = 5;
 
-/**
- * True when this attachment has to be read as a picture: an image always, a PDF only when its own text layer is empty
- * (a scanned document), which is what tells a scan apart from a PDF exported from Word.
- */
-export async function looksScanned(att: OcrSource): Promise<boolean> {
-  if (att.mimeType.startsWith('image/')) return true;
-  if (att.mimeType !== 'application/pdf' && !/\.pdf$/i.test(att.name)) return false;
-  try {
-    const pdf = await pdfjsLib.getDocument({ data: bytesOf(att.data) }).promise;
-    let chars = 0;
-    for (let i = 1; i <= Math.min(2, pdf.numPages); i++) {
-      const content = await (await pdf.getPage(i)).getTextContent();
-      chars += content.items.map((item) => ('str' in item ? item.str : '')).join('').length;
-    }
-    return chars < 40;
-  } catch {
-    return false;
-  }
+export function textLayerItems(items: Array<Record<string, unknown>>): string {
+  return pdfItemsToText(items.map(item => ({
+    str: typeof item.str === 'string' ? item.str : '',
+    transform: Array.isArray(item.transform) ? item.transform as number[] : undefined,
+    width: typeof item.width === 'number' ? item.width : undefined,
+  }))).trim();
 }
 
-async function pdfPageImages(att: OcrSource): Promise<Array<{ data: string; mimeType: string }>> {
+async function renderPdfPage(pdf: pdfjsLib.PDFDocumentProxy, pageNumber: number): Promise<OcrPageInput> {
+  const page = await pdf.getPage(pageNumber);
+  const base = page.getViewport({ scale: 1 });
+  const scale = Math.min(2.4, Math.max(1, RENDER_MAX_WIDTH / base.width));
+  const viewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(viewport.width);
+  canvas.height = Math.round(viewport.height);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('no canvas');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  const url = canvas.toDataURL(OCR_IMAGE_MIME, 0.85);
+  return { page: pageNumber, data: url.slice(url.indexOf(',') + 1), mimeType: OCR_IMAGE_MIME };
+}
+
+async function perPageInputs(att: OcrSource): Promise<{ pages: OcrPageInput[]; totalPages: number }> {
   const pdf = await pdfjsLib.getDocument({ data: bytesOf(att.data) }).promise;
   const total = Math.min(pdf.numPages, COSMO_OCR_MAX_PAGES);
-  const images: Array<{ data: string; mimeType: string }> = [];
-  for (let i = 1; i <= total; i++) {
-    const page = await pdf.getPage(i);
-    const base = page.getViewport({ scale: 1 });
-    const scale = Math.min(2.4, Math.max(1, RENDER_MAX_WIDTH / base.width));
-    const viewport = page.getViewport({ scale });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(viewport.width);
-    canvas.height = Math.round(viewport.height);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('no canvas');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: ctx, viewport }).promise;
-    const url = canvas.toDataURL('image/jpeg', 0.85);
-    images.push({ data: url.slice(url.indexOf(',') + 1), mimeType: 'image/jpeg' });
+  const pages: OcrPageInput[] = [];
+  for (let pageNumber = 1; pageNumber <= total; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const text = textLayerItems(content.items as Array<Record<string, unknown>>);
+    if (text.trim()) pages.push({ page: pageNumber, text });
+    else pages.push(await renderPdfPage(pdf, pageNumber));
   }
-  return images;
+  return { pages, totalPages: pdf.numPages };
 }
 
-/** Transcribes the attachment: one image, or the first five pages of a scanned PDF. Throws when the worker refuses. */
+/** Transcribes a single image or only image-only PDF pages, then interleaves exact text-layer pages in source order. */
 export async function ocrAttachment(att: OcrSource): Promise<OcrOutcome> {
-  const images = att.mimeType.startsWith('image/')
-    ? [{ data: att.data, mimeType: att.mimeType }]
-    : await pdfPageImages(att);
-  if (!images.length) return { text: '', pages: 0, failed: [] };
-  const [{ fetchWithAuth }, { getApiUrl }] = await Promise.all([import('./authFetch'), import('./origin')]);
-  const res = await fetchWithAuth(getApiUrl('/api/ai/cosmo-ocr'), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pages: images }),
-  });
-  if (!res.ok) {
-    const payload = await res.json().catch(() => ({})) as { error?: string };
-    throw new Error(payload.error || `OCR failed (${res.status})`);
+  const prepared = att.mimeType.startsWith('image/')
+    ? { pages: [{ page: 1, data: att.data, mimeType: att.mimeType }], totalPages: 1 }
+    : await perPageInputs(att);
+  const pages = prepared.pages;
+  if (!pages.length) return { text: '', pages: 0, textPages: [], imagePages: [], failed: [], providers: [], models: [], truncated: prepared.totalPages > 0 };
+  const images = pages.filter((page): page is OcrPageInput & { data: string; mimeType: string } => typeof page.data === 'string' && typeof page.mimeType === 'string');
+  const imageText = new Map<number, string>();
+  const failed = new Set<number>();
+  const providers = new Set<string>();
+  const models = new Set<string>();
+  if (images.length) {
+    const [{ fetchWithAuth }, { getApiUrl }] = await Promise.all([import('./authFetch'), import('./origin')]);
+    for (let start = 0; start < images.length; start += OCR_BATCH_PAGES) {
+      const batch = images.slice(start, start + OCR_BATCH_PAGES);
+      const res = await fetchWithAuth(getApiUrl('/api/ai/cosmo-ocr'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pages: batch }),
+      });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({})) as { error?: string };
+        throw new Error(payload.error || `OCR failed (${res.status})`);
+      }
+      const data = await res.json() as { pages?: Array<{ page: number; text: string; failed?: boolean }>; failed?: number[]; provider?: string; model?: string };
+      if (data.provider) providers.add(data.provider);
+      if (data.model) models.add(data.model);
+      for (const result of data.pages || []) {
+        if (result.failed) failed.add(result.page);
+        else imageText.set(result.page, result.text || '');
+      }
+      for (const pageNumber of data.failed || []) failed.add(pageNumber);
+    }
   }
-  const data = await res.json() as { pages?: Array<{ page: number; text: string }>; failed?: number[] };
-  const read = (data.pages || []).filter((p) => p.text && p.text.trim());
-  const text = read.map((p) => `--- صفحة ${p.page} ---\n${p.text.trim()}`).join('\n\n');
-  return { text, pages: images.length, failed: Array.isArray(data.failed) ? data.failed : [] };
+  const text = pages.map(page => {
+    const pageText = typeof page.text === 'string' ? page.text : imageText.get(page.page) || '';
+    return pageText.trim() ? `--- صفحة ${page.page} ---\n${pageText.trim()}` : '';
+  }).filter(Boolean).join('\n\n');
+  return {
+    text,
+    pages: pages.length,
+    textPages: pages.filter(page => typeof page.text === 'string').map(page => page.page),
+    imagePages: images.map(page => page.page),
+    failed: [...failed].sort((a, b) => a - b),
+    providers: [...providers],
+    models: [...models],
+    truncated: prepared.totalPages > pages.length,
+  };
 }
 
 /** What the model is told when a page could not be read, so it never answers as if the whole document was read. */
 export function ocrCaveat(outcome: OcrOutcome): string {
-  if (!outcome.failed.length) return '';
-  return `\n\nتنبيه: الصفحة ${outcome.failed.join(' و ')} من ${outcome.pages} لم أستطع قراءتها.`;
+  if (!outcome.failed.length && !outcome.truncated) return '';
+  const failure = outcome.failed.length ? `الصفحة ${outcome.failed.join(' و ')} من ${outcome.pages} لم أستطع قراءتها.` : '';
+  const truncated = outcome.truncated ? `تمت معالجة أول ${outcome.pages} صفحة فقط.` : '';
+  return `\n\nتنبيه: ${failure}${failure && truncated ? ' ' : ''}${truncated}`;
 }
