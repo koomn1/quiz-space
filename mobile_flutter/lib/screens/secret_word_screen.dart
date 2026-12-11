@@ -1348,7 +1348,7 @@ class _WordChip extends StatelessWidget {
         label,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: QsType.body(t, size: 14.4).copyWith(
+        style: GameType.body(t, size: 14.4).copyWith(
           fontWeight: FontWeight.w600,
           color: chip == null ? t.text : chip.textFor(dark),
           decoration: chip == null ? null : TextDecoration.lineThrough,
