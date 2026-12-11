@@ -87,9 +87,16 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
 
   String get _uid => widget.repository.currentUser?.uid ?? '';
 
+  /// Whether this screen is playing the ladder. A caller that hands in a seed is
+  /// playing a generated board, which is what the tests and the harness do, and
+  /// that board is not a stage: it records nothing against the ladder and asks
+  /// the server for nothing.
+  bool get _onLadder => widget.seed == null || widget.stageNumber != null;
+
   /// Reads the member's place off the device first, so the ladder opens at once,
   /// then asks the server, which is the record both the site and the app keep.
   Future<void> _loadProgress() async {
+    if (!_onLadder) return;
     final local = await _progressStore.load(_uid);
     if (!mounted) return;
     setState(() {
@@ -124,6 +131,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   }
 
   SecretWordPuzzle _puzzleForStage(int stage) {
+    if (!_onLadder) return buildSecretWordPuzzle(seed: widget.seed);
     for (final entry in secretWordStages) {
       if (entry.id == stage) return puzzleFromStage(entry);
     }
@@ -221,6 +229,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   /// what a stage pays and refuses a stage that was not open; when it answers it
   /// replaces the local ladder with its own.
   Future<void> _recordClear(int stars) async {
+    if (!_onLadder) return;
     final local = _progress.record(_stage, stars);
     if (mounted) setState(() => _progress = local);
     await _progressStore.save(_uid, local);
@@ -676,16 +685,17 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'المرحلة $_stage من $secretWordStageCount'
-                      '${_stageData == null ? '' : ' · ${_stageData!.title}'}',
-                      style: GameType.heading(t,
-                          size: 20, weight: FontWeight.w800),
-                    ),
+                    Text('كلمة السر',
+                        style: GameType.heading(t,
+                            size: 20, weight: FontWeight.w800)),
                     Text(
                       _riddleStage
                           ? 'لقيت كل الكلمات. الفزورة ظهرت: اختار الحروف اللي تكوّن كلمة السر.'
-                          : 'اسحب صباعك على حروف الكلمة عشان تلاقيها. مفيش حرف بيتشارك بين كلمتين.',
+                          : (_onLadder
+                              ? 'المرحلة $_stage من $secretWordStageCount'
+                                  '${_stageData == null ? '' : ' · ${_stageData!.title}'}'
+                                  ' — اسحب صباعك على حروف الكلمة عشان تلاقيها. مفيش حرف بيتشارك بين كلمتين.'
+                              : 'اسحب صباعك على حروف الكلمة عشان تلاقيها. مفيش حرف بيتشارك بين كلمتين.'),
                       style: GameType.body(t, size: 12.5, color: t.muted),
                     ),
                   ],

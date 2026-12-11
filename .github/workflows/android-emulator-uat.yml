@@ -17,6 +17,11 @@ on:
         required: false
         default: '34'
         type: string
+      reference_layout:
+        description: 'Build the Secret Word reference layout (1 = enabled)'
+        required: false
+        default: 'false'
+        type: boolean
       admin_key_edit:
         # The one stage that writes to live content: it changes a real answer
         # key, checks the server reports the new one, and puts it back. It is
@@ -147,6 +152,7 @@ jobs:
           AI_WORKER_URL: ${{ secrets.VITE_AI_WORKER_URL }}
         run: >-
           flutter build apk --debug
+          ${{ inputs.reference_layout == true && '--dart-define=SECRET_WORD_REFERENCE_LAYOUT=true' || '' }}
           --dart-define=SUPABASE_URL=$SUPABASE_URL
           --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
           --dart-define=AI_WORKER_URL=$AI_WORKER_URL
