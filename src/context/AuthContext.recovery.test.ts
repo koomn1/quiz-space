@@ -16,10 +16,21 @@ describe('Quiz Space password recovery auth contract', () => {
     expect(source).toContain('تعذر إرسال رابط الاستعادة حالياً. حاول مرة أخرى بعد قليل.');
   });
 
-  it('bounds profile bootstrap and preserves a fallback user after profile failures', () => {
+  it('bounds profile bootstrap and preserves a cached plan without inventing Free after a timeout', () => {
     expect(source).toContain('PROFILE_BOOTSTRAP_TIMEOUT_MS = 4_000');
     expect(source).toContain('withTimeout(fetchAppUser(nextUser), PROFILE_BOOTSTRAP_TIMEOUT_MS)');
     expect(source).toContain('Profile bootstrap failed after authentication');
-    expect(source).toContain('setUser({');
+    expect(source).toContain('const cachedProfile = readCachedProfileStats(nextUser.id)');
+    expect(source).toContain("...(cachedProfile?.planName ? { planName: cachedProfile.planName } : {})");
+    expect(source).not.toMatch(/setUser\(\{[\s\S]*?planName: 'Free',\s*isPremium: false/s);
+    expect(source).toContain('fetchAppUser(nextUser).then((lateUser)');
+  });
+
+  it('uses the users row for plan state and does not add membership or avatar writes to sign-in bootstrap', () => {
+    expect(source).toContain("const APP_USER_COLUMNS = 'uid, email, name, photo_url, custom_id, is_premium, plan_name, renewal_date, is_lifetime, is_founder'");
+    expect(source).not.toContain('await readMembershipOnce(authUser.id)');
+    expect(source).toContain('isPremium: membershipActive');
+    expect(source).toContain('const finalPhotoURL = avatar.photoURL;');
+    expect(source).not.toContain('.update({ photo_url: avatar.write })');
   });
 });

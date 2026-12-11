@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { clearCachedProfileStats, readMembershipOnce, removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
+import { clearCachedProfileStats, readCachedProfileStats, removeCurrentDevicePushSubscription, resetAdminNotificationCache } from '../lib/db';
 import { supabase } from '../lib/supabaseClient';
 import { PLACEHOLDER_AVATAR, getDefaultAvatar } from '../constants/profileAssets';
 import type { Session, User } from '@supabase/supabase-js';
@@ -21,11 +21,11 @@ function fetchSuspensionFlag(uid: string): Promise<boolean> {
   const now = Date.now();
   const hit = suspensionCache.get(uid);
   if (hit && now - hit.at < 20_000) return hit.promise;
-  const promise = supabase
+  const promise = Promise.resolve(supabase
     .from('users')
     .select('is_suspended')
     .eq('uid', uid)
-    .maybeSingle()
+    .maybeSingle())
     .then(({ data }) => data?.is_suspended === true)
     .catch(() => false);
   suspensionCache.set(uid, { at: now, promise });
@@ -95,7 +95,7 @@ function withAuthTimeout<T>(promise: Promise<T>, timeoutMs: number, code: string
 
 import { resolveAvatarSync } from '../lib/avatarSync';
 
-const APP_USER_COLUMNS = 'uid, email, name, photo_url, custom_id, is_premium, plan_name, renewal_date';
+const APP_USER_COLUMNS = 'uid, email, name, photo_url, custom_id, is_premium, plan_name, renewal_date, is_lifetime, is_founder';
 const ACCOUNT_SUSPENDED_MESSAGE = 'تعذر الوصول إلى هذا الحساب حالياً. تم إيقاف الحساب لمراجعة حالة الاستخدام. إذا كنت ترى أن هذا حدث بالخطأ، تواصل مع الدعم لمساعدتك.';
 
 function accountSuspendedError(): Error & { code: string } {
@@ -129,7 +129,11 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
   const metaName = authUser.user_metadata?.full_name || authUser.user_metadata?.name || authUser.user_metadata?.preferred_username || (authUser.email ? authUser.email.split('@')[0] : '') || 'طالب متميز';
   const metaPhoto = authUser.user_metadata?.avatar_url || authUser.user_metadata?.picture || '';
 
-  let { data } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
+  const { data: existingUserRow, error: userReadError } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).maybeSingle();
+  // A transport/RLS/schema error is not evidence of a free account: surface it so the caller
+  // retains a known cached plan. A genuinely missing row is handled as first sign-in below.
+  if (userReadError) throw userReadError;
+  let data: any = existingUserRow;
   // Only a row we actually read may be written to. A failed read leaves `data` null, and null is
   // not the same as a row with an empty photo.
   const rowRead = Boolean(data);
@@ -141,52 +145,38 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
   }
 
   if (!data) {
-    const { data: existing, error: existingError } = await supabase.from('users').select('uid').eq('uid', authUser.id).maybeSingle();
-    if (existingError) {
-      // The confirming read failed too: this account's row is unknown, so nothing is inserted
-      // and nothing is overwritten. The next load tries again.
-      console.error('Could not confirm the users row for', authUser.id, existingError);
-    } else if (!existing) {
-      const newUser = {
-        uid: authUser.id,
-        email: authUser.email || '',
-        name: resolvedName,
-        photo_url: metaPhoto,
-        plan_name: 'Free',
-        is_premium: false,
-      };
-      const { error: insertError } = await supabase.from('users').insert(newUser);
-      if (insertError) {
-        console.error('Failed to create users row after sign-up for', authUser.id, insertError);
-      } else {
-        const { data: freshData } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
-        if (freshData) data = freshData;
-      }
-    } else {
-      const { data: freshData } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
-      if (freshData) data = freshData;
-    }
-  } else if ((!data.name || data.name === 'طالب متميز') && metaName && metaName !== 'طالب متميز') {
-    const { error: updateError } = await supabase.from('users').update({ name: metaName, photo_url: data.photo_url || metaPhoto }).eq('uid', authUser.id);
-    if (updateError) {
-      console.error('Failed to sync name/photo from auth metadata for', authUser.id, updateError);
-    } else {
-      // Re-fetch to reflect the updated name/photo in the returned object.
-      const { data: freshData } = await supabase.from('users').select(`${APP_USER_COLUMNS}, is_suspended`).eq('uid', authUser.id).single();
-      if (freshData) {
-        data = freshData;
-        resolvedName = freshData.name || resolvedName;
-      }
-    }
+    const newUser = {
+      uid: authUser.id,
+      email: authUser.email || '',
+      name: resolvedName,
+      photo_url: metaPhoto,
+      plan_name: 'Free',
+      is_premium: false,
+      is_suspended: false,
+      custom_id: '',
+      is_lifetime: false,
+      is_founder: false,
+      renewal_date: null,
+    };
+    const { error: insertError } = await supabase.from('users').insert(newUser);
+    if (insertError) throw insertError;
+    // The just-inserted row already has the values needed below; do not round-trip to read it back.
+    data = newUser;
   }
 
-  // Shared with the profile chain and the bootstrap: one membership read per user per page load.
-  const { data: membershipData } = await readMembershipOnce(authUser.id);
-  const membership = Array.isArray(membershipData) ? membershipData[0] : membershipData;
-  const fallbackMembershipActive = Boolean(data?.is_premium) && (!data?.renewal_date || new Date(data.renewal_date).getTime() > Date.now());
+  // Membership fields live on this same users row. Reading a separate membership RPC here made
 
-  // Ensure every member sees an avatar without ever writing a default over a real one.
-  // getDefaultAvatar already returns the full path with the BASE_URL prefix.
+  // Membership fields live on this same users row. Reading a separate membership RPC here made
+  // every sign-in wait for a second database trip before the app could establish its account state.
+  const membershipActive = Boolean(data?.is_premium) && (
+    data?.is_lifetime === true ||
+    data?.is_founder === true ||
+    !data?.renewal_date ||
+    new Date(data.renewal_date).getTime() > Date.now()
+  );
+
+  // Show an avatar without writing during bootstrap. A default-avatar write here made the third
+  // database round trip on the critical sign-in path; later profile editing can persist it.
   const avatar = resolveAvatarSync({
     rowRead,
     rowPhoto: data?.photo_url,
@@ -194,10 +184,6 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
     fallback: getDefaultAvatar(resolvedName),
   });
   const finalPhotoURL = avatar.photoURL;
-  if (avatar.write) {
-    const { error: photoError } = await supabase.from('users').update({ photo_url: avatar.write }).eq('uid', authUser.id);
-    if (photoError) console.error('Failed to persist the default avatar for', authUser.id, photoError);
-  }
 
   return {
     uid: authUser.id,
@@ -205,8 +191,8 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
     name: resolvedName,
     photoURL: finalPhotoURL,
     customId: data?.custom_id || '',
-    isPremium: membership?.is_premium ?? fallbackMembershipActive,
-    planName: membership?.plan_name || (fallbackMembershipActive ? data?.plan_name : 'Free') || 'Free',
+    isPremium: membershipActive,
+    planName: membershipActive ? (data?.plan_name || 'Premium') : 'Free',
   };
 }
 
@@ -309,17 +295,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           // like a failed login. App.tsx has its own guarded stats fallback.
           console.error('Profile bootstrap failed after authentication', error instanceof Error ? error.message : 'unknown');
           if (generation !== syncGeneration) return;
-          // A slow network must not leave a paying member on the Free fallback: retry once without the short timeout and replace the fallback when the real profile arrives.
-          fetchAppUser(nextUser).then((lateUser) => { if (generation === syncGeneration) setUser(lateUser); }).catch(() => {});
+          // Keep the last plan this device showed for this account. The cache is display continuity,
+          // not authorization: every paid action is still checked against the server. Do not invent
+          // Free when the server did not answer, which briefly mislabels paying members.
+          const cachedProfile = readCachedProfileStats(nextUser.id);
           const fallbackName = nextUser.user_metadata?.full_name || nextUser.user_metadata?.name || nextUser.email?.split('@')[0] || 'طالب متميز';
           setUser({
             uid: nextUser.id,
             email: nextUser.email || '',
-            name: fallbackName,
-            photoURL: nextUser.user_metadata?.avatar_url || nextUser.user_metadata?.picture || PLACEHOLDER_AVATAR,
-            planName: 'Free',
-            isPremium: false,
+            name: cachedProfile?.name || fallbackName,
+            photoURL: cachedProfile?.photoURL || nextUser.user_metadata?.avatar_url || nextUser.user_metadata?.picture || PLACEHOLDER_AVATAR,
+            customId: cachedProfile?.customId || '',
+            ...(cachedProfile?.planName ? { planName: cachedProfile.planName } : {}),
+            ...(cachedProfile?.isPremium !== undefined ? { isPremium: cachedProfile.isPremium } : {}),
           });
+          // Refresh once in the background. This request is deliberately not awaited by sign-in.
+          fetchAppUser(nextUser).then((lateUser) => { if (generation === syncGeneration) setUser(lateUser); }).catch(() => {});
         }
       } finally {
         if (generation === syncGeneration) setLoading(false);
