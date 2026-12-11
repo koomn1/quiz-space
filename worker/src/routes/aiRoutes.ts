@@ -4,9 +4,7 @@ import { LessonStepScanner } from '../lessonStream';
 import { extractPdfTextContent, extractQuestionsFromText } from '../documentExtraction';
 import { extractExcelText } from '../extractionJobs';
 import { parseAllowedQuestionTypes } from '../extraction/prompts';
-import { buildTranscriptionDedupPrompt } from '../transcriptionDedupPrompt';
 import { buildTranscriptionQuizPrompt } from '../transcriptionQuizPrompt';
-import { deduplicateSimilarQuestions } from '../transcriptionQuestionDedup';
 import { normalizeQuestions, validateGeneratedQuestions, validateStrictQuizPayload } from '../extraction/schemas';
 import { generateCerebrasText } from '../providerChain';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
@@ -520,11 +518,11 @@ export async function handleAiRoutes(
     if (pageMarkers.length !== pageCount || pageMarkers.some((page, index) => page !== index + 1)) return json({ error: 'Page transcription is incomplete or out of order.' }, 422, headers);
     const customInstruction = typeof body.customInstruction === 'string' ? body.customInstruction : '';
     const allowed = parseAllowedQuestionTypes(customInstruction);
+    const prompt = buildTranscriptionQuizPrompt(transcription, customInstruction, allowed);
     let lastError = 'unknown schema error';
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const compositionPrompt = buildTranscriptionQuizPrompt(transcription, customInstruction, allowed);
-        const response = await generateCerebrasText(env, [{ role: 'user', content: compositionPrompt }], {
+        const response = await generateCerebrasText(env, [{ role: 'user', content: prompt }], {
           max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
           validateResponse: text => {
             const parsed = extractJson(text);
@@ -532,35 +530,12 @@ export async function handleAiRoutes(
             if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
           },
         });
-        const candidateQuiz = extractJson(response.text) as any;
-        const validation = validateStrictQuizPayload(candidateQuiz, allowed);
+        const payload: any = extractJson(response.text);
+        const validation = validateStrictQuizPayload(payload, allowed);
         if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
-        const candidateQuestions = validateGeneratedQuestions(normalizeQuestions(candidateQuiz as any, allowed));
-        if (candidateQuestions.length !== validation.questions.length) throw new Error('The answer key is invalid.');
-        const secondPassPrompt = buildTranscriptionDedupPrompt(transcription, {
-          title: String(candidateQuiz.title || 'اختبار مستخرج من الملف'),
-          description: String(candidateQuiz.description || ''),
-          questions: candidateQuestions,
-        }, allowed);
-        const consolidatedResponse = await generateCerebrasText(env, [{ role: 'user', content: secondPassPrompt }], {
-          max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
-          validateResponse: text => {
-            const parsed = extractJson(text);
-            const secondValidation = validateStrictQuizPayload(parsed, allowed);
-            if (!secondValidation.valid) throw new Error(secondValidation.errors.slice(0, 5).join('; '));
-          },
-        });
-        const payload: any = extractJson(consolidatedResponse.text);
-        const finalValidation = validateStrictQuizPayload(payload, allowed);
-        if (!finalValidation.valid) throw new Error(finalValidation.errors.slice(0, 5).join('; '));
-        const normalized = normalizeQuestions(payload, allowed);
-        const validatedQuestions = validateGeneratedQuestions(normalized);
-        if (validatedQuestions.length !== normalized.length) throw new Error('The answer key is invalid.');
-        const deterministic = deduplicateSimilarQuestions(validatedQuestions);
-        if (deterministic.duplicatesDropped) {
-          console.warn('Transcription quiz deterministic near-duplicate questions removed', deterministic.duplicatePairs);
-        }
-        const questions = deterministic.questions;
+        const normalized = normalizeQuestions(payload as any, allowed);
+        const questions = validateGeneratedQuestions(normalized);
+        if (questions.length !== normalized.length) throw new Error('The answer key is invalid.');
         const sourceWords = new Set(transcription.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || []);
         const warnings: string[] = [];
         for (const question of questions) {
@@ -570,11 +545,11 @@ export async function handleAiRoutes(
           if (absent.length) warnings.push(`question ${question.number}: ${absent.slice(0, 6).join(', ')}`);
         }
         if (warnings.length) console.warn('OCR source mismatch warnings', warnings);
-        const responseBody = { title: String(payload.title || 'اختبار مستخرج من الملف'), description: String(payload.description || ''), questions, provider: `${response.provider}/${response.model}; semantic-dedup=${consolidatedResponse.provider}/${consolidatedResponse.model}`, warnings, pageCount };
+        const responseBody = { title: String(payload.title || 'اختبار مستخرج من الملف'), description: String(payload.description || ''), questions, provider: `${response.provider}/${response.model}`, warnings, pageCount };
         await logAiPerformance(env, authHeader, {
           user_id: userId,
           operation: 'generation',
-              provider: `${response.provider}/${response.model}+${consolidatedResponse.provider}/${consolidatedResponse.model}`,
+          provider: response.provider,
           model: response.model,
           status: 'success',
           latency_ms: Date.now() - startTime,
