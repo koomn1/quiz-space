@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GRID_SIZE,
-  WORDS_PER_LEVEL,
+  DECOY_COUNT,
   buildSecretWordLevel,
   canSpell,
   cellsText,
@@ -12,14 +11,14 @@ import {
 } from './secretWordGrid';
 
 const DATES = ['2026-12-11', '2026-12-12', '2026-12-13'];
+const LEVELS = 10;
 
 describe('the secret word grid', () => {
   it('lays every word it asks for, with no cell shared between two words', () => {
     for (const date of DATES) {
-      for (let level = 0; level < 12; level += 1) {
+      for (let level = 0; level < LEVELS; level += 1) {
         const board = buildSecretWordLevel(date, level);
-        expect(board.words.length).toBeGreaterThanOrEqual(3);
-        expect(board.words.length).toBeLessThanOrEqual(WORDS_PER_LEVEL);
+        expect(board.words.length).toBeGreaterThanOrEqual(4);
 
         const seen = new Set<string>();
         for (const placed of board.words) {
@@ -38,7 +37,7 @@ describe('the secret word grid', () => {
 
   it('asks for a word only once and never asks for the secret as one of the words', () => {
     for (const date of DATES) {
-      for (let level = 0; level < 12; level += 1) {
+      for (let level = 0; level < LEVELS; level += 1) {
         const board = buildSecretWordLevel(date, level);
         const words = board.words.map((placed) => placed.word);
         expect(new Set(words).size).toBe(words.length);
@@ -47,22 +46,49 @@ describe('the secret word grid', () => {
     }
   });
 
-  it('leaves the secret spellable from the letters the words are made of', () => {
+  it('sizes the board to its contents: words plus leftovers fill it exactly', () => {
     for (const date of DATES) {
-      for (let level = 0; level < 12; level += 1) {
+      for (let level = 0; level < LEVELS; level += 1) {
         const board = buildSecretWordLevel(date, level);
-        expect(canSpell(board.pool, board.secret)).toBe(true);
-        expect(board.clue.length).toBeGreaterThan(0);
+        const wordCells = board.words.reduce((total, placed) => total + placed.cells.length, 0);
+        // No padding anywhere: what the words do not take is exactly what is left over.
+        expect(wordCells + board.leftovers.length).toBe(board.size * board.size);
+        // And the leftovers are the answer's own letters plus the decoys.
+        expect(board.leftovers.length).toBe(board.secret.length + DECOY_COUNT);
+        // Every cell carries a letter.
+        expect(board.grid.length).toBe(board.size);
+        for (const row of board.grid) {
+          expect(row.length).toBe(board.size);
+          for (const letter of row) expect(letter.length).toBe(1);
+        }
       }
     }
   });
 
-  it('fills every cell, so a hole never gives a word away', () => {
-    const board = buildSecretWordLevel(DATES[0], 0);
-    expect(board.grid.length).toBe(GRID_SIZE);
-    for (const row of board.grid) {
-      expect(row.length).toBe(GRID_SIZE);
-      for (const letter of row) expect(letter.length).toBe(1);
+  it('leaves cells that no word uses, and the pool is exactly those cells', () => {
+    for (const date of DATES) {
+      for (let level = 0; level < LEVELS; level += 1) {
+        const board = buildSecretWordLevel(date, level);
+        const inWord = new Set(board.words.flatMap((placed) => placed.cells.map((c) => `${c.row}-${c.col}`)));
+
+        // Every leftover cell is one no word runs through.
+        for (const cell of board.leftovers) {
+          expect(inWord.has(`${cell.row}-${cell.col}`)).toBe(false);
+        }
+        // And every cell no word runs through is a leftover.
+        const onBoard: string[] = [];
+        for (let row = 0; row < board.size; row += 1) {
+          for (let col = 0; col < board.size; col += 1) {
+            if (!inWord.has(`${row}-${col}`)) onBoard.push(`${row}-${col}`);
+          }
+        }
+        expect(board.leftovers.map((c) => `${c.row}-${c.col}`).sort()).toEqual(onBoard.sort());
+
+        // The pool is those cells' letters, in the order they sit on the board.
+        expect(board.pool).toEqual(board.leftovers.map((cell) => board.grid[cell.row][cell.col]));
+        // And it can always spell the answer, repeats included.
+        expect(canSpell(board.pool, board.secret)).toBe(true);
+      }
     }
   });
 
@@ -71,7 +97,9 @@ describe('the secret word grid', () => {
     const second = buildSecretWordLevel(DATES[0], 2);
     expect(second.grid).toEqual(first.grid);
     expect(second.secret).toBe(first.secret);
+    expect(second.size).toBe(first.size);
     expect(second.words.map((w) => w.word)).toEqual(first.words.map((w) => w.word));
+    expect(second.pool).toEqual(first.pool);
   });
 
   it('reads a drag as a straight line in any of the eight directions', () => {

@@ -26,7 +26,7 @@ vi.mock('../../lib/db', () => ({
 }));
 
 import { SecretWordGame } from './SecretWordGame';
-import { buildSecretWordLevel, type GridCell } from '../../lib/secretWordGrid';
+import { buildSecretWordLevel, DECOY_COUNT, type GridCell } from '../../lib/secretWordGrid';
 
 const DATE = '2026-12-11';
 
@@ -79,15 +79,21 @@ describe('the secret word room', () => {
     expect(screen.getByTestId('sw-riddle').textContent).toContain(level.clue);
   });
 
-  it('takes the letters of the found words as the letters the secret is spelled from', async () => {
+  it('offers the answer letters and a few decoys from the words he found, not the whole board', async () => {
     const level = buildSecretWordLevel(DATE, 0);
     render(<SecretWordGame initialDate={DATE} levelIndex={0} userId="player-1" />);
 
     for (const placed of level.words) drag(placed.cells[0], placed.cells[placed.cells.length - 1]);
     await waitFor(() => expect(screen.getByTestId('sw-secret')).toBeTruthy(), { timeout: 3000 });
 
-    // One tile for every letter of every found word.
+    // The pool is what the board left over: the answer's letters and the decoys,
+    // and it is the same letters the cells left unfound are carrying.
     const tiles = level.pool.length;
+    expect(tiles).toBe(level.secret.length + DECOY_COUNT);
+    for (let index = 0; index < tiles; index += 1) {
+      const cell = level.leftovers[index];
+      expect(screen.getByTestId(`sw-cell-${cell.row}-${cell.col}`).textContent).toBe(level.pool[index]);
+    }
     expect(screen.getByTestId(`sw-pool-${tiles - 1}`)).toBeTruthy();
     expect(screen.queryByTestId(`sw-pool-${tiles}`)).toBeNull();
     expect(screen.getAllByTestId('sw-slots')[0].children).toHaveLength(level.secret.length);

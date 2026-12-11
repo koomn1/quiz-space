@@ -358,6 +358,10 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const isHinted = (row: number, col: number) =>
     Boolean(hinted?.some((cell) => cell.row === row && cell.col === col));
 
+  /** The cells no word uses. They are the pool, and they show it once the board is cleared. */
+  const isLeftover = (row: number, col: number) =>
+    Boolean(level.leftovers.some((cell) => cell.row === row && cell.col === col));
+
   /** The hint shows one word the player has not found yet, and costs points. */
   const handleHint = () => {
     if (phase !== 'find') return;
@@ -513,8 +517,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               onPointerMove={moveDrag}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
-              className="relative mx-auto mt-3 grid w-full touch-none select-none grid-cols-7 gap-1 rounded-2xl border border-white/15 bg-white/[0.06] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)]"
-              style={{ direction: 'rtl' }}
+              className="relative mx-auto mt-3 grid w-full touch-none select-none gap-1 rounded-2xl border border-white/15 bg-white/[0.06] p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-8px_24px_rgba(0,0,0,0.35),0_10px_30px_rgba(0,0,0,0.35)]"
+              style={{ direction: 'rtl', gridTemplateColumns: `repeat(${level.size}, minmax(0, 1fr))` }}
             >
               {trail && (
                 <svg
@@ -562,7 +566,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                             ? 'bg-[#2AC3BB] text-[#04231f]'
                             : isHinted(rowIndex, colIndex)
                               ? 'bg-[#EE8361]/40 text-[#FCF6EE] ring-1 ring-[#EE8361]'
-                              : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/20'
+                              : phase === 'secret' && isLeftover(rowIndex, colIndex)
+                                ? 'bg-[#031717] text-[#FBDFC7] ring-2 ring-inset ring-[#FBDFC7]/80'
+                                : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/20'
                       }`}
                       style={color ? { background: color } : undefined}
                     >
@@ -648,41 +654,29 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   ))}
                 </div>
 
-                {/* The letters the found words are made of, one row per word, so
-                    the pool reads as the words it came from and not as a wall. */}
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1.5" data-testid="sw-pool">
-                  {level.words.map((entry, wordIndex) => {
-                    const offset = level.words
-                      .slice(0, wordIndex)
-                      .reduce((total, word) => total + word.word.length, 0);
+                {/* The letters the board left over, in the order they sit on it: the
+                    cells above are lit in the same letters, so the pool is visibly
+                    what is still lying on the board. */}
+                <div className="mx-auto mt-3 flex max-w-[228px] flex-wrap items-center justify-center gap-1.5" data-testid="sw-pool">
+                  {level.pool.map((letter, index) => {
+                    const used = usedPool.includes(index);
                     return (
-                      <React.Fragment key={entry.word}>
-                        {wordIndex > 0 && <span aria-hidden="true" className="h-6 w-px bg-white/15" />}
-                        <div className="flex items-center gap-1" data-testid={`sw-pool-word-${wordIndex}`}>
-                        {entry.word.split('').map((letter, letterIndex) => {
-                          const index = offset + letterIndex;
-                          const used = usedPool.includes(index);
-                          return (
-                            <button
-                              key={`${letter}-${index}`}
-                              type="button"
-                              data-pool={index}
-                              data-testid={`sw-pool-${index}`}
-                              onClick={() => placeLetter(index)}
-                              disabled={used || phase !== 'secret'}
-                              aria-label={used ? `الحرف ${letter} اتحط في الكلمة` : `الحرف ${letter}`}
-                              className={`flex h-8 w-8 items-center justify-center rounded-lg text-[16px] font-black transition-all ${
-                                used
-                                  ? 'bg-transparent text-[#8BAEAD]/50 ring-1 ring-inset ring-[#2AC3BB]/15'
-                                  : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/25 active:scale-95'
-                              }`}
-                            >
-                              {letter}
-                            </button>
-                          );
-                        })}
-                        </div>
-                      </React.Fragment>
+                      <button
+                        key={`${letter}-${index}`}
+                        type="button"
+                        data-pool={index}
+                        data-testid={`sw-pool-${index}`}
+                        onClick={() => placeLetter(index)}
+                        disabled={used || phase !== 'secret'}
+                        aria-label={used ? `الحرف ${letter} اتحط في الكلمة` : `الحرف ${letter}`}
+                        className={`flex h-9 w-9 items-center justify-center rounded-lg text-[17px] font-black transition-all ${
+                          used
+                            ? 'bg-transparent text-[#8BAEAD]/50 ring-1 ring-inset ring-[#2AC3BB]/15'
+                            : 'bg-[#0C3232] text-[#FCF6EE] ring-1 ring-inset ring-[#2AC3BB]/25 active:scale-95'
+                        }`}
+                      >
+                        {letter}
+                      </button>
                     );
                   })}
                 </div>
