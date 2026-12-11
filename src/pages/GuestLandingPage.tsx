@@ -168,7 +168,7 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       description: isAr
         ? 'تابع اختباراتك، اكتشف المحتوى الجديد، وابدأ يومك من لوحة واحدة واضحة ومباشرة على الشاشة.'
         : 'Follow your quizzes, discover fresh content, and start from one fluid dashboard directly on the canvas.',
-      image: productAsset('/showcase/landing-card-home-055d85.webp'),
+      image: productAsset('/showcase/landing-card-home-c7cdfe.webp'),
       imageAlt: isAr ? 'لقطة من الصفحة الرئيسية داخل المنصة' : 'Screenshot of the signed-in home page',
       stickerCode: '1F4BB',
     },
@@ -177,8 +177,8 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       description: isAr
         ? 'حوّل أفكارك ومصادرك إلى اختبارات جاهزة للمشاركة مع الطلاب في خطوات واضحة.'
         : 'Turn ideas and sources into share-ready student quizzes through clear steps.',
-      image: productAsset('/showcase/landing-card-studio-d5aeca.webp'),
-      imageAlt: isAr ? 'شعار QuizSpace مع ظله على قوس مداري' : 'The QuizSpace mark with its shadow on an orbit arc',
+      image: productAsset('/showcase/landing-card-studio-0c364f.webp'),
+      imageAlt: isAr ? 'لقطة من استوديو إنشاء الاختبارات داخل المنصة' : 'Screenshot of the quiz creation studio',
       stickerCode: '1F4DA',
     },
     {
@@ -186,8 +186,8 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       description: isAr
         ? 'ادخل تحديات منظمة تساعدك على الحفاظ على الاستمرارية والعودة للتعلم كل يوم.'
         : 'Join structured challenges that help you stay consistent and return to learning every day.',
-      image: productAsset('/showcase/landing-card-daily-d2b2a4.webp'),
-      imageAlt: isAr ? 'شعار QuizSpace داخل هالة دائرية' : 'The QuizSpace mark inside a halo ring',
+      image: productAsset('/showcase/landing-card-daily-14b57a.webp'),
+      imageAlt: isAr ? 'لقطة من التحدي اليومي داخل المنصة' : 'Screenshot of the in-app daily challenge',
       stickerCode: '1F3AF',
     },
     {
@@ -195,7 +195,7 @@ export default function GuestLandingPage({ lang, onLogin, onExplore }: GuestLand
       description: isAr
         ? 'اجمع نقاطك، فعّل مكافآتك، وخصص حسابك بعناصر تُظهر إنجازاتك.'
         : 'Collect points, unlock rewards, and personalize your account with achievement-based items.',
-      image: productAsset('/showcase/landing-card-rewards-605704.webp'),
+      image: productAsset('/showcase/landing-card-rewards-24a55e.webp'),
       imageAlt: isAr ? 'لقطة من مركز الألعاب والمكافآت داخل المنصة' : 'Screenshot of the games and rewards hub',
       stickerCode: '1F3C6',
     },

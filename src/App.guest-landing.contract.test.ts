@@ -16,10 +16,10 @@ describe('guest landing and authenticated home contract', () => {
 
   it('uses the official brand, the three real app screenshots, and one brand composition on the feature cards', () => {
     expect(guestLandingSource).toContain("import { MainLogo } from '../components/MainLogo'");
-    expect(guestLandingSource).toContain("/showcase/landing-card-home-055d85.webp");
-    expect(guestLandingSource).toContain("/showcase/landing-card-studio-d5aeca.webp");
-    expect(guestLandingSource).toContain("/showcase/landing-card-daily-d2b2a4.webp");
-    expect(guestLandingSource).toContain("/showcase/landing-card-rewards-605704.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-card-home-c7cdfe.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-card-studio-0c364f.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-card-daily-14b57a.webp");
+    expect(guestLandingSource).toContain("/showcase/landing-card-rewards-24a55e.webp");
   });
 
   it('shows an authenticated account control in the header instead of a login-only experience', () => {
