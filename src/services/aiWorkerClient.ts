@@ -2,6 +2,7 @@ import { fetchWithAuth } from '../lib/authFetch';
 import { getApiUrl } from '../lib/origin';
 import { GeneratedQuiz } from '../types';
 import { supabase } from '../lib/supabaseClient';
+import { APP_BUILD_ID } from '../lib/buildVersion';
 
 export type AiProvider = 'inception' | 'xkiro';
 
@@ -157,14 +158,25 @@ function rememberPendingExtractionJob(job: ExtractionJob): void {
     window.localStorage.removeItem(EXTRACTION_JOB_STORAGE_KEY);
     return;
   }
-  window.localStorage.setItem(EXTRACTION_JOB_STORAGE_KEY, JSON.stringify({ id: job.id, updatedAt: job.updatedAt }));
+  window.localStorage.setItem(EXTRACTION_JOB_STORAGE_KEY, JSON.stringify({ id: job.id, updatedAt: job.updatedAt, buildId: APP_BUILD_ID }));
 }
 
 export function getRememberedExtractionJobId(): string | null {
   if (typeof window === 'undefined') return null;
   try {
     const value = JSON.parse(window.localStorage.getItem(EXTRACTION_JOB_STORAGE_KEY) || 'null');
-    return typeof value?.id === 'string' ? value.id : null;
+    if (typeof value?.id !== 'string') return null;
+    // Jobs created by an older deployment may contain unguarded questions. Never resume them
+    // after a deploy; the file can be scanned again through the current pipeline instead.
+    if (value?.buildId !== APP_BUILD_ID) {
+      try {
+        window.localStorage.removeItem(EXTRACTION_JOB_STORAGE_KEY);
+      } catch {
+        /* unavailable storage cannot resume a job on a future page either */
+      }
+      return null;
+    }
+    return value.id;
   } catch {
     return null;
   }
