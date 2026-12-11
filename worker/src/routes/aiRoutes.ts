@@ -4,6 +4,10 @@ import { LessonStepScanner } from '../lessonStream';
 import { extractPdfTextContent, extractQuestionsFromText } from '../documentExtraction';
 import { extractExcelText } from '../extractionJobs';
 import { parseAllowedQuestionTypes } from '../extraction/prompts';
+import { buildTranscriptionDedupPrompt } from '../transcriptionDedupPrompt';
+import { deduplicateSimilarQuestions } from '../transcriptionQuestionDedup';
+import { filterGroundedQuestions } from '../transcriptionGrounding';
+import { buildTranscriptionQuizPrompt } from '../transcriptionQuizPrompt';
 import { normalizeQuestions, validateGeneratedQuestions, validateStrictQuizPayload } from '../extraction/schemas';
 import { generateCerebrasText } from '../providerChain';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
@@ -515,12 +519,13 @@ export async function handleAiRoutes(
     }
     const pageMarkers = [...transcription.matchAll(/^--- صفحة (\d+) ---$/gm)].map(match => Number(match[1]));
     if (pageMarkers.length !== pageCount || pageMarkers.some((page, index) => page !== index + 1)) return json({ error: 'Page transcription is incomplete or out of order.' }, 422, headers);
-    const allowed = parseAllowedQuestionTypes(typeof body.customInstruction === 'string' ? body.customInstruction : '');
-    const prompt = `أنت تؤلف اختبارًا من التفريغ الكامل أدناه. لا تلخص المصدر ولا تخترع معلومات. أخرج JSON فقط: {"title":"","description":"","questions":[{"number":1,"text":"","type":"mcq","options":["",""],"correctIndex":0,"correctAnswer":"","explanation":""}]}. يجب أن يحتوي كل سؤال على كل الحقول المطلوبة بما فيها type. يجب أن تطابق الإجابة الصحيحة الخيار المشار إليه. الأنواع المسموحة فقط: ${allowed.join(', ')}. اكتب بلغة المصدر. تعليمات إضافية: ${String(body.customInstruction || '').slice(0, 2000)}\n\nالتفريغ الكامل:\n${transcription}`;
+    const customInstruction = typeof body.customInstruction === 'string' ? body.customInstruction : '';
+    const allowed = parseAllowedQuestionTypes(customInstruction);
     let lastError = 'unknown schema error';
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const response = await generateCerebrasText(env, [{ role: 'user', content: prompt }], {
+        const compositionPrompt = buildTranscriptionQuizPrompt(transcription, customInstruction, allowed);
+        const response = await generateCerebrasText(env, [{ role: 'user', content: compositionPrompt }], {
           max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
           validateResponse: text => {
             const parsed = extractJson(text);
@@ -528,12 +533,55 @@ export async function handleAiRoutes(
             if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
           },
         });
-        const payload: any = extractJson(response.text);
-        const validation = validateStrictQuizPayload(payload, allowed);
-        if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
-        const normalized = normalizeQuestions(payload as any, allowed);
-        const questions = validateGeneratedQuestions(normalized);
-        if (questions.length !== normalized.length) throw new Error('The answer key is invalid.');
+        const firstPayload: any = extractJson(response.text);
+        const firstValidation = validateStrictQuizPayload(firstPayload, allowed);
+        if (!firstValidation.valid) throw new Error(firstValidation.errors.slice(0, 5).join('; '));
+        const firstNormalized = normalizeQuestions(firstPayload, allowed);
+        const firstCandidates = validateGeneratedQuestions(firstNormalized);
+        if (firstCandidates.length !== firstNormalized.length) throw new Error('The answer key is invalid.');
+        const candidateCountIn = firstCandidates.length;
+        const transcriptDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(transcription));
+        const transcriptSha256 = [...new Uint8Array(transcriptDigest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+
+        // Guard both sides of the semantic pass: unsupported content never reaches the client, and
+        // bad candidates do not get to steer the second-pass model into another topic.
+        const groundedFirst = filterGroundedQuestions(firstCandidates, transcription);
+        if (groundedFirst.dropped.length) {
+          console.warn('Transcription grounding guard dropped candidates', groundedFirst.dropped);
+        }
+        if (!groundedFirst.questions.length) throw new Error('Grounding guard rejected every generated question.');
+
+        const secondPassPrompt = buildTranscriptionDedupPrompt(transcription, {
+          title: String(firstPayload.title || 'اختبار مستخرج من الملف'),
+          description: String(firstPayload.description || ''),
+          questions: groundedFirst.questions,
+        }, allowed);
+        const consolidatedResponse = await generateCerebrasText(env, [{ role: 'user', content: secondPassPrompt }], {
+          max_tokens: 4096, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
+          validateResponse: text => {
+            const parsed = extractJson(text);
+            const validation = validateStrictQuizPayload(parsed, allowed);
+            if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
+          },
+        });
+        const payload: any = extractJson(consolidatedResponse.text);
+        const finalValidation = validateStrictQuizPayload(payload, allowed);
+        if (!finalValidation.valid) throw new Error(finalValidation.errors.slice(0, 5).join('; '));
+        const normalized = normalizeQuestions(payload, allowed);
+        const validatedQuestions = validateGeneratedQuestions(normalized);
+        if (validatedQuestions.length !== normalized.length) throw new Error('The answer key is invalid.');
+        const groundedFinal = filterGroundedQuestions(validatedQuestions, transcription);
+        if (groundedFinal.dropped.length) {
+          console.warn('Transcription grounding guard dropped consolidated candidates', groundedFinal.dropped);
+        }
+        if (!groundedFinal.questions.length) throw new Error('Grounding guard rejected every consolidated question.');
+        const deterministic = deduplicateSimilarQuestions(groundedFinal.questions);
+        if (deterministic.duplicatesDropped) {
+          console.warn('Transcription quiz deterministic near-duplicate questions removed', deterministic.duplicatePairs);
+        }
+        const questions = deterministic.questions;
+        const groundingDroppedCount = new Set([...groundedFirst.dropped, ...groundedFinal.dropped].map(drop => drop.index)).size;
+        const dedupDroppedPairs = Math.max(0, groundedFirst.questions.length - groundedFinal.questions.length) + deterministic.duplicatesDropped;
         const sourceWords = new Set(transcription.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || []);
         const warnings: string[] = [];
         for (const question of questions) {
@@ -543,15 +591,26 @@ export async function handleAiRoutes(
           if (absent.length) warnings.push(`question ${question.number}: ${absent.slice(0, 6).join(', ')}`);
         }
         if (warnings.length) console.warn('OCR source mismatch warnings', warnings);
-        const responseBody = { title: String(payload.title || 'اختبار مستخرج من الملف'), description: String(payload.description || ''), questions, provider: `${response.provider}/${response.model}`, warnings, pageCount };
+        const responseBody = {
+          title: String(payload.title || 'اختبار مستخرج من الملف'),
+          description: String(payload.description || ''), questions,
+          provider: `${response.provider}/${response.model}; semantic-dedup=${consolidatedResponse.provider}/${consolidatedResponse.model}`,
+          warnings, pageCount,
+        };
         await logAiPerformance(env, authHeader, {
           user_id: userId,
           operation: 'generation',
-          provider: response.provider,
+          provider: `${response.provider}/${response.model}+${consolidatedResponse.provider}/${consolidatedResponse.model}`,
           model: response.model,
           status: 'success',
           latency_ms: Date.now() - startTime,
           total_pages: pageCount,
+          transcript_chars: transcription.length,
+          transcript_sha256: transcriptSha256,
+          candidates_in: candidateCountIn,
+          kept: questions.length,
+          dropped_grounding: groundingDroppedCount,
+          dropped_dedup: dedupDroppedPairs,
         });
         return json(responseBody, 200, headers);
       } catch (error) { lastError = error instanceof Error ? error.message : String(error); }

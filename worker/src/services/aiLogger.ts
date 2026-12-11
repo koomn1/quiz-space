@@ -67,6 +67,12 @@ export async function logAiPerformance(env: Env, authHeader: string, data: {
   latency_ms: number;
   error_message?: string;
   error_category?: AiErrorCategory;
+  transcript_chars?: number;
+  transcript_sha256?: string;
+  candidates_in?: number;
+  kept?: number;
+  dropped_grounding?: number;
+  dropped_dedup?: number;
 }) {
   if (env.SUPABASE_URL.includes('placeholder')) return;
   // The caller is already authenticated and their uid is in `data.user_id`. Their token is not a
