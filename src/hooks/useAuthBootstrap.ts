@@ -9,7 +9,7 @@ import { playNotificationSound } from '../lib/sound';
 import { pushNotificationsManager } from '../lib/pushNotifications';
 import { registerPushNotifications } from '../lib/pushManager';
 import { supabase } from '../lib/supabaseClient';
-import { withBootstrapTimeout } from '../lib/bootstrapTimeout';
+import { isBootstrapTimeout, withBootstrapTimeout } from '../lib/bootstrapTimeout';
 import type { UserStats } from '../types';
 
 const BOOTSTRAP_REQUEST_TIMEOUT_MS = 5_000;
@@ -323,6 +323,12 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
 
         // Started once, outside the race, so the read that misses the paint budget can still paint.
         const statsRead = shouldReadStats ? getUserProfileStats(user.id) : null;
+        // Stamped when the read starts, not when it lands. The read belongs to the account for this
+        // page load, and the shared copy only holds it for a short window: an auth event that arrived
+        // after that window (a token refresh on a long-lived tab) used to start the whole bundle
+        // again. A read that actually fails clears the stamp in the catch below, so a real failure
+        // still gets its retry.
+        if (statsRead) statsReadForUserRef.current = user.id;
         try {
           const stats = statsRead
             ? await withBootstrapTimeout(statsRead, STATS_BOOTSTRAP_BUDGET_MS, 'profile-stats')
@@ -359,7 +365,18 @@ export function useAuthBootstrap(options: AuthBootstrapOptions) {
             }
           }
         } catch (e) {
-          console.error("Error getting user profile stats: ", e);
+          // A miss of the paint budget is not a failure. The read is still running and paints below;
+          // the budget is a few hundred milliseconds and the bundle is several round trips, so a
+          // miss is what a healthy cold load looks like. Logging it as an error is what made a
+          // working page read as broken in the console.
+          if (isBootstrapTimeout(e)) {
+            console.info('[QuizSpace] profile stats did not make the first paint; painting when they land');
+          } else {
+            console.error("Error getting user profile stats: ", e);
+            // The read itself failed, so these numbers are not on their way: let the next auth event
+            // ask again instead of waiting for a page reload.
+            statsReadForUserRef.current = null;
+          }
           // The read missed the paint budget; it is still running. Paint it when it lands instead of
           // asking for it again: a second call inside the single-flight's failure backoff is answered
           // with the previous rejection, which is how a retry ladder here could never recover.

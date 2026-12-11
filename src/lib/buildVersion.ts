@@ -126,10 +126,33 @@ export function sessionReloadCount(): number {
 }
 
 /**
+ * Whether a marker written now will still be there after the reload it is meant to cap.
+ *
+ * The memory markers above keep the guards honest inside one page, and that is exactly the problem
+ * for a reload: a fresh page starts with empty memory. On a browser where sessionStorage throws
+ * (blocked cookies, some in-app browsers) every page load would read "no reload spent yet" and
+ * reload again, and again - a reload loop with no way out of it. When the marker cannot outlive the
+ * reload, the automatic reload is refused, and the error screen the person can act on is the honest
+ * answer instead.
+ */
+function storageCanRememberReloads(): boolean {
+  try {
+    const probe = '__quizspace_reload_probe__';
+    window.sessionStorage.setItem(probe, '1');
+    window.sessionStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Whether this tab may still reload itself to reach the build the server serves. One reload per
  * build it has not reached yet, and never a second one for a build it has already reloaded into.
  */
 export function canSpendSessionReload(deployedBuildId?: string | null): boolean {
+  // A reload this page cannot remember spending is a reload that can repeat forever.
+  if (typeof window !== 'undefined' && !storageCanRememberReloads()) return false;
   const { build } = readSessionReload();
   if (build === null) return true;
   return (deployedBuildId || '') !== build;

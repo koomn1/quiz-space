@@ -36,6 +36,14 @@ export async function hardReload(): Promise<void> {
   window.location.replace(url.toString());
 }
 
+/** Set the moment one automatic reload starts, so a second failure in this page cannot start one. */
+let automaticReloadInFlight = false;
+
+/** Test seam: forget that a reload started, so a test can exercise the next page's attempt. */
+export function resetAutomaticReloadLatch(): void {
+  automaticReloadInFlight = false;
+}
+
 /**
  * The one reload a chunk that will not load is allowed.
  *
@@ -46,8 +54,19 @@ export async function hardReload(): Promise<void> {
  */
 export async function recoverFromChunkFailure(deployedBuildId?: string | null): Promise<boolean> {
   if (typeof window === 'undefined') return false;
+  // Checked and set before the first await. A deploy replaces every chunk at once, so two routes
+  // fail together, and each used to await the deployed build id before either marked the reload
+  // spent: both passed the guard and both called replace(). One navigation won that race, but
+  // nothing in the code said only one reload may start.
+  if (automaticReloadInFlight) return false;
+  automaticReloadInFlight = true;
   const buildId = deployedBuildId === undefined ? await fetchDeployedBuildId() : deployedBuildId;
-  if (!canSpendSessionReload(buildId)) return false;
+  if (!canSpendSessionReload(buildId)) {
+    // No reload will happen, so the latch is released: a later failure for a build this tab has not
+    // reached yet still gets its own single attempt.
+    automaticReloadInFlight = false;
+    return false;
+  }
   markSessionReloadSpent(buildId);
   await dropAppCaches();
   const url = new URL(window.location.href);
