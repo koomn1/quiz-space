@@ -89,6 +89,67 @@ describe('the rail never invents a level while the summary is unread', () => {
   });
 });
 
+describe('the next tier line never says VIP twice', () => {
+  // The live page read «المستوى القادم: VIP VIP ذهبي (مضاعف 1.2x)», because the template prefixed
+  // VIP to a tier name that already carried it. Some tier rows carry it and some do not, so the
+  // label adds it only when the name does not.
+
+  const tiers = {
+    currentLevel: { level: 5, name: 'Scholar', nameAr: 'عالم ناشئ', minPoints: 1000 },
+    nextLevel: { level: 6, name: 'Expert', nameAr: 'خبير معرفي', minPoints: 2000 },
+  };
+
+  const nextTier = (nameAr: string, name: string) => ({
+    id: 'next',
+    name,
+    nameAr,
+    minPoints: 3000,
+    pointsMultiplier: 1.2,
+    dailyCoinBonus: 10,
+    challengeSlots: 3,
+    color: '#FFD700',
+    sortOrder: 3,
+  });
+
+  it('drops the prefix when the tier name already carries it', () => {
+    const html = renderToStaticMarkup(
+      <LevelProgressRail
+        level={5}
+        points={1606}
+        {...tiers}
+        vipTier="silver"
+        nextVip={nextTier('VIP ذهبي', 'VIP Gold')}
+      />,
+    );
+
+    expect(html).toContain('المستوى القادم: VIP ذهبي');
+    expect(html).not.toContain('VIP VIP');
+  });
+
+  it('adds it once when the tier name does not carry it', () => {
+    const html = renderToStaticMarkup(
+      <LevelProgressRail
+        level={5}
+        points={1606}
+        {...tiers}
+        vipTier="silver"
+        nextVip={nextTier('ماسي', 'Diamond')}
+      />,
+    );
+
+    expect(html).toContain('المستوى القادم: VIP ماسي');
+    expect(html).not.toContain('VIP VIP');
+  });
+
+  it('keeps the percentage label in the shape the rest of the app uses', () => {
+    const html = renderToStaticMarkup(
+      <LevelProgressRail level={5} points={1606} {...tiers} vipTier="silver" />,
+    );
+
+    expect(html).toContain('تقدم المستوى (61%)');
+  });
+});
+
 describe('the arcade hub feeds the rail the props it reads', () => {
   it('passes level and points, not currentLevel and currentPoints', async () => {
     const source = await readFile(new URL('./ArcadeHub.tsx', import.meta.url), 'utf8');

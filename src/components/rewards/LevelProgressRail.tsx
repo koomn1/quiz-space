@@ -54,6 +54,9 @@ const toPoints = (value: number | null | undefined): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** Some tier rows already carry VIP in their own name, so the label must not say it twice. */
+const vipLabel = (name: string): string => (/^\s*vip\b/i.test(name) ? name : `VIP ${name}`);
+
 export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
   level,
   points,
@@ -234,8 +237,8 @@ export const LevelProgressRail: React.FC<LevelProgressRailProps> = ({
           <span className="flex items-center gap-1.5 text-[#FBDFC7]">
             <Zap className="h-3.5 w-3.5 text-[#EE8361]" />
             {isAr
-              ? `المستوى القادم: VIP ${nextVip.nameAr || nextVip.name}${nextVipMultiplier === null ? '' : ` (مضاعف ${nextVipMultiplier}x)`}`
-              : `Next Tier: VIP ${nextVip.name}${nextVipMultiplier === null ? '' : ` (${nextVipMultiplier}x multiplier)`}`}
+              ? `المستوى القادم: ${vipLabel(nextVip.nameAr || nextVip.name)}${nextVipMultiplier === null ? '' : ` (مضاعف ${nextVipMultiplier}x)`}`
+              : `Next Tier: ${vipLabel(nextVip.name)}${nextVipMultiplier === null ? '' : ` (${nextVipMultiplier}x multiplier)`}`}
           </span>
           <span className="font-mono text-[#2AC3BB]">
             {Math.max(0, toPoints(nextVip.minPoints) - safePoints).toLocaleString('en-US')} {isAr ? 'نقطة متبقية' : 'points needed'}
