@@ -16,6 +16,8 @@
 // word is always written the way it is read off the grid.
 import 'dart:math';
 
+import 'secret_word_stages.dart';
+
 /// The grids a board can be built on. The first one that can hold the words and
 /// leave the right number of leftover cells wins; a taller grid is the fallback
 /// when a 7×7 would have to drop too many words to leave enough letters.
@@ -219,6 +221,31 @@ class SecretWordPuzzle {
 
   /// Whether [cell] is one of the cells that survive the words.
   bool isLeftoverCell((int, int) cell) => leftoverCells.contains(cell);
+}
+
+/// A board played from a fixed stage, the way the ladder plays it.
+///
+/// Nothing is generated: the grid, the words and their cells come from the stage
+/// row, and the leftover cells are the stage's own password cells, so what is
+/// left on the board spells the password because it was authored that way.
+SecretWordPuzzle puzzleFromStage(SecretWordStage stage) {
+  final words = [
+    for (final placed in stage.placed) PlacedWord(word: placed.word, cells: placed.cells),
+  ];
+  final leftoverLetters = [
+    for (final cell in stage.passwordCells) stage.grid[cell.$1][cell.$2],
+  ];
+  return SecretWordPuzzle(
+    rows: stage.size,
+    columns: stage.size,
+    letters: stage.grid,
+    words: words,
+    riddle: SecretWordRiddle(question: stage.clue, answer: stage.password),
+    answer: stage.password,
+    wordCells: {for (final word in words) ...word.cells},
+    leftoverCells: stage.passwordCells,
+    leftoverLetters: leftoverLetters,
+  );
 }
 
 /// Builds a complete board. Throws [StateError] only if every attempt failed,

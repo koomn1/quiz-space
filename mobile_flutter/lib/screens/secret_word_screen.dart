@@ -10,7 +10,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../arcade/secret_word_engine.dart';
+import '../arcade/secret_word_progress.dart';
 import '../arcade/secret_word_ribbons.dart';
+import '../arcade/secret_word_stages.dart';
 import '../data/quizspace_repository.dart';
 import '../design/qs_plural.dart';
 import '../design/qs_game_type.dart';
@@ -19,7 +21,11 @@ import '../design/qs_widgets.dart';
 
 class SecretWordScreen extends StatefulWidget {
   const SecretWordScreen(
-      {super.key, required this.repository, this.seed, this.level = 1});
+      {super.key,
+      required this.repository,
+      this.seed,
+      this.level = 1,
+      this.stageNumber});
 
   final QuizSpaceRepository repository;
   final int? seed;
@@ -28,12 +34,27 @@ class SecretWordScreen extends StatefulWidget {
   /// for, and what a later level starts from.
   final int level;
 
+  /// Opens one stage directly, the way a link or a test does. Left null, the
+  /// screen opens the stage the member's progress says comes next.
+  final int? stageNumber;
+
   @override
   State<SecretWordScreen> createState() => _SecretWordScreenState();
 }
 
 class _SecretWordScreenState extends State<SecretWordScreen> {
   late SecretWordPuzzle _puzzle;
+
+  /// The stage being played. The ladder is fixed, so this is the only thing
+  /// that decides which board is on screen.
+  late int _stage;
+
+  /// The member's place in the ladder, as the device last knew it. The server's
+  /// answer replaces it when it arrives.
+  SecretWordProgress _progress = SecretWordProgress.empty;
+  static const SecretWordProgressStore _progressStore = SecretWordProgressStore();
+  bool _ladderOpen = false;
+
   final Set<String> _found = {};
 
   /// The cells of each found word, kept in the order the words were found.
@@ -57,12 +78,66 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   @override
   void initState() {
     super.initState();
+    _stage = widget.stageNumber ?? 1;
     _newBoard();
+    _loadProgress();
+  }
+
+  String get _uid => widget.repository.currentUser?.uid ?? '';
+
+  /// Reads the member's place off the device first, so the ladder opens at once,
+  /// then asks the server, which is the record both the site and the app keep.
+  Future<void> _loadProgress() async {
+    final local = await _progressStore.load(_uid);
+    if (!mounted) return;
+    setState(() {
+      _progress = local;
+      if (widget.stageNumber == null) _openStage(local.nextStage, rebuild: false);
+    });
+    SecretWordProgress? remote;
+    try {
+      remote = await widget.repository.loadSecretWordProgress();
+    } catch (_) {
+      // The device's copy is enough to play: the server answers when it can.
+      remote = null;
+    }
+    if (!mounted || remote == null) return;
+    setState(() {
+      _progress = remote;
+      if (widget.stageNumber == null) _openStage(remote.nextStage, rebuild: false);
+    });
+    await _progressStore.save(_uid, remote);
+  }
+
+  /// Opens a stage: the board is that stage's own, and a cleared stage can be
+  /// replayed without paying again.
+  void _openStage(int stage, {bool rebuild = true}) {
+    if (stage < 1 || stage > secretWordStageCount) return;
+    _stage = stage;
+    if (rebuild) {
+      _newBoard();
+    } else {
+      _puzzle = _puzzleForStage(stage);
+    }
+  }
+
+  SecretWordPuzzle _puzzleForStage(int stage) {
+    for (final entry in secretWordStages) {
+      if (entry.id == stage) return puzzleFromStage(entry);
+    }
+    return buildSecretWordPuzzle(seed: widget.seed);
+  }
+
+  SecretWordStage? get _stageData {
+    for (final entry in secretWordStages) {
+      if (entry.id == _stage) return entry;
+    }
+    return null;
   }
 
   void _newBoard() {
     setState(() {
-      _puzzle = buildSecretWordPuzzle(seed: widget.seed);
+      _puzzle = _puzzleForStage(_stage);
       _found.clear();
       _foundWords.clear();
       _selection.clear();
@@ -131,6 +206,31 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     });
   }
 
+  /// Records the clear on the device, then tells the server. The server decides
+  /// what a stage pays and refuses a stage that was not open; when it answers it
+  /// replaces the local ladder with its own.
+  Future<void> _recordClear(int stars) async {
+    final local = _progress.record(_stage, stars);
+    if (mounted) setState(() => _progress = local);
+    await _progressStore.save(_uid, local);
+    SecretWordProgress? remote;
+    try {
+      remote = await widget.repository.clearSecretWordStage(
+        stage: _stage,
+        score: _boardScore,
+        hintsUsed: _hints + _secretLetters,
+        wrongAttempts: _wrongTries,
+      );
+    } catch (_) {
+      // A clear that could not reach the server is still a clear on the device,
+      // and the next sync replaces the local ladder with the server's.
+      remote = null;
+    }
+    if (!mounted || remote == null) return;
+    setState(() => _progress = remote);
+    await _progressStore.save(_uid, remote);
+  }
+
   /// One colour per found word, so a crossed-out word reads as one thing, the
   /// way the web draws it.
 
@@ -140,6 +240,12 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
       _finished = true;
       _awarding = true;
     });
+    final stars = _starsForBoard;
+    // The stage is cleared as soon as the answer is right: the ladder opens the
+    // next stage whether or not the network answers, and the device keeps the
+    // record until the server confirms it.
+    await _recordClear(stars);
+    if (!mounted) return;
     try {
       // The play and its payout are one row the database writes, and it answers
       // with the coins, the XP and the stars, so the app counts none of them.
@@ -187,7 +293,11 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   /// finger that lands between two letters still picks one.
   (int, int) _cellAt(Offset point, double size, double gap) {
     final pitch = size + gap;
-    final column = (point.dx / pitch).floor().clamp(0, _puzzle.columns - 1);
+    // The board reads right to left, so the leftmost cell on screen is the last
+    // column of the stage's data. The finger's x is mirrored into that column
+    // here, which keeps the data, the trail and the letters on one convention.
+    final drawn = (point.dx / pitch).floor().clamp(0, _puzzle.columns - 1);
+    final column = _puzzle.columns - 1 - drawn;
     final row = (point.dy / pitch).floor().clamp(0, _puzzle.rows - 1);
     return (row, column);
   }
@@ -332,10 +442,13 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     final t = context.qs;
     // The board is deliberately outside any scroll view: a finger dragged
     // across the letters must never be read as a scroll of the page.
-    return Padding(
-      padding:
-          const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, 0),
-      child: Column(
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          padding:
+              const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, 0),
+          child: Column(
         children: [
           Row(
             children: [
@@ -345,7 +458,11 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('كلمة السر', style: GameType.heading(t)),
+                    Text(
+                      'المرحلة $_stage من $secretWordStageCount'
+                      '${_stageData == null ? '' : ' · ${_stageData!.title}'}',
+                      style: GameType.heading(t),
+                    ),
                     Text(
                       _riddleStage
                           ? 'لقيت كل الكلمات. الفزورة ظهرت: اختار الحروف اللي تكوّن كلمة السر.'
@@ -354,6 +471,12 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(width: QsSpace.sm),
+              _LadderButton(
+                key: const Key('secret-word-ladder-button'),
+                cleared: _progress.cleared.length,
+                onPressed: () => setState(() => _ladderOpen = true),
               ),
             ],
           ),
@@ -436,7 +559,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                       const SizedBox(width: QsSpace.sm),
                       Expanded(
                           child: QsGhostButton(
-                              label: 'لوحة جديدة',
+                              label: 'من الأول',
                               icon: Icons.refresh_rounded,
                               onPressed: _newBoard)),
                     ],
@@ -472,16 +595,236 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                       ),
                     ),
                     const SizedBox(height: QsSpace.md),
-                    QsGhostButton(
-                        label: 'لوحة جديدة',
-                        icon: Icons.refresh_rounded,
-                        onPressed: _newBoard),
+                    Row(
+                      children: [
+                        if (_progress.isUnlocked(_stage + 1) &&
+                            _stage < secretWordStageCount) ...[
+                          Expanded(
+                              child: QsPrimaryButton(
+                                  label: 'المرحلة اللي بعدها',
+                                  icon: Icons.arrow_back_rounded,
+                                  onPressed: () =>
+                                      _openStage(_stage + 1))),
+                          const SizedBox(width: QsSpace.sm),
+                        ],
+                        Expanded(
+                            child: QsGhostButton(
+                                label: 'من الأول',
+                                icon: Icons.refresh_rounded,
+                                onPressed: _newBoard)),
+                      ],
+                    ),
                   ],
                 ],
               ],
             ),
           ),
-        ],
+            ],
+          ),
+        ),
+        if (_ladderOpen)
+          _LadderSheet(
+            progress: _progress,
+            current: _stage,
+            onOpen: (stage) => setState(() {
+              _ladderOpen = false;
+              _openStage(stage);
+            }),
+            onClose: () => setState(() => _ladderOpen = false),
+          ),
+      ],
+    );
+  }
+}
+
+/// The way into the ladder: every stage, the ones that are open, and the stars
+/// each cleared stage paid.
+class _LadderSheet extends StatelessWidget {
+  const _LadderSheet({
+    required this.progress,
+    required this.current,
+    required this.onOpen,
+    required this.onClose,
+  });
+
+  final SecretWordProgress progress;
+  final int current;
+  final ValueChanged<int> onOpen;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return Positioned.fill(
+      child: Container(
+        color: t.text.withValues(alpha: .35),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(QsSpace.page),
+            child: QsCard(
+              padding: const EdgeInsets.all(QsSpace.md),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('المراحل',
+                            style: GameType.heading(t, size: 18)),
+                      ),
+                      Text(
+                        '${progress.cleared.length} من $secretWordStageCount',
+                        style: QsType.small(t),
+                      ),
+                      const SizedBox(width: QsSpace.sm),
+                      IconButton(
+                        key: const Key('secret-word-ladder-close'),
+                        onPressed: onClose,
+                        icon: const Icon(Icons.close_rounded),
+                        tooltip: 'إغلاق',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: QsSpace.sm),
+                  SizedBox(
+                    height: 320,
+                    child: ListView.separated(
+                      itemCount: secretWordStages.length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(height: QsSpace.xs),
+                      itemBuilder: (context, index) {
+                        final stage = secretWordStages[index];
+                        final cleared = progress.isCleared(stage.id);
+                        final open = progress.isUnlocked(stage.id);
+                        return _LadderRow(
+                          key: Key('secret-word-stage-${stage.id}'),
+                          stage: stage,
+                          cleared: cleared,
+                          open: open,
+                          stars: progress.starsFor(stage.id),
+                          current: stage.id == current,
+                          onPressed: open ? () => onOpen(stage.id) : null,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LadderRow extends StatelessWidget {
+  const _LadderRow({
+    super.key,
+    required this.stage,
+    required this.cleared,
+    required this.open,
+    required this.stars,
+    required this.current,
+    required this.onPressed,
+  });
+
+  final SecretWordStage stage;
+  final bool cleared;
+  final bool open;
+  final int stars;
+  final bool current;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return Opacity(
+      opacity: open ? 1 : .55,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(QsRadius.tile),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: QsSpace.sm, vertical: QsSpace.xs),
+          decoration: BoxDecoration(
+            color: current ? t.primary.withValues(alpha: .10) : t.surface,
+            borderRadius: BorderRadius.circular(QsRadius.tile),
+            border: Border.all(color: current ? t.primary : t.border),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                cleared
+                    ? Icons.check_circle_rounded
+                    : (open ? Icons.play_circle_outline_rounded : Icons.lock_rounded),
+                size: 18,
+                color: cleared ? t.primary : (open ? t.primary : t.muted),
+              ),
+              const SizedBox(width: QsSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${stage.id}. ${stage.title}',
+                        style: GameType.label(t, size: 13)),
+                    Text(
+                      '${stage.difficulty} · ${stage.words.length} كلمات',
+                      style: QsType.micro(t).copyWith(color: t.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (cleared)
+                Row(
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Icon(
+                        i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                        size: 15,
+                        color: i < stars ? t.gold : t.muted,
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The stage count and a way into the ladder, beside the title.
+class _LadderButton extends StatelessWidget {
+  const _LadderButton(
+      {super.key, required this.cleared, required this.onPressed});
+
+  final int cleared;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(QsRadius.tile),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: t.surface,
+          borderRadius: BorderRadius.circular(QsRadius.tile),
+          border: Border.all(color: t.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.grid_view_rounded, size: 16, color: t.primary),
+            const SizedBox(width: 4),
+            Text('$cleared/$secretWordStageCount',
+                style: QsType.micro(t).copyWith(fontWeight: FontWeight.w800)),
+          ],
+        ),
       ),
     );
   }
@@ -535,10 +878,11 @@ class _Board extends StatelessWidget {
               onDragUpdate(details.localPosition, size, _gap),
           onPanEnd: (_) => onDragEnd(),
           onPanCancel: onDragEnd,
-          // The board is a spatial grid, not a line of text: it is laid out
-          // left to right whatever the page direction, so the cell under a
-          // finger, the cell the trail is drawn over and the cell the letter
-          // belongs to are the same cell.
+          // The board is a spatial grid, not a line of text: its widget tree is
+          // laid out left to right whatever the page direction, so the cell
+          // under a finger, the cell the trail is drawn over and the cell the
+          // letter belongs to are the same cell. The mirroring that makes it
+          // read right to left is in the column each cell is drawn for.
           child: Directionality(
             textDirection: TextDirection.ltr,
             child: SizedBox(
@@ -565,10 +909,13 @@ class _Board extends StatelessWidget {
                                 if (column > 0) const SizedBox(width: _gap),
                                 _CellPlate(
                                   size: size,
-                                  lifted: selection.contains((row, column)),
-                                  foundRibbon: foundRibbons[(row, column)],
+                                  lifted: selection.contains(
+                                      (row, puzzle.columns - 1 - column)),
+                                  foundRibbon: foundRibbons[
+                                      (row, puzzle.columns - 1 - column)],
                                   leftover: leftoversShown &&
-                                      leftovers.contains((row, column)),
+                                      leftovers.contains(
+                                          (row, puzzle.columns - 1 - column)),
                                 ),
                               ],
                             ],
@@ -583,6 +930,7 @@ class _Board extends StatelessWidget {
                           cells: selection,
                           size: size,
                           gap: _gap,
+                          columns: puzzle.columns,
                           color: t.primary,
                         ),
                       ),
@@ -604,8 +952,10 @@ class _Board extends StatelessWidget {
                                     if (column > 0) const SizedBox(width: _gap),
                                     _CellLetter(
                                       size: size,
-                                      letter: puzzle.letterAt(row, column),
-                                      lifted: selection.contains((row, column)),
+                                      letter: puzzle.letterAt(
+                                          row, puzzle.columns - 1 - column),
+                                      lifted: selection.contains(
+                                          (row, puzzle.columns - 1 - column)),
                                     ),
                                   ],
                                 ],
@@ -641,11 +991,16 @@ class _TrailPainter extends CustomPainter {
       {required this.cells,
       required this.size,
       required this.gap,
+      required this.columns,
       required this.color});
 
   final List<(int, int)> cells;
   final double size;
   final double gap;
+
+  /// The board reads right to left, so a cell's drawn x is its column counted
+  /// from the right edge. The trail follows the same convention as the letters.
+  final int columns;
   final Color color;
 
   @override
@@ -654,7 +1009,8 @@ class _TrailPainter extends CustomPainter {
     final pitch = size + gap;
     final points = [
       for (final cell in cells)
-        Offset(cell.$2 * pitch + size / 2, cell.$1 * pitch + size / 2),
+        Offset((columns - 1 - cell.$2) * pitch + size / 2,
+            cell.$1 * pitch + size / 2),
     ];
     // The connection is the point: a wide soft band under a solid line, so the
     // letters read as tied together at a glance rather than merely lit.
@@ -689,7 +1045,8 @@ class _TrailPainter extends CustomPainter {
   bool shouldRepaint(_TrailPainter old) =>
       old.cells.length != cells.length ||
       old.color != color ||
-      old.size != size;
+      old.size != size ||
+      old.columns != columns;
 }
 
 /// The letters the finger has pulled so far, riding just above it.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../arcade/secret_word_progress.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -176,6 +177,35 @@ class QuizSpaceRepository {
     final award = _asMap(payload['award']);
     if (award == null) throw const MobileSessionException('تعذر تسجيل نجوم اللعبة دلوقتي.');
     return award;
+  }
+
+  /// The member's place in the «كلمة السر» ladder: every stage cleared, the
+  /// stars each one paid, and the stage that opens next. The same rows the site
+  /// plays into, so a stage cleared here is cleared on the web.
+  Future<SecretWordProgress?> loadSecretWordProgress() async {
+    final payload = await _invokeMobileSession(action: 'secret_word_progress');
+    final progress = _asMap(payload['progress']);
+    if (progress == null) return null;
+    return SecretWordProgress.fromServer(progress);
+  }
+
+  /// Records a cleared stage. The server decides whether the stage was open and
+  /// what it pays; the app only says what it played, the same as the site.
+  Future<SecretWordProgress?> clearSecretWordStage({
+    required int stage,
+    required int score,
+    required int hintsUsed,
+    required int wrongAttempts,
+  }) async {
+    final payload = await _invokeMobileSession(action: 'secret_word_clear_stage', extra: {
+      'stage': stage,
+      'score': score,
+      'hints_used': hintsUsed,
+      'wrong_attempts': wrongAttempts,
+    });
+    final progress = _asMap(payload['progress']);
+    if (progress == null) return null;
+    return SecretWordProgress.fromServer(progress);
   }
 
   /// Plays left today per game, as the database counts them. The same rows the

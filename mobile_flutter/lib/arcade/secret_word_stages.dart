@@ -4,7 +4,9 @@
 //
 // The board is fixed, the way a printed puzzle is: every word sits on a straight
 // run of its own cells, no two words share a cell, and the cells no word uses are
-// exactly the password's letters, so what is left on the board always spells it.
+// exactly the password's letters, repeats counted. Those letters are shuffled on
+// purpose, so the password phase stays a puzzle: what is left on the board has
+// the answer's letters but not its order, and the player arranges them.
 //
 // Generated from the web file; edit the web file and regenerate rather than
 // hand-editing this one.
