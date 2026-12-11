@@ -110,12 +110,18 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
       // The device's copy is enough to play: the server answers when it can.
       remote = null;
     }
-    if (!mounted || remote == null) return;
+    if (!mounted) return;
+    // A fresh final, so the null check holds where the closures below read it:
+    // a nullable local assigned in a try is not promoted inside a closure.
+    final fromServer = remote;
+    if (fromServer == null) return;
     setState(() {
-      _progress = remote;
-      if (widget.stageNumber == null) _openStage(remote.nextStage, rebuild: false);
+      _progress = fromServer;
+      if (widget.stageNumber == null) {
+        _openStage(fromServer.nextStage, rebuild: false);
+      }
     });
-    await _progressStore.save(_uid, remote);
+    await _progressStore.save(_uid, fromServer);
   }
 
   /// Opens a stage: the board is that stage's own, and a cleared stage can be
@@ -246,9 +252,11 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
       // and the next sync replaces the local ladder with the server's.
       remote = null;
     }
-    if (!mounted || remote == null) return;
-    setState(() => _progress = remote);
-    await _progressStore.save(_uid, remote);
+    if (!mounted) return;
+    final fromServer = remote;
+    if (fromServer == null) return;
+    setState(() => _progress = fromServer);
+    await _progressStore.save(_uid, fromServer);
   }
 
   /// One colour per found word, so a crossed-out word reads as one thing, the
