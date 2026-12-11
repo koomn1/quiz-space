@@ -1,25 +1,17 @@
 import * as React from 'react';
 import SnowGlobe from '../reactbits/SnowGlobe';
-import { canRenderSnowGlobe, normalizeFramePan } from '../../lib/snowGlobeFrame';
+import { FRAME_PAN_LIMIT, canRenderSnowGlobe, dragReachFor, normalizeFramePan, panScaleFor } from '../../lib/snowGlobeFrame';
 
 const DRAG_THRESHOLD = 5;
-/** How far the photo can travel, in image units. Past this the glass would show its own edge. */
-const PAN_LIMIT = 0.12;
 /** Crops the photo tighter than the published default, which framed a whole scene. */
 const DEFAULT_ZOOM = 1.6;
-
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 const readStoredPan = (key?: string) => {
   if (!key || typeof window === 'undefined') return { x: 0, y: 0 };
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return { x: 0, y: 0 };
-    const parsed = JSON.parse(raw) as { x?: number; y?: number };
-    return {
-      x: clamp(Number(parsed.x) || 0, -PAN_LIMIT, PAN_LIMIT),
-      y: clamp(Number(parsed.y) || 0, -PAN_LIMIT, PAN_LIMIT),
-    };
+    return normalizeFramePan(JSON.parse(raw));
   } catch {
     return { x: 0, y: 0 };
   }
@@ -49,14 +41,13 @@ type SnowGlobeFrameProps = {
 /**
  * The Snow Globe frame around a member's own photo.
  *
- * Two gestures, split by what the hand does:
- *   - drag inside the glass pans the photo, the way a photo is positioned inside a frame.
- *     The pan is clamped, so the glass never shows its own edge behind the photo.
- *   - a tap without a drag shakes the globe, which is the component's own snow physics.
- *
- * The component's built-in drag would move the whole globe with the finger, which on a
- * 112px avatar slot slides it half out of the glass, so the wrapper takes the pointer in
- * the capture phase and drives the shader's image transform instead.
+ * The gesture is the published component's, not a wrapper's imitation of it: the globe takes
+ * the pointer itself, so a drag gets the same spring, the same tilt of the scene inside the
+ * glass and the same kick into the snow that the original has. What is local is where the
+ * movement lands. The published globe slides half out of its canvas because its demo has room;
+ * in a 112px avatar slot the glass may only travel as far as the frame allows, so the photo
+ * inside the glass carries the rest of the travel, through the same spring, and is saved to the
+ * member's row when the hand lifts.
  */
 export function SnowGlobeFrame({
   photoUrl,
@@ -78,7 +69,9 @@ export function SnowGlobeFrame({
     if (initialPan) return normalizeFramePan(initialPan);
     return readStoredPan(storageKey);
   });
-  const drag = React.useRef<{ id: number; x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
+  // A drag ends with a click the avatar behind it would read as a tap on the VIP card.
+  const dragged = React.useRef(false);
+  const down = React.useRef<{ id: number; x: number; y: number } | null>(null);
   const photo = String(photoUrl || '').trim();
 
   React.useEffect(() => {
@@ -105,50 +98,40 @@ export function SnowGlobeFrame({
 
   const px = boxPx || (variant === 'profile' ? 112 : 144);
   const radiusPx = Math.max(1, (px * size) / 2);
-  // One unit of image travel per unit of glass the finger crossed, so the photo keeps up
-  // with the hand instead of racing it.
-  const uvPerPx = 1.25 / zoom / (2 * radiusPx);
+  const panScale = panScaleFor(zoom, radiusPx);
+  const dragReach = dragReachFor(px, radiusPx);
   // The snow is an accent at avatar size and a scene at store size, so it follows the box.
-  const snowCount = Math.round(clamp(px * px * 0.055, 420, 4200));
-  const flakeSize = clamp(px / 280, 0.34, 0.9);
-  const flakeAlpha = clamp(px / 300, 0.34, 0.8);
+  const snowCount = Math.round(Math.min(4200, Math.max(420, px * px * 0.055)));
+  const flakeSize = Math.min(0.9, Math.max(0.34, px / 280));
+  const flakeAlpha = Math.min(0.8, Math.max(0.34, px / 300));
 
-  const shakeGlobe = () => {
-    const host = hostRef.current?.firstElementChild as (HTMLElement & { __shake?: (strength?: number) => void }) | null;
-    host?.__shake?.(1.1);
-  };
+  const commitPan = React.useCallback(
+    (next: { x: number; y: number }) => {
+      const settled = normalizeFramePan(next);
+      dragged.current = true;
+      setPan(settled);
+      onPanCommit?.(settled);
+    },
+    [onPanCommit]
+  );
 
-  const startDrag = (event: React.PointerEvent) => {
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: pan.x, oy: pan.y, moved: false };
+  // Bookkeeping only, in the bubble phase: the globe owns the gesture, and this just tells a
+  // drag from a tap so a drag does not land as a click on the card behind the avatar.
+  const trackDown = (event: React.PointerEvent) => {
+    down.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    dragged.current = false;
   };
-  const moveDrag = (event: React.PointerEvent) => {
-    const current = drag.current;
-    if (!current || current.id !== event.pointerId) return;
-    const dx = event.clientX - current.x;
-    const dy = event.clientY - current.y;
-    if (!current.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-    current.moved = true;
-    setPan({
-      x: clamp(current.ox + dx * uvPerPx, -PAN_LIMIT, PAN_LIMIT),
-      y: clamp(current.oy + dy * uvPerPx, -PAN_LIMIT, PAN_LIMIT),
-    });
+  const trackMove = (event: React.PointerEvent) => {
+    const start = down.current;
+    if (!start || start.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_THRESHOLD) dragged.current = true;
   };
-  const endDrag = (event: React.PointerEvent) => {
-    const current = drag.current;
-    if (!current || current.id !== event.pointerId) return;
-    drag.current = null;
-    if (!current.moved) {
-      shakeGlobe();
-      return;
-    }
-    setPan((latest) => {
-      onPanCommit?.(latest);
-      return latest;
-    });
+  const trackUp = () => {
+    down.current = null;
   };
-  // A drag ends with a click the avatar behind it would read as a tap on the VIP card.
   const swallowDragClick = (event: React.MouseEvent) => {
-    if (!drag.current?.moved) return;
+    if (!dragged.current) return;
+    dragged.current = false;
     event.stopPropagation();
     event.preventDefault();
   };
@@ -173,10 +156,10 @@ export function SnowGlobeFrame({
     <div
       ref={hostRef}
       className={`relative touch-none ${className}`}
-      onPointerDownCapture={(event) => { event.stopPropagation(); startDrag(event); }}
-      onPointerMoveCapture={(event) => { event.stopPropagation(); moveDrag(event); }}
-      onPointerUpCapture={(event) => { event.stopPropagation(); endDrag(event); }}
-      onPointerCancelCapture={(event) => { event.stopPropagation(); endDrag(event); }}
+      onPointerDown={trackDown}
+      onPointerMove={trackMove}
+      onPointerUp={trackUp}
+      onPointerCancel={trackUp}
       onClick={swallowDragClick}
     >
       <SnowGlobe
@@ -188,6 +171,10 @@ export function SnowGlobeFrame({
         snowCount={snowCount}
         flakeSize={flakeSize}
         flakeAlpha={flakeAlpha}
+        dragReach={dragReach}
+        panScale={panScale}
+        panLimit={FRAME_PAN_LIMIT}
+        onPanCommit={commitPan}
         intro={variant === 'profile'}
         className="h-full w-full"
       />

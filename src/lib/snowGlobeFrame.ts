@@ -18,6 +18,35 @@ export const SNOW_GLOBE_FRAME_ID = 'frame_snow_globe';
 export const FRAME_PAN_LIMIT = 0.12;
 
 /**
+ * One unit of image travel per unit of glass the finger crossed, so the photo keeps up with
+ * the hand instead of racing it.
+ */
+export function panScaleFor(zoom: number, radiusPx: number): number {
+  const safeZoom = Number.isFinite(zoom) && zoom > 0 ? zoom : 1;
+  const safeRadius = Number.isFinite(radiusPx) && radiusPx > 0 ? radiusPx : 1;
+  return 1.25 / safeZoom / (2 * safeRadius);
+}
+
+/**
+ * How far the glass itself may travel under a drag, as a fraction of its radius. The component
+ * lets the glass move a long way because its own demo has room; in an avatar slot it may only
+ * move as far as the frame allows, or it would be clipped by the slot's edge.
+ */
+export function dragReachFor(boxPx: number, radiusPx: number): number {
+  if (!Number.isFinite(boxPx) || !Number.isFinite(radiusPx) || boxPx <= 0 || radiusPx <= 0) return 0;
+  const sideRoom = (boxPx - 2 * radiusPx) / 2;
+  // The component sits the glass a little below the centre, so the floor is the tight side.
+  const floorRoom = boxPx / 2 - (radiusPx * 0.09 + radiusPx);
+  const room = Math.min(sideRoom, floorRoom);
+  return Math.max(0, Math.min(0.9, (room / radiusPx) * 0.85));
+}
+
+/** Keeps a pan inside the glass. */
+export function clampPan(pan: { x?: unknown; y?: unknown }): { x: number; y: number } {
+  return normalizeFramePan(pan);
+}
+
+/**
  * The placement stored on the member's row, made safe to render: numbers only, clamped to the
  * range the glass allows, centred when the row has nothing usable.
  */

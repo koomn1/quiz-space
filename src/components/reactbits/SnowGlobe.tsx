@@ -2,9 +2,10 @@
  * Snow Globe — React Bits advent calendar, day 8 (8 December 2026).
  * Source: https://reactbits.dev/advent/8 — TypeScript + Tailwind variant, copied
  * as published (WebGL2 shader, no libraries). The shader, the snow physics and the
- * grab-and-shake interaction are upstream code and are kept byte for byte; local
- * behaviour (photo, sizing, fallback, tap vs drag) lives in
- * src/components/rewards/SnowGlobeFrame.tsx.
+ * grab-and-shake interaction are upstream code and are kept byte for byte: the globe takes
+ * the pointer itself, so a drag springs, tilts the scene inside the glass and kicks the snow
+ * exactly as it does on the site. The `Local addition` lines are the only changes, and they
+ * add the photo pan that this frame needs (spring, reach, commit) plus the uniform for it.
  */
 'use client';
 
@@ -31,6 +32,14 @@ export interface SnowGlobeProps {
   imageZoom?: number;
   /** Local addition: overall flake opacity, so snow can be an accent on a small globe. */
   flakeAlpha?: number;
+  /** Local addition: how far the glass itself may travel under a drag, as a fraction of its radius. */
+  dragReach?: number;
+  /** Local addition: finger pixels per unit of image UV, so the photo keeps up with the hand. */
+  panScale?: number;
+  /** Local addition: how far the photo may pan, in image UV units. */
+  panLimit?: number;
+  /** Local addition: the pan a drag settled on, so the caller can save it. */
+  onPanCommit?: (pan: { x: number; y: number }) => void;
   className?: string;
 }
 
@@ -378,6 +387,10 @@ const SnowGlobe = ({
   imageOffset = { x: 0, y: 0 },
   imageZoom = 1,
   flakeAlpha = 1,
+  dragReach = 0.9,
+  panScale = 0,
+  panLimit = 0.12,
+  onPanCommit,
   className = ''
 }: SnowGlobeProps) => {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -394,9 +407,13 @@ const SnowGlobe = ({
     theme,
     imageOffset,
     imageZoom,
-    flakeAlpha
+    flakeAlpha,
+    dragReach,
+    panScale,
+    panLimit,
+    onPanCommit
   });
-  live.current = { size, ior, aberration, glassThickness, reflection, flakeSize, fallSpeed, swirl, shadow, theme, imageOffset, imageZoom, flakeAlpha };
+  live.current = { size, ior, aberration, glassThickness, reflection, flakeSize, fallSpeed, swirl, shadow, theme, imageOffset, imageZoom, flakeAlpha, dragReach, panScale, panLimit, onPanCommit };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -519,7 +536,18 @@ const SnowGlobe = ({
     const current = [0, 0, 0];
 
     const globe = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, tiltX: 0, tiltZ: 0 };
-    const drag = { active: false, moved: false, id: -1, sx: 0, sy: 0, ox: 0, oy: 0 };
+    const drag = { active: false, moved: false, id: -1, sx: 0, sy: 0, ox: 0, oy: 0, px: 0, py: 0 };
+    // Local addition: the photo inside the glass. It springs with the same constants as the glass,
+    // because in this frame the photo is the weight the hand is dragging.
+    const panState = {
+      x: live.current.imageOffset.x,
+      y: live.current.imageOffset.y,
+      tx: live.current.imageOffset.x,
+      ty: live.current.imageOffset.y,
+      vx: 0,
+      vy: 0
+    };
+    let panProp = { x: live.current.imageOffset.x, y: live.current.imageOffset.y };
     let lastPointer: { x: number; y: number; t: number } | null = null;
 
     const random = (() => {
@@ -843,7 +871,7 @@ const SnowGlobe = ({
       gl.bindTexture(gl.TEXTURE_2D, imageTexture);
       gl.uniform1i(u(interiorProgram, 'uImage'), 0);
       gl.uniform2f(u(interiorProgram, 'uImageScale'), imageScale[0] * 0.92, imageScale[1] * 0.92);
-      gl.uniform2f(u(interiorProgram, 'uImageOffset'), l.imageOffset.x, l.imageOffset.y);
+      gl.uniform2f(u(interiorProgram, 'uImageOffset'), panState.x, panState.y);
       gl.uniform1f(u(interiorProgram, 'uImageZoom'), Math.max(1, l.imageZoom));
       gl.uniform1f(u(interiorProgram, 'uImageOn'), imageOn);
       gl.activeTexture(gl.TEXTURE1);
@@ -920,15 +948,28 @@ const SnowGlobe = ({
 
       const prevVx = globe.vx;
       const prevVy = globe.vy;
+      const prevPanVx = panState.vx;
+      const prevPanVy = panState.vy;
       const k = drag.active ? 260 : 110;
       const c = drag.active ? 26 : 9;
       globe.vx += ((globe.tx - globe.x) * k - globe.vx * c) * frame;
       globe.vy += ((globe.ty - globe.y) * k - globe.vy * c) * frame;
       globe.x += globe.vx * frame;
       globe.y += globe.vy * frame;
+      // Local addition: the photo springs toward the hand with the same constants as the glass, and
+      // the tilt and the snow's kick come from whichever of the two is actually moving.
+      const panK = drag.active ? 260 : 110;
+      const panC = drag.active ? 26 : 9;
+      panState.vx += ((panState.tx - panState.x) * panK - panState.vx * panC) * frame;
+      panState.vy += ((panState.ty - panState.y) * panK - panState.vy * panC) * frame;
+      panState.x += panState.vx * frame;
+      panState.y += panState.vy * frame;
       const g = geometry();
-      const ax = (globe.vx - prevVx) / frame / g.R;
-      const ay = (globe.vy - prevVy) / frame / g.R;
+      const panPx = live.current.panScale > 0 ? 1 / live.current.panScale : 0;
+      const vx = globe.vx + panState.vx * panPx;
+      const vy = globe.vy + panState.vy * panPx;
+      const ax = (vx - (prevVx + prevPanVx * panPx)) / frame / g.R;
+      const ay = (vy - (prevVy + prevPanVy * panPx)) / frame / g.R;
       const jolt = Math.hypot(ax, ay);
       if (jolt > 0.2) {
         const s = Math.max(0.2, live.current.swirl);
@@ -937,8 +978,14 @@ const SnowGlobe = ({
         swirlAmp = Math.min(2.8, swirlAmp + jolt * frame * 0.07 * s);
       }
       globe.tiltZ +=
-        (Math.max(-0.35, Math.min(0.35, (-globe.vx / g.R) * 0.12)) - globe.tiltZ) * Math.min(1, frame * 10);
-      globe.tiltX += (Math.max(-0.35, Math.min(0.35, (globe.vy / g.R) * 0.12)) - globe.tiltX) * Math.min(1, frame * 10);
+        (Math.max(-0.35, Math.min(0.35, (-vx / g.R) * 0.12)) - globe.tiltZ) * Math.min(1, frame * 10);
+      globe.tiltX += (Math.max(-0.35, Math.min(0.35, (vy / g.R) * 0.12)) - globe.tiltX) * Math.min(1, frame * 10);
+      const rest = live.current.imageOffset;
+      if (!drag.active && (Math.abs(rest.x - panProp.x) > 1e-6 || Math.abs(rest.y - panProp.y) > 1e-6)) {
+        panProp = { x: rest.x, y: rest.y };
+        panState.tx = rest.x;
+        panState.ty = rest.y;
+      }
 
       if (!reduce) {
         simulate(frame / 2);
@@ -947,7 +994,9 @@ const SnowGlobe = ({
       render();
       const moving =
         Math.abs(globe.vx) + Math.abs(globe.vy) > 0.5 ||
-        Math.abs(globe.tx - globe.x) + Math.abs(globe.ty - globe.y) > 0.5;
+        Math.abs(globe.tx - globe.x) + Math.abs(globe.ty - globe.y) > 0.5 ||
+        (Math.abs(panState.vx) + Math.abs(panState.vy)) * panPx > 0.5 ||
+        (Math.abs(panState.tx - panState.x) + Math.abs(panState.ty - panState.y)) * panPx > 0.5;
       const active = moving || drag.active || freeCount > 0 || swirlAmp > 0.01 || fade < 1;
       idleFrames = active ? 0 : idleFrames + 1;
       if (idleFrames < 20) raf = requestAnimationFrame(loop);
@@ -991,6 +1040,8 @@ const SnowGlobe = ({
       drag.sy = p.y;
       drag.ox = globe.x;
       drag.oy = globe.y;
+      drag.px = panState.x;
+      drag.py = panState.y;
       canvas.setPointerCapture(event.pointerId);
       host.classList.add('is-dragging');
       wake();
@@ -1002,11 +1053,19 @@ const SnowGlobe = ({
         const dy = p.y - drag.sy;
         if (Math.hypot(dx, dy) > 4) drag.moved = true;
         const g = geometry();
-        const limit = g.R * 0.9;
+        const reach = Math.max(0, Math.min(0.9, live.current.dragReach));
+        const limit = g.R * reach;
         const len = Math.hypot(dx, dy);
-        const k = len > limit ? limit / len + (1 - limit / len) * 0.25 : 1;
+        const k = len > limit ? (limit > 0 ? limit / len + (1 - limit / len) * 0.25 : 0) : 1;
         globe.tx = drag.ox + dx * k;
         globe.ty = drag.oy + dy * k;
+        const scale = live.current.panScale;
+        if (scale > 0) {
+          const max = Math.max(0, live.current.panLimit);
+          // The uniform samples the image, so the photo travels the other way from the sample.
+          panState.tx = Math.max(-max, Math.min(max, drag.px - dx * scale));
+          panState.ty = Math.max(-max, Math.min(max, drag.py - dy * scale));
+        }
         wake();
         return;
       }
@@ -1033,6 +1092,8 @@ const SnowGlobe = ({
       if (!drag.moved) {
         shake(1.1);
         globe.vy += geometry().R * 2.2;
+      } else {
+        live.current.onPanCommit?.({ x: panState.tx, y: panState.ty });
       }
       wake();
     };
@@ -1053,12 +1114,6 @@ const SnowGlobe = ({
     canvas.addEventListener('pointercancel', onUp);
     canvas.addEventListener('pointerleave', onLeave);
     (host as HTMLDivElement & { __wake?: () => void }).__wake = wake;
-    // Local addition: the frame wrapper takes the pointer for panning, so it needs a way
-    // to ask for the shake the component would otherwise start from its own drag.
-    (host as HTMLDivElement & { __shake?: (strength?: number) => void }).__shake = (strength = 1.1) => {
-      shake(strength);
-      wake();
-    };
     resize();
 
     return () => {
@@ -1072,7 +1127,6 @@ const SnowGlobe = ({
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('pointerleave', onLeave);
       delete (host as HTMLDivElement & { __wake?: () => void }).__wake;
-      delete (host as HTMLDivElement & { __shake?: (strength?: number) => void }).__shake;
       gl.deleteTexture(imageTexture);
       gl.deleteTexture(pileTexture);
       gl.deleteTexture(interiorTexture);
