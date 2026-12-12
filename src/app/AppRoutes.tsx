@@ -1,7 +1,7 @@
 import React from 'react';
 import { Bot, PenTool, Star } from 'lucide-react';
 import { AVATAR_PRESETS } from '../constants/profileAssets';
-import { getUserProfileStats, deleteQuiz } from '../lib/db';
+import { getUserProfileStats, deleteQuiz, adminDeleteQuiz } from '../lib/db';
 import { getUserRoleAndPlan } from '../types';
 import { playerStatsFromUserStats, type PlayerStats } from '../lib/playerStats';
 import { playNotificationSound } from '../lib/sound';
@@ -427,6 +427,28 @@ export default function AppRoutes(props: AppRoutesProps) {
                   isPremium={isUserPremium}
                   planName={userPlanName}
                   isLoading={isLoadingQuizzes}
+                  isAdmin={isAdminUser}
+                  onEditQuiz={(quiz) => { setQuizToEdit(quiz); handleSetTab('create'); }}
+                  onDeleteClick={async (quizId) => {
+                    // The owner path is delete_owned_quiz, which only the creator may call. An admin
+                    // removing someone else's quiz goes through admin_delete_quiz, which reads the
+                    // admin flag inside the database and refuses with not_admin otherwise.
+                    try {
+                      try {
+                        await deleteQuiz(quizId);
+                      } catch (ownerError) {
+                        if (!isAdminUser) throw ownerError;
+                        await adminDeleteQuiz(quizId);
+                      }
+                    } catch (error) {
+                      console.error(error);
+                      showToast('error', lang === 'ar' ? 'عذراً، فشل حذف الاختبار من خوادم قاعدة البيانات.' : 'Sorry, the quiz could not be deleted from the database.');
+                      return;
+                    }
+                    removeQuizFromCatalog(quizId);
+                    playNotificationSound('delete');
+                    showToast('success', lang === 'ar' ? 'تم حذف الاختبار بنجاح.' : 'Quiz deleted successfully.');
+                  }}
                 />
               )}
 

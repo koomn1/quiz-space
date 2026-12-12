@@ -7,7 +7,7 @@ import { Star, Play, Share2, Trash2, Tag, Gem, Users, X, Loader2, Download, File
 import { UserBadge } from './UserBadge';
 import { PremiumNameTag } from './PremiumNameTag';
 import ParallaxTiltCard from './ParallaxTiltCard';
-import { getQuizTakersUnique, getCompletionsByQuizId, getBookmarkedQuizIds, addBookmark, removeBookmark, getQuizQuestions } from '../lib/db';
+import { getQuizSolvers, getQuizTakersUnique, getCompletionsByQuizId, getBookmarkedQuizIds, addBookmark, removeBookmark, getQuizQuestions } from '../lib/db';
 import { isGuestIdentity } from '../lib/guestIdentity';
 import { QuizCompletion } from '../types';
 import { createPortal } from 'react-dom';
@@ -221,7 +221,15 @@ export function InteractiveQuizCard({
     setAttemptsOpen(true);
     setAttemptsLoading(true);
     try {
-      const res = await getQuizTakersUnique(quiz.id);
+      // quiz_solvers is the path the database authorises for a creator or an admin. The older
+      // reads stay behind it so a deployment without the function still shows something.
+      let res: QuizCompletion[] = [];
+      try {
+        res = await getQuizSolvers(quiz.id);
+      } catch (solverError) {
+        console.debug('quiz_solvers unavailable, falling back:', solverError);
+        res = await getQuizTakersUnique(quiz.id);
+      }
       if (res && res.length > 0) {
         setAttempts(res);
       } else {
@@ -565,6 +573,9 @@ export function InteractiveQuizCard({
               <>
                 {onEditQuiz && (
                   <button
+                    type="button"
+                    data-card-action="edit"
+                    aria-label={isAr ? 'تعديل الاختبار' : 'Edit quiz'}
                     onClick={(e) => {
                       e.stopPropagation();
                       onEditQuiz(quiz);
@@ -578,6 +589,9 @@ export function InteractiveQuizCard({
                 )}
                 {onDeleteClick && (
                   <button
+                    type="button"
+                    data-card-action="delete"
+                    aria-label={isAr ? 'حذف الاختبار' : 'Delete quiz'}
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteClick(quiz.id);
@@ -734,6 +748,9 @@ export function InteractiveQuizCard({
             <>
               {onEditQuiz && (
                 <button
+                  type="button"
+                  data-card-action="edit"
+                  aria-label={isAr ? 'تعديل الاختبار' : 'Edit quiz'}
                   onClick={(e) => {
                     e.stopPropagation();
                     onEditQuiz(quiz);
@@ -748,6 +765,9 @@ export function InteractiveQuizCard({
               )}
               {onDeleteClick && (
                 <button
+                  type="button"
+                  data-card-action="delete"
+                  aria-label={isAr ? 'حذف الاختبار' : 'Delete quiz'}
                   onClick={(e) => {
                     e.stopPropagation();
                     onDeleteClick(quiz.id);

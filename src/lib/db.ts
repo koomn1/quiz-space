@@ -3759,6 +3759,42 @@ export async function getTeacherQuizProgress(quizId: string): Promise<TeacherQui
   }));
 }
 
+/**
+ * Admin-only delete for a quiz the caller does not own. The database function reads the caller's
+ * admin flag from the users row and raises not_admin otherwise, so nothing here can grant it.
+ */
+export async function adminDeleteQuiz(quizId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('admin_delete_quiz', { p_quiz_id: quizId });
+  if (error) throw error;
+  return data === true;
+}
+
+/**
+ * Who solved this quiz, through quiz_solvers: one row per solver with their best score, how many
+ * attempts they took and when they last played. The database refuses anyone who is not the quiz's
+ * creator or an admin, so the panel can only ever show a list the caller is allowed to see.
+ */
+export async function getQuizSolvers(quizId: string): Promise<QuizCompletion[]> {
+  const { data, error } = await supabase.rpc('quiz_solvers', { p_quiz_id: quizId });
+  if (error) throw error;
+  return ((data || []) as any[]).map(row => ({
+    id: `solver-${row.taker_id}-${row.last_played_at}`,
+    quizId,
+    quizTitle: '',
+    takerId: row.taker_id,
+    takerName: row.taker_name,
+    score: row.best_score,
+    totalQuestions: row.total_questions,
+    rating: 0,
+    feedback: '',
+    attemptNumber: Number(row.attempts) || 1,
+    isBest: true,
+    createdAt: row.last_played_at,
+    reviewStatus: 'completed',
+    hasPendingEssay: false,
+  })) as QuizCompletion[];
+}
+
 export async function getQuizTakersUnique(quizId: string): Promise<QuizCompletion[]> {
   // Returns one row per solver: best score + attempt count (deduplicates repeat solvers)
   if (isSupabaseConfigured) {

@@ -234,7 +234,7 @@ function readUrlParam(key: string): string | null {
   return params.get(key);
 }
 
-export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPremium, planName, isLoading }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void, isPremium?: boolean, planName?: string, isLoading?: boolean }) {
+export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPremium, planName, isLoading, isAdmin, onEditQuiz, onDeleteClick }: { quizzes: Quiz[], onStartQuiz: (id: string) => void, lang: 'ar' | 'en', onViewProfile?: (creatorId: string) => void, isPremium?: boolean, planName?: string, isLoading?: boolean, isAdmin?: boolean, onEditQuiz?: (quiz: Quiz) => void, onDeleteClick?: (quizId: string) => void }) {
   const [initialFilters] = useState<ExploreFilters>(readExploreFilters);
   const [search, setSearch] = useState(initialFilters.q);
   const [selectedTag, setSelectedTag] = useState<string | null>(initialFilters.tag);
@@ -519,6 +519,9 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
             isAr={isAr}
             t={translations[lang]}
             currentUserId={currentUserId}
+            isAdmin={isAdmin}
+            onEditQuiz={onEditQuiz}
+            onDeleteClick={onDeleteClick}
             onStartQuiz={onStartQuiz}
             onShareQuiz={(id, title, desc) => {
               if (navigator.share) {

@@ -10,6 +10,7 @@ class QuizModel {
     this.questionsCount = 0,
     this.timeLimit = 0,
     this.creatorPhotoUrl = '',
+    this.createdAt,
   });
 
   final String id;
@@ -29,6 +30,10 @@ class QuizModel {
 
   final String creatorPhotoUrl;
 
+  /// When the quiz was created, when the server sends it. Discover sorts the
+  /// newest chip by it, and a row without one keeps its server order.
+  final DateTime? createdAt;
+
   factory QuizModel.fromMap(Map<String, dynamic> map) {
     return QuizModel(
       id: (map['id'] ?? '').toString(),
@@ -43,6 +48,7 @@ class QuizModel {
       ),
       timeLimit: _asInt(map['time_limit'] ?? map['timeLimit']),
       creatorPhotoUrl: (map['creator_photo_url'] ?? map['creatorPhotoUrl'] ?? '').toString(),
+      createdAt: DateTime.tryParse((map['created_at'] ?? map['createdAt'] ?? '').toString()),
     );
   }
 }
