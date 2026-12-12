@@ -102,3 +102,31 @@ UpdateDecision decideUpdate({required int installedVersionCode, required List<Na
   final forced = newer.any((release) => release.mandatory) || newer.length > maxOptionalReleasesBehind;
   return UpdateDecision(forced ? UpdateKind.mandatory : UpdateKind.optional, newer.last, newer.length);
 }
+
+/// What to offer when the release table could not be read and the releases came
+/// from GitHub, where their stored mandatory state is unknown.
+///
+/// An unknown state is not a reason to stop someone using the app. The newest
+/// release is offered as a normal update, skippable, and only a mandatory update
+/// this device already knows about can force it: a table that merely timed out
+/// must not turn every release into a blocking card.
+UpdateDecision decideFallbackUpdate({
+  required int installedVersionCode,
+  required List<NativeReleaseRow> releases,
+  NativeReleaseRow? cachedMandatory,
+}) {
+  if (installedVersionCode <= 0) return const UpdateDecision(UpdateKind.none, null, 0);
+  final channel = channelOfVersionCode(installedVersionCode);
+  final newer = releases
+      .where((release) => release.channel == channel && release.versionCode > installedVersionCode)
+      .toList()
+    ..sort((a, b) => a.versionCode.compareTo(b.versionCode));
+  if (newer.isEmpty) return const UpdateDecision(UpdateKind.none, null, 0);
+  final newest = newer.last;
+  if (cachedMandatory != null &&
+      cachedMandatory.channel == channel &&
+      cachedMandatory.versionCode >= newest.versionCode) {
+    return UpdateDecision(UpdateKind.mandatory, cachedMandatory, newer.length);
+  }
+  return UpdateDecision(UpdateKind.optional, newest, newer.length);
+}

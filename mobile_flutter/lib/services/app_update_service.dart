@@ -24,6 +24,7 @@ class AppUpdateInfo {
     this.mandatory = true,
     this.channel = ReleaseChannel.native,
     this.versionCode = 0,
+    this.releasesBehind = 0,
   });
 
   final ReleaseChannel channel;
@@ -33,7 +34,12 @@ class AppUpdateInfo {
   /// without its stored state (the GitHub fallback) is treated as mandatory.
   final bool mandatory;
 
-  factory AppUpdateInfo.fromRow(NativeReleaseRow row, {required bool mandatory}) => AppUpdateInfo(
+  /// How many releases newer than the installed build exist. A block is a
+  /// different thing when it is a flagged release than when it is the
+  /// three-releases-behind rule, and the card says which.
+  final int releasesBehind;
+
+  factory AppUpdateInfo.fromRow(NativeReleaseRow row, {required bool mandatory, int releasesBehind = 0}) => AppUpdateInfo(
         // A flutter release is shown by its version name (flutter-v3.2.0 reads 3.2.0);
         // a native one by its CI run.
         version: row.channel == ReleaseChannel.flutter ? row.tag.replaceFirst('flutter-v', '') : '${row.run}',
@@ -46,6 +52,7 @@ class AppUpdateInfo {
         notes: row.notes,
         buildNumber: row.run,
         mandatory: mandatory,
+        releasesBehind: releasesBehind,
       );
 
   Map<String, dynamic> toCacheJson() => {
@@ -155,26 +162,37 @@ class AppUpdateService {
     final rows = await _readReleaseTable();
     if (rows != null) {
       final decision = decideUpdate(installedVersionCode: current, releases: rows);
-      return _finish(decision.latest, decision.kind, current);
+      return _finish(decision.latest, decision.kind, current, behind: decision.behind);
     }
 
+    // The table could not be read, so a release's stored state is unknown. That
+    // used to make every GitHub release mandatory, which turned a timed-out read
+    // into a blocking card with no way past it. Unknown is offered as a normal
+    // update now, and only a mandatory update already cached on this device can
+    // still force one.
     final fromGithub = await _readGithubReleases(channel, current);
     if (fromGithub != null) {
       if (fromGithub.isEmpty) return _finish(null, UpdateKind.none, current);
-      fromGithub.sort((a, b) => a.versionCode.compareTo(b.versionCode));
-      return _finish(fromGithub.last, UpdateKind.mandatory, current);
+      final decision = decideFallbackUpdate(
+        installedVersionCode: current,
+        releases: fromGithub,
+        cachedMandatory: await _cachedMandatoryRow(current),
+      );
+      return _finish(decision.latest, decision.kind, current, behind: decision.behind);
     }
 
     return _cachedMandatory(current);
   }
 
-  Future<AppUpdateInfo?> _finish(NativeReleaseRow? latest, UpdateKind kind, int current) async {
+  Future<AppUpdateInfo?> _finish(NativeReleaseRow? latest, UpdateKind kind, int current,
+      {int behind = 0}) async {
     final prefs = await SharedPreferences.getInstance();
     if (latest == null || kind == UpdateKind.none) {
       await prefs.remove(_cacheKey);
       return null;
     }
-    final info = AppUpdateInfo.fromRow(latest, mandatory: kind == UpdateKind.mandatory);
+    final info = AppUpdateInfo.fromRow(latest,
+        mandatory: kind == UpdateKind.mandatory, releasesBehind: behind);
     if (info.mandatory) {
       await prefs.setString(_cacheKey, jsonEncode(info.toCacheJson()));
     } else {
@@ -184,6 +202,11 @@ class AppUpdateService {
   }
 
   Future<AppUpdateInfo?> _cachedMandatory(int current) async {
+    final row = await _cachedMandatoryRow(current);
+    return row == null ? null : AppUpdateInfo.fromRow(row, mandatory: true);
+  }
+
+  Future<NativeReleaseRow?> _cachedMandatoryRow(int current) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_cacheKey);
@@ -193,7 +216,7 @@ class AppUpdateService {
         await prefs.remove(_cacheKey);
         return null;
       }
-      return AppUpdateInfo.fromRow(row, mandatory: true);
+      return row;
     } catch (_) {
       return null;
     }
@@ -206,14 +229,14 @@ class AppUpdateService {
     try {
       final client = Supabase.instance.client;
       try {
-        await client.functions.invoke('sync-native-releases').timeout(const Duration(seconds: 8));
+        await client.functions.invoke('sync-native-releases').timeout(const Duration(seconds: 3));
       } catch (_) {}
       final data = await client
           .from('app_releases')
           .select('run,tag,seq,mandatory,apk_url,checksum_url,release_url,notes,channel,version_code')
           .order('run', ascending: false)
           .limit(200)
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 5));
       final rows = <NativeReleaseRow>[];
       for (final entry in data) {
         try {

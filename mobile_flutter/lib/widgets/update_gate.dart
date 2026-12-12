@@ -4,14 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/app_update_service.dart';
+import '../services/native_release_policy.dart';
 import '../services/background_download_service.dart';
 import '../services/permissions_service.dart';
+import '../design/qs_splash.dart';
 import '../design/qs_widgets.dart';
 
 /// The card in this file is painted #151B31 in both themes, so every link on it
 /// carries its own colour. The theme's primary (#007472) reaches only 3.0:1
 /// against that card; this teal reaches 11.5:1.
 const _updateCardLink = Color(0xFF5EEAD4);
+
+/// The app's own accent (the dark theme's secondary), used for the card's
+/// primary action and progress. The card is #151B31 whatever the theme is, so
+/// the accent has to be the one that reads on that surface.
+const _updateCardAccent = Color(0xFF2AC3BB);
 
 class UpdateGate extends StatefulWidget {
   const UpdateGate({super.key, required this.child, this.service});
@@ -87,12 +94,19 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
         return;
       }
 
-      final cached = await _service.cachedDownload(update);
+      // The update is published first: reading the download cache is a native
+      // call that can fail, and when it threw before this line the catch below
+      // left _update null, so an update that had been found was never shown.
+      setState(() => _update = update);
+      CachedUpdateDownload? cached;
+      try {
+        cached = await _service.cachedDownload(update);
+      } catch (_) {
+        // No download this device can see: the card offers to start one.
+        cached = null;
+      }
       if (!mounted) return;
-      setState(() {
-        _update = update;
-        _download = cached;
-      });
+      setState(() => _download = cached);
       _startDownloadPollingIfNeeded();
     } catch (_) {
       if (mounted) setState(() => _error = 'تعذر التحقق من التحديث الآن. تحقق من اتصال الإنترنت وحاول مرة أخرى.');
@@ -197,8 +211,13 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // Nothing of the app is built until the answer is known. Mounting the child
+    // here meant the app booted, restored its session and loaded its data, and a
+    // mandatory answer then threw all of that away and made the user load it
+    // again after installing: two loads for one update. The splash is the only
+    // thing on screen until the check answers.
     if (_checking && _update == null) {
-      return Stack(children: [widget.child, const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(minHeight: 2))]);
+      return const QsSplashView();
     }
     final update = _update;
     if (update == null) return widget.child;
@@ -230,6 +249,9 @@ class _UpdateGateState extends State<UpdateGate> with WidgetsBindingObserver {
     }
     final view = _UpdateRequiredView(
       update: update,
+      // A block has two causes and the player deserves the right one: a release
+      // the admin marked, or this install being too many releases behind.
+      forcedByCount: update.mandatory && update.releasesBehind > maxOptionalReleasesBehind,
       download: _download,
       busy: _busy,
       error: _error,
@@ -303,9 +325,14 @@ class _UpdateRequiredView extends StatelessWidget {
     required this.onOpenInstallSettings,
     required this.onOpenReleasePage,
     required this.onDismiss,
+    required this.forcedByCount,
   });
 
   final AppUpdateInfo update;
+
+  /// True when the block comes from being too many releases behind rather than
+  /// from a release the admin marked.
+  final bool forcedByCount;
   final CachedUpdateDownload? download;
   final bool busy;
   final String? error;
@@ -347,9 +374,17 @@ class _UpdateRequiredView extends StatelessWidget {
                       style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Colors.white),
                     ),
                     const SizedBox(height: 10),
-                    Text(onDismiss == null ? 'لازم تحدّث QuizSpace قبل ما تكمل استخدام التطبيق.' : 'في نسخة أحدث من QuizSpace. تحديثها اختياري.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), height: 1.5)),
+                    Text(
+                      onDismiss != null
+                          ? 'في نسخة أحدث من QuizSpace. تحديثها اختياري.'
+                          : forcedByCount
+                              ? 'إنت على نسخة أقدم من ${update.releasesBehind} تحديثات، فلازم تحدّث قبل ما تكمل. النسخة اللي عندك مش هتقدر تكمّل مع السيرفر بشكل آمن.'
+                              : 'لازم تحدّث QuizSpace قبل ما تكمل استخدام التطبيق.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.72), height: 1.5),
+                    ),
                     const SizedBox(height: 16),
-                    Text('الإصدار الجديد ${update.version}', style: const TextStyle(color: Color(0xFFD8B4FE), fontWeight: FontWeight.w800)),
+                    Text('الإصدار الجديد ${update.version}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                     if (update.notes.trim().isNotEmpty) ...[
                       const SizedBox(height: 12),
                       Text(update.notes.trim(), maxLines: 5, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.58), height: 1.4)),
@@ -372,15 +407,15 @@ class _UpdateRequiredView extends StatelessWidget {
                         child: const Text('التحديث اتنزّل بالكامل وجاهز للتثبيت.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFA7F3D0), fontWeight: FontWeight.w700)),
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : onDownloadOrInstall, icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF160B2B))) : const Icon(Icons.install_mobile_rounded), label: Text(busy ? 'جاري تجهيز التثبيت...' : 'تثبيت التحديث'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: const Color(0xFFB88CFF), foregroundColor: const Color(0xFF160B2B), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))))),
+                      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : onDownloadOrInstall, icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF160B2B))) : const Icon(Icons.install_mobile_rounded), label: Text(busy ? 'جاري تجهيز التثبيت...' : 'تثبيت التحديث'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: _updateCardAccent, foregroundColor: const Color(0xFF031717), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))))),
                     ] else if (isActive) ...[
-                      LinearProgressIndicator(value: progress, minHeight: 8, borderRadius: BorderRadius.circular(8), color: const Color(0xFFD8B4FE), backgroundColor: Colors.white12),
+                      LinearProgressIndicator(value: progress, minHeight: 8, borderRadius: BorderRadius.circular(8), color: _updateCardAccent, backgroundColor: Colors.white12),
                       const SizedBox(height: 10),
                       Text(progress != null ? '${(progress * 100).round()}% — التحديث بيتنزّل في الخلفية' : 'التحديث بيتنزّل في الخلفية...', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.72))),
                       const SizedBox(height: 8),
                       Text('تقدر تقفل التطبيق عادي. Android هيكمل التنزيل، ولما ترجع هتلاقيه جاهز للتثبيت.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.52), height: 1.45, fontSize: 12)),
                     ] else ...[
-                      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : onDownloadOrInstall, icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF160B2B))) : const Icon(Icons.download_rounded), label: Text(busy ? 'جاري بدء التنزيل...' : isFailed ? 'إعادة تنزيل التحديث' : 'تحميل التحديث في الخلفية'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: const Color(0xFFB88CFF), foregroundColor: const Color(0xFF160B2B), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))))),
+                      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : onDownloadOrInstall, icon: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF160B2B))) : const Icon(Icons.download_rounded), label: Text(busy ? 'جاري بدء التنزيل...' : isFailed ? 'إعادة تنزيل التحديث' : 'تحميل التحديث في الخلفية'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), backgroundColor: _updateCardAccent, foregroundColor: const Color(0xFF031717), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))))),
                       if (installPermissionBlocked) ...[
                         const SizedBox(height: 10),
                         TextButton.icon(style: TextButton.styleFrom(foregroundColor: _updateCardLink), onPressed: onOpenInstallSettings, icon: const Icon(Icons.settings_rounded), label: const Text('فتح إعدادات التثبيت')),
