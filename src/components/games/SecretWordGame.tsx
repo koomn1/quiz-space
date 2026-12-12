@@ -24,7 +24,7 @@ import {
   type StageClearOutcome,
 } from '../../lib/secretWordProgress';
 import { resolveAdProvider, showStageBreakAd } from '../../lib/ads/rewardedAd';
-import { colorsForStage, WORD_SURFACE, type WordColor, type WordTheme } from '../../lib/secretWordColors';
+import { colorsForStage, ribbonForFoundRank, WORD_SURFACE, type WordColor, type WordTheme } from '../../lib/secretWordColors';
 import { SURFACES, surfaceVars } from '../../lib/secretWordSurface';
 import { useThemeOptional } from '../../context/ThemeContext';
 
@@ -42,6 +42,11 @@ export interface SecretWordGameProps {
    * have to pass anything.
    */
   theme?: WordTheme;
+  /**
+   * Forces a board, for a harness or a test, the way `theme` does. Left out, the
+   * game draws the stage the ladder says is current.
+   */
+  stage?: SecretWordStage;
   className?: string;
 }
 
@@ -101,6 +106,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   levelIndex,
   className = '',
   theme: themeOverride,
+  stage: stageOverride,
 }) => {
   const theme = useBoardTheme(themeOverride);
   const signedIn = Boolean(userId) && !String(userId).startsWith('guest');
@@ -129,7 +135,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
   const [adPlaying, setAdPlaying] = useState(false);
   const [runScore, setRunScore] = useState(0);
 
-  const stage: SecretWordStage = stageById(stageNumber) ?? SECRET_WORD_STAGES[0];
+  const stage: SecretWordStage = stageOverride ?? stageById(stageNumber) ?? SECRET_WORD_STAGES[0];
   const board: StageBoard = useMemo(() => buildStageBoard(stage), [stage]);
   // One colour per word, spread as far apart as the palette allows for this
   // stage's word count, resolved for the board the game is drawn on.
@@ -278,7 +284,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
         const from = cellPoint(placed.cells[0]);
         const to = cellPoint(placed.cells[placed.cells.length - 1]);
         if (!from || !to) return;
-        const color = stageColors[index] ?? stageColors[0];
+        // His ribbons cycle in the order the words are found, not in board order.
+        const color = ribbonForFoundRank(found.indexOf(word), theme);
         lines.push({ key: word, color: color.stroke, ...ribbonLine(from, to, from.size) });
       });
       setRibbons(lines);
@@ -702,7 +709,7 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
               <div className="flex flex-wrap gap-1.5" data-testid="sw-words">
                 {board.words.map((entry, index) => {
                   const done = found.includes(entry.word);
-                  const color = stageColors[index];
+                  const color = ribbonForFoundRank(Math.max(0, found.indexOf(entry.word)), theme);
                   return (
                     <span
                       key={entry.word}

@@ -229,6 +229,40 @@ function splitTiersByHue(indices: number[]): Map<number, ChipTier> {
   return tier;
 }
 
+/**
+ * The owner's six ribbons, in his own order, one per colour: the wash over the
+ * letters, the chip behind a found word, and the chip's text.
+ *
+ * His file cycles these six in the order the words are found, so the first word a
+ * player finds is always teal, the second magenta, and so on. Six is all he uses;
+ * a board with more words than six repeats the cycle, which is his own behaviour.
+ */
+export const RIBBONS: Record<WordTheme, WordColor[]> = {
+  light: [
+    { stroke: 'rgba(45, 212, 191, 0.50)', chip: '#CCFBF1', line: '#0F766E' },
+    { stroke: 'rgba(232, 121, 249, 0.42)', chip: '#FAE8FF', line: '#86198F' },
+    { stroke: 'rgba(56, 189, 248, 0.46)', chip: '#E0F2FE', line: '#0369A1' },
+    { stroke: 'rgba(251, 191, 36, 0.48)', chip: '#FEF3C7', line: '#92400E' },
+    { stroke: 'rgba(163, 230, 53, 0.48)', chip: '#ECFCCB', line: '#3F6212' },
+    { stroke: 'rgba(251, 113, 133, 0.44)', chip: '#FFE4E6', line: '#BE123C' },
+  ],
+  dark: [
+    { stroke: 'rgba(45, 212, 191, 0.60)', chip: '#99F6E4', line: '#0F766E' },
+    { stroke: 'rgba(232, 121, 249, 0.55)', chip: '#F5D0FE', line: '#86198F' },
+    { stroke: 'rgba(56, 189, 248, 0.58)', chip: '#BAE6FD', line: '#0369A1' },
+    { stroke: 'rgba(251, 191, 36, 0.58)', chip: '#FDE68A', line: '#92400E' },
+    { stroke: 'rgba(163, 230, 53, 0.58)', chip: '#D9F99D', line: '#3F6212' },
+    { stroke: 'rgba(251, 113, 133, 0.55)', chip: '#FECDD3', line: '#BE123C' },
+  ],
+};
+
+/** The ribbon the word found at this rank wears: his six colours, in found order. */
+export function ribbonForFoundRank(rank: number, theme: WordTheme = 'light'): WordColor {
+  const palette = RIBBONS[theme] ?? RIBBONS.light;
+  const safe = Number.isFinite(rank) ? Math.max(0, Math.trunc(rank)) : 0;
+  return palette[safe % palette.length];
+}
+
 /** The colour for the word at this place in the palette, for this theme's board. */
 export function colorForWord(index: number, theme: WordTheme = 'light'): WordColor {
   const palette = WORD_COLORS[theme] ?? WORD_COLORS.light;

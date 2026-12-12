@@ -27,6 +27,7 @@ import { ThemeProvider, useTheme } from '../../context/ThemeContext';
 import { buildStageBoard } from '../../lib/secretWordStageEngine';
 import { stageById } from '../../lib/secretWordStages';
 import type { GridCell } from '../../lib/secretWordGrid';
+import type { SecretWordStage } from '../../lib/secretWordStages';
 
 /** jsdom has no hit testing, so a point maps to the cell with its coordinates. */
 function stubHitTesting() {
@@ -290,20 +291,45 @@ describe('the board is played by dragging', () => {
 
   it('still finds the word when the finger drifts a row off it', () => {
     // The case that used to kill the selection: a thumb pulled along a word never
-    // travels exactly along the row, and the board has to read the lean.
-    render(<SecretWordGame userId="player-1" levelIndex={0} />);
-    const placed = board.words.find(
-      (word) => word.cells.length >= 3 && word.cells[0].row === word.cells[word.cells.length - 1].row,
-    )!;
+    // travels exactly along the row, and the board has to read the lean. This test
+    // brings its own board rather than borrowing a ladder stage: the case needs a
+    // horizontal word with a row to drift into, and a stage's own geometry is not
+    // this test's subject.
+    const driftStage: SecretWordStage = {
+      id: 1,
+      title: 'اختبار الانحراف',
+      type: 'كلاسيك',
+      difficulty: 'سهل',
+      size: 4,
+      clue: 'اختبار',
+      password: 'سماء',
+      accent: '#B45309',
+      words: ['كتاب', 'ورقة', 'زهرة'],
+      grid: [
+        ['ك', 'ت', 'ا', 'ب'],
+        ['و', 'ر', 'ق', 'ة'],
+        ['ز', 'ه', 'ر', 'ة'],
+        ['م', 'ا', 'ء', 'س'],
+      ],
+      placed: [
+        { word: 'كتاب', cells: [[0, 0], [0, 1], [0, 2], [0, 3]] },
+        { word: 'ورقة', cells: [[1, 0], [1, 1], [1, 2], [1, 3]] },
+        { word: 'زهرة', cells: [[2, 0], [2, 1], [2, 2], [2, 3]] },
+      ],
+      passwordCells: [[3, 0], [3, 1], [3, 2], [3, 3]],
+    };
+    const driftBoard = buildStageBoard(driftStage);
+    render(<SecretWordGame userId="player-1" stage={driftStage} />);
+    const placed = driftBoard.words[0];
     const first = placed.cells[0];
     const last = placed.cells[placed.cells.length - 1];
-    const drift = last.row + 1 < stage.size ? last.row + 1 : last.row - 1;
+    const drift = last.row + 1 < driftStage.size ? last.row + 1 : last.row - 1;
 
     fireEvent.pointerDown(grid(), { clientX: first.col, clientY: first.row, pointerId: 1 });
     fireEvent.pointerMove(grid(), { clientX: last.col, clientY: drift, pointerId: 1 });
     fireEvent.pointerUp(grid(), { clientX: last.col, clientY: drift, pointerId: 1 });
 
-    expect(screen.getByTestId(`sw-word-${board.words.indexOf(placed)}`).dataset.found).toBe('true');
+    expect(screen.getByTestId(`sw-word-${driftBoard.words.indexOf(placed)}`).dataset.found).toBe('true');
   });
 
   it('treats one cell as nothing while there are words still to find', () => {
