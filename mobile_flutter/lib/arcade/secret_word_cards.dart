@@ -567,6 +567,9 @@ class SwPasswordCard extends StatelessWidget {
             children: [
               for (var i = 0; i < tray.length; i++)
                 _SwTile(
+                  // The same key the other layout's pool uses, so a drive can
+                  // pick a letter without knowing which layout it is looking at.
+                  key: ValueKey('bank-$i'),
                   letter: tray[i].letter,
                   spent: tray[i].spent,
                   onTap: tray[i].spent ? null : () => onPick(i),
@@ -636,7 +639,8 @@ class _SwSlot extends StatelessWidget {
 /// A letter in the tray: white, one hairline with a 2px bottom edge, and dimmed
 /// to 0.35 once it is in a slot.
 class _SwTile extends StatelessWidget {
-  const _SwTile({required this.letter, required this.spent, this.onTap});
+  const _SwTile(
+      {super.key, required this.letter, required this.spent, this.onTap});
 
   final String letter;
   final bool spent;
@@ -652,7 +656,6 @@ class _SwTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         child: Container(
           constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
-          alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -662,8 +665,15 @@ class _SwTile extends StatelessWidget {
               BoxShadow(color: SwDesign.slotDashed, offset: Offset(0, 2)),
             ],
           ),
-          child: Text(letter,
-              style: GameType.letter(t, size: 19, color: t.text, weight: FontWeight.w700)),
+          // A tile is the size of its letter, not the width of the row: without
+          // this the container would stretch and the tray would read as a list.
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(letter,
+                style: GameType.letter(t,
+                    size: 19, color: t.text, weight: FontWeight.w700)),
+          ),
         ),
       ),
     );

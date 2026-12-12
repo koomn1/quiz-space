@@ -529,7 +529,9 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                               .join()),
                   accent: t.primary,
                   board: SizedBox(
-                      width: side, height: side, child: _boardWidget()),
+                      width: side,
+                      height: side,
+                      child: _boardWidget(gridLines: true)),
                 ),
               ),
               Expanded(
@@ -598,24 +600,18 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                         ),
                       ),
                       const SizedBox(height: QsSpace.md),
-                      Row(
-                        children: [
-                          if (_progress.isUnlocked(_stage + 1) &&
-                              _stage < secretWordStageCount) ...[
-                            Expanded(
-                                child: QsPrimaryButton(
-                                    label: 'المرحلة اللي بعدها',
-                                    icon: Icons.arrow_back_rounded,
-                                    onPressed: () => _openStage(_stage + 1))),
-                            const SizedBox(width: QsSpace.sm),
-                          ],
-                          Expanded(
-                              child: QsGhostButton(
-                                  label: 'من الأول',
-                                  icon: Icons.refresh_rounded,
-                                  onPressed: _newBoard)),
-                        ],
-                      ),
+                      if (_progress.isUnlocked(_stage + 1) &&
+                          _stage < secretWordStageCount) ...[
+                        QsPrimaryButton(
+                            label: 'المرحلة اللي بعدها',
+                            icon: Icons.arrow_back_rounded,
+                            onPressed: () => _openStage(_stage + 1)),
+                        const SizedBox(height: QsSpace.sm),
+                      ],
+                      QsGhostButton(
+                          label: 'من الأول',
+                          icon: Icons.refresh_rounded,
+                          onPressed: _newBoard),
                     ],
                     if (!_riddleStage) ...[
                       const SizedBox(height: QsSpace.md),
@@ -660,9 +656,10 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
 
   /// The board, with the ribbons the found words wear and the leftovers
   /// outlined once every word is off it.
-  Widget _boardWidget({double scale = 1}) {
+  Widget _boardWidget({double scale = 1, bool gridLines = false}) {
     return Center(
       child: _Board(
+        gridLines: gridLines,
         key: const Key('secret-word-board'),
         puzzle: _puzzle,
         ribbons: [
@@ -828,25 +825,18 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                       ),
                     ),
                     const SizedBox(height: QsSpace.md),
-                    Row(
-                      children: [
-                        if (_progress.isUnlocked(_stage + 1) &&
-                            _stage < secretWordStageCount) ...[
-                          Expanded(
-                              child: QsPrimaryButton(
-                                  label: 'المرحلة اللي بعدها',
-                                  icon: Icons.arrow_back_rounded,
-                                  onPressed: () =>
-                                      _openStage(_stage + 1))),
-                          const SizedBox(width: QsSpace.sm),
-                        ],
-                        Expanded(
-                            child: QsGhostButton(
-                                label: 'من الأول',
-                                icon: Icons.refresh_rounded,
-                                onPressed: _newBoard)),
-                      ],
-                    ),
+                    if (_progress.isUnlocked(_stage + 1) &&
+                        _stage < secretWordStageCount) ...[
+                      QsPrimaryButton(
+                          label: 'المرحلة اللي بعدها',
+                          icon: Icons.arrow_back_rounded,
+                          onPressed: () => _openStage(_stage + 1)),
+                      const SizedBox(height: QsSpace.sm),
+                    ],
+                    QsGhostButton(
+                        label: 'من الأول',
+                        icon: Icons.refresh_rounded,
+                        onPressed: _newBoard),
                   ],
                 ],
               ],
@@ -1085,6 +1075,7 @@ class _Board extends StatelessWidget {
     required this.onDragUpdate,
     required this.onDragEnd,
     this.scale = 1,
+    this.gridLines = false,
   });
 
   final SecretWordPuzzle puzzle;
@@ -1104,7 +1095,11 @@ class _Board extends StatelessWidget {
   /// can sit under it without the two scrolling apart.
   final double scale;
 
-  static const double _gap = 6;
+  /// The design file's board: one square, its cells separated only by a hairline
+  /// rather than drawn as plates with a gap between them.
+  final bool gridLines;
+
+  static const double _plateGap = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -1112,14 +1107,15 @@ class _Board extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth * scale;
-        final size = (width - _gap * (puzzle.columns - 1)) / puzzle.columns;
-        final height = size * puzzle.rows + _gap * (puzzle.rows - 1);
+        final gap = gridLines ? 0.0 : _plateGap;
+        final size = (width - gap * (puzzle.columns - 1)) / puzzle.columns;
+        final height = size * puzzle.rows + gap * (puzzle.rows - 1);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onPanStart: (details) =>
-              onDragStart(details.localPosition, size, _gap),
+              onDragStart(details.localPosition, size, gap),
           onPanUpdate: (details) =>
-              onDragUpdate(details.localPosition, size, _gap),
+              onDragUpdate(details.localPosition, size, gap),
           onPanEnd: (_) => onDragEnd(),
           onPanCancel: onDragEnd,
           // The board is a spatial grid, not a line of text: its widget tree is
@@ -1139,20 +1135,33 @@ class _Board extends StatelessWidget {
                   // letters themselves. The line therefore runs over the plates
                   // and under the letters, so the connection is the first thing
                   // the eye catches and no letter is ever covered by it.
+                  if (gridLines)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _GridPainter(
+                            rows: puzzle.rows,
+                            columns: puzzle.columns,
+                            size: size,
+                          ),
+                        ),
+                      ),
+                    ),
                   Column(
                     children: [
                       for (var row = 0; row < puzzle.rows; row++)
                         Padding(
                           padding: EdgeInsets.only(
-                              bottom: row == puzzle.rows - 1 ? 0 : _gap),
+                              bottom: row == puzzle.rows - 1 ? 0 : gap),
                           child: Row(
                             children: [
                               for (var column = 0;
                                   column < puzzle.columns;
                                   column++) ...[
-                                if (column > 0) const SizedBox(width: _gap),
+                                if (column > 0) SizedBox(width: gap),
                                 _CellPlate(
                                   size: size,
+                                  flat: gridLines,
                                   lifted: selection.contains(
                                       (row, puzzle.columns - 1 - column)),
                                   leftover: leftoversShown &&
@@ -1171,7 +1180,7 @@ class _Board extends StatelessWidget {
                         painter: _RibbonPainter(
                           ribbons: ribbons,
                           size: size,
-                          gap: _gap,
+                          gap: gap,
                           columns: puzzle.columns,
                           dark: t.isDark,
                         ),
@@ -1184,7 +1193,7 @@ class _Board extends StatelessWidget {
                         painter: _TrailPainter(
                           cells: selection,
                           size: size,
-                          gap: _gap,
+                          gap: gap,
                           columns: puzzle.columns,
                           color: t.primary,
                         ),
@@ -1198,13 +1207,13 @@ class _Board extends StatelessWidget {
                           for (var row = 0; row < puzzle.rows; row++)
                             Padding(
                               padding: EdgeInsets.only(
-                                  bottom: row == puzzle.rows - 1 ? 0 : _gap),
+                                  bottom: row == puzzle.rows - 1 ? 0 : gap),
                               child: Row(
                                 children: [
                                   for (var column = 0;
                                       column < puzzle.columns;
                                       column++) ...[
-                                    if (column > 0) const SizedBox(width: _gap),
+                                    if (column > 0) SizedBox(width: gap),
                                     _CellLetter(
                                       size: size,
                                       letter: puzzle.letterAt(
@@ -1239,6 +1248,37 @@ class _Board extends StatelessWidget {
       },
     );
   }
+}
+
+/// The file's board: one square divided by a hairline between cells, drawn
+/// behind the letters so the grid reads as ruled paper rather than tiles.
+class _GridPainter extends CustomPainter {
+  const _GridPainter(
+      {required this.rows, required this.columns, required this.size});
+
+  final int rows;
+  final int columns;
+  final double size;
+
+  @override
+  void paint(Canvas canvas, Size canvasSize) {
+    final line = Paint()
+      ..color = SwDesign.cellHairline
+      ..strokeWidth = 0.5
+      ..style = PaintingStyle.stroke;
+    for (var column = 1; column < columns; column++) {
+      final x = column * size;
+      canvas.drawLine(Offset(x, 0), Offset(x, size * rows), line);
+    }
+    for (var row = 1; row < rows; row++) {
+      final y = row * size;
+      canvas.drawLine(Offset(0, y), Offset(size * columns, y), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) =>
+      old.rows != rows || old.columns != columns || old.size != size;
 }
 
 /// The ribbons: one line per found word, between the centres of its two end
@@ -1407,10 +1447,18 @@ class _WordChip extends StatelessWidget {
 
 class _CellPlate extends StatelessWidget {
   const _CellPlate(
-      {required this.size, required this.lifted, required this.leftover});
+      {required this.size,
+      required this.lifted,
+      required this.leftover,
+      this.flat = false});
 
   final double size;
   final bool lifted;
+
+  /// On the file's board a cell is not a plate: the square is one surface, its
+  /// cells divided by a hairline drawn behind them, so a cell only shows when it
+  /// is lifted by the finger or outlined as a leftover.
+  final bool flat;
 
   /// A cell no word uses, once every word is found: the letters the answer is
   /// worked out of, outlined so the leftovers read as one set on the board.
@@ -1430,12 +1478,16 @@ class _CellPlate extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: lifted ? t.primary : (leftover ? t.canvas : t.surface),
-          borderRadius: BorderRadius.circular(QsRadius.tile / 2),
-          border: Border.all(
-            color: leftover ? t.text : t.border,
-            width: leftover ? 2 : 1,
-          ),
+          color: lifted
+              ? t.primary
+              : (leftover ? t.canvas : (flat ? Colors.transparent : t.surface)),
+          borderRadius: flat ? null : BorderRadius.circular(QsRadius.tile / 2),
+          border: flat
+              ? null
+              : Border.all(
+                  color: leftover ? t.text : t.border,
+                  width: leftover ? 2 : 1,
+                ),
           boxShadow: lifted
               ? [
                   BoxShadow(
