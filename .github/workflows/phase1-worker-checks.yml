@@ -83,17 +83,21 @@ jobs:
         run: pnpm exec vitest run worker/src/taskLedger.test.ts worker/src/queue.test.ts worker/src/auth.test.ts worker/src/rateLimitScope.test.ts src/lib/dailyQuizTierSecurity.contract.test.ts src/lib/classroomPushAuthorization.test.ts src/lib/db.rewards.test.ts src/lib/couponRedemptionSecurity.contract.test.ts src/lib/userProfileSecurity.contract.test.ts src/lib/mobileFirebaseIdentity.contract.test.ts src/lib/mobileQuizScoring.contract.test.ts src/lib/guestQuizAttempts.contract.test.ts src/lib/quizScoreIntegrity.contract.test.ts
 
       - name: Typecheck application
+        if: github.event_name == 'pull_request'
         run: pnpm typecheck
 
       - name: Build application
+        if: github.event_name == 'pull_request'
         run: pnpm build
 
       - name: Set up Deno
+        if: github.event_name == 'pull_request'
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
 
       - name: Typecheck changed Supabase Edge Functions
+        if: github.event_name == 'pull_request'
         run: deno check --node-modules-dir=auto supabase/functions/mobile-firebase-session-v2/index.ts supabase/functions/send-promotion-push/index.ts
 
       - name: Typecheck Worker
