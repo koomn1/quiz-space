@@ -183,3 +183,39 @@ describe('literal document question extraction', () => {
     expect(result.questions[1]).toMatchObject({ type: 'essay', number: 2 });
   });
 });
+
+describe('solved-sheet option labels', () => {
+  it('reads a bare letter and a space as an option label and takes the tick as the key', () => {
+    const source = [
+      '1 In animal production, the welfare of an individual is its state with regard to its',
+      'attempts to:',
+      'a Compete with other animals',
+      'b Increase its body weight',
+      'c Cope with its environment                                    ✓',
+      'd Reproduce more offspring',
+    ].join('\n');
+    const questions = parseLiteralQuestions(source);
+    const mcq = questions.filter(question => question.type === 'mcq');
+    expect(mcq).toHaveLength(1);
+    expect(mcq[0].options).toEqual([
+      'Compete with other animals',
+      'Increase its body weight',
+      'Cope with its environment',
+      'Reproduce more offspring',
+    ]);
+    expect(mcq[0].correctIndex).toBe(2);
+    expect(mcq[0].options.join(' ')).not.toContain('✓');
+  });
+
+  it('does not turn prose that starts with A into a new option', () => {
+    const source = [
+      '1 Which statement is true?',
+      'a A study of welfare covers coping',
+      'b A second choice',
+    ].join('\n');
+    const questions = parseLiteralQuestions(source);
+    const mcq = questions.filter(question => question.type === 'mcq');
+    expect(mcq).toHaveLength(1);
+    expect(mcq[0].options).toEqual(['A study of welfare covers coping', 'A second choice']);
+  });
+});

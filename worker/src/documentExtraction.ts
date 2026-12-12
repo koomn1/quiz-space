@@ -515,12 +515,34 @@ export function parseLiteralQuestions(text: string): any[] {
     // "A. x", "A) x", "(A) x" and "( A ) x" are all common ways to label a choice.
     const labelledOption = line.match(/^(?:\(\s*([A-H]|[أبجدهوزح])\s*\)|([A-H]|[أبجدهوزح])\s*[().:،\-–—])\s*(.+)$/iu);
     const bulletOption = line.match(/^[-*•▪◦–—]\s+(.+)$/u);
-    const optionText = labelledOption?.[3] || bulletOption?.[1];
-    if (optionText) {
-      current.type = 'mcq';
-      current.options.push(optionText.trim());
-      current.sourceText = `${current.sourceText}\n${line}`;
-      continue;
+    // Solved sheets often label a choice with a bare letter and a space, with no dot or bracket
+    // ("a Cope with its environment   ✓"), which the separators above never match. Accept that
+    // shape only while the letters still run in order from a, so a sentence that starts with "A "
+    // in the middle of an option is not mistaken for a new choice.
+    const expectedLabel = String.fromCharCode(97 + current.options.length);
+    const bareLabelOption = !labelledOption && current.options.length < 8
+      ? line.match(/^([A-Za-z])[ \t]+(\S.*)$/u)
+      : null;
+    const bareOptionText = bareLabelOption && bareLabelOption[1].toLocaleLowerCase() === expectedLabel
+      ? bareLabelOption[2]
+      : null;
+    const rawOptionText = labelledOption?.[3] || bulletOption?.[1] || bareOptionText;
+    if (rawOptionText) {
+      const marked = /[\u2713\u2714\u2611\u2705\u25CF\u25C9]/u.test(rawOptionText);
+      const optionText = rawOptionText
+        .replace(/[\u2713\u2714\u2611\u2705\u2717\u2718\u25CF\u25C9\u25CB]/gu, ' ')
+        .replace(/\s+/gu, ' ')
+        .trim();
+      if (optionText) {
+        current.type = 'mcq';
+        current.options.push(optionText);
+        if (marked) {
+          current.correctIndex = current.options.length - 1;
+          current.correctAnswer = optionText;
+        }
+        current.sourceText = `${current.sourceText}\n${line}`;
+        continue;
+      }
     }
 
     const answerMatch = line.match(/^(?:answer|correct\s*answer|الإجابة(?:\s+(?:الصحيحة|النموذجية))?|الاجابة(?:\s+(?:الصحيحة|النموذجية))?|اإلجابة(?:\s+(?:الصحيحة|النموذجية))?)\s*(?:\(\s*)?[:\-]\s*(.+)$/iu);
@@ -726,7 +748,11 @@ export async function extractQuestionsFromText(
         provider: `${[...modelsUsed].join(', ') || 'none'}, local-format-parser`,
       };
     }
-    throw new Error('لم تكتمل قراءة جميع أجزاء المستند؛ لم يتم إرجاع نتيجة جزئية قد تُسقط أسئلة. أعد المحاولة أو قسّم الملف.');
+    // The per-chunk reason only ever went to console.error, which nobody outside the worker can
+    // read, so the job stored a message that named no cause. Carry the first one into the message.
+    const firstChunkError = chunkErrors[0] instanceof Error ? chunkErrors[0].message : String(chunkErrors[0] ?? '');
+    const reasonSuffix = firstChunkError ? ` (السبب: ${firstChunkError.slice(0, 300)})` : '';
+    throw new Error(`لم تكتمل قراءة جميع أجزاء المستند؛ لم يتم إرجاع نتيجة جزئية قد تُسقط أسئلة. أعد المحاولة أو قسّم الملف.${reasonSuffix}`);
   }
 
   // Chunks are non-overlapping, so a question that appears twice in the source arrives twice.
