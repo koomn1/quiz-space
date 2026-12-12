@@ -303,3 +303,39 @@ describe('worker/src/extraction/schemas: Normalization & Parsing', () => {
     });
   });
 });
+
+describe('solved-sheet answer keys', () => {
+  // Shape taken from a real solved MCQ sheet: the correct option carries a tick in its text
+  // layer, the header reads "✓ Shaded Option = Correct Answer".
+  const solved = {
+    number: 1,
+    text: 'In animal production, the welfare of an individual is its state with regard to its attempts to:',
+    type: 'mcq',
+    options: ['Compete with other animals', 'Increase its body weight', 'Cope with its environment   ✓', 'Reproduce more offspring'],
+    correctIndex: -1,
+    correctAnswer: '',
+    explanation: '',
+  };
+
+  it('uses the single marked option as the answer key and removes the tick from the text', () => {
+    const result = repairGeneratedQuestionsDetailed([solved]);
+    expect(result.questions).toHaveLength(1);
+    expect(result.questions[0].correctIndex).toBe(2);
+    expect(result.questions[0].correctAnswer).toBe('Cope with its environment');
+    expect(result.questions[0].options.join(' ')).not.toContain('✓');
+    expect(result.droppedUnresolvableAnswerKey).toBe(0);
+  });
+
+  it('does not guess when more than one option carries a marker', () => {
+    const ambiguous = { ...solved, options: ['Compete ✓', 'Increase ✓', 'Cope', 'Reproduce'] };
+    const result = repairGeneratedQuestionsDetailed([ambiguous]);
+    expect(result.questions).toHaveLength(0);
+    expect(result.droppedUnresolvableAnswerKey).toBe(1);
+  });
+
+  it('accepts a missing explanation while answers are being repaired', () => {
+    const payload = { questions: [{ number: 1, text: 'What is welfare?', type: 'mcq', options: ['A state', 'A weight'], correctIndex: 0, correctAnswer: 'A state' }] };
+    expect(validateStrictQuizPayload(payload, ['mcq'], { allowQuestionAnswerRepair: true }).valid).toBe(true);
+    expect(validateStrictQuizPayload(payload, ['mcq']).valid).toBe(false);
+  });
+});

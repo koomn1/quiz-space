@@ -152,3 +152,50 @@ export function filterGroundedQuestions<T extends Record<string, any>>(
   });
   return { questions: kept, dropped };
 }
+
+export interface EmptyGenerationCoverage {
+  sectionCount: number;
+  sectionsProcessed: number;
+  sectionsFailed: number;
+  questionsProposed: number;
+  droppedByReason: {
+    tooFewOptions: number;
+    unresolvableAnswerKey: number;
+    unsupportedGrounding: number;
+    duplicates: number;
+  };
+}
+
+/**
+ * The empty-generation 502 used to be one sentence with no numbers, so a reader could not tell
+ * whether the model returned nothing, the grounding guard dropped everything, or every section
+ * failed. This turns the pipeline's own counters into one plain Arabic sentence plus a machine
+ * reason, so the next failure explains itself.
+ */
+export function describeEmptyGeneration(coverage: EmptyGenerationCoverage): { reason: string; sentence: string } {
+  const { sectionCount, sectionsFailed, questionsProposed, droppedByReason } = coverage;
+  const parts = sectionCount === 1 ? 'جزء واحد' : `${sectionCount} أجزاء`;
+  if (!sectionCount) {
+    return {
+      reason: 'no_sections',
+      sentence: 'لم نجد في الملف أجزاء قابلة للتحليل، فلم تُرسل أي أسئلة إلى النموذج.',
+    };
+  }
+  if (!questionsProposed) {
+    return {
+      reason: 'model_returned_nothing',
+      sentence: `قسّمنا الملف إلى ${parts} وطلبنا الأسئلة منها، فلم يُرجع النموذج أي سؤال.`,
+    };
+  }
+  const reasons: string[] = [];
+  if (droppedByReason.unsupportedGrounding) reasons.push(`${droppedByReason.unsupportedGrounding} لأن أرقامها أو أسماءها غير موجودة في نص الملف`);
+  if (droppedByReason.unresolvableAnswerKey) reasons.push(`${droppedByReason.unresolvableAnswerKey} لأن مفتاح الإجابة لا يطابق أي خيار`);
+  if (droppedByReason.tooFewOptions) reasons.push(`${droppedByReason.tooFewOptions} لأن خياراتها أقل من خيارين`);
+  if (droppedByReason.duplicates) reasons.push(`${droppedByReason.duplicates} لأنها مكررة`);
+  const failed = sectionsFailed ? ` وفشل تحليل ${sectionsFailed} من ${sectionCount}.` : '';
+  const list = reasons.length ? `واستُبعدت كلها: ${reasons.join('، ')}.` : 'واستُبعدت كلها.';
+  return {
+    reason: sectionsFailed === sectionCount ? 'sections_failed' : 'all_dropped',
+    sentence: `اقترح النموذج ${questionsProposed} سؤالًا من ${parts}، ${list}${failed}`,
+  };
+}

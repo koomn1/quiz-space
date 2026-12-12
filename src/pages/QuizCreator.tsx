@@ -3573,15 +3573,21 @@ A computer is a digital electronic machine...
                         {ocrProgress.stage === 'compiling' && (isAr ? ' تجميع الاختبار النهائي...' : ' Compiling the final quiz...')}
                       </span>
                       <span className="font-mono font-bold text-slate-500">
-                        {Math.round(ocrProgress.percentage ?? (ocrProgress.current / Math.max(ocrProgress.total, 1)) * 100)}% · <span dir="ltr">{ocrProgress.current} / {ocrProgress.total}</span> {ocrProgress.stage === 'solving' || ocrProgress.stage === 'saving' ? (isAr ? 'سؤال' : 'questions') : (isAr ? 'جزء' : 'parts')}
+                        {ocrProgress.total > 0 ? (
+                          <>
+                            {Math.round(ocrProgress.percentage ?? (ocrProgress.current / Math.max(ocrProgress.total, 1)) * 100)}% · <span dir="ltr">{ocrProgress.current} / {ocrProgress.total}</span> {ocrProgress.stage === 'solving' || ocrProgress.stage === 'saving' ? (isAr ? 'سؤال' : 'questions') : (isAr ? 'جزء' : 'parts')}
+                          </>
+                        ) : (
+                          isAr ? 'جارٍ العمل، ولم يتحدد عدد الأجزاء بعد' : 'Working, part count not known yet'
+                        )}
                       </span>
                     </div>
 
                     {/* Progress bar */}
                     <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-gradient-to-r from-[#007472] to-[#2AC3BB] transition-all duration-300 ease-out"
-                        style={{ width: `${Math.max(0, Math.min(100, ocrProgress.percentage ?? (ocrProgress.current / Math.max(ocrProgress.total, 1)) * 100))}%` }}
+                        className={`h-full bg-gradient-to-r from-[#007472] to-[#2AC3BB] transition-all duration-300 ease-out ${ocrProgress.total > 0 ? '' : 'animate-pulse opacity-60'}`}
+                        style={{ width: `${ocrProgress.total > 0 ? Math.max(0, Math.min(100, ocrProgress.percentage ?? (ocrProgress.current / Math.max(ocrProgress.total, 1)) * 100)) : 100}%` }}
                       />
                     </div>
 

@@ -5,7 +5,7 @@ import { extractPdfTextContent, extractQuestionsFromText } from '../documentExtr
 import { extractExcelText } from '../extractionJobs';
 import { parseAllowedQuestionTypes } from '../extraction/prompts';
 import { deduplicateSimilarQuestions } from '../transcriptionQuestionDedup';
-import { filterGroundedQuestions } from '../transcriptionGrounding';
+import { describeEmptyGeneration, filterGroundedQuestions } from '../transcriptionGrounding';
 import { buildTranscriptionQuizPrompt } from '../transcriptionQuizPrompt';
 import { normalizeQuestions, repairGeneratedQuestionsDetailed, validateStrictQuizPayload } from '../extraction/schemas';
 import { splitTranscriptionSections } from '../transcriptionSections';
@@ -576,6 +576,11 @@ export async function handleAiRoutes(
           attemptDroppedOptions += firstRepair.droppedTooFewOptions;
           attemptDroppedKeys += firstRepair.droppedUnresolvableAnswerKey;
           if (!firstRepair.questions.length) {
+            // A section that yields no usable question is not a success. Retry it once, otherwise a
+            // single empty or unparsable model answer sinks the whole file with no second attempt.
+            if (attempt === 0 && (attemptProposed > 0 || candidateQuestions.length === 0)) {
+              throw new Error(`no usable questions after repair (proposed ${attemptProposed}, too few options ${attemptDroppedOptions}, unresolved answer key ${attemptDroppedKeys})`);
+            }
             proposedQuestions += attemptProposed;
             repairedQuestions += attemptRepaired;
             droppedTooFewOptions += attemptDroppedOptions;
@@ -589,6 +594,9 @@ export async function handleAiRoutes(
           const groundedFirst = filterGroundedQuestions(firstRepair.questions, section.text);
           attemptDroppedGrounding += new Set(groundedFirst.dropped.map(drop => drop.index)).size;
           if (!groundedFirst.questions.length) {
+            if (attempt === 0 && (attemptProposed > 0 || candidateQuestions.length === 0)) {
+              throw new Error(`no grounded questions left (proposed ${attemptProposed}, dropped for grounding ${attemptDroppedGrounding})`);
+            }
             proposedQuestions += attemptProposed;
             repairedQuestions += attemptRepaired;
             droppedTooFewOptions += attemptDroppedOptions;
@@ -631,9 +639,6 @@ export async function handleAiRoutes(
 
     const deduplicated = deduplicateSimilarQuestions(candidateQuestions);
     const questions = deduplicated.questions;
-    if (!questions.length) {
-      return json({ error: 'تعذر إنشاء أسئلة من محتوى الملف. لم تُنتَج أسئلة موثوقة من أي جزء.' }, 502, headers);
-    }
     const droppedDuplicates = deduplicated.duplicatesDropped + droppedDuplicateText;
     const droppedTotal = droppedTooFewOptions + droppedUnresolvableAnswerKey + droppedUnsupportedGrounding + droppedDuplicates;
     const coverage = {
@@ -652,6 +657,16 @@ export async function handleAiRoutes(
         duplicates: droppedDuplicates,
       },
     };
+    if (!questions.length) {
+      // One sentence with no numbers told nobody whether the model returned nothing, the guard
+      // dropped everything, or every section failed. Carry the counters and the dominant reason.
+      const diagnosis = describeEmptyGeneration(coverage);
+      return json({
+        error: `تعذر إنشاء أسئلة من محتوى الملف. لم تُنتَج أسئلة موثوقة من أي جزء. ${diagnosis.sentence}`,
+        reason: diagnosis.reason,
+        coverage,
+      }, 502, headers);
+    }
     const sourceWords = new Set(transcription.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || []);
     const warnings: string[] = [];
     for (const question of questions) {

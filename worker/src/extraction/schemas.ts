@@ -27,9 +27,20 @@ export function isGenericQuizTitle(value: unknown): boolean {
   return !normalized || ['extracted quiz', 'اختبار مستخرج', 'اختبار مستخرج من الملف'].includes(normalized);
 }
 
+// A solved sheet marks its answer inside the option text itself (a tick beside the correct choice).
+// Those glyphs are layout, not content, so they must not decide whether an answer key resolves.
+const SOLUTION_MARKER_CHARS = /[\u2713\u2714\u2611\u2705\u2717\u2718\u25CF\u25C9\u25CB\u25A0\u25A1\u2605\u2606\u2022\u00B7]/gu;
+export function hasSolutionMarker(value: unknown): boolean {
+  return /[\u2713\u2714\u2611\u2705\u2717\u2718\u25CF\u25C9\u25CB\u25A0\u25A1\u2605\u2606\u2022\u00B7]/u.test(String(value ?? ''));
+}
+export function stripSolutionMarkers(value: unknown): string {
+  return String(value ?? '').replace(SOLUTION_MARKER_CHARS, ' ').replace(/\s+/g, ' ').trim();
+}
+
 export function normalizeAnswerText(value: unknown): string {
   return String(value ?? '')
     .normalize('NFKC')
+    .replace(SOLUTION_MARKER_CHARS, ' ')
     .replace(/[\u064B-\u065F\u0670]/gu, '')
     .replace(/[.,،؛:!?؟"'`()[\]{}]/g, '')
     .replace(/\s+/g, ' ')
@@ -135,7 +146,8 @@ export function validateStrictQuizPayload(value: unknown, allowedTypes: AllowedQ
     if (!q || typeof q !== 'object' || Array.isArray(q)) { errors.push(`question ${index + 1} is not an object`); continue; }
     for (const key of required) {
       const repairableAnswerField = options.allowQuestionAnswerRepair && q.type !== 'essay' && (key === 'correctIndex' || key === 'correctAnswer');
-      if (!repairableAnswerField && !Object.prototype.hasOwnProperty.call(q, key)) errors.push(`question ${index + 1} missing ${key}`);
+      const repairableExplanation = options.allowQuestionAnswerRepair && key === 'explanation';
+      if (!repairableAnswerField && !repairableExplanation && !Object.prototype.hasOwnProperty.call(q, key)) errors.push(`question ${index + 1} missing ${key}`);
     }
     if (!Number.isInteger(q.number) || q.number < 1) errors.push(`question ${index + 1} has invalid number`);
     if (typeof q.text !== 'string' || !q.text.trim()) errors.push(`question ${index + 1} has invalid text`);
@@ -149,7 +161,10 @@ export function validateStrictQuizPayload(value: unknown, allowedTypes: AllowedQ
       if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= (Array.isArray(q.options) ? q.options.length : 0)) errors.push(`question ${index + 1} has invalid correctIndex`);
       if (typeof q.correctAnswer !== 'string' || normalizeAnswerText(q.correctAnswer) !== normalizeAnswerText(q.options?.[q.correctIndex])) errors.push(`question ${index + 1} correctAnswer does not match its option`);
     }
-    if ((!options.allowQuestionAnswerRepair && typeof q.correctAnswer !== 'string') || typeof q.explanation !== 'string') errors.push(`question ${index + 1} has invalid answer/explanation`);
+    // An explanation is optional in the product, and a solved sheet often has none to copy.
+    // With answer repair on, a missing explanation must not invalidate the whole section.
+    const explanationMissing = options.allowQuestionAnswerRepair && (q.explanation == null);
+    if ((!options.allowQuestionAnswerRepair && typeof q.correctAnswer !== 'string') || (!explanationMissing && typeof q.explanation !== 'string')) errors.push(`question ${index + 1} has invalid answer/explanation`);
   }
   return { valid: errors.length === 0, questions: rawQuestions, errors };
 }
@@ -172,6 +187,12 @@ export function repairGeneratedQuestionsDetailed(questions: any[]): RepairedQues
       droppedTooFewOptions += 1;
       return [];
     }
+    const options = question.options.map((option: unknown) => String(option ?? ''));
+    const markedOptions = options
+      .map((option: string, index: number) => (hasSolutionMarker(option) ? index : -1))
+      .filter((index: number) => index >= 0);
+    const cleanedOptions = markedOptions.length ? options.map((option: string) => stripSolutionMarkers(option)) : options;
+    question = { ...question, options: cleanedOptions };
 
     const answerValue = question.correctAnswer ?? question.correct_answer ?? question.answer ?? question.correctOption;
     const explicitIndex = Number.isInteger(question.correctIndex) ? question.correctIndex : -1;
@@ -184,6 +205,10 @@ export function repairGeneratedQuestionsDetailed(questions: any[]): RepairedQues
       ? question.options.findIndex((option: unknown) => normalizeAnswerText(option) === answer)
       : -1;
     if (correctIndex < 0) correctIndex = resolveCorrectIndex({ ...question, correctAnswer: answerValue }, question.options, question.type === 'tf' ? 'tf' : 'mcq');
+    if ((!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= question.options.length) && markedOptions.length === 1) {
+      // The sheet marked exactly one option as correct, so that marker is the answer key.
+      correctIndex = markedOptions[0];
+    }
     if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= question.options.length) {
       droppedUnresolvableAnswerKey += 1;
       return [];

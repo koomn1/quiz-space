@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterGroundedQuestions, normalizeGroundingText } from './transcriptionGrounding';
+import { describeEmptyGeneration, filterGroundedQuestions, normalizeGroundingText } from './transcriptionGrounding';
 
 const transcript = `--- صفحة 1 ---
 يقع السد العالي جنوب مدينة أسوان على بعد نحو ٧ كيلومترات.
@@ -60,5 +60,34 @@ describe('filterGroundedQuestions', () => {
     expect(result.dropped).toEqual([
       { index: 1, token: '999' },
     ]);
+  });
+});
+
+describe('describeEmptyGeneration', () => {
+  const base = {
+    sectionCount: 1,
+    sectionsProcessed: 1,
+    sectionsFailed: 0,
+    questionsProposed: 80,
+    droppedByReason: { tooFewOptions: 0, unresolvableAnswerKey: 0, unsupportedGrounding: 0, duplicates: 0 },
+  };
+
+  it('names the dominant drop reason with its count', () => {
+    const result = describeEmptyGeneration({ ...base, droppedByReason: { ...base.droppedByReason, unresolvableAnswerKey: 80 } });
+    expect(result.reason).toBe('all_dropped');
+    expect(result.sentence).toContain('80');
+    expect(result.sentence).toContain('مفتاح الإجابة');
+  });
+
+  it('says the model returned nothing when nothing was proposed', () => {
+    const result = describeEmptyGeneration({ ...base, questionsProposed: 0 });
+    expect(result.reason).toBe('model_returned_nothing');
+    expect(result.sentence).toContain('لم يُرجع النموذج أي سؤال');
+  });
+
+  it('reports every failed section when none produced questions', () => {
+    const result = describeEmptyGeneration({ ...base, sectionsProcessed: 0, sectionsFailed: 1 });
+    expect(result.reason).toBe('sections_failed');
+    expect(result.sentence).toContain('فشل تحليل 1 من 1');
   });
 });
