@@ -1478,9 +1478,14 @@ class _CellPlate extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
+          // On the file's board a leftover cell is an empty cell of the grid,
+          // like any other: the hairline already draws it, and filling or
+          // outlining it would turn a solved board into a crossword of boxes.
           color: lifted
               ? t.primary
-              : (leftover ? t.canvas : (flat ? Colors.transparent : t.surface)),
+              : (flat
+                  ? Colors.transparent
+                  : (leftover ? t.canvas : t.surface)),
           borderRadius: flat ? null : BorderRadius.circular(QsRadius.tile / 2),
           border: flat
               ? null
