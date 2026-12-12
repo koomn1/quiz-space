@@ -107,15 +107,14 @@ void main() {
     expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
   });
 
-  testWidgets('a maker may see takers and delete on his own card, and not edit it',
+  testWidgets('a maker may edit, delete and see takers on his own card',
       (tester) async {
     await _pump(tester, _Stub(viewer: _viewer(id: 'uid-me', admin: false), rows: rows));
 
     expect(find.byIcon(Icons.people_alt_outlined), findsOneWidget);
     expect(find.byIcon(Icons.delete_outline_rounded), findsOneWidget);
-    // The app has no editor for a maker yet, so it offers none rather than a
-    // button that cannot open anything.
-    expect(find.byIcon(Icons.edit_outlined), findsNothing);
+    // The maker's own quiz is edited in the creator screen, which the app has now.
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
   });
 
   testWidgets('someone else\'s quiz offers nothing to a plain account', (tester) async {
