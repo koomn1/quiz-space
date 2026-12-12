@@ -827,6 +827,47 @@ Deno.serve(async (request: Request) => {
       return response({ deleted: result.data === true });
     }
 
+    if (action === "quiz_edit_draft") {
+      const quizId = boundedString(body.quiz_id, MAX_QUIZ_ID_LENGTH);
+      if (!quizId) return genericFailure(400);
+      const draft = await context.client.rpc("quiz_edit_draft_as", {
+        p_actor_uid: identity.uid,
+        p_quiz_id: quizId,
+      });
+      if (draft.error) {
+        const message = draft.error.message || "";
+        if (message.includes("not_owner")) return response({ error: "not_owner" }, 403);
+        if (message.includes("quiz_not_found")) return response({ error: "quiz_not_found" }, 404);
+        throw draft.error;
+      }
+      return response({ quiz: draft.data });
+    }
+
+    if (action === "update_quiz") {
+      const quizId = boundedString(body.quiz_id, MAX_QUIZ_ID_LENGTH);
+      if (!quizId) return genericFailure(400);
+      const patch = body.patch;
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+        return response({ error: "missing_patch" }, 400);
+      }
+      const applied = await context.client.rpc("update_owned_quiz_as", {
+        p_actor_uid: identity.uid,
+        p_quiz_id: quizId,
+        p_patch: patch,
+      });
+      if (applied.error) {
+        const message = applied.error.message || "";
+        if (message.includes("not_owner")) return response({ error: "not_owner" }, 403);
+        if (message.includes("quiz_not_found")) return response({ error: "quiz_not_found" }, 404);
+        if (message.includes("field_not_editable") || message.includes("questions_must_be_array")
+          || message.includes("title_required") || message.includes("title_too_long")) {
+          return response({ error: "invalid_patch" }, 400);
+        }
+        throw applied.error;
+      }
+      return response({ ok: true, quiz: (applied.data as Record<string, unknown> | null)?.quiz ?? null });
+    }
+
     if (action === "notification_preferences") {
       if (body.write === true) return response({ preferences: await updateNotificationPreferences(context, identity.uid, body) });
       return response({ preferences: await loadNotificationPreferences(context, identity.uid) });
