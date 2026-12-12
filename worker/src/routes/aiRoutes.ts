@@ -548,6 +548,10 @@ export async function handleAiRoutes(
     // Questions the model returned with no `=` on any option. They are kept with the key unset and
     // counted, so the reader knows how many arrived without a marked answer.
     let questionsWithoutMarkedAnswer = 0;
+    // The guard's own reason for each refusal, kept so the rejections can be read one by one
+    // instead of only counted. A term here is the exact word or number that was not found in the
+    // source text, which is what separates a correct rejection from a mis-anchored one.
+    const groundingDropSamples: Array<{ question: string; term: string }> = [];
     let providerTrace = '';
     // The 502 said only that nothing came out. Keep the last section's own error and a sample of
     // what the model actually returned, so the next failure names its cause instead of hiding it.
@@ -624,6 +628,14 @@ export async function handleAiRoutes(
           }
           const groundedFirst = filterGroundedQuestions(firstRepair.questions, section.text);
           attemptDroppedGrounding += new Set(groundedFirst.dropped.map(drop => drop.index)).size;
+          for (const drop of groundedFirst.dropped) {
+            if (groundingDropSamples.length >= 40) break;
+            const question = firstRepair.questions[drop.index - 1];
+            groundingDropSamples.push({
+              question: String(question?.text ?? '').slice(0, 140),
+              term: drop.token,
+            });
+          }
           if (!groundedFirst.questions.length) {
             if (attempt === 0 && (attemptProposed > 0 || candidateQuestions.length === 0)) {
               throw new Error(`no grounded questions left (proposed ${attemptProposed}, dropped for grounding ${attemptDroppedGrounding})`);
@@ -681,6 +693,7 @@ export async function handleAiRoutes(
       sectionsFailed,
       sectionsEmpty,
       questionsWithoutMarkedAnswer,
+      groundingDropSamples,
       questionsProposed: proposedQuestions,
       questionsRepaired: repairedQuestions,
       questionsDropped: droppedTotal,

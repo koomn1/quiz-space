@@ -588,6 +588,8 @@ export interface GenerationCoverage {
   sectionsEmpty?: number;
   /** Questions returned with no marked answer. They are kept with the key unset. */
   questionsWithoutMarkedAnswer?: number;
+  /** The guard's reason for each refusal it made, so rejections can be read one by one. */
+  groundingDropSamples?: Array<{ question: string; term: string }>;
   questionsProposed: number;
   questionsRepaired: number;
   questionsDropped: number;
