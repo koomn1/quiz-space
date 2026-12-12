@@ -263,6 +263,27 @@ class QuizSpaceRepository {
     return StarExchangeResult.fromMap(exchange);
   }
 
+  /// The shelf: the site's active rows, each with whether this member owns it.
+  Future<List<StoreItem>> loadStoreItems() async {
+    final payload = await _invokeMobileSession(action: 'store_items');
+    final items = payload['items'];
+    if (items is! List) throw const MobileSessionException('تعذر تحميل المتجر دلوقتي.');
+    return items
+        .whereType<Map>()
+        .map((row) => StoreItem.fromMap(Map<String, dynamic>.from(row)))
+        .where((item) => item.id.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  /// Buying is the server's: it checks the price, the balance and the plan, and
+  /// writes the inventory row the site writes.
+  Future<StorePurchase> purchaseStoreItem(String itemId) async {
+    final payload = await _invokeMobileSession(action: 'store_purchase_item', extra: {'item_id': itemId});
+    final purchase = _asMap(payload['purchase']);
+    if (purchase == null) throw const MobileSessionException('الشراء مش متاح دلوقتي، جرّب تاني بعد شوية.');
+    return StorePurchase.fromMap(purchase);
+  }
+
   Future<NotificationPreferences> saveNotificationPreferences(NotificationPreferences preferences) async {
     final payload = await _invokeMobileSession(action: 'notification_preferences', extra: {
       'write': true,

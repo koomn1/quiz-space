@@ -174,3 +174,85 @@ class MiniGamePlay {
     }
   }
 }
+
+/// One row of the store's shelf, as the site publishes it.
+///
+/// The prices are the site's: an item is bought with coins, with points, or not
+/// at all inside the app, because the third price is Egyptian pounds and that
+/// one needs a transfer and a review on the site.
+class StoreItem {
+  const StoreItem({
+    required this.id,
+    required this.type,
+    required this.name,
+    required this.nameAr,
+    required this.description,
+    required this.descriptionAr,
+    required this.pricePoints,
+    required this.priceCoins,
+    required this.priceEgp,
+    required this.minPlan,
+    required this.featured,
+    required this.imageUrl,
+    required this.owned,
+  });
+
+  final String id;
+
+  /// frame, points_bundle or cosmetic, as the site stores it.
+  final String type;
+  final String name;
+  final String nameAr;
+  final String description;
+  final String descriptionAr;
+  final int pricePoints;
+  final int priceCoins;
+  final double priceEgp;
+  final String minPlan;
+  final bool featured;
+  final String? imageUrl;
+  final bool owned;
+
+  bool get pricedInCoins => priceCoins > 0;
+  bool get pricedInPoints => priceCoins <= 0 && pricePoints > 0;
+  bool get pricedInCash => priceCoins <= 0 && pricePoints <= 0 && priceEgp > 0;
+  bool get free => priceCoins <= 0 && pricePoints <= 0 && priceEgp <= 0;
+
+  factory StoreItem.fromMap(Map<String, dynamic> map) => StoreItem(
+        id: (map['id'] ?? '').toString(),
+        type: (map['item_type'] ?? '').toString(),
+        name: (map['name'] ?? '').toString(),
+        nameAr: (map['name_ar'] ?? map['name'] ?? '').toString(),
+        description: (map['description'] ?? '').toString(),
+        descriptionAr: (map['description_ar'] ?? map['description'] ?? '').toString(),
+        pricePoints: (map['price_points'] as num?)?.toInt() ?? 0,
+        priceCoins: (map['price_coins'] as num?)?.toInt() ?? 0,
+        priceEgp: (map['price_egp'] as num?)?.toDouble() ?? 0,
+        minPlan: (map['min_plan'] ?? 'free').toString(),
+        featured: map['is_featured'] == true,
+        imageUrl: (map['image_url'] as String?)?.trim().isEmpty == true ? null : map['image_url'] as String?,
+        owned: map['owned'] == true,
+      );
+}
+
+/// What the server said about a purchase, and what the member holds after it.
+class StorePurchase {
+  const StorePurchase({
+    required this.ok,
+    required this.message,
+    required this.coins,
+    required this.points,
+  });
+
+  final bool ok;
+  final String message;
+  final int? coins;
+  final int? points;
+
+  factory StorePurchase.fromMap(Map<String, dynamic> map) => StorePurchase(
+        ok: map['success'] == true || map['ok'] == true,
+        message: (map['message'] ?? '').toString(),
+        coins: (map['coins'] as num?)?.toInt() ?? (map['total_coins'] as num?)?.toInt(),
+        points: (map['points'] as num?)?.toInt() ?? (map['total_points'] as num?)?.toInt(),
+      );
+}

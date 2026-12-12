@@ -27,6 +27,7 @@ class StoreScreen extends StatefulWidget {
 
 class _StoreScreenState extends State<StoreScreen> {
   RewardBalance? _balance;
+  List<StoreItem>? _items;
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -50,6 +51,14 @@ class _StoreScreenState extends State<StoreScreen> {
         _balance = balance;
         _loading = false;
       });
+      // The shelf is its own call: a shelf that fails must not take the star
+      // balance down with it, and the stars are what the member came for.
+      try {
+        final items = await widget.repository.loadStoreItems();
+        if (mounted) setState(() => _items = items);
+      } catch (_) {
+        if (mounted) setState(() => _items = const <StoreItem>[]);
+      }
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -84,6 +93,29 @@ class _StoreScreenState extends State<StoreScreen> {
     }
   }
 
+  Future<void> _buy(StoreItem item) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _note = null;
+    });
+    try {
+      final purchase = await widget.repository.purchaseStoreItem(item.id);
+      if (!mounted) return;
+      setState(() => _note = purchase.ok
+          ? 'اتضاف «${item.nameAr}» لمخزونك.'
+          : (purchase.message.isEmpty ? 'الشراء ماتمّش.' : purchase.message));
+      if (purchase.ok) await _load();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _note = error is MobileSessionException && error.message.trim().isNotEmpty
+          ? error.message
+          : 'الشراء مش متاح دلوقتي، جرّب تاني بعد شوية.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
@@ -105,11 +137,29 @@ class _StoreScreenState extends State<StoreScreen> {
               onExchange: _exchange,
             ),
           ),
-        const SizedBox(height: QsSpace.lg),
-        Text(
-          'الإطارات وحزم النقاط بتتفتح من الكتالوج اللي على الموقع، ولسه مش متاح جوه التطبيق. النجوم والتحويل شغالين من هنا.',
-          style: QsType.micro(t),
-        ),
+        const SizedBox(height: QsSpace.xl),
+        QsSectionHeader(title: 'الإطارات والباقات'),
+        const SizedBox(height: QsSpace.sm),
+        if (_items == null)
+          const QsCatalogSkeleton(cards: 2, label: 'بنجهّز الرف…')
+        else if (_items!.isEmpty)
+          QsCard(
+            padding: const EdgeInsets.all(QsSpace.md),
+            child: Text(
+              'مفيش حاجة معروضة في المتجر دلوقتي. الرف بيظهر لما يتم نشر عناصر عليه من الموقع.',
+              style: QsType.small(t),
+            ),
+          )
+        else
+          for (final item in _items!)
+            Padding(
+              padding: const EdgeInsets.only(bottom: QsSpace.sm),
+              child: _ShelfRow(
+                item: item,
+                busy: _busy,
+                onBuy: item.pricedInCash ? null : () => _buy(item),
+              ),
+            ),
       ],
     );
   }
@@ -311,4 +361,98 @@ class StarsShelfView extends StatelessWidget {
         ),
         child: child,
       );
+}
+
+/// One row of the shelf: what the item is, what it costs, and whether it can be
+/// bought from here.
+///
+/// The pounds items are shown with their price and no button: that price is a
+/// transfer to Vodafone Cash or InstaPay and a review on the site, and a buy
+/// button here would be a button that cannot work.
+class _ShelfRow extends StatelessWidget {
+  const _ShelfRow({required this.item, required this.busy, required this.onBuy});
+
+  final StoreItem item;
+  final bool busy;
+  final VoidCallback? onBuy;
+
+  String get _price {
+    if (item.pricedInCoins) return '${item.priceCoins} عملة';
+    if (item.pricedInPoints) return '${item.pricePoints} نقطة';
+    if (item.pricedInCash) {
+      final value = item.priceEgp == item.priceEgp.roundToDouble()
+          ? item.priceEgp.toStringAsFixed(0)
+          : item.priceEgp.toStringAsFixed(2);
+      return '$value جنيه';
+    }
+    return 'مجانًا';
+  }
+
+  String? get _reason {
+    if (item.pricedInCash) {
+      return 'ده بيتدفع تحويل على الموقع وبعدها مراجعة، مش من التطبيق.';
+    }
+    if (item.minPlan != 'free') {
+      return 'متاح لباقة ${item.minPlan} على الموقع.';
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    final reason = _reason;
+    return QsCard(
+      padding: const EdgeInsets.all(QsSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.nameAr.isEmpty ? item.name : item.nameAr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: QsType.cardTitle(t).copyWith(fontSize: 15)),
+                    if (item.descriptionAr.isNotEmpty)
+                      Text(item.descriptionAr,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: QsType.micro(t)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: QsSpace.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: t.gold.withValues(alpha: .16),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: t.gold.withValues(alpha: .45)),
+                ),
+                child: Text(_price,
+                    style: QsType.micro(t).copyWith(color: t.text, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: QsSpace.sm),
+          if (item.owned)
+            Text('مملوك', style: QsType.micro(t).copyWith(color: t.success, fontWeight: FontWeight.w800))
+          else if (reason != null)
+            Text(reason, style: QsType.micro(t))
+          else
+            QsPrimaryButton(
+              label: item.free ? 'خده مجانًا' : 'اشتري',
+              icon: Icons.shopping_bag_rounded,
+              busy: busy,
+              height: 40,
+              onPressed: busy ? null : onBuy,
+            ),
+        ],
+      ),
+    );
+  }
 }
