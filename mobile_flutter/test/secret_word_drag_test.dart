@@ -127,22 +127,26 @@ Future<void> _capture(WidgetTester tester, String path) async {
 
 /// Cell geometry taken from the board as it is laid out, not guessed.
 class _Geometry {
-  _Geometry(this.origin, this.size, this.gap);
+  _Geometry(this.origin, this.size, this.gap, this.puzzleColumns);
 
   final Offset origin;
   final double size;
   final double gap;
+  final int puzzleColumns;
 
   static _Geometry of(WidgetTester tester, SecretWordPuzzle puzzle) {
     final rect = tester.getRect(find.byKey(_boardKey));
     final size = (rect.width - 6 * (puzzle.columns - 1)) / puzzle.columns;
-    return _Geometry(rect.topLeft, size, 6);
+    return _Geometry(rect.topLeft, size, 6, puzzle.columns);
   }
 
   Offset center((int, int) cell) {
     final pitch = size + gap;
+    // The board reads right to left: a cell's column is counted from the right
+    // edge, so the drag lands on the cell the screen draws.
+    final drawnColumn = puzzleColumns - 1 - cell.$2;
     return origin +
-        Offset(cell.$2 * pitch + size / 2, cell.$1 * pitch + size / 2);
+        Offset(drawnColumn * pitch + size / 2, cell.$1 * pitch + size / 2);
   }
 }
 

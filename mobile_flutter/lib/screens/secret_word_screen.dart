@@ -85,7 +85,18 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     _loadProgress();
   }
 
-  String get _uid => widget.repository.currentUser?.uid ?? '';
+  /// The signed-in member's id, or nothing. Reading the current user asks
+  /// Firebase, which throws when it has not been initialised yet (a harness, a
+  /// test, or the first frame after a cold start): the ladder still plays from
+  /// the device's copy in that case, keyed by nothing, and the server's answer
+  /// fills it in later.
+  String get _uid {
+    try {
+      return widget.repository.currentUser?.uid ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
 
   /// Whether this screen is playing the ladder. A caller that hands in a seed is
   /// playing a generated board, which is what the tests and the harness do, and
@@ -1457,9 +1468,14 @@ class _CellLetter extends StatelessWidget {
       child: Center(
         child: Text(
           letter,
-          style: QsType.body(t).copyWith(
-            fontWeight: FontWeight.w800,
+          // A letter on the board is read, not displayed: the arcade's body
+          // face at 700, sized with the cell and held inside the file's
+          // 1.12rem to 1.52rem.
+          style: GameType.letter(
+            t,
+            size: (size * .42).clamp(17.92, 24.32).toDouble(),
             color: lifted ? Colors.white : t.text,
+            weight: FontWeight.w700,
           ),
         ),
       ),

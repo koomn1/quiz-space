@@ -145,24 +145,39 @@ class SwHeaderCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: QsSpace.xs),
-          if (hintsUsed > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-              decoration: BoxDecoration(
-                color: SwDesign.hintFill,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: SwDesign.hintBorder),
-              ),
-              child: Text('$hintsUsed',
-                  style: GameType.label(t, size: 12, color: SwDesign.hintText)),
+          // The actions sit in a wrap rather than a row: on a narrow phone the
+          // three of them are wider than what is left beside the title, and a
+          // row would either overflow or squeeze the title to nothing.
+          Flexible(
+            child: Wrap(
+              spacing: QsSpace.xs,
+              runSpacing: 4,
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (hintsUsed > 0)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: SwDesign.hintFill,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: SwDesign.hintBorder),
+                    ),
+                    child: Text('$hintsUsed',
+                        style: GameType.label(t,
+                            size: 12, color: SwDesign.hintText)),
+                  ),
+                _SwPill(label: 'المراحل', onTap: onStages),
+                _SwPill(
+                    label: soundOn ? 'الصوت' : 'صامت',
+                    icon: soundOn
+                        ? Icons.volume_up_rounded
+                        : Icons.volume_off_rounded,
+                    onTap: onSound),
+              ],
             ),
-          const SizedBox(width: QsSpace.xs),
-          _SwPill(label: 'المراحل', onTap: onStages),
-          const SizedBox(width: QsSpace.xs),
-          _SwPill(
-              label: soundOn ? 'الصوت' : 'صامت',
-              icon: soundOn ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-              onTap: onSound),
+          ),
         ],
       ),
     );
@@ -197,7 +212,14 @@ class _SwPill extends StatelessWidget {
               Icon(icon, size: 13, color: t.muted),
               const SizedBox(width: 4),
             ],
-            Text(label, style: GameType.label(t, size: 13.6)),
+            // Flexible, so a pill squeezed by a narrow header shortens its label
+            // instead of overflowing its own row.
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GameType.label(t, size: 13.6)),
+            ),
           ],
         ),
       ),
@@ -245,11 +267,19 @@ class SwBoardCard extends StatelessWidget {
                     style: GameType.heading(t, size: 18.4)),
               ),
               const SizedBox(width: QsSpace.xs),
-              _SwTintPill(label: typeLabel, accent: accent),
-              const SizedBox(width: 4),
-              _SwTintPill(label: difficulty, accent: accent),
-              const SizedBox(width: 4),
-              _SwTintPill(label: '$foundCount / $wordCount كلمات', accent: accent),
+              Flexible(
+                child: Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.end,
+                  children: [
+                    _SwTintPill(label: typeLabel, accent: accent),
+                    _SwTintPill(label: difficulty, accent: accent),
+                    _SwTintPill(
+                        label: '$foundCount / $wordCount كلمات', accent: accent),
+                  ],
+                ),
+              ),
             ],
           ),
           const SizedBox(height: QsSpace.sm),

@@ -109,6 +109,13 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(await _pumpUntil(tester, find.byKey(_boardKey)), isTrue,
         reason: 'the board never rendered on the device');
+    // Android cannot read the Flutter surface for a screenshot until it has been
+    // converted to an image view, and the conversion needs a pumped frame: the
+    // binding throws on the first takeScreenshot without it. This binding has no
+    // revert (3.35.3 offers convert only), and the run ends with the test, so the
+    // conversion stays for the screenshots that follow.
+    await binding.convertFlutterSurfaceToImage();
+    await tester.pump(const Duration(milliseconds: 400));
     await binding.takeScreenshot('20-secret-word-board');
 
     // The first word, found by dragging across its cells.

@@ -409,7 +409,6 @@ bool cellsFormStraightLine(List<(int, int)> cells) {
 /// is forbidden outright, so a meeting at a cell never counts as a crossing.
 bool wordPathsCross(List<(int, int)> first, List<(int, int)> second) {
   if (first.isEmpty || second.isEmpty) return false;
-  final shared = first.toSet().intersection(second.toSet());
   final a1 = _point(first.first);
   final a2 = _point(first.last);
   final b1 = _point(second.first);

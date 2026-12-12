@@ -35,6 +35,22 @@ const Map<int, String> knownGapStages = {
   28: 'nine rows and three columns: every meeting is at a cell',
 };
 
+/// Whether the cells run in one straight line: the same step from each cell to
+/// the next, and never the same cell twice.
+bool _isStraightRun(List<(int, int)> cells) {
+  if (cells.length < 2) return false;
+  final dr = cells[1].$1 - cells[0].$1;
+  final dc = cells[1].$2 - cells[0].$2;
+  if (dr == 0 && dc == 0) return false;
+  for (var i = 1; i < cells.length; i++) {
+    if (cells[i].$1 - cells[i - 1].$1 != dr ||
+        cells[i].$2 - cells[i - 1].$2 != dc) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void main() {
   test('every stage is a complete board whose leftovers spell its password', () {
     final problems = <String>[];
@@ -42,9 +58,12 @@ void main() {
       final puzzle = puzzleFromStage(stage);
       final reason = 'stage ${stage.id} (${stage.title})';
 
-      // Every word is a straight run whose letters match the grid.
+      // Every word is a straight run whose letters match the grid. The run is
+      // checked here rather than with cellsFormStraightLine: that one answers a
+      // narrower question, whether a run is one the board generator may place,
+      // and the authored ladder uses directions the generator does not.
       for (final placed in puzzle.words) {
-        if (!cellsFormStraightLine(placed.cells)) {
+        if (!_isStraightRun(placed.cells)) {
           problems.add('$reason: ${placed.word} is not a straight run');
           continue;
         }
@@ -75,8 +94,14 @@ void main() {
       if (unused.length != puzzle.leftoverCells.length) {
         problems.add('$reason: ${unused.length} cells unused but ${puzzle.leftoverCells.length} password cells');
       }
-      if (puzzle.leftoverLetters.join() != stage.password) {
-        problems.add('$reason: leftovers spell ${puzzle.leftoverLetters.join()} not ${stage.password}');
+      // The letters are the password's, repeats counted. Their order is not the
+      // password's: the ladder shuffles them so the password phase stays a
+      // puzzle, which the web's own validator says is on purpose.
+      final leftovers = [...puzzle.leftoverLetters]..sort();
+      final answer = stage.password.split('')..sort();
+      if (leftovers.join() != answer.join()) {
+        problems.add('$reason: leftovers are ${puzzle.leftoverLetters.join()}, '
+            'which cannot spell ${stage.password}');
       }
     }
     expect(problems, isEmpty, reason: problems.join('\n'));
