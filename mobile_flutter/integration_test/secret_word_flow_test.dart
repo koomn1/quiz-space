@@ -231,8 +231,7 @@ void main() {
     expect(await _pumpUntil(tester, find.byKey(_boardKey)), isTrue,
         reason: 'the board never rendered on the device');
     await tester.pump(const Duration(milliseconds: 400));
-    await _mark(
-        'convert 24-stage-one', binding.convertFlutterSurfaceToImage());
+    await _mark('convert 24-stage-one', _convertOnce(binding));
     await _shoot(binding, '24-stage-one');
 
     for (final word in puzzle.words) {
@@ -241,8 +240,7 @@ void main() {
     expect(await _pumpUntil(tester, find.byKey(const ValueKey('bank-0'))),
         isTrue, reason: 'the password phase never appeared');
     await tester.pump(const Duration(milliseconds: 400));
-    await _mark('convert 25-stage-one-password',
-        binding.convertFlutterSurfaceToImage());
+    await _mark('convert 25-stage-one-password', _convertOnce(binding));
     await _shoot(binding, '25-stage-one-password');
 
     // Spell the answer out of the tray: for each letter, the first tile still
@@ -278,8 +276,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.pump(const Duration(milliseconds: 600));
-    await _mark('convert 26-stage-one-cleared',
-        binding.convertFlutterSurfaceToImage());
+    await _mark('convert 26-stage-one-cleared', _convertOnce(binding));
     await _shoot(binding, '26-stage-one-cleared');
 
     // The clear reached the ladder once, for stage one, and the play paid once.
