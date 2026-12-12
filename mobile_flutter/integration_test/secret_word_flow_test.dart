@@ -23,6 +23,18 @@ import 'package:quizspace_mobile/screens/secret_word_screen.dart';
 
 const _boardKey = Key('secret-word-board');
 
+/// The surface can be converted once per process. The second call asserts
+/// "Surface already converted to an image" (integration_test/_callback_io.dart,
+/// line 70), which is what killed run 48987007971 the moment the stage play got
+/// past its first capture. Both tests in this file want a picture; they share
+/// one conversion.
+bool _surfaceConverted = false;
+Future<void> _convertOnce(IntegrationTestWidgetsFlutterBinding binding) async {
+  if (_surfaceConverted) return;
+  await binding.convertFlutterSurfaceToImage();
+  _surfaceConverted = true;
+}
+
 /// The frame capture is evidence, not the test. On the device it waits for a
 /// frame, and on a screen that has stopped animating it can wait forever: run
 /// 48981118896 showed the marker for this test's first capture never coming
@@ -161,7 +173,7 @@ void main() {
     // binding throws on the first takeScreenshot without it. This binding has no
     // revert (3.35.3 offers convert only), and the run ends with the test, so the
     // conversion stays for the screenshots that follow.
-    await binding.convertFlutterSurfaceToImage();
+    await _convertOnce(binding);
     await tester.pump(const Duration(milliseconds: 400));
     await binding.takeScreenshot('20-secret-word-board');
 
