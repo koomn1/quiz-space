@@ -181,6 +181,12 @@ export function describeEmptyGeneration(coverage: EmptyGenerationCoverage): { re
       sentence: 'لم نجد في الملف أجزاء قابلة للتحليل، فلم تُرسل أي أسئلة إلى النموذج.',
     };
   }
+  if (sectionsFailed === sectionCount) {
+    return {
+      reason: 'sections_failed',
+      sentence: `قسّمنا الملف إلى ${parts} وحاولنا كل جزء مرتين، وفشل تحليل كل الأجزاء.`,
+    };
+  }
   if (!questionsProposed) {
     return {
       reason: 'model_returned_nothing',

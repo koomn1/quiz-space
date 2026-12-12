@@ -537,6 +537,10 @@ export async function handleAiRoutes(
     let sectionsProcessed = 0;
     let sectionsFailed = 0;
     let providerTrace = '';
+    // The 502 said only that nothing came out. Keep the last section's own error and a sample of
+    // what the model actually returned, so the next failure names its cause instead of hiding it.
+    let lastSectionError = '';
+    let lastModelSample = '';
 
     for (const section of sections) {
       let sectionSucceeded = false;
@@ -559,6 +563,7 @@ export async function handleAiRoutes(
           const firstResponse = await generateCerebrasText(env, [{ role: 'user', content: sectionPrompt }], {
             max_tokens: 8_000, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
             validateResponse: text => {
+              lastModelSample = String(text ?? '').slice(0, 600);
               const parsed = extractJson(text);
               const validation = validateStrictQuizPayload(parsed, allowed, { allowQuestionAnswerRepair: true });
               if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
@@ -623,6 +628,7 @@ export async function handleAiRoutes(
           sectionSucceeded = true;
         } catch (error) {
           sectionError = error instanceof Error ? error.message : String(error);
+          lastSectionError = sectionError.slice(0, 400);
           console.warn('Transcription section composition attempt failed', { section: section.index, attempt: attempt + 1, error: sectionError });
         }
       }
@@ -665,6 +671,8 @@ export async function handleAiRoutes(
         error: `تعذر إنشاء أسئلة من محتوى الملف. لم تُنتَج أسئلة موثوقة من أي جزء. ${diagnosis.sentence}`,
         reason: diagnosis.reason,
         coverage,
+        lastSectionError,
+        lastModelSample,
       }, 502, headers);
     }
     const sourceWords = new Set(transcription.toLocaleLowerCase().match(/[\p{L}\p{N}%.,]+/gu) || []);

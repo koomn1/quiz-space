@@ -86,8 +86,13 @@ describe('describeEmptyGeneration', () => {
   });
 
   it('reports every failed section when none produced questions', () => {
-    const result = describeEmptyGeneration({ ...base, sectionsProcessed: 0, sectionsFailed: 1 });
+    const result = describeEmptyGeneration({ ...base, sectionsProcessed: 0, sectionsFailed: 1, questionsProposed: 0 });
     expect(result.reason).toBe('sections_failed');
-    expect(result.sentence).toContain('فشل تحليل 1 من 1');
+    expect(result.sentence).toContain('فشل تحليل كل الأجزاء');
+  });
+
+  it('does not blame the model for a section that threw', () => {
+    const result = describeEmptyGeneration({ ...base, sectionsProcessed: 0, sectionsFailed: 1 });
+    expect(result.reason).not.toBe('model_returned_nothing');
   });
 });
