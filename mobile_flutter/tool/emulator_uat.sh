@@ -97,7 +97,8 @@ if ! flutter drive \
   --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
   --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID" \
   --dart-define=UAT_EMAIL="$UAT_EMAIL" \
-  --dart-define=UAT_PASSWORD="$UAT_PASSWORD"
+  --dart-define=UAT_PASSWORD="$UAT_PASSWORD" \
+  --dart-define=SECRET_WORD_REFERENCE_LAYOUT="$SECRET_WORD_REFERENCE_LAYOUT"
 then
   drives_ok=0
   echo '::error::the sign-in and launch drive failed'
@@ -115,7 +116,8 @@ if ! flutter drive \
   --dart-define=SUPABASE_URL="$SUPABASE_URL" \
   --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
   --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
-  --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID"
+  --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID" \
+  --dart-define=SECRET_WORD_REFERENCE_LAYOUT="$SECRET_WORD_REFERENCE_LAYOUT"
 then
   drives_ok=0
   echo '::error::the secret word drag drive failed'

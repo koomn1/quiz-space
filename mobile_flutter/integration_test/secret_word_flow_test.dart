@@ -193,9 +193,8 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(await _pumpUntil(tester, find.byKey(_boardKey)), isTrue,
         reason: 'the board never rendered on the device');
-    // The first integration test converted the surface before its screenshots;
-    // the conversion stays active for the rest of the run.
     await tester.pump(const Duration(milliseconds: 400));
+    await binding.convertFlutterSurfaceToImage();
     await binding.takeScreenshot('24-stage-one');
 
     for (final word in puzzle.words) {
@@ -204,6 +203,7 @@ void main() {
     expect(await _pumpUntil(tester, find.byKey(const ValueKey('bank-0'))),
         isTrue, reason: 'the password phase never appeared');
     await tester.pump(const Duration(milliseconds: 400));
+    await binding.convertFlutterSurfaceToImage();
     await binding.takeScreenshot('25-stage-one-password');
 
     // Spell the answer out of the tray: for each letter, the first tile still
@@ -239,6 +239,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.pump(const Duration(milliseconds: 600));
+    await binding.convertFlutterSurfaceToImage();
     await binding.takeScreenshot('26-stage-one-cleared');
 
     // The clear reached the ladder once, for stage one, and the play paid once.
