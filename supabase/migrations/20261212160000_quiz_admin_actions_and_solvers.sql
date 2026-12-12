@@ -4,46 +4,17 @@
 -- caller's admin flag from the users row itself, so a browser cannot claim it, and
 -- the owner path stays exactly as it is today: quizzes_update_own and
 -- delete_owned_quiz are untouched.
+--
+-- admin_update_quiz is NOT redefined here. The live function already exists from
+-- 20261210140000_admin_quiz_edit.sql and 20261210180000_admin_quiz_edit_mobile.sql:
+-- admin_update_quiz(p_quiz_id text, p_patch jsonb) RETURNS jsonb, delegating to
+-- admin_quiz_apply_as, which raises not_admin (42501) unless
+-- admin_quiz_actor_is_admin, allow-lists the editable fields, validates the patch
+-- and writes the audit row. The parity patch's version returns boolean, renames
+-- p_patch to p_payload and drops the audit path; Postgres refuses it outright
+-- (42P13: cannot change return type of existing function) and the web admin editor
+-- calls it with p_patch by name. Kept as it is.
 
--- A super admin edits any quiz. The owner keeps using the plain update that the
--- quizzes_update_own policy already allows.
-CREATE OR REPLACE FUNCTION public.admin_update_quiz(p_quiz_id TEXT, p_payload JSONB)
-RETURNS BOOLEAN
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_admin BOOLEAN := FALSE;
-  v_rows INTEGER := 0;
-BEGIN
-  IF auth.uid() IS NULL THEN
-    RAISE EXCEPTION 'Authentication required';
-  END IF;
-
-  SELECT is_admin INTO v_admin FROM users WHERE uid = auth.uid()::text;
-  IF v_admin IS NOT TRUE THEN
-    RAISE EXCEPTION 'not_admin';
-  END IF;
-
-  UPDATE quizzes SET
-    title = COALESCE(p_payload->>'title', title),
-    description = COALESCE(p_payload->>'description', description),
-    category = COALESCE(p_payload->>'category', category),
-    time_limit = COALESCE(NULLIF(p_payload->>'time_limit', '')::INTEGER, time_limit),
-    questions = COALESCE(p_payload->'questions', questions)
-  WHERE id = p_quiz_id;
-
-  GET DIAGNOSTICS v_rows = ROW_COUNT;
-  RETURN v_rows > 0;
-END;
-$$;
-
-REVOKE ALL ON FUNCTION public.admin_update_quiz(TEXT, JSONB) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.admin_update_quiz(TEXT, JSONB) TO authenticated;
-
--- A super admin deletes any quiz, attempts and all. The owner keeps
--- delete_owned_quiz.
 CREATE OR REPLACE FUNCTION public.admin_delete_quiz(p_quiz_id TEXT)
 RETURNS BOOLEAN
 LANGUAGE plpgsql
@@ -79,6 +50,7 @@ GRANT EXECUTE ON FUNCTION public.admin_delete_quiz(TEXT) TO authenticated;
 --
 -- A completion stores no elapsed time, so the list cannot show one. It shows the
 -- score out of the quiz's questions, the number of attempts and the last date.
+
 CREATE OR REPLACE FUNCTION public.quiz_solvers(p_quiz_id TEXT)
 RETURNS TABLE (
   taker_id TEXT,
