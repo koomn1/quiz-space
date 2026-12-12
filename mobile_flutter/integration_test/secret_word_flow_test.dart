@@ -29,7 +29,7 @@ const _boardKey = Key('secret-word-board');
 /// back, and the four-minute test timeout was the only thing that ended it.
 /// Bound it, keep the picture when it comes, and let the stage play carry on
 /// when it does not.
-Future<void> _shoot(String name) async {
+Future<void> _shoot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
   try {
     await binding.takeScreenshot(name).timeout(const Duration(seconds: 15));
   } on TimeoutException {
@@ -221,7 +221,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await _mark(
         'convert 24-stage-one', binding.convertFlutterSurfaceToImage());
-    await _shoot('24-stage-one');
+    await _shoot(binding, '24-stage-one');
 
     for (final word in puzzle.words) {
       await _dragWord(tester, puzzle, word);
@@ -231,7 +231,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await _mark('convert 25-stage-one-password',
         binding.convertFlutterSurfaceToImage());
-    await _shoot('25-stage-one-password');
+    await _shoot(binding, '25-stage-one-password');
 
     // Spell the answer out of the tray: for each letter, the first tile still
     // holding it.
@@ -268,7 +268,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await _mark('convert 26-stage-one-cleared',
         binding.convertFlutterSurfaceToImage());
-    await _shoot('26-stage-one-cleared');
+    await _shoot(binding, '26-stage-one-cleared');
 
     // The clear reached the ladder once, for stage one, and the play paid once.
     expect(repository.clearedStages, [1],
