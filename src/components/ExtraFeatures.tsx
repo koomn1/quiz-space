@@ -112,14 +112,34 @@ interface CommunityPost {
 // re-renders it, and a re-render remounts this tab and refetches its data. So:
 // never write on mount, only when a person changes a filter; debounce; and
 // skip the write entirely when the query string is already what we would write.
+export type ExploreSort = 'newest' | 'topRated' | 'mostSolved' | 'alpha' | 'forYou';
+
+/**
+ * Arabic does not sort by code point. The default comparison puts أ and إ and آ
+ * after ي instead of beside ا, splits ة from ه and ي from ى, so a list sorted with
+ * it looks scrambled to anyone who reads Arabic. Intl.Collator('ar') is the one
+ * that knows the alphabet; it is built once because constructing it is the
+ * expensive part.
+ */
+const ARABIC_COLLATOR = new Intl.Collator('ar', { sensitivity: 'base', numeric: true });
+
+/** The orders the page offers, in the order they are shown. */
+const EXPLORE_SORTS: Array<{ id: ExploreSort; ar: string; en: string }> = [
+  { id: 'newest', ar: 'الأحدث', en: 'Newest' },
+  { id: 'topRated', ar: 'الأعلى تقييمًا', en: 'Top rated' },
+  { id: 'mostSolved', ar: 'الأكثر حلًا', en: 'Most solved' },
+  { id: 'alpha', ar: 'أبجدي', en: 'A–Z' },
+  { id: 'forYou', ar: 'لك', en: 'For you' },
+];
+
 export interface ExploreFilters {
   q: string;
   tag: string | null;
   subject: string | null;
-  feed: 'latest' | 'forYou';
+  sort: ExploreSort;
 }
 
-const EMPTY_EXPLORE_FILTERS: ExploreFilters = { q: '', tag: null, subject: null, feed: 'forYou' };
+const EMPTY_EXPLORE_FILTERS: ExploreFilters = { q: '', tag: null, subject: null, sort: 'newest' };
 
 function exploreUrlBag(): { params: URLSearchParams; target: 'hash' | 'search'; path: string } | null {
   if (typeof window === 'undefined') return null;
@@ -138,12 +158,20 @@ function exploreUrlBag(): { params: URLSearchParams; target: 'hash' | 'search'; 
 function readExploreFilters(): ExploreFilters {
   const bag = exploreUrlBag();
   if (!bag) return EMPTY_EXPLORE_FILTERS;
+  // `feed` is the old two-way flag; old links keep working and land on a sort.
+  const sort = bag.params.get('sort');
   const feed = bag.params.get('feed');
+  const known: ExploreSort[] = ['newest', 'topRated', 'mostSolved', 'alpha', 'forYou'];
+  const resolved: ExploreSort = known.includes(sort as ExploreSort)
+    ? (sort as ExploreSort)
+    : feed === 'forYou'
+      ? 'forYou'
+      : 'newest';
   return {
     q: bag.params.get('q') || '',
     tag: bag.params.get('tag'),
     subject: bag.params.get('subject'),
-    feed: feed === 'latest' ? 'latest' : 'forYou',
+    sort: resolved,
   };
 }
 
@@ -158,7 +186,8 @@ function writeExploreFilters(filters: ExploreFilters): void {
   put('q', filters.q.trim());
   put('tag', filters.tag);
   put('subject', filters.subject);
-  put('feed', filters.feed === 'latest' ? 'latest' : null);
+  put('sort', filters.sort === 'newest' ? null : filters.sort);
+  put('feed', null);
   const search = next.toString();
   if (search === bag.params.toString()) return;
   const base = window.location.pathname + window.location.search;
@@ -210,7 +239,7 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
   const [selectedTag, setSelectedTag] = useState<string | null>(initialFilters.tag);
   const [showAllFilters, setShowAllFilters] = useState(false);
   const isAr = lang === 'ar';
-  const [feedMode, setFeedMode] = useState<'latest' | 'forYou'>(initialFilters.feed);
+  const [sortMode, setSortMode] = useState<ExploreSort>(initialFilters.sort);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(initialFilters.subject);
 
   // Keep the address bar in step with the filters. The first render is skipped on
@@ -224,10 +253,10 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
       return;
     }
     const timer = window.setTimeout(() => {
-      writeExploreFilters({ q: search, tag: selectedTag, subject: selectedSubject, feed: feedMode });
+      writeExploreFilters({ q: search, tag: selectedTag, subject: selectedSubject, sort: sortMode });
     }, 400);
     return () => window.clearTimeout(timer);
-  }, [search, selectedTag, selectedSubject, feedMode]);
+  }, [search, selectedTag, selectedSubject, sortMode]);
   const [signals, setSignals] = useState<ForYouSignals>(EMPTY_SIGNALS);
   const [signedIn, setSignedIn] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -290,7 +319,36 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
     const matchesSubject = !selectedSubject || quizSubject(q) === selectedSubject;
     return matchesSearch && matchesTag && matchesSubject;
   });
-  const orderedQuizzes = feedMode === 'forYou' ? rankForYou(filtered, signals).map(r => r.quiz) : filtered;
+  /**
+   * The order the list is shown in. The catalog arrives newest first from the
+   * server, and that is the default here too, said out loud by the control: a
+   * feed whose order nobody can name reads as random. Rating and plays are on the
+   * same rows, so the two ranked orders need no second query, and ties fall back
+   * to newest so a list never reshuffles between renders.
+   */
+  const newestFirst = (left: Quiz, right: Quiz) =>
+    new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+  const orderedQuizzes = (() => {
+    if (sortMode === 'forYou') return rankForYou(filtered, signals).map(r => r.quiz);
+    const list = [...filtered];
+    if (sortMode === 'alpha') {
+      return list.sort((left, right) => ARABIC_COLLATOR.compare(left.title, right.title) || newestFirst(left, right));
+    }
+    if (sortMode === 'topRated') {
+      return list.sort(
+        (left, right) =>
+          (right.avgRating || 0) - (left.avgRating || 0) ||
+          (right.ratingsCount || 0) - (left.ratingsCount || 0) ||
+          newestFirst(left, right),
+      );
+    }
+    if (sortMode === 'mostSolved') {
+      return list.sort(
+        (left, right) => (right.totalPlays || 0) - (left.totalPlays || 0) || newestFirst(left, right),
+      );
+    }
+    return list.sort(newestFirst);
+  })();
   const hasActiveFilters = Boolean(search.trim() || selectedTag || selectedSubject);
 
   // Each card animates in from a scroll trigger that records its position when it mounts.
@@ -342,17 +400,45 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
         </div>
       </div>
 
-      {/* Feed mode + subject chips */}
+      {/* Sort + subject chips */}
       <div className="space-y-3" data-guide="explore-feed" data-testid="explore-feed-controls">
-        <div className="inline-flex rounded-2xl border border-slate-200 dark:border-slate-800 p-1 bg-white dark:bg-slate-900" role="tablist">
-          {(['forYou', 'latest'] as const).map(mode => (
-            <button key={mode} type="button" role="tab" aria-selected={feedMode === mode} onClick={() => setFeedMode(mode)}
-              className={`px-4 py-2 rounded-xl text-xs font-black ${feedMode === mode ? 'bg-primary text-white shadow-md shadow-primary/25' : 'text-slate-600 dark:text-slate-300'}`}>
-              {mode === 'forYou' ? (isAr ? 'لك' : 'For you') : (isAr ? 'الأحدث' : 'Latest')}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-black text-slate-500 dark:text-slate-400">
+            {isAr ? 'الترتيب' : 'Sort'}
+          </span>
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label={isAr ? 'ترتيب الاختبارات' : 'Sort quizzes'}
+            data-testid="explore-sort"
+          >
+            {EXPLORE_SORTS.map(option => {
+              const active = sortMode === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setSortMode(option.id)}
+                  data-testid={`explore-sort-${option.id}`}
+                  aria-pressed={active}
+                  className={`uipro-pill-badge min-h-8 cursor-pointer py-1.5 px-3.5 text-xs font-black ${
+                    active
+                      ? 'bg-primary text-white shadow-md shadow-primary/25'
+                      : 'border border-slate-200/80 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400'
+                  }`}
+                >
+                  {isAr ? option.ar : option.en}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        {feedMode === 'forYou' && !signedIn && (
+        <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400" data-testid="explore-sort-active">
+          {isAr
+            ? `الترتيب الحالي: ${(EXPLORE_SORTS.find(option => option.id === sortMode) || EXPLORE_SORTS[0]).ar}`
+            : `Sorted by ${(EXPLORE_SORTS.find(option => option.id === sortMode) || EXPLORE_SORTS[0]).en}`}
+        </p>
+        {sortMode === 'forYou' && !signedIn && (
           <p className="text-[11px] text-slate-400">{isAr ? 'سجّل الدخول ليتعلم الترتيب من اهتماماتك ومن تتابعهم.' : 'Sign in so the feed can learn from your interests and who you follow.'}</p>
         )}
         {subjectChips.length > 0 && (
@@ -419,7 +505,11 @@ export function ExploreSection({ quizzes, onStartQuiz, lang, onViewProfile, isPr
       )}
 
       {/* Quizzes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch justify-items-stretch content-start">
+      <div
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch justify-items-stretch content-start"
+        data-testid="explore-grid"
+        data-sort={sortMode}
+      >
         {orderedQuizzes.map((quiz, idx) => (
           <InteractiveQuizCard
             key={quiz.id}
