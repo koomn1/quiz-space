@@ -38,6 +38,24 @@ import {
 
 export const LEASE_MS = 5 * 60 * 1000;
 
+/**
+ * True when the text is already a sentence written for a person.
+ *
+ * The extraction path builds real reasons ("we split the file into one part and the model returned
+ * no question", "the reading of some parts did not finish"). cleanMessage used to replace every one
+ * of them with the same canned line, so the reason existed only in a log nobody reads. A sentence
+ * with Arabic letters in it, short enough to be a sentence and free of credentials or URLs, is the
+ * reason itself and is passed through; everything else still gets a canned line.
+ */
+function isUserFacingDiagnosis(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 400) return false;
+  const letters = trimmed.match(/[\u0600-\u06FF]/g)?.length ?? 0;
+  if (letters < 8) return false;
+  if (/bearer\s|api[_-]?key|https?:\/\/|sk-[a-z0-9]/i.test(trimmed)) return false;
+  return true;
+}
+
 export function cleanMessage(value: unknown): string {
   const text = value instanceof Error ? value.message : String(value || '');
   if (/no extractable text|no valid questions|did not contain any valid/i.test(text)) {
@@ -46,6 +64,7 @@ export function cleanMessage(value: unknown): string {
   if (/protected|password/i.test(text)) {
     return 'الملف محمي أو لا يمكن قراءته. أزل كلمة المرور ثم أعد المحاولة.';
   }
+  if (isUserFacingDiagnosis(text)) return text.trim();
   return 'تعذر إكمال استخراج الأسئلة من الملف. تأكد من أن الملف سليم ثم أعد المحاولة.';
 }
 
