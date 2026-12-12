@@ -13,6 +13,7 @@ import { translations } from '../lib/i18n';
 import { getApiUrl, getAppOrigin } from '../lib/origin';
 import { supabase } from '../lib/supabaseClient';
 import { mergeScannedFigureQuestions } from '../lib/mergeScannedFigureQuestions';
+import { isQuestionRow } from '../lib/questionRowShape';
 import { useQuizGenerator } from '../hooks/useQuizGenerator';
 import { ocrAttachment } from '../lib/cosmoOcr';
 import { generateQuizFromTranscription } from '../services/aiWorkerClient';
@@ -1376,6 +1377,9 @@ ${JSON.stringify(questionsForModel, null, 2)}${sourceContext ? `\n\nمقتطف �
     setDescription(effectiveDescription);
     const draftQuestions = filterGeneratedQuestionsByType(sourceQuestions, preferredQuestionTypes)
       .filter((question: any) => question?.type === 'essay' || (Array.isArray(question?.options) && question.options.filter((option: unknown) => typeof option === 'string' && option.trim()).length >= 2))
+      // A bare sentence with no choices and no answer is a description of the document, not a
+      // question from it; a live extraction put the topic line in as row 1.
+      .filter((question: any) => isQuestionRow(question))
       .map((question: any, index: number) => ({
         ...question,
         id: question.id || `q-post-extraction-${index}-${Date.now()}`,
