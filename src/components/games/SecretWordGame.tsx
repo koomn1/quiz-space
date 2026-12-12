@@ -589,14 +589,14 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
       data-stage={stage.id}
       data-theme={theme}
       className={`relative mx-auto w-full max-w-3xl overflow-hidden rounded-[26px] bg-[var(--sw-canvas)] font-['Cairo',sans-serif] text-[var(--sw-text)] ${className}`}
-      style={{ ...surfaceVars(theme), boxShadow: '0 18px 50px rgba(3, 23, 23, 0.45)' }}
+      style={{ ...surfaceVars(theme), boxShadow: '0 8px 22px rgba(3, 23, 23, 0.28)' }}
     >
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-40"
         style={{ background: `radial-gradient(120% 90% at 88% -30%, ${accent}22, rgba(243,246,244,0) 70%)` }}
       />
 
-      <div className="relative px-4 pb-4 pt-3">
+      <div className="relative px-4 pb-4 pt-4">
         <div
           className="rounded-[20px] border border-[var(--sw-border)] bg-[var(--sw-card)] p-[14px]"
           style={{ boxShadow: 'var(--sw-shadow-card)' }}
@@ -608,7 +608,8 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="رجوع للردهة"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--sw-border)] bg-[var(--sw-card)] text-[var(--sw-muted)] transition-colors hover:border-[var(--sw-edge)]"
+                data-testid="sw-back"
+                className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--sw-border)] bg-[var(--sw-card)] text-[var(--sw-muted)] transition-colors hover:border-[var(--sw-edge)] min-[460px]:flex"
               >
                 <ChevronLeft className="h-4 w-4 rotate-180" strokeWidth={2.6} />
               </button>
@@ -645,15 +646,16 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                 type="button"
                 onClick={() => setStagesOpen(true)}
                 data-testid="sw-stages"
-                className="flex items-center gap-1.5 rounded-[12px] border border-[var(--sw-border)] bg-[var(--sw-canvas)] px-3 py-[7px] text-[13.6px] font-black text-[var(--sw-text)] transition-colors hover:border-[var(--sw-edge)]"
+                className="flex h-[34px] items-center gap-1.5 rounded-[12px] border border-[var(--sw-border)] bg-[var(--sw-canvas)] px-2 py-[7px] text-[13.6px] font-black text-[var(--sw-text)] transition-colors hover:border-[var(--sw-edge)] min-[430px]:px-3"
               >
-                <span className="grid grid-cols-2 gap-0.5">
+                <span className="grid grid-cols-2 gap-0.5" aria-hidden="true">
                   <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--sw-muted)]" />
                   <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--sw-muted)]" />
                   <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--sw-muted)]" />
                   <span className="h-1.5 w-1.5 rounded-[2px] bg-[var(--sw-muted)]" />
                 </span>
-                المراحل
+                <span className="hidden min-[430px]:inline">المراحل</span>
+                <span className="sr-only min-[430px]:hidden">المراحل</span>
               </button>
               <button
                 type="button"
@@ -674,7 +676,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2" data-testid="sw-board-head">
+        <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+          <section className="rounded-2xl border border-[var(--sw-border)] bg-[var(--sw-card)] p-3 shadow-[0_1px_2px_rgba(20,36,29,0.04)]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2" data-testid="sw-board-head">
           <h3 className="text-[18.4px] font-extrabold leading-tight">{stage.title}</h3>
           <div className="flex flex-wrap items-center justify-end gap-1">
             <span
@@ -709,8 +713,6 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
           />
         </div>
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-          <section className="rounded-2xl border border-[var(--sw-border)] bg-[var(--sw-card)] p-3 shadow-[0_1px_2px_rgba(20,36,29,0.04)]">
             <div
               ref={gridRef}
               data-testid="sw-grid"
@@ -866,7 +868,9 @@ export const SecretWordGame: React.FC<SecretWordGameProps> = ({
                   className="flex items-center justify-center gap-1.5 rounded-[12px] border border-[var(--sw-border)] bg-[var(--sw-canvas)] px-2.5 py-2.5 text-[13.3px] font-bold text-[var(--sw-text)] transition-colors hover:border-[var(--sw-edge)] disabled:text-[var(--sw-faint)] disabled:opacity-60"
                 >
                   <KeyRound className="h-[15px] w-[15px]" strokeWidth={2.4} />
-                  <span className="truncate">كشف حرف من السر</span>
+                  <span className="truncate" aria-label="كشف حرف من السر">
+                    كشف حرف<span className="hidden min-[430px]:inline"> من السر</span>
+                  </span>
                   <span className="font-mono text-[10px] text-[var(--sw-faint)]">−{HINT_COST}</span>
                 </button>
               </div>
