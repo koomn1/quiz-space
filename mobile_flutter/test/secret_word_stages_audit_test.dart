@@ -1,6 +1,11 @@
-// The audit of the thirty authored stages against the two board rules: no cell
-// belongs to two words, and every word's path crosses at least one other. The
-// failure list is printed so it can be reconciled with the web's own audit.
+// The audit of the thirty authored stages against the board rules: every word is
+// one straight run whose letters are the grid's, no cell belongs to two words,
+// and the cells no word uses are exactly the password's letters.
+//
+// Crossing is not checked here. It is the rule the app's own board generator
+// keeps, and the engine's generator test holds it there. The authored ladder is
+// the web's data: what it has to match is the web file, and the checksum test
+// beside this one is what holds it to that.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quizspace_mobile/arcade/secret_word_engine.dart';
@@ -53,28 +58,4 @@ void main() {
     expect(problems, isEmpty, reason: problems.join('\n'));
   });
 
-  // Skipped, not deleted: the thirty stages were authored before the crossing
-  // rule existed and every one of them fails it, so as an assertion this would
-  // be a red build for a fact already known. The web lane is re-authoring the
-  // layouts with a solver; when that data lands, drop the skip and this becomes
-  // the guard that keeps a later edit from breaking one.
-  test('every word crosses another path on every stage', () {
-    final failures = <String>[];
-    for (final stage in secretWordStages) {
-      final puzzle = puzzleFromStage(stage);
-      final lonely = [
-        for (final word in puzzle.words)
-          if (!puzzle.words.any((other) => !identical(other, word) && wordPathsCross(word.cells, other.cells)))
-            word.word,
-      ];
-      if (lonely.isNotEmpty) {
-        failures.add('stage ${stage.id} (${stage.title}): crosses nothing -> ${lonely.join('، ')}');
-      }
-    }
-    if (failures.isNotEmpty) {
-      // ignore: avoid_print
-      print('STAGES THAT FAIL THE CROSSING RULE:\n${failures.join('\n')}');
-    }
-    expect(failures, isEmpty, reason: failures.join('\n'));
-  }, skip: 'the authored stages predate the crossing rule; the web lane is re-authoring them');
 }

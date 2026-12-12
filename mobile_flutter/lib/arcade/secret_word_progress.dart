@@ -44,10 +44,24 @@ int secretWordStarsForPenalties(int penalties) {
 
 /// A member's place in the ladder.
 class SecretWordProgress {
-  const SecretWordProgress({this.cleared = const {}, this.stagesSinceAd = 0});
+  const SecretWordProgress({
+    this.cleared = const {},
+    this.stagesSinceAd = 0,
+    this.openStage = 1,
+    this.stagesChecksum = secretWordStagesChecksum,
+  });
 
   /// The stars each cleared stage paid, by stage number.
   final Map<int, int> cleared;
+
+  /// The stage the member was last on. Kept so a resume opens where they were
+  /// rather than at the start of the ladder.
+  final int openStage;
+
+  /// The checksum of the stage data this copy was written against. The board is
+  /// the web's data, and it can be re-laid between two runs of the app, so a copy
+  /// that names a different board than the one in the build is stale.
+  final String stagesChecksum;
 
   /// Stages cleared since the last ad played. The screen uses it to know when
   /// an ad is due; the count itself is the server's on the web.
@@ -61,6 +75,32 @@ class SecretWordProgress {
   }
 
   int get nextStage => secretWordNextStage(highestCleared);
+
+  /// Whether this copy was written against the stage data this build carries.
+  bool get isCurrentBoard => stagesChecksum == secretWordStagesChecksum;
+
+  /// The copy to play from. The cleared stages are the member's place and are
+  /// kept whatever the board looks like, because the ladder does not change and
+  /// the server is the record of it. What a changed board does invalidate is the
+  /// board itself: a stage that was open is opened again from its first frame,
+  /// so nothing is resumed onto letters that no longer exist. Nothing here pays
+  /// or clears anything: a clear is only ever recorded by finishing a stage.
+  SecretWordProgress reconciled() {
+    if (isCurrentBoard) {
+      return SecretWordProgress(
+        cleared: cleared,
+        stagesSinceAd: stagesSinceAd,
+        openStage: openStage.clamp(1, secretWordStageCount),
+        stagesChecksum: stagesChecksum,
+      );
+    }
+    return SecretWordProgress(
+      cleared: cleared,
+      stagesSinceAd: stagesSinceAd,
+      openStage: nextStage,
+      stagesChecksum: secretWordStagesChecksum,
+    );
+  }
 
   bool get complete => highestCleared >= secretWordStageCount;
 
@@ -78,9 +118,12 @@ class SecretWordProgress {
     final wasCleared = cleared.containsKey(stage);
     final kept = wasCleared && cleared[stage]! > stars ? cleared[stage]! : stars;
     final next = Map<int, int>.from(cleared)..[stage] = kept;
+    final newHighest = next.keys.reduce((a, b) => a > b ? a : b);
     return SecretWordProgress(
       cleared: next,
       stagesSinceAd: wasCleared ? stagesSinceAd : stagesSinceAd + 1,
+      openStage: secretWordNextStage(newHighest),
+      stagesChecksum: secretWordStagesChecksum,
     );
   }
 
@@ -93,6 +136,8 @@ class SecretWordProgress {
           for (final entry in cleared.entries) '${entry.key}': entry.value,
         },
         'stages_since_ad': stagesSinceAd,
+        'open_stage': openStage,
+        'stages_checksum': stagesChecksum,
       };
 
   static SecretWordProgress fromJson(Object? value) {
@@ -113,9 +158,16 @@ class SecretWordProgress {
     }
     final since = value['stages_since_ad'];
     final stagesSinceAd = since is num ? since.toInt() : 0;
+    final open = value['open_stage'];
+    final openStage = open is num ? open.toInt() : 1;
+    final checksum = value['stages_checksum'];
     return SecretWordProgress(
       cleared: cleared,
       stagesSinceAd: stagesSinceAd < 0 ? 0 : stagesSinceAd,
+      openStage: openStage < 1 ? 1 : openStage,
+      // A copy written before the checksum existed names no board at all, and a
+      // board it cannot name is one this build cannot vouch for.
+      stagesChecksum: checksum is String ? checksum : '',
     );
   }
 
@@ -146,6 +198,10 @@ class SecretWordProgress {
     return SecretWordProgress(
       cleared: cleared,
       stagesSinceAd: stagesSinceAd < 0 ? 0 : stagesSinceAd,
+      openStage: secretWordNextStage(cleared.isEmpty
+          ? 0
+          : cleared.keys.reduce((a, b) => a > b ? a : b)),
+      stagesChecksum: secretWordStagesChecksum,
     );
   }
 }

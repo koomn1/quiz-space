@@ -97,11 +97,16 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   /// then asks the server, which is the record both the site and the app keep.
   Future<void> _loadProgress() async {
     if (!_onLadder) return;
-    final local = await _progressStore.load(_uid);
+    // A copy written against a board this build no longer carries is not resumed
+    // onto it: the cleared stages stay, and the stage it opens is drawn from the
+    // data in hand. Nothing is cleared or paid by that.
+    final local = (await _progressStore.load(_uid)).reconciled();
     if (!mounted) return;
     setState(() {
       _progress = local;
-      if (widget.stageNumber == null) _openStage(local.nextStage, rebuild: false);
+      if (widget.stageNumber == null) {
+        _openStage(local.openStage, rebuild: false);
+      }
     });
     SecretWordProgress? remote;
     try {
@@ -113,12 +118,12 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     if (!mounted) return;
     // A fresh final, so the null check holds where the closures below read it:
     // a nullable local assigned in a try is not promoted inside a closure.
-    final fromServer = remote;
+    final fromServer = remote?.reconciled();
     if (fromServer == null) return;
     setState(() {
       _progress = fromServer;
       if (widget.stageNumber == null) {
-        _openStage(fromServer.nextStage, rebuild: false);
+        _openStage(fromServer.openStage, rebuild: false);
       }
     });
     await _progressStore.save(_uid, fromServer);
