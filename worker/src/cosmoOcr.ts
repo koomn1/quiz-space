@@ -107,7 +107,7 @@ export async function ocrPages(env: Env, pages: OcrPageInput[], visionProvider?:
   results.sort((a, b) => a.page - b.page);
   const failed = results.filter(r => r.failed).map(r => r.page);
   const text = results.map(r => r.text).join('\n\n');
-  const names = (pick: (read: OcrPageText) => string) => [...new Set(results.map(pick).filter(Boolean))].join(', ');
+  const names = (pick: (read: OcrPageText) => string | undefined) => [...new Set(results.map(pick).filter(Boolean))].join(', ');
   return {
     pages: results,
     chars: text.length,

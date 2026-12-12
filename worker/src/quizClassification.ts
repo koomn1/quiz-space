@@ -391,7 +391,7 @@ export async function classifyPendingQuizzes(
         continue;
       }
       result.classified += 1;
-      if (result.sample.length < 5) result.sample.push({ id: row.id, category: outcome.parsed.category, tags: outcome.parsed.tags });
+      if (result.sample.length < 5) result.sample.push({ id: row.id, category: outcome.parsed.category ?? '', tags: outcome.parsed.tags });
     } catch (error) {
       result.failed += 1;
       const message = error instanceof Error ? error.message : String(error);

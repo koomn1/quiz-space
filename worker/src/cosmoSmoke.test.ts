@@ -3,7 +3,7 @@
  * any change to the tools, the edit loop or the file storage: `npx vitest run worker/src/cosmoSmoke.test.ts` from the
  * repo root. It needs no credentials and no network; the model and storage are the only things faked.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync as readFileSyncUntyped } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +11,16 @@ const replies: string[] = [];
 vi.mock('./providerChain', () => ({ generateWithProviderChain: vi.fn(async () => ({ text: replies.shift() ?? 'تم', provider: 'smoke', model: 'smoke' })) }));
 
 import { runCosmoTool, runCosmoEditLoop, runCosmoPdfLoop } from './cosmoTools';
+
+// @cloudflare/workers-types shims node:fs, node:path and node:url with zero-argument
+// functions, so the fixture path is plain string work on import.meta.url and the read goes
+// through one cast. The tests run on POSIX, where that URL is file:///abs/path/x.test.ts.
+const fixturesDir = decodeURIComponent(import.meta.url.replace(/^file:\/\//, '').replace(/\/[^/]+$/, ''));
+const readFileSync = readFileSyncUntyped as unknown as (path: string) => Buffer;
+const fixturePath = (name: string) => `${fixturesDir}/fixtures/${name}`;
+// Buffer from the workers shim declares toString() with no encoding.
+const readFixture = (name: string) =>
+  (readFileSync(fixturePath(name)) as unknown as { toString(encoding: string): string }).toString('base64');
 
 const env = {
   SUPABASE_URL: 'https://smoke.supabase.co',
@@ -27,7 +37,7 @@ const ctx = (attachment?: { data: string; mimeType: string; name: string }) => (
   requestText: 'اعملي ملف csv فيه درجات الطلاب',
   ...(attachment ? { attachment } : {}),
 });
-const fixture = (name: string, mimeType = '') => ({ data: readFileSync(new URL(`./fixtures/${name}`, import.meta.url)).toString('base64'), mimeType, name });
+const fixture = (name: string, mimeType = '') => ({ data: readFixture(name), mimeType, name });
 
 /** A real PDF, built in memory so no binary fixture has to live in the repo. */
 const pdfFixture = async (pages: number) => {

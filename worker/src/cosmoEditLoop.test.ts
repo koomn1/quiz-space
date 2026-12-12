@@ -1,12 +1,22 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync as readFileSyncUntyped } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const replies: string[] = [];
 vi.mock('./providerChain', () => ({ generateWithProviderChain: vi.fn(async () => ({ text: replies.shift() ?? 'خلص', provider: 'x', model: 'y' })) }));
 import { detectEditIntent, runCosmoEditLoop } from './cosmoTools';
 
+// @cloudflare/workers-types shims node:fs, node:path and node:url with zero-argument
+// functions, so the fixture path is plain string work on import.meta.url and the read goes
+// through one cast. The tests run on POSIX, where that URL is file:///abs/path/x.test.ts.
+const fixturesDir = decodeURIComponent(import.meta.url.replace(/^file:\/\//, '').replace(/\/[^/]+$/, ''));
+const readFileSync = readFileSyncUntyped as unknown as (path: string) => Buffer;
+const fixturePath = (name: string) => `${fixturesDir}/fixtures/${name}`;
+// Buffer from the workers shim declares toString() with no encoding.
+const readFixture = (name: string) =>
+  (readFileSync(fixturePath(name)) as unknown as { toString(encoding: string): string }).toString('base64');
+
 const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' } as any;
-const att = (n: string, m: string) => ({ name: n, mimeType: m, data: readFileSync(new URL(`./fixtures/${n}`, import.meta.url)).toString('base64') });
+const att = (n: string, m: string) => ({ name: n, mimeType: m, data: readFixture(n) });
 const call = (name: string, args: unknown) => `<tool_call>${JSON.stringify({ name, args })}</tool_call>`;
 const ctx = (a: any) => ({ env, request: new Request('https://w'), userId: 'u1', isGuest: false, attachment: a });
 
