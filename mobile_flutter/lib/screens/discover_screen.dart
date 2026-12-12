@@ -27,6 +27,18 @@ class DiscoverScreen extends StatefulWidget {
   State<DiscoverScreen> createState() => _DiscoverScreenState();
 }
 
+/// How the page orders what it already has. The server sends the newest first and
+/// nothing else, so the other three are sorted here, over the same rows: no extra
+/// request, and no second answer from the server to disagree with.
+enum DiscoverSort { newest, alphabetical, topRated, mostSolved }
+
+const _sortLabels = <DiscoverSort, String>{
+  DiscoverSort.newest: 'الأحدث',
+  DiscoverSort.alphabetical: 'أبجديًا',
+  DiscoverSort.topRated: 'الأعلى تقييمًا',
+  DiscoverSort.mostSolved: 'الأكثر حلًا',
+};
+
 class _DiscoverScreenState extends State<DiscoverScreen> {
   final _searchController = TextEditingController();
   Timer? _debounce;
@@ -34,6 +46,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   bool _loading = true;
   Object? _error;
   String _category = _allCategories;
+  DiscoverSort _sort = DiscoverSort.newest;
 
   static const _allCategories = 'الكل';
 
@@ -60,9 +73,36 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     return [_allCategories, ...seen];
   }
 
-  List<QuizModel> get _visible => _category == _allCategories
-      ? _quizzes
-      : _quizzes.where((quiz) => quiz.category.trim() == _category).toList();
+  List<QuizModel> get _visible {
+    final rows = _category == _allCategories
+        ? [..._quizzes]
+        : _quizzes.where((quiz) => quiz.category.trim() == _category).toList();
+    switch (_sort) {
+      case DiscoverSort.newest:
+        // The server's order already; a row without a date keeps its place.
+        rows.sort((a, b) {
+          final left = a.createdAt;
+          final right = b.createdAt;
+          if (left == null && right == null) return 0;
+          if (left == null) return 1;
+          if (right == null) return -1;
+          return right.compareTo(left);
+        });
+      case DiscoverSort.alphabetical:
+        rows.sort((a, b) => a.title.trim().compareTo(b.title.trim()));
+      case DiscoverSort.topRated:
+        rows.sort((a, b) {
+          final byRating = b.averageRating.compareTo(a.averageRating);
+          return byRating != 0 ? byRating : b.totalPlays.compareTo(a.totalPlays);
+        });
+      case DiscoverSort.mostSolved:
+        rows.sort((a, b) {
+          final byPlays = b.totalPlays.compareTo(a.totalPlays);
+          return byPlays != 0 ? byPlays : b.averageRating.compareTo(a.averageRating);
+        });
+    }
+    return rows;
+  }
 
   void _onSearchChanged(String value) {
     _debounce?.cancel();
@@ -99,6 +139,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.qs;
     final quizzes = _visible;
     // No Scaffold and no AppBar: the shell already draws the header for this tab,
     // and a second title bar under it read as two headers for one page.
@@ -118,6 +159,30 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             const SizedBox(height: QsSpace.md),
           ],
           QsSearchField(controller: _searchController, onChanged: _onSearchChanged),
+          const SizedBox(height: QsSpace.md),
+          // Four orders on one line, wrapped rather than scrolled: an option a
+          // person has to swipe sideways to find is an option most will not know
+          // is there.
+          Row(
+            children: [
+              Icon(Icons.swap_vert_rounded, size: 18, color: t.muted),
+              const SizedBox(width: 6),
+              Text('الترتيب', style: QsType.micro(t)),
+            ],
+          ),
+          const SizedBox(height: QsSpace.xs),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final sort in DiscoverSort.values)
+                _SortChip(
+                  label: _sortLabels[sort]!,
+                  active: sort == _sort,
+                  onTap: () => setState(() => _sort = sort),
+                ),
+            ],
+          ),
           if (_categories.length > 1) ...[
             const SizedBox(height: QsSpace.md),
             QsFilterChips(
@@ -151,6 +216,41 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ),
               ),
         ],
+      ),
+    );
+  }
+}
+
+/// One order in the sort row: a pill that says what it will do, and shows when it
+/// is the one in use.
+class _SortChip extends StatelessWidget {
+  const _SortChip({required this.label, required this.active, required this.onTap});
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(QsRadius.chip),
+      child: AnimatedContainer(
+        duration: QsMotion.press,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? t.primary : t.surface,
+          borderRadius: BorderRadius.circular(QsRadius.chip),
+          border: Border.all(color: active ? t.primary : t.border),
+        ),
+        child: Text(
+          label,
+          style: QsType.micro(t).copyWith(
+            color: active ? t.surface : t.text,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ),
     );
   }
