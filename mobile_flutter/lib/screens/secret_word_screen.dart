@@ -495,7 +495,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     final answer = _puzzle.answer;
     final side = _referenceBoardSide(context);
     final page = ColoredBox(
-          color: SwDesign.page,
+          color: SwPalette.of(context).page,
           child: Column(
             children: [
               Padding(
@@ -530,7 +530,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                                   .map((cell) =>
                                       _puzzle.letterAt(cell.$1, cell.$2))
                                   .join())),
-                  accent: t.primary,
+                  accent: swAccent(t),
                   board: SizedBox(
                       width: side,
                       height: side,
@@ -552,7 +552,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                                 label: placed.word,
                                 ribbon: _ribbonForWord(placed.word)),
                         ],
-                        accent: t.primary,
+                        accent: swAccent(t),
                         onRevealWord: _hint,
                         onRevealLetter: _revealSecretLetter,
                         canRevealLetter: _canRevealSecretLetter,
@@ -578,7 +578,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                             ),
                         ],
                         open: true,
-                        accent: t.primary,
+                        accent: swAccent(t),
                         flash: _riddleFlash,
                         finished: _finished,
                         onPick: _pickLetter,
@@ -1146,6 +1146,7 @@ class _Board extends StatelessWidget {
                             rows: puzzle.rows,
                             columns: puzzle.columns,
                             size: size,
+                            line: SwPalette.of(context).cellHairline,
                           ),
                         ),
                       ),
@@ -1257,16 +1258,23 @@ class _Board extends StatelessWidget {
 /// behind the letters so the grid reads as ruled paper rather than tiles.
 class _GridPainter extends CustomPainter {
   const _GridPainter(
-      {required this.rows, required this.columns, required this.size});
+      {required this.rows,
+      required this.columns,
+      required this.size,
+      required this.line});
 
   final int rows;
   final int columns;
   final double size;
 
+  /// The hairline between two cells: the file's on the light board, the app's
+  /// teal border on the dark one.
+  final Color line;
+
   @override
   void paint(Canvas canvas, Size canvasSize) {
     final line = Paint()
-      ..color = SwDesign.cellHairline
+      ..color = this.line
       ..strokeWidth = 0.5
       ..style = PaintingStyle.stroke;
     for (var column = 1; column < columns; column++) {
@@ -1281,7 +1289,10 @@ class _GridPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GridPainter old) =>
-      old.rows != rows || old.columns != columns || old.size != size;
+      old.rows != rows ||
+      old.columns != columns ||
+      old.size != size ||
+      old.line != line;
 }
 
 /// The ribbons: one line per found word, between the centres of its two end
@@ -1481,13 +1492,16 @@ class _CellPlate extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          // On the file's board a leftover cell is an empty cell of the grid,
-          // like any other: the hairline already draws it, and filling or
-          // outlining it would turn a solved board into a crossword of boxes.
+          // A leftover cell on the file's board is the answer's own cell: it
+          // takes a soft fill of the accent, with the letter left in the ink of
+          // the theme, so the answer reads without turning a solved board into
+          // a crossword of outlined boxes.
           color: lifted
               ? t.primary
               : (flat
-                  ? Colors.transparent
+                  ? (leftover
+                      ? swAccent(t).withValues(alpha: t.isDark ? .22 : .16)
+                      : Colors.transparent)
                   : (leftover ? t.canvas : t.surface)),
           borderRadius: flat ? null : BorderRadius.circular(QsRadius.tile / 2),
           border: flat

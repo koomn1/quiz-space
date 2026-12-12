@@ -5,10 +5,10 @@
 // from the file, kept in [SwDesign] so a change is one line rather than a hunt
 // through the widgets.
 //
-// The file is a light design: cream page, white cards, one hairline. The dark
-// theme is the app's own, so these cards take their page and card colours from
-// [SwDesign] rather than from the theme, and the arcade's dark surface is a
-// separate pass rather than something guessed here.
+// The file is a light design: cream page, white cards, one hairline. Every
+// colour here comes from [SwPalette], which holds the file's values for the
+// light theme and the same roles in the app's own dark tokens, so the page is
+// readable in both rather than inverting into white on white.
 import 'package:flutter/material.dart';
 
 import '../design/qs_game_type.dart';
@@ -64,6 +64,141 @@ class SwDesign {
   }
 }
 
+/// Every colour the five cards need, resolved for the theme in use.
+///
+/// The file's values are the light column. The dark column is not the light one
+/// inverted: each role takes the token the rest of the app already uses for it
+/// (canvas, surface, border, the amber and the olive), so a dark board reads as
+/// the app's dark arcade rather than as a dimmed sheet of paper.
+@immutable
+class SwPalette {
+  const SwPalette({
+    required this.page,
+    required this.card,
+    required this.cardBorder,
+    required this.cardShadow,
+    required this.markFill,
+    required this.markBorder,
+    required this.markInk,
+    required this.hintFill,
+    required this.hintBorder,
+    required this.hintText,
+    required this.boardBorder,
+    required this.cellHairline,
+    required this.keyFill,
+    required this.keyBorder,
+    required this.keyText,
+    required this.slotDashed,
+    required this.hintSlotFill,
+    required this.hintSlotBorder,
+    required this.hintSlotText,
+    required this.trayFill,
+    required this.trayEdge,
+    required this.trayShadow,
+    required this.passwordBorder,
+    required this.passwordOpenTop,
+    required this.passwordOpenBottom,
+    required this.liveBarBorder,
+  });
+
+  final Color page;
+  final Color card;
+  final Color cardBorder;
+  final List<BoxShadow> cardShadow;
+  final Color markFill;
+  final Color markBorder;
+  final Color markInk;
+  final Color hintFill;
+  final Color hintBorder;
+  final Color hintText;
+  final Color boardBorder;
+  final Color cellHairline;
+  final Color keyFill;
+  final Color keyBorder;
+  final Color keyText;
+  final Color slotDashed;
+  final Color hintSlotFill;
+  final Color hintSlotBorder;
+  final Color hintSlotText;
+  final Color trayFill;
+  final Color trayEdge;
+  final Color trayShadow;
+  final Color passwordBorder;
+  final Color passwordOpenTop;
+  final Color passwordOpenBottom;
+  final Color liveBarBorder;
+
+  static SwPalette of(BuildContext context) =>
+      context.qs.isDark ? _dark : _light;
+
+  /// The file's own values.
+  static const SwPalette _light = SwPalette(
+    page: SwDesign.page,
+    card: SwDesign.card,
+    cardBorder: SwDesign.cardBorder,
+    cardShadow: SwDesign.cardShadow,
+    markFill: SwDesign.markFill,
+    markBorder: SwDesign.markBorder,
+    markInk: Color(0xFF0F766E),
+    hintFill: SwDesign.hintFill,
+    hintBorder: SwDesign.hintBorder,
+    hintText: SwDesign.hintText,
+    boardBorder: SwDesign.boardBorder,
+    cellHairline: SwDesign.cellHairline,
+    keyFill: SwDesign.keyFill,
+    keyBorder: SwDesign.keyBorder,
+    keyText: SwDesign.keyText,
+    slotDashed: SwDesign.slotDashed,
+    hintSlotFill: SwDesign.hintSlotFill,
+    hintSlotBorder: SwDesign.hintSlotBorder,
+    hintSlotText: SwDesign.hintSlotText,
+    trayFill: Color(0xFFFFFFFF),
+    trayEdge: SwDesign.slotDashed,
+    trayShadow: SwDesign.slotDashed,
+    passwordBorder: Color(0xFFFDE68A),
+    passwordOpenTop: Color(0xFFFFFBEB),
+    passwordOpenBottom: Color(0xFFFFFFFF),
+    liveBarBorder: Color(0xFFB7DFD0),
+  );
+
+  /// The app's dark tokens in the same roles: canvas, surface, surface-strong,
+  /// the teal border, the amber and the olive.
+  static const SwPalette _dark = SwPalette(
+    page: Color(0xFF031717),
+    card: Color(0xFF072424),
+    cardBorder: Color(0x382AC3BB),
+    cardShadow: [
+      BoxShadow(color: Color(0x33000000), blurRadius: 24, offset: Offset(0, 10)),
+    ],
+    markFill: Color(0xFF0C3232),
+    markBorder: Color(0x382AC3BB),
+    markInk: Color(0xFF2AC3BB),
+    hintFill: Color(0x24FBBF24),
+    hintBorder: Color(0x66FBBF24),
+    hintText: Color(0xFFFBBF24),
+    boardBorder: Color(0x552AC3BB),
+    cellHairline: Color(0x242AC3BB),
+    keyFill: Color(0x24FBBF24),
+    keyBorder: Color(0x66FBBF24),
+    keyText: Color(0xFFFBBF24),
+    slotDashed: Color(0x4D2AC3BB),
+    hintSlotFill: Color(0x244ADE80),
+    hintSlotBorder: Color(0x994ADE80),
+    hintSlotText: Color(0xFF4ADE80),
+    trayFill: Color(0xFF0C3232),
+    trayEdge: Color(0x4D2AC3BB),
+    trayShadow: Color(0xFF031717),
+    passwordBorder: Color(0x80FBBF24),
+    passwordOpenTop: Color(0xFF1A3024),
+    passwordOpenBottom: Color(0xFF072424),
+    liveBarBorder: Color(0x4D2AC3BB),
+  );
+}
+
+/// The arcade accent as ink. Petrol is the light theme's accent; on the dark
+/// surface it is too dark to read, so the dark theme uses its bright teal.
+Color swAccent(QsTokens t) => t.isDark ? t.secondary : t.primary;
+
 /// One card of the file: white, 20 radius, a hairline, the soft shadow.
 class SwCard extends StatelessWidget {
   const SwCard({super.key, required this.child, this.padding, this.border, this.gradient});
@@ -75,14 +210,15 @@ class SwCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = SwPalette.of(context);
     return Container(
       padding: padding ?? const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: gradient == null ? SwDesign.card : null,
+        color: gradient == null ? p.card : null,
         gradient: gradient,
         borderRadius: BorderRadius.circular(SwDesign.cardRadius),
-        border: Border.all(color: border ?? SwDesign.cardBorder, width: border == null ? 1 : 1.5),
-        boxShadow: SwDesign.cardShadow,
+        border: Border.all(color: border ?? p.cardBorder, width: border == null ? 1 : 1.5),
+        boxShadow: p.cardShadow,
       ),
       child: child,
     );
@@ -115,6 +251,7 @@ class SwHeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final p = SwPalette.of(context);
     return SwCard(
       child: Row(
         children: [
@@ -122,11 +259,11 @@ class SwHeaderCard extends StatelessWidget {
             width: SwDesign.markSize,
             height: SwDesign.markSize,
             decoration: BoxDecoration(
-              color: SwDesign.markFill,
+              color: p.markFill,
               borderRadius: BorderRadius.circular(SwDesign.markRadius),
-              border: Border.all(color: SwDesign.markBorder),
+              border: Border.all(color: p.markBorder),
             ),
-            child: const Icon(Icons.eco_rounded, size: 20, color: Color(0xFF0F766E)),
+            child: Icon(Icons.eco_rounded, size: 20, color: p.markInk),
           ),
           const SizedBox(width: QsSpace.sm),
           Expanded(
@@ -160,13 +297,12 @@ class SwHeaderCard extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
-                      color: SwDesign.hintFill,
+                      color: p.hintFill,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: SwDesign.hintBorder),
+                      border: Border.all(color: p.hintBorder),
                     ),
                     child: Text('$hintsUsed',
-                        style: GameType.label(t,
-                            size: 12, color: SwDesign.hintText)),
+                        style: GameType.label(t, size: 12, color: p.hintText)),
                   ),
                 _SwPill(label: 'المراحل', onTap: onStages),
                 _SwPill(
@@ -195,15 +331,16 @@ class _SwPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final p = SwPalette.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: SwDesign.page,
+          color: p.page,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: SwDesign.cardBorder),
+          border: Border.all(color: p.cardBorder),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -254,6 +391,7 @@ class SwBoardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final p = SwPalette.of(context);
     return SwCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,9 +428,9 @@ class SwBoardCard extends StatelessWidget {
             child: Container(
               constraints: const BoxConstraints(maxWidth: SwDesign.boardMaxSide),
               decoration: BoxDecoration(
-                color: SwDesign.card,
+                color: p.card,
                 borderRadius: BorderRadius.circular(SwDesign.boardRadius),
-                border: Border.all(color: SwDesign.boardBorder, width: 1.5),
+                border: Border.all(color: p.boardBorder, width: 1.5),
               ),
               clipBehavior: Clip.antiAlias,
               child: board,
@@ -306,7 +444,7 @@ class SwBoardCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: accent.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0xFFB7DFD0)),
+              border: Border.all(color: p.liveBarBorder),
             ),
             child: Text(
               liveLabel ?? 'اسحب على حروف الكلمة',
@@ -368,6 +506,7 @@ class SwWordBankCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final p = SwPalette.of(context);
     return SwCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -386,7 +525,7 @@ class SwWordBankCard extends StatelessWidget {
           const SizedBox(height: QsSpace.sm),
           Wrap(spacing: 6, runSpacing: 6, children: chips),
           const SizedBox(height: QsSpace.sm),
-          Container(height: 1, color: SwDesign.cardBorder),
+          Container(height: 1, color: p.cardBorder),
           const SizedBox(height: QsSpace.sm),
           Row(
             children: [
@@ -420,6 +559,7 @@ class _SwHintButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final p = SwPalette.of(context);
     final enabled = onTap != null;
     final colour = enabled ? t.text : t.muted.withValues(alpha: .6);
     return InkWell(
@@ -428,9 +568,9 @@ class _SwHintButton extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
-          color: SwDesign.page,
+          color: p.page,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: SwDesign.cardBorder),
+          border: Border.all(color: p.cardBorder),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -502,13 +642,14 @@ class SwPasswordCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final p = SwPalette.of(context);
     return SwCard(
-      border: const Color(0xFFFDE68A),
+      border: p.passwordBorder,
       gradient: open
-          ? const LinearGradient(
+          ? LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFFFFFBEB), Color(0xFFFFFFFF)],
+              colors: [p.passwordOpenTop, p.passwordOpenBottom],
             )
           : null,
       child: Column(
@@ -520,11 +661,11 @@ class SwPasswordCard extends StatelessWidget {
                 width: SwDesign.markSize,
                 height: SwDesign.markSize,
                 decoration: BoxDecoration(
-                  color: SwDesign.keyFill,
+                  color: p.keyFill,
                   borderRadius: BorderRadius.circular(SwDesign.markRadius),
-                  border: Border.all(color: SwDesign.keyBorder),
+                  border: Border.all(color: p.keyBorder),
                 ),
-                child: const Icon(Icons.key_rounded, size: 20, color: SwDesign.keyText),
+                child: Icon(Icons.key_rounded, size: 20, color: p.keyText),
               ),
               const SizedBox(width: QsSpace.sm),
               Expanded(
@@ -613,14 +754,13 @@ class _SwSlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final p = SwPalette.of(context);
     final filled = letter != null;
     final fill = hintFilled
-        ? SwDesign.hintSlotFill
+        ? p.hintSlotFill
         : (filled ? accent.withValues(alpha: .14) : Colors.transparent);
-    final edge = hintFilled
-        ? SwDesign.hintSlotBorder
-        : (filled ? accent : SwDesign.slotDashed);
-    final text = hintFilled ? SwDesign.hintSlotText : (filled ? accent : t.muted);
+    final edge = hintFilled ? p.hintSlotBorder : (filled ? accent : p.slotDashed);
+    final text = hintFilled ? p.hintSlotText : (filled ? accent : t.muted);
     return Container(
       width: 40,
       height: 44,
@@ -649,6 +789,7 @@ class _SwTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final p = SwPalette.of(context);
     return Opacity(
       opacity: spent ? .35 : 1,
       child: InkWell(
@@ -658,11 +799,11 @@ class _SwTile extends StatelessWidget {
           constraints: const BoxConstraints(minWidth: 36, minHeight: 38),
           padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: p.trayFill,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: SwDesign.slotDashed),
-            boxShadow: const [
-              BoxShadow(color: SwDesign.slotDashed, offset: Offset(0, 2)),
+            border: Border.all(color: p.trayEdge),
+            boxShadow: [
+              BoxShadow(color: p.trayShadow, offset: const Offset(0, 2)),
             ],
           ),
           // A tile is the size of its letter, not the width of the row: without
