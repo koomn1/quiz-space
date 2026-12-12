@@ -475,6 +475,74 @@ class QuizSpaceRepository {
     return QuizDetailModel.fromMap(quiz);
   }
 
+  /// The quiz as its maker left it, answer key included, so the creator screen
+  /// can open already filled. The server answers this for the quiz's own maker
+  /// (and for an admin); anyone else is refused there, not here.
+  Future<QuizDetailModel> loadQuizEditDraft(String quizId) async {
+    final normalized = quizId.trim();
+    if (normalized.isEmpty) throw const MobileSessionException('رقم الاختبار غير صحيح.');
+    try {
+      final payload = await _invokeMobileSession(action: 'quiz_edit_draft', quizId: normalized);
+      final quiz = _asMap(payload['quiz']);
+      if (quiz == null) throw const MobileSessionException('تعذر فتح الاختبار للتعديل.');
+      return QuizDetailModel.fromMap(quiz);
+    } on MobileSessionException catch (error) {
+      throw _ownerRefusal(error);
+    }
+  }
+
+  /// The server's refusals, in words a member reads. The code it sends is for
+  /// the app, not for the screen.
+  MobileSessionException _ownerRefusal(MobileSessionException error) {
+    if (error.message == 'not_owner') {
+      return const MobileSessionException('الاختبار ده مش من اختباراتك، فمش هينفع تعدله.');
+    }
+    if (error.message == 'quiz_not_found') {
+      return const MobileSessionException('الاختبار ده مش موجود، يمكن اتحذف.');
+    }
+    return error;
+  }
+
+  /// Saves a maker's edit of their own quiz. The server applies the patch only
+  /// when the quiz's creator is the caller, so this cannot change someone
+  /// else's quiz however it is called.
+  Future<QuizDetailModel> updateOwnQuiz({
+    required String quizId,
+    required String title,
+    required String description,
+    required String category,
+    required List<Map<String, dynamic>> questions,
+  }) async {
+    final normalizedQuizId = quizId.trim();
+    if (normalizedQuizId.isEmpty) throw const MobileSessionException('رقم الاختبار غير صحيح.');
+    final normalizedTitle = title.trim();
+    if (normalizedTitle.length < 2 || normalizedTitle.length > 160) {
+      throw const MobileSessionException('اسم الاختبار لازم يكون بين حرفين و160 حرفًا.');
+    }
+    if (questions.isEmpty || questions.length > 200) {
+      throw const MobileSessionException('الاختبار لازم يحتوي من سؤال واحد إلى 200 سؤال.');
+    }
+    try {
+      final payload = await _invokeMobileSession(
+        action: 'update_quiz',
+        quizId: normalizedQuizId,
+        extra: {
+          'patch': {
+            'title': normalizedTitle,
+            'description': description.trim(),
+            'category': category.trim().isEmpty ? 'عام' : category.trim(),
+            'questions': questions,
+          },
+        },
+      );
+      final quiz = _asMap(payload['quiz']);
+      if (quiz == null) throw const MobileSessionException('تعذر حفظ التعديل.');
+      return QuizDetailModel.fromMap(quiz);
+    } on MobileSessionException catch (error) {
+      throw _ownerRefusal(error);
+    }
+  }
+
   /// Hands the phone a signed URL for its own folder in the extraction bucket.
   ///
   /// The app has no Supabase session, so it cannot write to storage directly.

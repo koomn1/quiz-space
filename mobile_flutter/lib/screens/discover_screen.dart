@@ -18,6 +18,7 @@ import '../design/qs_widgets.dart';
 import '../models/profile_models.dart';
 import 'admin_quiz_editor_screen.dart';
 import 'home_screen.dart' show QuizTakersSheet;
+import 'quiz_creator_screen.dart';
 import 'quiz_solve_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
@@ -83,6 +84,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   /// quiz it made, and an admin may act on any. Nothing is offered otherwise.
   bool _canModerate(QuizModel quiz) => _viewer?.isAdmin == true;
 
+  /// One gate for the card actions. The maker on his own quiz, an admin on any,
+  /// and nobody else. Which editor the pencil opens is decided in [_edit], not
+  /// here: the same gate serves both editors.
+  bool _canActOn(QuizModel quiz) => _isMine(quiz) || _canModerate(quiz);
+
   bool _isMine(QuizModel quiz) {
     final me = _viewer?.id ?? '';
     return me.isNotEmpty && quiz.creatorId.isNotEmpty && quiz.creatorId == me;
@@ -145,6 +151,27 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       builder: (_) => AdminQuizEditorScreen(
           repository: widget.repository, initialQuizId: quiz.id),
     ));
+  Future<void> _edit(QuizModel quiz) async {
+    // Your own quiz is edited in your own editor: the creator screen opens with
+    // it loaded and saves it back through the server as the maker, and the list
+    // is re-read on the way back so a renamed quiz shows its new name.
+    if (_isMine(quiz)) {
+      await Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => Scaffold(
+          body: QuizCreatorScreen(
+              repository: widget.repository, initialQuizId: quiz.id),
+        ),
+      ));
+      if (mounted) _load();
+      return;
+    }
+    // Someone else's quiz is the admin editor's, and the gate above only lets an
+    // admin reach this branch.
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => AdminQuizEditorScreen(
+          repository: widget.repository, initialQuizId: quiz.id),
+    ));
+  }
   }
 
   @override
@@ -306,11 +333,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   child: QsQuizCard(
                     quiz: quizzes[i],
                     onOpen: () => _open(quizzes[i]),
-                    onShowTakers: (_isMine(quizzes[i]) || _canModerate(quizzes[i]))
+                    onShowTakers: _canActOn(quizzes[i])
                         ? () => _showTakers(quizzes[i])
                         : null,
                     onDelete: _isMine(quizzes[i]) ? () => _delete(quizzes[i]) : null,
-                    onEdit: _canModerate(quizzes[i]) ? () => _edit(quizzes[i]) : null,
+                    onEdit: _canActOn(quizzes[i]) ? () => _edit(quizzes[i]) : null,
                   ),
                 ),
               ),

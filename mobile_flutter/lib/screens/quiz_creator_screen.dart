@@ -9,19 +9,34 @@ import '../services/extraction_service.dart';
 
 /// One question being edited in the creator.
 class QuizQuestionDraft {
-  QuizQuestionDraft()
+  QuizQuestionDraft({int optionCount = 4})
       : question = TextEditingController(),
-        options = List.generate(4, (_) => TextEditingController());
+        options = List.generate(optionCount, (_) => TextEditingController());
 
   final TextEditingController question;
   final List<TextEditingController> options;
   int correctIndex = 0;
 
-  Map<String, dynamic> toMap() => {
-        'question': question.text.trim(),
-        'options': options.map((controller) => controller.text.trim()).toList(growable: false),
-        'correctAnswer': options[correctIndex].text.trim(),
-      };
+  /// The question's own id when this draft came from a quiz already stored, so
+  /// an edit keeps the row the answer key is attached to.
+  String? questionId;
+
+  Map<String, dynamic> toMap() {
+    // Trailing blank options are not part of the question: a two-option quiz
+    // stays a two-option quiz when its maker opens it and saves.
+    var kept = options.length;
+    while (kept > 2 && options[kept - 1].text.trim().isEmpty) {
+      kept--;
+    }
+    final texts = options.take(kept).map((controller) => controller.text.trim()).toList(growable: false);
+    final key = correctIndex >= 0 && correctIndex < kept ? correctIndex : 0;
+    return {
+      if (questionId != null && questionId!.isNotEmpty) 'id': questionId!,
+      'question': question.text.trim(),
+      'options': texts,
+      'correctAnswer': texts[key],
+    };
+  }
 
   void dispose() {
     question.dispose();
@@ -34,9 +49,15 @@ class QuizQuestionDraft {
 /// «إنشاء اختبار» on the web tokens: the same form, the same fields, the
 /// question cards and the coral publish button.
 class QuizCreatorScreen extends StatefulWidget {
-  const QuizCreatorScreen({super.key, required this.repository});
+  const QuizCreatorScreen({super.key, required this.repository, this.initialQuizId});
 
   final QuizSpaceRepository repository;
+
+  /// When set, the screen opens as an edit of this quiz: the form arrives filled
+  /// from the server's draft and saving patches that quiz instead of creating a
+  /// new one. The server decides whether this account may, and answers no to
+  /// anyone but the quiz's own maker.
+  final String? initialQuizId;
 
   @override
   State<QuizCreatorScreen> createState() => _QuizCreatorScreenState();
@@ -54,6 +75,90 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
   double _uploadProgress = 0;
   String? _extractionNote;
 
+  /// Set while this screen is an edit: the quiz being changed, and why it could
+  /// not be opened if it could not.
+  String? _editingQuizId;
+  String? _draftError;
+  bool _loadingDraft = false;
+
+  bool get _isEditing => _editingQuizId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final quizId = widget.initialQuizId;
+    if (quizId != null && quizId.isNotEmpty) {
+      _editingQuizId = quizId;
+      _loadDraft(quizId);
+    }
+  }
+
+  /// Opens the quiz already filled: its questions, its options and the option
+  /// the maker marked. The answer key comes from the server for this account
+  /// alone, so a draft never arrives for someone else's quiz.
+  Future<void> _loadDraft(String quizId) async {
+    setState(() {
+      _loadingDraft = true;
+      _extractionNote = 'بنفتح الاختبار...';
+    });
+    try {
+      final draft = await widget.repository.loadQuizEditDraft(quizId);
+      if (!mounted) return;
+      final drafts = <QuizQuestionDraft>[];
+      var missingKeys = 0;
+      for (final question in draft.questions) {
+        final optionCount = question.options.length.clamp(2, 8);
+        final item = QuizQuestionDraft(optionCount: optionCount)
+          ..questionId = question.id.isEmpty ? null : question.id;
+        item.question.text = question.text;
+        for (var index = 0; index < optionCount; index++) {
+          item.options[index].text = index < question.options.length ? question.options[index] : '';
+        }
+        final key = question.correctIndex;
+        if (key != null && key >= 0 && key < optionCount) {
+          item.correctIndex = key;
+        } else {
+          item.correctIndex = 0;
+          missingKeys++;
+        }
+        drafts.add(item);
+      }
+      if (drafts.isEmpty) {
+        setState(() {
+          _loadingDraft = false;
+          _draftError = 'الاختبار ده مش فيه أسئلة تتعدل.';
+        });
+        return;
+      }
+      for (final item in _questions) {
+        item.dispose();
+      }
+      setState(() {
+        _titleController.text = draft.title;
+        _descriptionController.text = draft.description;
+        _categoryController.text = draft.category.isEmpty ? 'عام' : draft.category;
+        _questions
+          ..clear()
+          ..addAll(drafts);
+        _loadingDraft = false;
+        _draftError = null;
+        _extractionNote = missingKeys > 0
+            ? 'فيه $missingKeys سؤال من غير إجابة صح محفوظة. اختار الإجابة الصح قبل الحفظ.'
+            : null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is MobileSessionException
+          ? error.message
+          : 'تعذر فتح الاختبار للتعديل. حاول مرة أخرى.';
+      setState(() {
+        _loadingDraft = false;
+        _draftError = message;
+        _error = message;
+      });
+    }
+  }
+
   @override
   void dispose() {
     _titleController.dispose();
@@ -67,6 +172,11 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
 
   Future<void> _save() async {
     FocusManager.instance.primaryFocus?.unfocus();
+    // An edit that could not be opened must not be saved as an empty quiz.
+    if (_draftError != null) {
+      setState(() => _error = _draftError);
+      return;
+    }
     if (!(_formKey.currentState?.validate() ?? false)) return;
     for (final question in _questions) {
       if (question.question.text.trim().isEmpty || question.options.take(2).any((item) => item.text.trim().isEmpty)) {
@@ -79,21 +189,36 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
       _error = null;
     });
     try {
-      final quiz = await widget.repository.createQuiz(
-        title: _titleController.text,
-        description: _descriptionController.text,
-        category: _categoryController.text,
-        questions: _questions.map((item) => item.toMap()).toList(growable: false),
-      );
+      final quiz = _isEditing
+          ? await widget.repository.updateOwnQuiz(
+              quizId: _editingQuizId!,
+              title: _titleController.text,
+              description: _descriptionController.text,
+              category: _categoryController.text,
+              questions: _questions.map((item) => item.toMap()).toList(growable: false),
+            )
+          : await widget.repository.createQuiz(
+              title: _titleController.text,
+              description: _descriptionController.text,
+              category: _categoryController.text,
+              questions: _questions.map((item) => item.toMap()).toList(growable: false),
+            );
       if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (_) => AlertDialog(
-          title: const Text('اتحفظ الاختبار'),
-          content: Text('تم نشر «${quiz.title}» في حسابك. تقدر تراجعه من تبويب اختباراتي.'),
+          title: Text(_isEditing ? 'اتحفظ التعديل' : 'اتحفظ الاختبار'),
+          content: Text(_isEditing
+              ? 'بقى «${quiz.title}» بالتعديل الجديد. هتلاقيه في استكشاف زي ما سيبته.'
+              : 'تم نشر «${quiz.title}» في حسابك. تقدر تراجعه من تبويب اختباراتي.'),
           actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('تمام'))],
         ),
       );
+      if (!mounted) return;
+      if (_isEditing) {
+        Navigator.of(context).pop();
+        return;
+      }
       _resetForm();
     } catch (error) {
       if (mounted) {
@@ -235,12 +360,16 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: QuizCreatorForm(
+        editing: _isEditing,
+        onBack: _isEditing && Navigator.of(context).canPop()
+            ? () => Navigator.of(context).pop()
+            : null,
         formKey: _formKey,
         titleController: _titleController,
         descriptionController: _descriptionController,
         categoryController: _categoryController,
         questions: _questions,
-        saving: _saving,
+        saving: _saving || _loadingDraft,
         error: _error,
         extracting: _extracting,
         uploadProgress: _uploadProgress,
@@ -258,6 +387,8 @@ class _QuizCreatorScreenState extends State<QuizCreatorScreen> {
 class QuizCreatorForm extends StatelessWidget {
   const QuizCreatorForm({
     super.key,
+    this.editing = false,
+    this.onBack,
     required this.formKey,
     required this.titleController,
     required this.descriptionController,
@@ -274,6 +405,8 @@ class QuizCreatorForm extends StatelessWidget {
     required this.onSave,
   });
 
+  final bool editing;
+  final VoidCallback? onBack;
   final GlobalKey<FormState> formKey;
   final TextEditingController titleController;
   final TextEditingController descriptionController;
@@ -299,9 +432,33 @@ class QuizCreatorForm extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.xl),
           children: [
-            QsEntrance(child: Text('استوديو صياغة الأسئلة والاختبارات', style: QsType.hero(t).copyWith(fontSize: 24))),
+            if (onBack != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: QsPressable(
+                  borderRadius: QsRadius.tile,
+                  onTap: onBack!,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.arrow_forward_rounded, size: 18, color: t.muted),
+                        const SizedBox(width: 6),
+                        Text('رجوع', style: QsType.small(t)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            QsEntrance(child: Text(editing ? 'تعديل الاختبار' : 'استوديو صياغة الأسئلة والاختبارات', style: QsType.hero(t).copyWith(fontSize: 24))),
             const SizedBox(height: 6),
-            QsEntrance(index: 1, child: Text('اختر طريقتك المفضلة لبدء صياغة اختبار حديث ومشاركته فوراً مع شبكتك العلمية.', style: QsType.small(t))),
+            QsEntrance(index: 1, child: Text(
+              editing
+                  ? 'الأسئلة زي ما سبتها. عدّل اللي تحبه واضغط حفظ، والاختبار بيفضل هو هو.'
+                  : 'اختر طريقتك المفضلة لبدء صياغة اختبار حديث ومشاركته فوراً مع شبكتك العلمية.',
+              style: QsType.small(t),
+            )),
             const SizedBox(height: QsSpace.lg),
             QsEntrance(
               index: 2,
@@ -407,7 +564,7 @@ class QuizCreatorForm extends StatelessWidget {
             QsEntrance(
               index: 10,
               child: QsPrimaryButton(
-                label: saving ? 'بيتم الحفظ...' : 'حفظ ونشر الاختبار',
+                label: saving ? 'بيتم الحفظ...' : (editing ? 'احفظ التعديل' : 'حفظ ونشر الاختبار'),
                 icon: saving ? null : Icons.publish_rounded,
                 busy: saving,
                 onPressed: saving ? null : () => onSave(),

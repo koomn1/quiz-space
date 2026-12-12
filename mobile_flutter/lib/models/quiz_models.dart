@@ -1,5 +1,6 @@
 class QuizQuestionModel {
   const QuizQuestionModel({
+    this.id = '',
     required this.text,
     required this.options,
     required this.correctAnswer,
@@ -8,6 +9,9 @@ class QuizQuestionModel {
     this.imageUrl = '',
   });
 
+  /// The question's own id, when the quiz was stored with one. Editing a quiz
+  /// keeps it so the answer key stays on the same row.
+  final String id;
   final String text;
   final List<String> options;
   final String correctAnswer;
@@ -27,6 +31,7 @@ class QuizQuestionModel {
     final rawIndex = map['correctIndex'] ?? map['correct_index'];
     final parsedIndex = rawIndex is int ? rawIndex : int.tryParse('${rawIndex ?? ''}');
     return QuizQuestionModel(
+      id: (map['id'] ?? '').toString().trim(),
       text: (map['question'] ?? map['questionText'] ?? map['text'] ?? '').toString().trim(),
       options: options,
       correctAnswer: (map['correctAnswer'] ?? map['correct_answer'] ?? '').toString().trim(),
