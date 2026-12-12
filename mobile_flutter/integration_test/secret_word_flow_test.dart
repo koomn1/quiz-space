@@ -21,6 +21,14 @@ import 'package:quizspace_mobile/screens/secret_word_screen.dart';
 
 const _boardKey = Key('secret-word-board');
 
+/// Names the await about to run, so a hang on the device says which one never
+/// returned instead of leaving the log silent for the rest of the job.
+Future<void> _mark(String what, Future<void> future) async {
+  debugPrint('UAT-MARK start: $what');
+  await future;
+  debugPrint('UAT-MARK end: $what');
+}
+
 class _StubRepository extends QuizSpaceRepository {
   _StubRepository() : super(supabaseUrl: 'https://offline.invalid', supabaseAnonKey: 'offline');
 
@@ -172,6 +180,7 @@ void main() {
   });
 
   testWidgets('a whole stage plays: every word, the password, and the clear',
+      timeout: const Timeout(Duration(minutes: 4)),
       (tester) async {
     final repository = _StubRepository();
     final puzzle = puzzleFromStage(secretWordStages.first);
@@ -194,7 +203,8 @@ void main() {
     expect(await _pumpUntil(tester, find.byKey(_boardKey)), isTrue,
         reason: 'the board never rendered on the device');
     await tester.pump(const Duration(milliseconds: 400));
-    await binding.convertFlutterSurfaceToImage();
+    await _mark(
+        'convert 24-stage-one', binding.convertFlutterSurfaceToImage());
     await binding.takeScreenshot('24-stage-one');
 
     for (final word in puzzle.words) {
@@ -203,7 +213,8 @@ void main() {
     expect(await _pumpUntil(tester, find.byKey(const ValueKey('bank-0'))),
         isTrue, reason: 'the password phase never appeared');
     await tester.pump(const Duration(milliseconds: 400));
-    await binding.convertFlutterSurfaceToImage();
+    await _mark('convert 25-stage-one-password',
+        binding.convertFlutterSurfaceToImage());
     await binding.takeScreenshot('25-stage-one-password');
 
     // Spell the answer out of the tray: for each letter, the first tile still
@@ -215,7 +226,7 @@ void main() {
         if (used.contains(i) || puzzle.leftoverLetters[i] != letter) continue;
         final tile = find.byKey(ValueKey('bank-$i'));
         if (tile.evaluate().isEmpty) continue;
-        await tester.ensureVisible(tile);
+        await _mark('ensureVisible bank-$i', tester.ensureVisible(tile));
         await tester.pump(const Duration(milliseconds: 80));
         await tester.tap(tile);
         await tester.pump(const Duration(milliseconds: 80));
@@ -229,7 +240,7 @@ void main() {
     final confirm = find.text('تأكيد').evaluate().isNotEmpty
         ? find.text('تأكيد')
         : find.text('تحقق من كلمة السر');
-    await tester.ensureVisible(confirm);
+    await _mark('ensureVisible confirm', tester.ensureVisible(confirm));
     await tester.pump(const Duration(milliseconds: 80));
     await tester.tap(confirm);
     // The clear is the thing being checked, so the wait is on the record rather
@@ -239,7 +250,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await tester.pump(const Duration(milliseconds: 600));
-    await binding.convertFlutterSurfaceToImage();
+    await _mark('convert 26-stage-one-cleared',
+        binding.convertFlutterSurfaceToImage());
     await binding.takeScreenshot('26-stage-one-cleared');
 
     // The clear reached the ladder once, for stage one, and the play paid once.
