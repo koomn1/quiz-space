@@ -584,6 +584,10 @@ export interface GenerationCoverage {
   sectionCount: number;
   sectionsProcessed: number;
   sectionsFailed: number;
+  /** Sections the model answered with nothing usable. Not a failure: that part had no question. */
+  sectionsEmpty?: number;
+  /** Questions returned with no marked answer. They are kept with the key unset. */
+  questionsWithoutMarkedAnswer?: number;
   questionsProposed: number;
   questionsRepaired: number;
   questionsDropped: number;

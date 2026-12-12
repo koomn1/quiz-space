@@ -4253,11 +4253,24 @@ A computer is a digital electronic machine...
 
             {generationCoverage && activeMode === 'manual' && (
               <div role="status" className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-right text-sm font-bold leading-7 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200" dir="rtl">
-                {generationCoverage.sectionsFailed > 0
-                  ? `مقدرتش أقرا ${generationCoverage.sectionsFailed} جزء من الملف، جرّب ترفعه تاني.`
-                  : generationCoverage.questionsDropped > 0
-                    ? `أنشأت ${generationCoverage.questionsReturned} سؤالًا من كل أجزاء الملف. اتشال ${generationCoverage.questionsDropped} سؤال لأن إجابته مش واضحة. راجعهم قبل الحفظ.`
-                    : `أنشأت ${generationCoverage.questionsReturned} سؤالًا من كل أجزاء الملف. راجعهم قبل الحفظ.`}
+                {(() => {
+                  // Three numbers, and the editor's own count beside them: a partial read has to be
+                  // visible, and the banner used to describe one pass while the editor held another.
+                  const sectionsRead = generationCoverage.sectionsProcessed;
+                  const sectionsTotal = generationCoverage.sectionCount;
+                  const emptySections = generationCoverage.sectionsEmpty ?? 0;
+                  const readPart = sectionsTotal > 0
+                    ? `قرأنا ${sectionsRead} من ${sectionsTotal} أجزاء`
+                    : `قرأنا الملف`;
+                  const emptyPart = emptySections > 0 ? ` (${emptySections} جزء مافيهوش أسئلة)` : '';
+                  const droppedPart = generationCoverage.questionsDropped > 0
+                    ? ` اتشال ${generationCoverage.questionsDropped} سؤال لأن إجابته مش واضحة.`
+                    : '';
+                  const failedPart = generationCoverage.sectionsFailed > 0
+                    ? ` ${generationCoverage.sectionsFailed} جزء ماقرأناهوش، جرّب ترفع الملف تاني.`
+                    : '';
+                  return `${readPart}${emptyPart} وأعدنا ${generationCoverage.questionsReturned} سؤالًا، والمحرر فيه ${questions.length} سؤالًا.${droppedPart}${failedPart} راجعهم قبل الحفظ.`;
+                })()}
               </div>
             )}
 

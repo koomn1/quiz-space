@@ -9,6 +9,7 @@ import { describeEmptyGeneration, filterGroundedQuestions } from '../transcripti
 import { buildTranscriptionQuizPrompt } from '../transcriptionQuizPrompt';
 import { normalizeQuestions, repairGeneratedQuestionsDetailed, validateStrictQuizPayload } from '../extraction/schemas';
 import { splitTranscriptionSections } from '../transcriptionSections';
+import { parseTextProtocolQuestions } from '../transcriptionTextProtocol';
 import { generateCerebrasText } from '../providerChain';
 import { getAccountReasoningEffort, getCosmoAccountContext, hasGoldOrDiamondAccess, hasPaidCosmoAccess } from '../auth';
 import type { Env } from '../platform';
@@ -540,6 +541,13 @@ export async function handleAiRoutes(
     let droppedDuplicateText = 0;
     let sectionsProcessed = 0;
     let sectionsFailed = 0;
+    // A section the model answered with nothing is empty, not failed: the read went through and
+    // that part had no usable question. The difference matters, because a failed section means a
+    // partial read the reader has to hear about.
+    let sectionsEmpty = 0;
+    // Questions the model returned with no `=` on any option. They are kept with the key unset and
+    // counted, so the reader knows how many arrived without a marked answer.
+    let questionsWithoutMarkedAnswer = 0;
     let providerTrace = '';
     // The 502 said only that nothing came out. Keep the last section's own error and a sample of
     // what the model actually returned, so the next failure names its cause instead of hiding it.
@@ -571,12 +579,22 @@ export async function handleAiRoutes(
             max_tokens: 8_000, temperature: 0, reasoning_effort: 'low', timeoutMs: 90_000,
             validateResponse: text => {
               lastModelSample = String(text ?? '').slice(0, 600);
+              // The prompt asks for the plain-text protocol, which carries far more questions per
+              // reply than a JSON array. A reply that is not in that shape is still accepted if it
+              // is the older JSON payload, so a provider that ignores the format does not fail.
+              if (parseTextProtocolQuestions(text).questions.length > 0) return;
               const parsed = extractJson(text);
               const validation = validateStrictQuizPayload(parsed, allowed, { allowQuestionAnswerRepair: true });
               if (!validation.valid) throw new Error(validation.errors.slice(0, 5).join('; '));
             },
           });
-          const firstPayload: any = extractJson(firstResponse.text);
+          const protocolResult = parseTextProtocolQuestions(firstResponse.text);
+          const firstPayload: any = protocolResult.questions.length > 0
+            ? { title: '', description: '', questions: protocolResult.questions }
+            : extractJson(firstResponse.text);
+          if (protocolResult.questions.length > 0) {
+            questionsWithoutMarkedAnswer += protocolResult.withoutMarkedAnswer;
+          }
           const firstValidation = validateStrictQuizPayload(firstPayload, allowed, { allowQuestionAnswerRepair: true });
           if (!firstValidation.valid) throw new Error(firstValidation.errors.slice(0, 5).join('; '));
           const rawFirstQuestions = Array.isArray(firstPayload.questions) ? firstPayload.questions : [];
@@ -599,6 +617,7 @@ export async function handleAiRoutes(
             droppedUnresolvableAnswerKey += attemptDroppedKeys;
             droppedDuplicateText += normalizedDuplicateCount;
             sectionsProcessed += 1;
+            sectionsEmpty += 1;
             sectionSucceeded = true;
             providerTrace = `${firstResponse.provider}/${firstResponse.model}`;
             continue;
@@ -616,6 +635,7 @@ export async function handleAiRoutes(
             droppedUnsupportedGrounding += attemptDroppedGrounding;
             droppedDuplicateText += normalizedDuplicateCount;
             sectionsProcessed += 1;
+            sectionsEmpty += 1;
             sectionSucceeded = true;
             providerTrace = `${firstResponse.provider}/${firstResponse.model}`;
             continue;
@@ -659,6 +679,8 @@ export async function handleAiRoutes(
       sectionCount: sections.length,
       sectionsProcessed,
       sectionsFailed,
+      sectionsEmpty,
+      questionsWithoutMarkedAnswer,
       questionsProposed: proposedQuestions,
       questionsRepaired: repairedQuestions,
       questionsDropped: droppedTotal,
