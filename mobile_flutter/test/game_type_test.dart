@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quizspace_mobile/design/qs_game_type.dart';
 import 'package:quizspace_mobile/design/qs_tokens.dart';
+import 'package:quizspace_mobile/design/qs_experiments.dart';
 import 'package:quizspace_mobile/screens/secret_word_screen.dart';
 import 'package:quizspace_mobile/data/quizspace_repository.dart';
 import 'package:quizspace_mobile/models/reward_models.dart';
@@ -22,6 +23,11 @@ class _StubRepository extends QuizSpaceRepository {
 }
 
 void main() {
+  // The older layout's faces: its title and its drag hint. The design file's
+  // layout is the default now, so this asks for the older one by name.
+  setUp(() => kSecretWordReferenceLayout = false);
+  tearDown(() => kSecretWordReferenceLayout = true);
+
   test('every style names its family, and the two are never mixed', () {
     final t = QsTheme.light().extension<QsTokens>()!;
     expect(GameType.heading(t).fontFamily, gameDisplayFamily);

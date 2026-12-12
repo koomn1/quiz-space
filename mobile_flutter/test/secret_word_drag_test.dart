@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quizspace_mobile/arcade/secret_word_engine.dart';
 import 'package:quizspace_mobile/data/quizspace_repository.dart';
+import 'package:quizspace_mobile/design/qs_experiments.dart';
 import 'package:quizspace_mobile/design/qs_tokens.dart';
 import 'package:quizspace_mobile/design/theme_pref.dart';
 import 'package:quizspace_mobile/models/reward_models.dart';
@@ -167,6 +168,12 @@ Future<TestGesture> _dragWord(
 }
 
 void main() {
+  // These are the older layout's own tests: its counter, its riddle card, its
+  // pool. The design file's layout is the app's default now, so the older one is
+  // asked for here by name.
+  setUp(() => kSecretWordReferenceLayout = false);
+  tearDown(() => kSecretWordReferenceLayout = true);
+
   testWidgets(
       'a drag across a word finds it, and the board stops at the riddle',
       (tester) async {
