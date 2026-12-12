@@ -198,6 +198,10 @@ async function fetchAppUserUncached(authUser: User): Promise<AppUser> {
     customId: data?.custom_id || '',
     isPremium: membershipActive,
     planName: membershipActive ? (data?.plan_name || 'Premium') : 'Free',
+    // The server answered, so the plan is known from here on. Without this the
+    // badge stayed on «بنتأكد من خطتك…» for good after a cold start: the cached
+    // path was the only one that ever said the plan was known.
+    planKnown: true,
   };
 }
 
