@@ -31,6 +31,16 @@ on:
         required: false
         default: '0'
         type: string
+      skip_drives:
+        # The three integration drives are the slow, fragile part of this run,
+        # and the release-APK proof sits behind them. With this on, the run
+        # still boots the emulator, installs the debug build and runs the tamper
+        # proof on the published release APK: the check that answers "do the
+        # shipped bytes install and open". The drives are skipped, not passed.
+        description: 'Skip the integration drives and run only the release-APK proof (true = skip)'
+        required: false
+        default: 'false'
+        type: string
   release:
     types: [published]
 
@@ -175,6 +185,7 @@ jobs:
           UAT_ADMIN_EMAIL: ${{ secrets.UAT_ADMIN_EMAIL }}
           UAT_ADMIN_PASSWORD: ${{ secrets.UAT_ADMIN_PASSWORD }}
           SECRET_WORD_REFERENCE_LAYOUT: ${{ inputs.reference_layout == true }}
+          UAT_SKIP_DRIVES: ${{ inputs.skip_drives || 'false' }}
         with:
           api-level: ${{ env.API_LEVEL }}
           target: google_apis
@@ -194,7 +205,7 @@ jobs:
           # are executed whatever the other one does, their exit codes are kept,
           # and the step still fails if either failed: a UAT hiccup must not cost
           # the parity frames, and a parity failure must not hide behind them.
-          script: bash mobile_flutter/tool/emulator_uat.sh; uat=$?; cd mobile_flutter && flutter drive --driver=integration_test/integration_test_driver.dart --target=integration_test/parity_uat_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=AI_WORKER_URL=$AI_WORKER_URL --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID --dart-define=UAT_EMAIL=$UAT_EMAIL --dart-define=UAT_PASSWORD=$UAT_PASSWORD --dart-define=UAT_ADMIN_EMAIL=$UAT_ADMIN_EMAIL --dart-define=UAT_ADMIN_PASSWORD=$UAT_ADMIN_PASSWORD --dart-define=UAT_ADMIN_KEY_EDIT=${{ inputs.admin_key_edit || '0' }}; parity=$?; echo "emulator_uat=$uat parity_uat=$parity"; [ "$uat" = 0 ]
+          script: bash mobile_flutter/tool/emulator_uat.sh; uat=$?; if [ "${UAT_SKIP_DRIVES:-false}" = "true" ]; then echo 'parity drive skipped (UAT_SKIP_DRIVES=true)'; parity=0; else cd mobile_flutter && flutter drive --driver=integration_test/integration_test_driver.dart --target=integration_test/parity_uat_test.dart -d emulator-5554 --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=AI_WORKER_URL=$AI_WORKER_URL --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID --dart-define=UAT_EMAIL=$UAT_EMAIL --dart-define=UAT_PASSWORD=$UAT_PASSWORD --dart-define=UAT_ADMIN_EMAIL=$UAT_ADMIN_EMAIL --dart-define=UAT_ADMIN_PASSWORD=$UAT_ADMIN_PASSWORD --dart-define=UAT_ADMIN_KEY_EDIT=${{ inputs.admin_key_edit || '0' }}; parity=$?; fi; echo "emulator_uat=$uat parity_uat=$parity"; [ "$uat" = 0 ]
 
       - name: Upload screenshots and logs
         if: always()

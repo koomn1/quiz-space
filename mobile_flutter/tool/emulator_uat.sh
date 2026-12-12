@@ -19,6 +19,19 @@
 
 set -euo pipefail
 
+# A cancelled run used to leave a live integration drive behind on the runner:
+# the emulator went away, the driver kept waiting on it, and only the runner's
+# own cleanup took the process down. Take our own processes with us instead, and
+# stop the frame sampler, whatever way this script ends.
+cleanup() {
+  local code=$?
+  rm -f /tmp/uat-device-sampler 2>/dev/null || true
+  pkill -f 'integration_test/' 2>/dev/null || true
+  pkill -f 'dart:flutter_tools' 2>/dev/null || true
+  return $code
+}
+trap cleanup EXIT INT TERM
+
 # A screenshot is only evidence if something says what it is. Every capture is
 # followed by its size and digest in the log, so a run that produced a blank
 # 2 KB frame is not mistaken for one that produced a real screen.
@@ -86,6 +99,13 @@ echo "== integration tests =="
 # proof: that section is the one that answers "does a re-signed build open", and
 # it has been buried twice by an unrelated test failure. Its result is recorded
 # here and turned into a failure at the end, after the tamper evidence is taken.
+if [ "${UAT_SKIP_DRIVES:-false}" = "true" ]; then
+  # The proof below is the point of the run when this is on: the drives are
+  # skipped, and nothing here pretends they passed.
+  drives_ok=1
+  echo "== integration tests skipped (UAT_SKIP_DRIVES=true) =="
+  echo "the three drives did not run; the release-APK proof below still did" | tee -a logs/screenshots.txt
+else
 drives_ok=1
 start_device_sampler
 if ! flutter drive \
@@ -134,6 +154,7 @@ if ! flutter drive \
 then
   drives_ok=0
   echo '::error::the quiz flow drive failed'
+fi
 fi
 
 # ---- tamper proof: the shipped APK opens, a re-signed copy does not ----------
