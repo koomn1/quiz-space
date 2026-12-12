@@ -128,7 +128,7 @@ class ArcadeView extends StatelessWidget {
           index: 3,
           child: _Station(
             title: 'كلمة السر',
-            body: 'شبكة 7×7، 12 كلمة مخبّية في كل الاتجاهات، والحروف الفاضلة بتكوّن كلمة السر.',
+            body: '٣٠ مرحلة، الشبكة من 6×6 لـ 9×9، من 7 لـ 18 كلمة مخبّية في كل الاتجاهات، والحروف اللي فضلت بتكوّن كلمة السر.',
             icon: Icons.key_rounded,
             tone: t.primary,
             badge: 'لعبة كلمات',
