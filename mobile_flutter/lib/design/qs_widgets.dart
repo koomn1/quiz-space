@@ -937,6 +937,7 @@ class QsHeaderBar extends StatelessWidget {
     this.photoProvider,
     this.notifications = 0,
     this.onNotifications,
+    this.showNotifications = true,
     this.onProfile,
     this.onMenu,
     this.trailing,
@@ -952,6 +953,10 @@ class QsHeaderBar extends StatelessWidget {
   final ImageProvider? photoProvider;
   final int notifications;
   final VoidCallback? onNotifications;
+
+  /// Whether the bell is drawn at all. A shell with no notifications surface
+  /// hides it rather than showing a bell that cannot open anything.
+  final bool showNotifications;
   final VoidCallback? onProfile;
 
   /// Opens the navigation drawer, the way the web's header menu button opens
@@ -999,8 +1004,10 @@ class QsHeaderBar extends StatelessWidget {
             ),
           ),
           if (trailing != null) trailing!,
-          _HeaderIcon(icon: Icons.notifications_none_rounded, badge: notifications, onTap: onNotifications),
-          const SizedBox(width: 6),
+          if (showNotifications) ...[
+            _HeaderIcon(icon: Icons.notifications_none_rounded, badge: notifications, onTap: onNotifications),
+            const SizedBox(width: 6),
+          ],
           QsPressable(borderRadius: 999, onTap: onProfile, child: QsAvatar(photoUrl: photoUrl, frameAsset: frameAsset, photoProvider: photoProvider, radius: 17)),
         ],
       ),

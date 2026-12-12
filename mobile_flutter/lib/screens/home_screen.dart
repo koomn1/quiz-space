@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/quizspace_repository.dart';
@@ -95,6 +97,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   onShowTakers: _showTakers,
                   onOpenQuiz: widget.onOpenQuiz,
                   onCreateQuiz: widget.onCreateQuiz,
+                  onSearch: ({required search, required category}) =>
+                      widget.repository.loadPublicQuizzes(
+                          search: search, category: category, limit: 30),
                 ),
     );
   }
@@ -115,10 +120,16 @@ class HomeDashboardView extends StatefulWidget {
     required this.onShowTakers,
     this.onOpenQuiz,
     this.onCreateQuiz,
+    this.onSearch,
   });
 
   final ProfileModel profile;
   final Future<void> Function() onRefresh;
+
+  /// The server's own search, the one the discover page uses. The home page
+  /// used to filter the quizzes already in memory, which looked like a search
+  /// and never asked anything.
+  final Future<List<QuizModel>> Function({required String search, required String category})? onSearch;
   final ValueChanged<QuizModel> onShowTakers;
   final ValueChanged<String>? onOpenQuiz;
   final VoidCallback? onCreateQuiz;
@@ -131,6 +142,72 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   String _query = '';
   String _category = 'الكل';
   bool _searchOpen = false;
+
+  /// The server's answer to the current query and category, null while none is
+  /// active. Nothing is filtered here: the numbers and the rows both come back.
+  List<QuizModel>? _results;
+  bool _searching = false;
+  String? _searchError;
+  Timer? _debounce;
+  int _generation = 0;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  bool get _active => _query.trim().isNotEmpty || _category != 'الكل';
+
+  void _onQueryChanged(String value) {
+    setState(() => _query = value);
+    _scheduleSearch();
+  }
+
+  void _onCategoryChanged(String value) {
+    setState(() => _category = value);
+    _scheduleSearch();
+  }
+
+  void _scheduleSearch() {
+    _debounce?.cancel();
+    if (!_active) {
+      setState(() {
+        _results = null;
+        _searching = false;
+        _searchError = null;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 350), _runSearch);
+  }
+
+  Future<void> _runSearch() async {
+    final search = widget.onSearch;
+    if (search == null) return;
+    final generation = ++_generation;
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final rows = await search(
+        search: _query.trim(),
+        category: _category == 'الكل' ? '' : _category,
+      );
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _results = rows;
+        _searching = false;
+      });
+    } catch (_) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _searching = false;
+        _searchError = 'مش قادرين ندوّر على السيرفر دلوقتي. جرّب تاني.';
+      });
+    }
+  }
 
   List<String> get _categories {
     final set = <String>{'الكل'};
@@ -153,7 +230,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   Widget build(BuildContext context) {
     final t = context.qs;
     final profile = widget.profile;
-    final quizzes = _visible;
+    final active = _active;
+    final quizzes = active ? (_results ?? const <QuizModel>[]) : _visible;
     final totalQuestions = profile.createdQuizzes.fold<int>(0, (sum, quiz) => sum + quiz.questionsCount);
     final totalPlays = profile.createdQuizzes.fold<int>(0, (sum, quiz) => sum + quiz.totalPlays);
     final rated = profile.createdQuizzes.where((quiz) => quiz.averageRating > 0).toList(growable: false);
@@ -243,7 +321,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             child: _searchOpen
                 ? Padding(
                     padding: const EdgeInsets.only(top: QsSpace.md),
-                    child: QsSearchField(onChanged: (value) => setState(() => _query = value)),
+                    child: QsSearchField(onChanged: _onQueryChanged),
                   )
                 : const SizedBox(width: double.infinity),
           ),
@@ -253,18 +331,29 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             child: QsFilterChips(
               labels: _categories,
               selected: _category,
-              onSelect: (value) => setState(() => _category = value),
+              onSelect: _onCategoryChanged,
             ),
           ),
+          if (active) ...[
+            const SizedBox(height: QsSpace.sm),
+            Text(
+              _searching
+                  ? 'بندوّر على السيرفر…'
+                  : (_searchError ?? 'النتايج من كل الاختبارات المنشورة، مش من قايمتك.'),
+              style: QsType.micro(t).copyWith(
+                color: _searchError != null ? t.danger : t.muted,
+              ),
+            ),
+          ],
           const SizedBox(height: QsSpace.lg),
-          if (profile.createdQuizzes.isEmpty)
+          if (!active && profile.createdQuizzes.isEmpty)
             QsEmptyState(
               icon: Icons.menu_book_rounded,
               title: 'لسه مفيش اختبارات منشورة',
               body: 'ابدأ باختبار يدوي أو ولّد واحد من ملف، وهيظهر هنا على طول.',
               action: QsPrimaryButton(label: 'إنشاء اختبار', icon: Icons.add_rounded, expand: false, onPressed: widget.onCreateQuiz),
             )
-          else if (quizzes.isEmpty)
+          else if (quizzes.isEmpty && !_searching && _searchError == null)
             const QsEmptyState(icon: Icons.search_off_rounded, title: 'مفيش نتائج للبحث ده', body: 'جرّب كلمة تانية أو اختار تصنيف مختلف.')
           else
             for (var i = 0; i < quizzes.length; i++)

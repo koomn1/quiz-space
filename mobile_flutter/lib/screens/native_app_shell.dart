@@ -330,7 +330,11 @@ class _NativeAppShellState extends State<NativeAppShell> {
                 title: selected.title,
                 photoUrl: _photoUrl,
                 frameAsset: _frameAsset,
-                notifications: 0,
+                // There is no notifications surface in the app yet, so the bell
+                // is not drawn: a bell with a zero badge and nothing behind it
+                // is a control that lies. It comes back with a real count and a
+                // screen when that screen exists.
+                showNotifications: false,
                 onMenu: () => _scaffoldKey.currentState?.openDrawer(),
                 onProfile: () => _select('profile'),
               ),
