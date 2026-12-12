@@ -479,8 +479,8 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     final answer = _puzzle.answer;
     final side = _referenceBoardSide(context);
     final page = ColoredBox(
-      color: SwDesign.page,
-      child: Column(
+          color: SwDesign.page,
+          child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -613,7 +613,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
               ),
             ],
           ),
-        ),
+    );
     if (!_ladderOpen) return page;
     return Stack(
       children: [
@@ -684,9 +684,9 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     // The board is deliberately outside any scroll view: a finger dragged
     // across the letters must never be read as a scroll of the page.
     final body = Padding(
-      padding:
-          const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, 0),
-      child: Column(
+          padding:
+              const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, 0),
+          child: Column(
         children: [
           Row(
             children: [
@@ -838,11 +838,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
           ),
             ],
           ),
-        ),
-    // The page is the screen unless the ladder is open. A Stack around the page
-    // at all times would hand its children the biggest constraint it can see
-    // instead of the screen's own, which is how a board ends up laid out against
-    // an unbounded edge; so the overlay is added only when there is an overlay.
+    );
     if (!_ladderOpen) {
       return Material(type: MaterialType.transparency, child: body);
     }
