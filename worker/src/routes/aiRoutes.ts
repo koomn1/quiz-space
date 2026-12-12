@@ -17,6 +17,10 @@ import { loadCosmoAttachmentText, rememberCosmoAttachmentText } from '../cosmoAt
 import { generateWithProviderChain, INCEPTION_MODEL, XKIRO_VISION_MODEL, CEREBRAS_VISION_MODEL, streamProviderText } from '../providerChain';
 import { buildEssayGradingPrompt, normalizeEssayGradeResult } from '../essayGrading';
 import { extractJson, providerContentToText } from '../services/aiJsonParser';
+
+// A retry that fires the moment the first attempt fails lands in the provider's rate limit and
+// turns one empty reply into a failed file. Give the provider a beat before the second attempt.
+const SECTION_RETRY_DELAY_MS = 4_000;
 import { logAiPerformance } from '../services/aiLogger';
 import { extractPowerPointText, decodeBase64Utf8 } from '../services/documentParsers';
 import { isWebSearchEnabled, searchWebWithTavily } from '../services/webSearchService';
@@ -552,6 +556,9 @@ export async function handleAiRoutes(
       let attemptDroppedGrounding = 0;
       for (let attempt = 0; attempt < 2 && !sectionSucceeded; attempt += 1) {
         if (attempt > 0) {
+          // The second attempt used to fire back to back with the first. On a busy provider that
+          // turned one empty reply into a 429 on the retry, and the whole file came back empty.
+          await new Promise(resolve => setTimeout(resolve, SECTION_RETRY_DELAY_MS));
           attemptProposed = 0;
           attemptRepaired = 0;
           attemptDroppedOptions = 0;
