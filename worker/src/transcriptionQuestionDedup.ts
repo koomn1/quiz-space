@@ -27,16 +27,27 @@ function contentWords(question: any): Set<string> {
 }
 
 function sameFactByConservativeOverlap(left: any, right: any): boolean {
-  if (normalizeArabicQuestionContent(left?.correctAnswer) !== normalizeArabicQuestionContent(right?.correctAnswer)) return false;
+  const leftAnswer = normalizeArabicQuestionContent(left?.correctAnswer);
+  const rightAnswer = normalizeArabicQuestionContent(right?.correctAnswer);
+  // Two different answers mean two different facts, and that rule stays absolute.
+  if (leftAnswer && rightAnswer && leftAnswer !== rightAnswer) return false;
   const a = contentWords(left);
   const b = contentWords(right);
   if (a.size < 3 || b.size < 3) return false;
-  let shared = 0;
-  for (const word of a) if (b.has(word)) shared += 1;
-  const overlap = shared / Math.min(a.size, b.size);
-  const union = new Set([...a, ...b]).size;
-  const jaccard = shared / Math.max(1, union);
-  return overlap >= 0.8 && jaccard >= 0.65;
+  const sharedWords = [...a].filter(word => b.has(word));
+  const overlap = sharedWords.length / Math.min(a.size, b.size);
+  const jaccard = sharedWords.length / Math.max(1, new Set([...a, ...b]).size);
+  if (overlap >= 0.8 && jaccard >= 0.65) return true;
+  // Paraphrases were slipping through: two rows can ask the same thing in different words and
+  // still share well under 80 percent of their wording, especially when only one of them kept an
+  // answer. When one side has no answer, or the answers agree, they are the same fact if they
+  // share the numbers they mention and at least half their content.
+  const aNumbers = [...a].filter(word => /^\d/.test(word));
+  const bNumbers = [...b].filter(word => /^\d/.test(word));
+  const numbersAgree = aNumbers.length === 0 && bNumbers.length === 0
+    ? true
+    : aNumbers.some(number => bNumbers.includes(number));
+  return numbersAgree && overlap >= 0.5 && jaccard >= 0.35;
 }
 
 function completenessScore(question: any): number {
