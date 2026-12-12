@@ -12,7 +12,6 @@ class QuizModel {
     this.timeLimit = 0,
     this.creatorPhotoUrl = '',
     this.createdAt,
-    this.creatorId = '',
   });
 
   final String id;
@@ -40,10 +39,6 @@ class QuizModel {
   /// newest chip by it, and a row without one keeps its server order.
   final DateTime? createdAt;
 
-  /// The account that published the quiz, as the server names it. The card's
-  /// pencil is gated on this against the signed-in account.
-  final String creatorId;
-
   factory QuizModel.fromMap(Map<String, dynamic> map) {
     return QuizModel(
       id: (map['id'] ?? '').toString(),
@@ -60,7 +55,6 @@ class QuizModel {
       timeLimit: _asInt(map['time_limit'] ?? map['timeLimit']),
       creatorPhotoUrl: (map['creator_photo_url'] ?? map['creatorPhotoUrl'] ?? '').toString(),
       createdAt: DateTime.tryParse((map['created_at'] ?? map['createdAt'] ?? '').toString()),
-      creatorId: (map['creator_id'] ?? map['creatorId'] ?? '').toString(),
     );
   }
 }
