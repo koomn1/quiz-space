@@ -334,6 +334,34 @@ begin
 end;
 $$;
 
+-- ------------------------------------------------------------- the quizzes
+--
+-- Deleting a quiz is the site's own function, delete_owned_quiz, which deletes
+-- only where creator_id is the caller. The app has no PostgREST session, so the
+-- member is put in the request claims for this transaction and the site's body
+-- does the rest: same ownership check, same notification cleanup.
+
+create or replace function public.delete_owned_quiz_for(p_actor_uid text, p_quiz_id text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_actor_uid is null or p_actor_uid = '' then
+    raise exception 'Authentication required';
+  end if;
+  if p_quiz_id is null or p_quiz_id = '' then
+    raise exception 'Invalid quiz';
+  end if;
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', p_actor_uid, 'role', 'authenticated')::text,
+                     true);
+  perform set_config('request.jwt.claim.sub', p_actor_uid, true);
+  return public.delete_owned_quiz(p_quiz_id);
+end;
+$$;
+
 -- The _for functions are the session function's alone. They take the member as an
 -- argument, so no browser and no anon key may reach them.
 revoke all on function public.secret_word_progress_for(text) from public, anon, authenticated;
@@ -341,11 +369,13 @@ revoke all on function public.secret_word_clear_stage_for(text, integer, integer
 revoke all on function public.secret_word_ack_ad_for(text, integer) from public, anon, authenticated;
 revoke all on function public.store_items_for(text) from public, anon, authenticated;
 revoke all on function public.purchase_reward_item_for(text, text) from public, anon, authenticated;
+revoke all on function public.delete_owned_quiz_for(text, text) from public, anon, authenticated;
 grant execute on function public.secret_word_progress_for(text) to service_role;
 grant execute on function public.secret_word_clear_stage_for(text, integer, integer, integer, integer) to service_role;
 grant execute on function public.secret_word_ack_ad_for(text, integer) to service_role;
 grant execute on function public.store_items_for(text) to service_role;
 grant execute on function public.purchase_reward_item_for(text, text) to service_role;
+grant execute on function public.delete_owned_quiz_for(text, text) to service_role;
 
 -- The site's wrappers keep exactly the grants they had.
 revoke all on function public.secret_word_progress() from public, anon;

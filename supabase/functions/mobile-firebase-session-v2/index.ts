@@ -310,7 +310,7 @@ async function loadPublicQuizzes(context: ServiceContext, body: Record<string, u
   const limit = Number.isInteger(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 40) : 20;
   let query = context.client
     .from("quizzes")
-    .select("id, title, description, category, creator_name, total_plays, avg_rating, created_at")
+    .select("id, title, description, category, creator_id, creator_name, total_plays, avg_rating, created_at")
     .eq("distribution_routing", "public")
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -817,6 +817,14 @@ Deno.serve(async (request: Request) => {
       const result = await context.client.rpc("purchase_reward_item_for", { p_actor_uid: identity.uid, p_item_id: itemId });
       if (result.error) return response({ error: "purchase_failed", reason: result.error.message ?? "unknown" }, 409);
       return response({ purchase: result.data ?? null }, 201);
+    }
+
+    if (action === "delete_quiz") {
+      const quizId = String(body.quiz_id ?? "").trim();
+      if (!quizId || quizId.length > 120) return genericFailure(400);
+      const result = await context.client.rpc("delete_owned_quiz_for", { p_actor_uid: identity.uid, p_quiz_id: quizId });
+      if (result.error) return response({ error: "delete_failed", reason: result.error.message ?? "unknown" }, 409);
+      return response({ deleted: result.data === true });
     }
 
     if (action === "notification_preferences") {
