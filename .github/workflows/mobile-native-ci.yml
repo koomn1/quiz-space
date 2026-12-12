@@ -15,6 +15,12 @@ on:
       - 'supabase/functions/mobile-firebase-session-v2/**'
       - '.github/workflows/mobile-native-ci.yml'
   workflow_dispatch:
+    inputs:
+      reference_layout:
+        description: 'Build the Secret Word reference layout for a signed preview APK'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -194,17 +200,27 @@ jobs:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           AI_WORKER_URL: ${{ secrets.VITE_AI_WORKER_URL }}
-        run: >-
-          flutter build apk --release
-          --target-platform android-arm64
-          --build-name=3.0.0
-          --build-number=$((3000000 + GITHUB_RUN_NUMBER))
-          --dart-define=SUPABASE_URL=$SUPABASE_URL
-          --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY
-          --dart-define=AI_WORKER_URL=$AI_WORKER_URL
-          --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID
-          --obfuscate
-          --split-debug-info=build/symbols
+          REFERENCE_LAYOUT: ${{ inputs.reference_layout }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version_code=$((3000000 + GITHUB_RUN_NUMBER))
+          dart_defines=()
+          if [ "${REFERENCE_LAYOUT:-false}" = "true" ]; then
+            version_code=3001051
+            dart_defines+=(--dart-define=SECRET_WORD_REFERENCE_LAYOUT=true)
+          fi
+          flutter build apk --release \
+            --target-platform android-arm64 \
+            --build-name=3.0.0 \
+            --build-number="$version_code" \
+            "${dart_defines[@]}" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=AI_WORKER_URL="$AI_WORKER_URL" \
+            --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID" \
+            --obfuscate \
+            --split-debug-info=build/symbols
 
       # Obfuscation needs somewhere for the symbol files to live: without them a
       # Dart stack trace is a list of addresses. They go to a private bucket,
