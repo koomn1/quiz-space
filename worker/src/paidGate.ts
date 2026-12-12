@@ -24,6 +24,15 @@ export const PAID_AI_PATHS: ReadonlySet<string> = new Set([
   '/api/ai/search',
   '/api/ai/groq',
   '/api/ai/explain',
+  // The whiteboard's model calls. Reading, listing and deleting a lesson the
+  // member already made stays open to any signed-in account: a lapsed plan keeps
+  // the work, it only stops new work.
+  '/api/ai/lesson-generate',
+  '/api/ai/lesson-generate/stream',
+  '/api/ai/lesson-followup',
+  '/api/ai/lesson-plan',
+  '/api/ai/lesson-step-repair',
+  '/api/ai/lesson-tts',
 ]);
 
 /** Not a member: say what the feature costs, not that something went wrong. */

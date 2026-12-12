@@ -89,7 +89,7 @@ describe('the paid boundary on the assistant endpoints', () => {
   });
 
   it('covers every assistant endpoint, not just chat', async () => {
-    for (const path of ['/api/ai/chat/stream', '/api/ai/cosmo-file', '/api/ai/cosmo-file-status', '/api/ai/cosmo-ocr', '/api/ai/search', '/api/ai/groq', '/api/ai/explain', '/api/ai/generate-from-transcription']) {
+    for (const path of ['/api/ai/chat/stream', '/api/ai/cosmo-file', '/api/ai/cosmo-file-status', '/api/ai/cosmo-ocr', '/api/ai/search', '/api/ai/groq', '/api/ai/explain', '/api/ai/generate-from-transcription', '/api/ai/lesson-generate', '/api/ai/lesson-generate/stream', '/api/ai/lesson-followup', '/api/ai/lesson-plan', '/api/ai/lesson-step-repair', '/api/ai/lesson-tts']) {
       stubRead('free');
       const request = new Request(`https://worker.test${path}`, { method: 'POST', headers: { Authorization: 'Bearer a-real-token' } });
       const refusal = await requirePaidAssistant(request, env, headers, 'user-1');
