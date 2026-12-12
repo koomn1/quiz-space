@@ -114,9 +114,17 @@ class QuizSpaceApp extends StatelessWidget {
       themeMode: pref.mode,
       // Every route inherits the status bar icons of the active theme, so a
       // screen cannot forget them and none of them gets the platform scrim.
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: QsOverlay.of(context),
-        child: child ?? const SizedBox.shrink(),
+      // The product is Arabic, so the direction is the app's, not the phone's:
+      // on a device set to English every screen would otherwise lay out left to
+      // right and the Arabic read backwards. The shell already states this for
+      // its own subtree; a route pushed above it (the games, the quiz screens)
+      // inherits from here instead.
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: QsOverlay.of(context),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: _home(),
     );
