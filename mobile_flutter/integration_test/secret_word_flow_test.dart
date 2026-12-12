@@ -23,11 +23,12 @@ import 'package:quizspace_mobile/screens/secret_word_screen.dart';
 
 const _boardKey = Key('secret-word-board');
 
-/// The surface can be converted once per process. The second call asserts
-/// "Surface already converted to an image" (integration_test/_callback_io.dart,
-/// line 70), which is what killed run 48987007971 the moment the stage play got
-/// past its first capture. Both tests in this file want a picture; they share
-/// one conversion.
+/// The surface converts once per test. A second call in the same test asserts
+/// "Surface already converted to an image" (_callback_io.dart line 70), which
+/// killed run 48987007971; skipping the conversion in a later test makes
+/// takeScreenshot throw "Call convertFlutterSurfaceToImage() before taking a
+/// screenshot", which killed run 48989871908. Each test therefore resets this
+/// flag and converts once itself.
 bool _surfaceConverted = false;
 Future<void> _convertOnce(IntegrationTestWidgetsFlutterBinding binding) async {
   if (_surfaceConverted) return;
@@ -46,6 +47,8 @@ Future<void> _shoot(IntegrationTestWidgetsFlutterBinding binding, String name) a
     await binding.takeScreenshot(name).timeout(const Duration(seconds: 15));
   } on TimeoutException {
     debugPrint('UAT: screenshot $name did not come back in 15s; continuing without it');
+  } catch (error) {
+    debugPrint('UAT: screenshot $name failed ($error); continuing without it');
   }
 }
 
@@ -147,6 +150,7 @@ void main() {
 
   testWidgets('a dragged word is found, and the riddle pool is the board leftovers',
       (tester) async {
+    _surfaceConverted = false;
     final repository = _StubRepository();
     final puzzle = buildSecretWordPuzzle(seed: 11);
 
@@ -210,6 +214,7 @@ void main() {
   testWidgets('a whole stage plays: every word, the password, and the clear',
       timeout: const Timeout(Duration(minutes: 10)),
       (tester) async {
+    _surfaceConverted = false;
     final repository = _StubRepository();
     final puzzle = puzzleFromStage(secretWordStages.first);
 
