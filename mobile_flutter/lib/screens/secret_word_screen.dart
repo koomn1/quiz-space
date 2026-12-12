@@ -478,12 +478,9 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
     final stage = _stageData;
     final answer = _puzzle.answer;
     final side = _referenceBoardSide(context);
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(
-          color: SwDesign.page,
-          child: Column(
+    final page = ColoredBox(
+      color: SwDesign.page,
+      child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(
@@ -617,16 +614,19 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
             ],
           ),
         ),
-        if (_ladderOpen)
-          _LadderSheet(
-            progress: _progress,
-            current: _stage,
-            onOpen: (stage) => setState(() {
-              _ladderOpen = false;
-              _openStage(stage);
-            }),
-            onClose: () => setState(() => _ladderOpen = false),
-          ),
+    if (!_ladderOpen) return page;
+    return Stack(
+      children: [
+        Positioned.fill(child: page),
+        _LadderSheet(
+          progress: _progress,
+          current: _stage,
+          onOpen: (stage) => setState(() {
+            _ladderOpen = false;
+            _openStage(stage);
+          }),
+          onClose: () => setState(() => _ladderOpen = false),
+        ),
       ],
     );
   }
@@ -674,16 +674,19 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
-    if (kSecretWordReferenceLayout) return _referenceBody(context);
+    // The screen carries its own Material: the arcade gives it a Scaffold, but a
+    // harness or a test can pump the screen on its own, and an InkWell with no
+    // Material above it throws rather than drawing.
+    if (kSecretWordReferenceLayout) {
+      return Material(
+          type: MaterialType.transparency, child: _referenceBody(context));
+    }
     // The board is deliberately outside any scroll view: a finger dragged
     // across the letters must never be read as a scroll of the page.
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Padding(
-          padding:
-              const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, 0),
-          child: Column(
+    final body = Padding(
+      padding:
+          const EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, 0),
+      child: Column(
         children: [
           Row(
             children: [
@@ -836,7 +839,18 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
             ],
           ),
         ),
-        if (_ladderOpen)
+    // The page is the screen unless the ladder is open. A Stack around the page
+    // at all times would hand its children the biggest constraint it can see
+    // instead of the screen's own, which is how a board ends up laid out against
+    // an unbounded edge; so the overlay is added only when there is an overlay.
+    if (!_ladderOpen) {
+      return Material(type: MaterialType.transparency, child: body);
+    }
+    return Material(
+      type: MaterialType.transparency,
+      child: Stack(
+        children: [
+          Positioned.fill(child: body),
           _LadderSheet(
             progress: _progress,
             current: _stage,
@@ -846,7 +860,8 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
             }),
             onClose: () => setState(() => _ladderOpen = false),
           ),
-      ],
+        ],
+      ),
     );
   }
 }

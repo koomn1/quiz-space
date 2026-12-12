@@ -52,7 +52,11 @@ Offset _centre(WidgetTester tester, SecretWordPuzzle puzzle, (int, int) cell) {
   const gap = 6.0;
   final size = (rect.width - gap * (puzzle.columns - 1)) / puzzle.columns;
   final pitch = size + gap;
-  return rect.topLeft + Offset(cell.$2 * pitch + size / 2, cell.$1 * pitch + size / 2);
+  // The board reads right to left, so a cell's column is counted from the right
+  // edge: the drag has to land on the same cell the screen draws.
+  final drawnColumn = puzzle.columns - 1 - cell.$2;
+  return rect.topLeft +
+      Offset(drawnColumn * pitch + size / 2, cell.$1 * pitch + size / 2);
 }
 
 /// One finger, dragged the way a person drags: down on the first letter, across
@@ -95,7 +99,11 @@ void main() {
         locale: const Locale('ar'),
         builder: (context, child) =>
             Directionality(textDirection: TextDirection.rtl, child: child!),
-        home: SecretWordScreen(repository: repository, seed: 11),
+        home: Scaffold(
+          body: SafeArea(
+            child: SecretWordScreen(repository: repository, seed: 11),
+          ),
+        ),
       ),
     ));
     await tester.pump(const Duration(seconds: 1));
