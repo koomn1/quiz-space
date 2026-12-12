@@ -522,11 +522,14 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
                   foundCount: _foundWords.length,
                   wordCount: _puzzle.words.length,
                   liveLabel: _flash ??
-                      (_selection.isEmpty
-                          ? null
-                          : _selection
-                              .map((cell) => _puzzle.letterAt(cell.$1, cell.$2))
-                              .join()),
+                      (_riddleStage
+                          ? 'اختار الحروف اللي تحت لتكوين كلمة السر'
+                          : (_selection.isEmpty
+                              ? null
+                              : _selection
+                                  .map((cell) =>
+                                      _puzzle.letterAt(cell.$1, cell.$2))
+                                  .join())),
                   accent: t.primary,
                   board: SizedBox(
                       width: side,
