@@ -72,6 +72,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
   int _secretLetters = 0;
   bool _riddleStage = false;
   bool _finished = false;
+  bool _finishedOverlayClosed = false;
   bool _awarding = false;
   String? _note;
   String? _flash;
@@ -181,6 +182,7 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
       _wrongTries = 0;
       _riddleStage = false;
       _finished = false;
+      _finishedOverlayClosed = false;
       _note = null;
       _flash = null;
       _riddleFlash = null;
@@ -629,6 +631,28 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
             ],
           ),
     );
+    if (_finished && !_finishedOverlayClosed) {
+      final next = _stage + 1;
+      final hasNext = _progress.isUnlocked(next) && next <= secretWordStageCount;
+      return Stack(
+        children: [
+          Positioned.fill(child: page),
+          Positioned.fill(
+            child: _FinishedOverlay(
+              stage: _stage,
+              answer: answer,
+              stars: _starsForBoard,
+              awarding: _awarding,
+              note: _note,
+              hasNext: hasNext,
+              onNext: hasNext ? () => _openStage(next) : null,
+              onRestart: _newBoard,
+              onClose: () => setState(() => _finishedOverlayClosed = true),
+            ),
+          ),
+        ],
+      );
+    }
     if (!_ladderOpen) return page;
     return Stack(
       children: [
@@ -1764,6 +1788,142 @@ class _LetterTile extends StatelessWidget {
           style: QsType.body(t).copyWith(
             fontWeight: FontWeight.w800,
             color: used ? t.muted.withValues(alpha: .4) : t.text,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What a finished stage says: the answer, the stars it earned, what the server
+/// paid for it, and the way on.
+///
+/// It covers the page rather than sitting under it, because the moment a stage
+/// ends is the one moment the player is not looking at the board. Closing it
+/// leaves the finished board where it is, so a player can look at the words
+/// again before moving on.
+class _FinishedOverlay extends StatelessWidget {
+  const _FinishedOverlay({
+    required this.stage,
+    required this.answer,
+    required this.stars,
+    required this.awarding,
+    required this.note,
+    required this.hasNext,
+    required this.onNext,
+    required this.onRestart,
+    required this.onClose,
+  });
+
+  final int stage;
+  final String answer;
+  final int stars;
+  final bool awarding;
+  final String? note;
+  final bool hasNext;
+  final VoidCallback? onNext;
+  final VoidCallback onRestart;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.qs;
+    final p = SwPalette.of(context);
+    return ColoredBox(
+      color: const Color(0x8A000000),
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(QsSpace.page),
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 360),
+            padding: const EdgeInsets.all(QsSpace.lg),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(SwDesign.cardRadius),
+              border: Border.all(color: p.cardBorder),
+              boxShadow: p.cardShadow,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('خلصت المرحلة $stage',
+                          style: GameType.heading(t, size: 20)),
+                    ),
+                    InkWell(
+                      onTap: onClose,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(Icons.close_rounded, size: 20, color: t.muted),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: QsSpace.sm),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: Icon(
+                          i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                          size: 34,
+                          color: i < stars ? t.gold : t.muted.withValues(alpha: .5),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: QsSpace.sm),
+                Text('كلمة السر',
+                    style: GameType.label(t, size: 12.5, color: t.muted)),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    for (final letter in answer.split(''))
+                      Container(
+                        width: 34,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: swAccent(t).withValues(alpha: .14),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: swAccent(t)),
+                        ),
+                        child: Text(letter,
+                            style: GameType.letter(t,
+                                size: 19, color: t.text, weight: FontWeight.w700)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: QsSpace.md),
+                Text(
+                  awarding ? 'بنسجّل نجومك…' : (note ?? ''),
+                  textAlign: TextAlign.center,
+                  style: QsType.small(t),
+                ),
+                const SizedBox(height: QsSpace.md),
+                if (hasNext) ...[
+                  QsPrimaryButton(
+                    label: 'المرحلة اللي بعدها',
+                    icon: Icons.arrow_back_rounded,
+                    onPressed: onNext,
+                  ),
+                  const SizedBox(height: QsSpace.sm),
+                ],
+                QsGhostButton(
+                  label: hasNext ? 'من الأول' : 'العب تاني',
+                  icon: Icons.refresh_rounded,
+                  onPressed: onRestart,
+                ),
+              ],
+            ),
           ),
         ),
       ),
