@@ -18,6 +18,10 @@ class QuizModel {
   final String title;
   final String description;
   final String creatorName;
+
+  /// The account that published it, as the server names it. The card's edit and
+  /// delete actions are gated on this against the signed-in account.
+  final String creatorId;
   final String category;
   final int totalPlays;
   final double averageRating;
