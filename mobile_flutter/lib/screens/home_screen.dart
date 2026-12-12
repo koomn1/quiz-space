@@ -45,19 +45,55 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  /// True while the page is showing the device's copy because the fresh read has
+  /// not answered yet.
+  bool _stale = false;
+
   Future<void> _loadProfile() async {
+    // The device's last profile is drawn before the network is asked. A cold
+    // start on a slow connection used to paint a blank page, and the plan line
+    // on the greeting card read «الخطة المجانية» for a member who pays: the
+    // cached copy is the server's own last answer, so the plan is right from the
+    // first frame.
+    if (_profile == null) {
+      final cached = await widget.repository.cachedOwnProfile();
+      if (!mounted) return;
+      if (cached != null && _profile == null) {
+        setState(() {
+          _profile = cached;
+          _stale = true;
+        });
+      }
+    }
     setState(() {
-      _loading = true;
+      _loading = _profile == null;
       _error = null;
     });
-    try {
-      final profile = await widget.repository.loadOwnProfile();
-      if (mounted) setState(() => _profile = profile);
-    } catch (error) {
-      if (mounted) setState(() => _error = error);
-    } finally {
-      if (mounted) setState(() => _loading = false);
+
+    // Two attempts: a cold start can lose the first one to a slow handshake
+    // without anything being wrong with the account.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final profile = await widget.repository.loadOwnProfile();
+        if (!mounted) return;
+        setState(() {
+          _profile = profile;
+          _stale = false;
+          _error = null;
+        });
+        break;
+      } catch (error) {
+        if (!mounted) return;
+        if (attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+          continue;
+        }
+        // Both attempts failed. A cached plan stays on screen, quietly marked;
+        // only an account with no copy at all is shown the error.
+        setState(() => _error = _profile == null ? error : null);
+      }
     }
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _showTakers(QuizModel quiz) async {
@@ -75,6 +111,38 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final t = context.qs;
+    final profile = _profile;
+    if (profile != null) {
+      return ColoredBox(
+        color: t.canvas,
+        child: Column(
+          children: [
+            if (_stale)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: QsSpace.page, vertical: 8),
+                color: t.surfaceStrong,
+                child: Text('بنحدّث بياناتك… اللي على الشاشة آخر نسخة محفوظة.',
+                    maxLines: 2,
+                    style: QsType.micro(t)),
+              ),
+            Expanded(
+              child: HomeDashboardView(
+                profile: profile,
+                onRefresh: _loadProfile,
+                onShowTakers: _showTakers,
+                onOpenQuiz: widget.onOpenQuiz,
+                onCreateQuiz: widget.onCreateQuiz,
+                onSearch: ({required search, required category}) =>
+                    widget.repository.loadPublicQuizzes(
+                        search: search, category: category, limit: 30),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return ColoredBox(
       color: t.canvas,
       child: _loading
@@ -91,15 +159,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     onRetry: _loadProfile,
                   ),
                 )
-              : HomeDashboardView(
-                  profile: _profile!,
-                  onRefresh: _loadProfile,
-                  onShowTakers: _showTakers,
-                  onOpenQuiz: widget.onOpenQuiz,
-                  onCreateQuiz: widget.onCreateQuiz,
-                  onSearch: ({required search, required category}) =>
-                      widget.repository.loadPublicQuizzes(
-                          search: search, category: category, limit: 30),
+              // No profile and no error is not a state the loader leaves
+              // behind; if it ever happens the page waits rather than crashing.
+              : const Padding(
+                  padding: EdgeInsets.fromLTRB(QsSpace.page, QsSpace.lg, QsSpace.page, QsSpace.lg),
+                  child: SingleChildScrollView(child: QsCatalogSkeleton(cards: 3, label: 'نجهّز لوحتك…')),
                 ),
     );
   }

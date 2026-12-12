@@ -107,12 +107,31 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
 
   /// Reads the member's place off the device first, so the ladder opens at once,
   /// then asks the server, which is the record both the site and the app keep.
+  /// The key the device's copy is kept under.
+  ///
+  /// On the first frame of a cold start Firebase has not been initialised yet, so
+  /// the live id is empty and the copy written under the real id could not be
+  /// found: the ladder opened at stage one and the header read «تم حل 0» for a
+  /// member who had cleared nine stages. The account's own id is already on disk
+  /// from the last profile read, so that answers while Firebase catches up.
+  Future<String> _progressKey() async {
+    final live = _uid;
+    if (live.isNotEmpty) return live;
+    try {
+      final cached = await widget.repository.cachedOwnProfile();
+      return cached?.id ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   Future<void> _loadProgress() async {
     if (!_onLadder) return;
     // A copy written against a board this build no longer carries is not resumed
     // onto it: the cleared stages stay, and the stage it opens is drawn from the
     // data in hand. Nothing is cleared or paid by that.
-    final local = (await _progressStore.load(_uid)).reconciled();
+    final key = await _progressKey();
+    final local = (await _progressStore.load(key)).reconciled();
     if (!mounted) return;
     setState(() {
       _progress = local;
@@ -138,7 +157,12 @@ class _SecretWordScreenState extends State<SecretWordScreen> {
         _openStage(fromServer.openStage, rebuild: false);
       }
     });
-    await _progressStore.save(_uid, fromServer);
+    // Both keys, when the account has two ids: the live one and the one the
+    // device knew before Firebase was ready. Whichever a later frame reads, it
+    // finds the same place.
+    await _progressStore.save(key, fromServer);
+    final live = _uid;
+    if (live.isNotEmpty && live != key) await _progressStore.save(live, fromServer);
   }
 
   /// Opens a stage: the board is that stage's own, and a cleared stage can be

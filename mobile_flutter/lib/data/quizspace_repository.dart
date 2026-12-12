@@ -1,6 +1,8 @@
 import 'dart:async';
 import '../arcade/secret_word_progress.dart';
 import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -12,6 +14,7 @@ import '../models/profile_models.dart';
 import '../models/quiz_models.dart';
 import '../security/app_integrity.dart';
 import '../security/pinned_http.dart';
+import '../services/profile_store.dart';
 
 class AdminOverview {
   const AdminOverview({required this.users, required this.quizzes, required this.completions});
@@ -371,22 +374,48 @@ class QuizSpaceRepository {
     }
   }
 
+  static const _profileStore = ProfileStore();
+
   Future<ProfileModel> loadOwnProfile() async {
     final payload = await _invokeMobileSession();
-    final appUid = (payload['app_user_uid'] ?? '').toString().trim();
-    final envelope = _asMap(payload['profile']);
-    if (appUid.isEmpty || envelope == null) {
+    final profile = _profileFromPayload(payload);
+    if (profile == null) {
       throw const MobileSessionException('بيانات الحساب غير مكتملة. حاول مرة أخرى.');
     }
+    // The device keeps what the server just said, so the next cold start has
+    // something true to draw while it asks again.
+    final envelope = _asMap(payload['profile']);
+    final appUid = (payload['app_user_uid'] ?? '').toString().trim();
+    if (envelope != null) {
+      await _profileStore.save({'app_user_uid': appUid, 'profile': envelope});
+    }
+    return profile;
+  }
 
-    final user = _asMap(envelope['user']) ?? <String, dynamic>{};
-    final quizzes = _asListOfMaps(envelope['quizzes']);
-    final completions = _asListOfMaps(envelope['completions']);
+  /// Writes the device's copy without a network read. Tests seed a cold start
+  /// with it; nothing in the app calls it.
+  @visibleForTesting
+  Future<void> debugSeedProfileCache(Map<String, dynamic> envelope) =>
+      _profileStore.save(envelope);
+
+  /// The last profile this device was given, or null on a device that has never
+  /// had one. It is the server's own answer, not a guess: the plan, the name and
+  /// the counts are what the last read returned.
+  Future<ProfileModel?> cachedOwnProfile() async {
+    final stored = await _profileStore.load();
+    if (stored == null) return null;
+    return _profileFromPayload(stored);
+  }
+
+  ProfileModel? _profileFromPayload(Map<String, dynamic> payload) {
+    final appUid = (payload['app_user_uid'] ?? '').toString().trim();
+    final envelope = _asMap(payload['profile']);
+    if (appUid.isEmpty || envelope == null) return null;
     return ProfileModel.fromMaps(
       id: appUid,
-      user: user,
-      quizzes: quizzes,
-      completions: completions,
+      user: _asMap(envelope['user']) ?? <String, dynamic>{},
+      quizzes: _asListOfMaps(envelope['quizzes']),
+      completions: _asListOfMaps(envelope['completions']),
     );
   }
 

@@ -15,6 +15,7 @@ import 'package:quizspace_mobile/design/qs_tokens.dart';
 import 'package:quizspace_mobile/models/profile_models.dart';
 import 'package:quizspace_mobile/models/reward_models.dart';
 import 'package:quizspace_mobile/screens/native_app_shell.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _shot = Key('shot');
 
@@ -119,6 +120,7 @@ Future<void> _render(WidgetTester tester, ThemeData theme, String name) async {
   ));
   await tester.pump(const Duration(milliseconds: 300));
   await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump(const Duration(milliseconds: 300));
 
   await tester.tap(find.text('بحث سريع'));
   await tester.pump(const Duration(milliseconds: 300));
@@ -143,6 +145,10 @@ Future<void> _render(WidgetTester tester, ThemeData theme, String name) async {
 
 void main() {
   setUpAll(_loadFonts);
+
+  // The home page reads the device's copy of the profile before it asks the
+  // server, so the plugin has to answer here.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets('home search light', (tester) async {
     await _render(tester, QsTheme.light(), 'home-search-light.png');
