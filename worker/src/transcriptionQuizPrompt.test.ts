@@ -59,3 +59,20 @@ describe('buildTranscriptionQuizPrompt', () => {
     expect(result.questions).toHaveLength(2);
   });
 });
+
+describe('question phrasing requirement', () => {
+  const prompt = buildTranscriptionQuizPrompt('--- صفحة 1 ---\nنص المصدر.', 'استخرج الأسئلة الموجودة فقط');
+
+  it('requires every row to be phrased as a question', () => {
+    expect(prompt).toContain('كل صف في questions يجب أن يكون سؤالًا، لا جملة خبرية');
+  });
+
+  it('forbids adding facts to make a statement interrogative, and drops what cannot be turned', () => {
+    expect(prompt).toContain('لا تضف واقعة أو رقمًا أو اسمًا غير موجود في المصدر');
+    expect(prompt).toContain('يُحذف ولا يُخرَج كجملة خبرية');
+  });
+
+  it('names the description case so a topic line is not shipped as a row', () => {
+    expect(prompt).toContain('الوصف العام للموضوع ليس سؤالًا');
+  });
+});
