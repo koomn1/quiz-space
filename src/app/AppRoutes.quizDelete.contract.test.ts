@@ -20,7 +20,8 @@ const holdButton = read('../components/reactbits/HoldButton.tsx');
 describe('deleting a quiz keeps the reader where they were', () => {
   it('drops the quiz from the list instead of refetching the whole catalog', () => {
     const handlers = routes.split('await deleteQuiz(quizId);').slice(1);
-    expect(handlers).toHaveLength(3);
+    // The library card, the library row, the profile's own list, and now the explore card.
+    expect(handlers).toHaveLength(4);
     for (const handler of handlers) {
       expect(handler.slice(0, 600)).toContain('removeQuizFromCatalog(quizId);');
       expect(handler.slice(0, 600)).not.toContain('fetchQuizzesList');
