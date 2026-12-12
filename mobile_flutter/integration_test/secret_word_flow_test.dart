@@ -6,6 +6,8 @@
 // its Arabic layout and its riddle all run on the emulator while nothing is
 // written to the live database.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -20,6 +22,20 @@ import 'package:quizspace_mobile/models/reward_models.dart';
 import 'package:quizspace_mobile/screens/secret_word_screen.dart';
 
 const _boardKey = Key('secret-word-board');
+
+/// The frame capture is evidence, not the test. On the device it waits for a
+/// frame, and on a screen that has stopped animating it can wait forever: run
+/// 48981118896 showed the marker for this test's first capture never coming
+/// back, and the four-minute test timeout was the only thing that ended it.
+/// Bound it, keep the picture when it comes, and let the stage play carry on
+/// when it does not.
+Future<void> _shoot(String name) async {
+  try {
+    await binding.takeScreenshot(name).timeout(const Duration(seconds: 15));
+  } on TimeoutException {
+    debugPrint('UAT: screenshot $name did not come back in 15s; continuing without it');
+  }
+}
 
 /// Names the await about to run, so a hang on the device says which one never
 /// returned instead of leaving the log silent for the rest of the job.
@@ -180,7 +196,7 @@ void main() {
   });
 
   testWidgets('a whole stage plays: every word, the password, and the clear',
-      timeout: const Timeout(Duration(minutes: 4)),
+      timeout: const Timeout(Duration(minutes: 10)),
       (tester) async {
     final repository = _StubRepository();
     final puzzle = puzzleFromStage(secretWordStages.first);
@@ -205,7 +221,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await _mark(
         'convert 24-stage-one', binding.convertFlutterSurfaceToImage());
-    await binding.takeScreenshot('24-stage-one');
+    await _shoot('24-stage-one');
 
     for (final word in puzzle.words) {
       await _dragWord(tester, puzzle, word);
@@ -215,7 +231,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await _mark('convert 25-stage-one-password',
         binding.convertFlutterSurfaceToImage());
-    await binding.takeScreenshot('25-stage-one-password');
+    await _shoot('25-stage-one-password');
 
     // Spell the answer out of the tray: for each letter, the first tile still
     // holding it.
@@ -252,7 +268,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     await _mark('convert 26-stage-one-cleared',
         binding.convertFlutterSurfaceToImage());
-    await binding.takeScreenshot('26-stage-one-cleared');
+    await _shoot('26-stage-one-cleared');
 
     // The clear reached the ladder once, for stage one, and the play paid once.
     expect(repository.clearedStages, [1],
