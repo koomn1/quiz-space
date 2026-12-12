@@ -26,8 +26,12 @@ set -euo pipefail
 cleanup() {
   local code=$?
   rm -f /tmp/uat-device-sampler 2>/dev/null || true
-  pkill -f 'integration_test/' 2>/dev/null || true
-  pkill -f 'dart:flutter_tools' 2>/dev/null || true
+  # Only this script's own children. A pattern match on the command line also
+  # matches the `sh -c` that invoked this script, whose line carries the drive
+  # targets, and killing that takes the run down with a null exit code.
+  local kids
+  kids=$(pgrep -P "$$" 2>/dev/null || true)
+  if [ -n "$kids" ]; then kill $kids 2>/dev/null || true; fi
   return $code
 }
 trap cleanup EXIT INT TERM
