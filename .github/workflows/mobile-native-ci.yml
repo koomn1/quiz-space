@@ -21,6 +21,11 @@ on:
         required: false
         default: false
         type: boolean
+      version_code:
+        description: 'Optional versionCode for a preview build; empty keeps the workflow default'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -201,6 +206,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           AI_WORKER_URL: ${{ secrets.VITE_AI_WORKER_URL }}
           REFERENCE_LAYOUT: ${{ inputs.reference_layout }}
+          VERSION_CODE_OVERRIDE: ${{ inputs.version_code }}
         shell: bash
         run: |
           set -euo pipefail
@@ -209,6 +215,15 @@ jobs:
           if [ "${REFERENCE_LAYOUT:-false}" = "true" ]; then
             version_code=3001051
             dart_defines+=(--dart-define=SECRET_WORD_REFERENCE_LAYOUT=true)
+          fi
+          # A preview is republished under the same channel-less tag, so its symbols need a
+          # versionCode of their own: the stored build-symbols object is keyed by it, and two
+          # different trees must never share one.
+          if [ -n "${VERSION_CODE_OVERRIDE:-}" ]; then
+            case "$VERSION_CODE_OVERRIDE" in
+              ''|*[!0-9]*) echo 'version_code must be a number' >&2; exit 1;;
+            esac
+            version_code="$VERSION_CODE_OVERRIDE"
           fi
           flutter build apk --release \
             --target-platform android-arm64 \
