@@ -26,6 +26,14 @@ describe('Quiz Space password recovery auth contract', () => {
     expect(source).toContain('fetchAppUser(nextUser).then((lateUser)');
   });
 
+  it('marks the plan unknown when there was nothing cached to keep', () => {
+    // The fallback above keeps a cached plan; with no cache on the device it used
+    // to fall through to Free, which is what a first visit saw for a paying
+    // member. The third state is what the UI reads.
+    expect(source).toContain('planKnown: cachedProfile?.isPremium !== undefined');
+    expect(source).toContain('planKnown?: boolean;');
+  });
+
   it('uses the users row for plan state and does not add membership or avatar writes to sign-in bootstrap', () => {
     expect(source).toContain("const APP_USER_COLUMNS = 'uid, email, name, photo_url, custom_id, is_premium, plan_name, renewal_date, is_lifetime, is_founder'");
     expect(source).not.toContain('await readMembershipOnce(authUser.id)');

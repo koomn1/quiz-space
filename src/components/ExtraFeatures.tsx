@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabaseClient';
 import { getApiUrl } from '../lib/origin';
 import gsap from 'gsap';
+import PlanBadge from './PlanBadge';
 import { useGSAP } from '@gsap/react';
 import { NeumorphismToggle } from './NeumorphismToggle';
 import { LiquidGlassSwitch } from './LiquidGlassSwitch';
@@ -2136,6 +2137,7 @@ export function SettingsSection({
   darkMode,
   setDarkMode,
   isPremium,
+  planKnown,
   currentUserId,
   currentUserEmail,
   userPlanName = 'Free'
@@ -2148,6 +2150,8 @@ export function SettingsSection({
   darkMode: boolean;
   setDarkMode: (dark: boolean) => void;
   isPremium: boolean;
+  /** False when the plan could not be read and nothing was cached: unknown, not Free. */
+  planKnown?: boolean;
   currentUserId?: string;
   currentUserEmail?: string | null;
   userPlanName?: 'Free' | 'Silver' | 'Gold' | 'Diamond';
@@ -2384,10 +2388,7 @@ export function SettingsSection({
             <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 dark:text-white sm:text-3xl">{isAr ? 'إعدادات الحساب' : 'Account settings'}</h2>
             <p className="mt-2 max-w-xl text-xs font-semibold leading-6 text-slate-500 dark:text-slate-400">{isAr ? 'حدّث بياناتك، أمّن حسابك، واضبط تجربة Quiz Space كما تحب.' : 'Update your details, secure your account, and shape your Quiz Space experience.'}</p>
           </div>
-          <div className="inline-flex w-fit items-center gap-2 rounded-2xl border border-sky-200/80 bg-sky-50 px-3.5 py-2 text-xs font-black text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-300">
-            <Gem className="h-4 w-4" />
-            <span>{isPremium ? (isAr ? `خطة ${userPlanName}` : `${userPlanName} plan`) : (isAr ? 'الخطة المجانية' : 'Free plan')}</span>
-          </div>
+          <PlanBadge isPremium={isPremium} planKnown={planKnown} planName={userPlanName} isAr={isAr} />
         </div>
       </header>
 

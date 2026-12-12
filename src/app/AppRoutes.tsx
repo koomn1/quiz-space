@@ -50,6 +50,8 @@ export interface AppRoutesProps {
   userPhoto: string | null;
   userPlanName: string;
   isUserPremium: boolean;
+  /** False when the plan could not be read and nothing was cached: unknown, not Free. */
+  planKnown?: boolean;
   isAdminUser: boolean;
   isGuestSandbox: boolean;
   isGuestCreateRoute: boolean;
@@ -99,7 +101,7 @@ export interface AppRoutesProps {
 export default function AppRoutes(props: AppRoutesProps) {
   const {
     mainContainerRef, activeQuizId, activeTab, userId, userName, quizToEdit, userEmail, userPhoto, userPlanName,
-    isUserPremium, isAdminUser, isGuestSandbox, isGuestCreateRoute,
+    isUserPremium, planKnown = true, isAdminUser, isGuestSandbox, isGuestCreateRoute,
     isCosmoTab, isNotFoundTab, offerSlug, handleOpenOffer, usesSharedFrame, isLoadingQuizzes, navKey, quizzes, completions, userStats, playerStats: playerStatsProp,
     urlProfileId, viewMode, lang, darkMode, colorTheme, hasActiveMembership, hasWhiteboardAccess, authIsAuthenticated, handleSetTab,
     handleStartQuiz, handleExitQuiz, handleShareQuiz, handleToggleViewMode, fetchQuizzesList, removeQuizFromCatalog, setIsQuizLocked,
@@ -546,6 +548,7 @@ export default function AppRoutes(props: AppRoutesProps) {
                   darkMode={darkMode}
                   setDarkMode={setDarkMode}
                   isPremium={isUserPremium}
+                  planKnown={planKnown}
                   currentUserId={userId}
                   currentUserEmail={userEmail}
                   userPlanName={getUserRoleAndPlan(planSource).plan}

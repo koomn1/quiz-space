@@ -880,6 +880,7 @@ export default function App() {
           userPhoto={userPhoto}
           userPlanName={userPlanName}
           isUserPremium={isUserPremium}
+          planKnown={authContext.user?.planKnown !== false}
           isAdminUser={isAdminUser}
           isGuestSandbox={isGuestSandbox}
           isGuestCreateRoute={isGuestCreateRoute}

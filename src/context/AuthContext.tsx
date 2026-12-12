@@ -40,6 +40,11 @@ export interface AppUser {
   customId?: string;
   isPremium?: boolean;
   planName?: string;
+  /**
+   * False when the plan could not be read and nothing was cached to stand in for
+   * it. Undefined means the server answered, so [isPremium] is the truth.
+   */
+  planKnown?: boolean;
   isSuspended?: boolean;
 }
 
@@ -308,6 +313,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             customId: cachedProfile?.customId || '',
             ...(cachedProfile?.planName ? { planName: cachedProfile.planName } : {}),
             ...(cachedProfile?.isPremium !== undefined ? { isPremium: cachedProfile.isPremium } : {}),
+            // Nothing cached on this device and no answer from the server: the
+            // plan is unknown, not Free. A first visit must not paint a paying
+            // member as Free while the read is still in flight.
+            planKnown: cachedProfile?.isPremium !== undefined,
           });
           // Refresh once in the background. This request is deliberately not awaited by sign-in.
           fetchAppUser(nextUser).then((lateUser) => { if (generation === syncGeneration) setUser(lateUser); }).catch(() => {});
