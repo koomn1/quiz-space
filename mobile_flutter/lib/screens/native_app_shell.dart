@@ -37,9 +37,14 @@ import 'whiteboard_screen.dart';
 /// they are painted on their own dark surface inside the light shell instead
 /// of showing white text on a white page.
 class NativeAppShell extends StatefulWidget {
-  const NativeAppShell({super.key, required this.repository});
+  const NativeAppShell({super.key, required this.repository, this.initialTab});
 
   final QuizSpaceRepository repository;
+
+  /// The tab the shell opens on, by its id. The account's own screen is what a
+  /// deep link and a test both want to land on; without it the shell starts at
+  /// the top of the list.
+  final String? initialTab;
 
   @override
   State<NativeAppShell> createState() => _NativeAppShellState();
@@ -228,6 +233,14 @@ class _NativeAppShellState extends State<NativeAppShell> {
   @override
   void initState() {
     super.initState();
+    final start = widget.initialTab;
+    if (start != null) {
+      final index = _tabs.indexWhere((tab) => tab.id == start);
+      if (index >= 0) {
+        _selectedIndex = index;
+        _visited.add(index);
+      }
+    }
     _loadHeaderProfile();
     _deepLinkSubscription = DeepLinkService.instance.links.listen(_handleDeepLink);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -327,7 +340,9 @@ class _NativeAppShellState extends State<NativeAppShell> {
                   children: [
                     for (var index = 0; index < _tabs.length; index++)
                       if (_visited.contains(index))
-                        _tabs[index].converted ? _tabs[index].page : _LegacyDarkTab(child: _tabs[index].page)
+                        _tabs[index].converted
+                            ? _tabs[index].page
+                            : _TabBackdrop(child: _tabs[index].page)
                       else
                         const SizedBox.shrink(),
                   ],
@@ -341,15 +356,19 @@ class _NativeAppShellState extends State<NativeAppShell> {
   }
 }
 
-/// Wraps a screen that still uses the old dark palette so it stays readable
-/// while the rest of the app moves to the web's light tokens.
-class _LegacyDarkTab extends StatelessWidget {
-  const _LegacyDarkTab({required this.child});
+/// The page behind a tab that does not paint one of its own.
+///
+/// It used to paint the old dark palette's navy whatever the theme was, so in
+/// the light theme a tab with no canvas of its own sat on a near-black sheet.
+/// It paints the theme's surface now, the same one the screens that do paint
+/// their own background use.
+class _TabBackdrop extends StatelessWidget {
+  const _TabBackdrop({required this.child});
 
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(color: const Color(0xFF080D1C), child: child);
+    return ColoredBox(color: context.qs.surface, child: child);
   }
 }
