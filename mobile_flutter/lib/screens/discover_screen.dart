@@ -144,13 +144,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     );
   }
 
-  void _edit(QuizModel quiz) {
-    // The editor the app has is the admin one. A maker editing their own quiz is
-    // a screen this app does not have yet, so that button is not drawn for them.
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => AdminQuizEditorScreen(
-          repository: widget.repository, initialQuizId: quiz.id),
-    ));
   Future<void> _edit(QuizModel quiz) async {
     // Your own quiz is edited in your own editor: the creator screen opens with
     // it loaded and saves it back through the server as the maker, and the list
@@ -171,7 +164,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       builder: (_) => AdminQuizEditorScreen(
           repository: widget.repository, initialQuizId: quiz.id),
     ));
-  }
   }
 
   @override
