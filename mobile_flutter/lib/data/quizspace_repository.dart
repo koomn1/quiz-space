@@ -431,6 +431,14 @@ class QuizSpaceRepository {
     return _asListOfMaps(payload['quizzes']).map(QuizModel.fromMap).where((item) => item.id.isNotEmpty).toList(growable: false);
   }
 
+  /// Deletes a quiz the member owns. The server decides whether this account may:
+  /// it deletes only where the quiz's creator is the caller, and answers false
+  /// otherwise, so the app never deletes on its own authority.
+  Future<bool> deleteQuiz(String quizId) async {
+    final payload = await _invokeMobileSession(action: 'delete_quiz', extra: {'quiz_id': quizId});
+    return payload['deleted'] == true;
+  }
+
   Future<QuizDetailModel> loadQuizDetails(String quizId) async {
     final normalizedQuizId = quizId.trim();
     if (normalizedQuizId.isEmpty) throw const MobileSessionException('رقم الاختبار غير صحيح.');

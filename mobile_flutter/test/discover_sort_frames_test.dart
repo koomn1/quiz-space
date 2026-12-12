@@ -30,6 +30,22 @@ class _Stub extends QuizSpaceRepository {
       : super(supabaseUrl: 'https://offline.invalid', supabaseAnonKey: 'offline');
 
   @override
+  Future<ProfileModel?> cachedOwnProfile() async => ProfileModel.fromMaps(
+        id: 'uid-admin',
+        user: const {'name': 'يوسف بدوي', 'is_admin': true},
+        quizzes: const [],
+        completions: const [],
+      );
+
+  @override
+  Future<ProfileModel> loadOwnProfile() async => ProfileModel.fromMaps(
+        id: 'uid-admin',
+        user: const {'name': 'يوسف بدوي', 'is_admin': true},
+        quizzes: const [],
+        completions: const [],
+      );
+
+  @override
   Future<List<QuizModel>> loadPublicQuizzes(
           {String search = '', String category = '', int limit = 20}) async =>
       [

@@ -347,6 +347,10 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_before public.quizzes;
+  v_name text;
+  v_deleted boolean := false;
 begin
   if p_actor_uid is null or p_actor_uid = '' then
     raise exception 'Authentication required';
@@ -354,11 +358,25 @@ begin
   if p_quiz_id is null or p_quiz_id = '' then
     raise exception 'Invalid quiz';
   end if;
+
+  -- A delete cannot be undone, so it leaves a name and a time. The row is read
+  -- before the delete and written only when the delete happened, so a refused
+  -- delete leaves no audit row and no name against somebody else's quiz.
+  select * into v_before from public.quizzes where id = p_quiz_id;
+
   perform set_config('request.jwt.claims',
                      json_build_object('sub', p_actor_uid, 'role', 'authenticated')::text,
                      true);
   perform set_config('request.jwt.claim.sub', p_actor_uid, true);
-  return public.delete_owned_quiz(p_quiz_id);
+  v_deleted := public.delete_owned_quiz(p_quiz_id);
+
+  if v_deleted then
+    select u.name into v_name from public.users u where u.uid = p_actor_uid;
+    insert into public.admin_audit_log (actor_uid, actor_name, action, target_table, target_id, before, after)
+    values (p_actor_uid, v_name, 'delete_owned_quiz', 'quizzes', p_quiz_id, to_jsonb(v_before), null);
+  end if;
+
+  return v_deleted;
 end;
 $$;
 

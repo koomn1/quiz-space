@@ -726,6 +726,8 @@ class QsQuizCard extends StatelessWidget {
     this.onOpen,
     this.onShowTakers,
     this.onShare,
+    this.onEdit,
+    this.onDelete,
     this.showCreatorTools = false,
     this.questionCount,
     this.timeLimitMinutes,
@@ -736,6 +738,11 @@ class QsQuizCard extends StatelessWidget {
   final VoidCallback? onOpen;
   final VoidCallback? onShowTakers;
   final VoidCallback? onShare;
+
+  /// Only drawn when the viewer may use them: the caller decides, so a card never
+  /// offers an action that would be refused.
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
   final bool showCreatorTools;
   final int? questionCount;
   final int? timeLimitMinutes;
@@ -761,6 +768,14 @@ class QsQuizCard extends StatelessWidget {
               ],
               if (onShowTakers != null)
                 _CardToolButton(icon: Icons.people_alt_outlined, onTap: onShowTakers!),
+              if (onEdit != null) ...[
+                const SizedBox(width: 6),
+                _CardToolButton(icon: Icons.edit_outlined, onTap: onEdit!),
+              ],
+              if (onDelete != null) ...[
+                const SizedBox(width: 6),
+                _CardToolButton(icon: Icons.delete_outline_rounded, onTap: onDelete!),
+              ],
               const Spacer(),
               if (quiz.averageRating > 0) ...[
                 QsPill(label: quiz.averageRating.toStringAsFixed(1), icon: Icons.star_rounded, tone: QsPillTone.gold),

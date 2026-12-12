@@ -16,6 +16,8 @@ import '../design/qs_motion.dart';
 import '../design/qs_tokens.dart';
 import '../design/qs_widgets.dart';
 import '../models/profile_models.dart';
+import 'admin_quiz_editor_screen.dart';
+import 'home_screen.dart' show QuizTakersSheet;
 import 'quiz_solve_screen.dart';
 
 class DiscoverScreen extends StatefulWidget {
@@ -48,12 +50,101 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   String _category = _allCategories;
   DiscoverSort _sort = DiscoverSort.newest;
 
+  /// The signed-in account, for the card actions: who they are, and whether they
+  /// moderate. Read from the device's copy first so the buttons are there on the
+  /// first frame, then confirmed by a real read.
+  ProfileModel? _viewer;
+
   static const _allCategories = 'الكل';
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadViewer();
+  }
+
+  Future<void> _loadViewer() async {
+    try {
+      final cached = await widget.repository.cachedOwnProfile();
+      if (mounted && cached != null) setState(() => _viewer = cached);
+    } catch (_) {
+      // No copy on this device: no card actions until the account is known.
+    }
+    try {
+      final fresh = await widget.repository.loadOwnProfile();
+      if (mounted) setState(() => _viewer = fresh);
+    } catch (_) {
+      // The cached answer, or none, stands.
+    }
+  }
+
+  /// The same conditions the web's card uses: a signed-in account may act on a
+  /// quiz it made, and an admin may act on any. Nothing is offered otherwise.
+  bool _canModerate(QuizModel quiz) => _viewer?.isAdmin == true;
+
+  bool _isMine(QuizModel quiz) {
+    final me = _viewer?.id ?? '';
+    return me.isNotEmpty && quiz.creatorId.isNotEmpty && quiz.creatorId == me;
+  }
+
+  Future<void> _delete(QuizModel quiz) async {
+    final t = context.qs;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تحذف الاختبار؟'),
+        content: Text('«${quiz.title}» هيتشال من كل مكان، ومش هينفع نرجّعه.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('إلغاء')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text('احذف', style: TextStyle(color: t.danger)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final deleted = await widget.repository.deleteQuiz(quiz.id);
+      if (!mounted) return;
+      if (deleted) {
+        setState(() => _quizzes = [for (final row in _quizzes) if (row.id != quiz.id) row]);
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('اتحذف «${quiz.title}».')));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('مقدرناش نحذفه. يمكن مش من اختباراتك.')));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('الحذف مش متاح دلوقتي، جرّب تاني.')));
+    }
+  }
+
+  void _showTakers(QuizModel quiz) {
+    final t = context.qs;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: t.surface,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(QsRadius.cardLarge))),
+      builder: (_) => QuizTakersSheet(repository: widget.repository, quiz: quiz),
+    );
+  }
+
+  void _edit(QuizModel quiz) {
+    // The editor the app has is the admin one. A maker editing their own quiz is
+    // a screen this app does not have yet, so that button is not drawn for them.
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => AdminQuizEditorScreen(
+          repository: widget.repository, initialQuizId: quiz.id),
+    ));
   }
 
   @override
@@ -212,7 +303,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 index: i.clamp(0, 5),
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: QsSpace.md),
-                  child: QsQuizCard(quiz: quizzes[i], onOpen: () => _open(quizzes[i])),
+                  child: QsQuizCard(
+                    quiz: quizzes[i],
+                    onOpen: () => _open(quizzes[i]),
+                    onShowTakers: (_isMine(quizzes[i]) || _canModerate(quizzes[i]))
+                        ? () => _showTakers(quizzes[i])
+                        : null,
+                    onDelete: _isMine(quizzes[i]) ? () => _delete(quizzes[i]) : null,
+                    onEdit: _canModerate(quizzes[i]) ? () => _edit(quizzes[i]) : null,
+                  ),
                 ),
               ),
         ],
