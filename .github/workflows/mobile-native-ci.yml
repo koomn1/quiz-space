@@ -242,9 +242,14 @@ jobs:
           test -n "$version_code"
           ( cd build/symbols && zip -q -r "/tmp/symbols-$version_code.zip" . )
           object_path="native/$version_code/symbols-$version_code.zip"
-          curl -fsS -X POST "$SUPABASE_URL/storage/v1/object/build-symbols/$object_path" \
+          # A reference-layout build always uses versionCode 3001051, so a rebuild writes the
+          # same object again. Without upsert Supabase answers 400 "the resource already
+          # exists", which fails the whole run after the APK is already built. The newer
+          # symbols replace the older ones for that versionCode.
+          curl -fsS --fail-with-body -X POST "$SUPABASE_URL/storage/v1/object/build-symbols/$object_path" \
             -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
             -H "Content-Type: application/zip" \
+            -H "x-upsert: true" \
             --data-binary "@/tmp/symbols-$version_code.zip" > /dev/null
           echo "symbols: build-symbols/$object_path"
           echo "symbols sha256: $(sha256sum /tmp/symbols-$version_code.zip | cut -d' ' -f1)"
