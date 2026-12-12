@@ -803,6 +803,22 @@ Deno.serve(async (request: Request) => {
       return response({ progress: result.data ?? null });
     }
 
+    if (action === "store_items") {
+      // The shelf is the site's table, read through one body: active rows in the
+      // site's order, each with whether this member already owns it.
+      const result = await context.client.rpc("store_items_for", { p_actor_uid: identity.uid });
+      if (result.error) return response({ error: "store_unavailable", reason: result.error.message ?? "unknown" }, 503);
+      return response({ items: result.data ?? [] });
+    }
+
+    if (action === "store_purchase_item") {
+      const itemId = String(body.item_id ?? "").trim();
+      if (!itemId || itemId.length > 120) return genericFailure(400);
+      const result = await context.client.rpc("purchase_reward_item_for", { p_actor_uid: identity.uid, p_item_id: itemId });
+      if (result.error) return response({ error: "purchase_failed", reason: result.error.message ?? "unknown" }, 409);
+      return response({ purchase: result.data ?? null }, 201);
+    }
+
     if (action === "notification_preferences") {
       if (body.write === true) return response({ preferences: await updateNotificationPreferences(context, identity.uid, body) });
       return response({ preferences: await loadNotificationPreferences(context, identity.uid) });

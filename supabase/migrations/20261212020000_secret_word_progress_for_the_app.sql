@@ -270,14 +270,82 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------- the store
+--
+-- The site's store is a table, public.reward_store_items, plus one purchase
+-- function that reads auth.uid(). The app has no PostgREST session, so it reads
+-- the shelf and buys through the session function, which passes the member in.
+-- No new table: the app shows exactly the rows the site shows, and a purchase
+-- writes the same inventory row the site writes.
+
+create or replace function public.store_items_for(p_actor_uid text)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(jsonb_agg(row_to_json(t) order by t.sort_order, t.id), '[]'::jsonb)
+  from (
+    select i.id,
+           i.item_type,
+           i.name,
+           i.name_ar,
+           i.description,
+           i.description_ar,
+           i.price_points,
+           i.price_coins,
+           i.price_egp,
+           i.min_plan,
+           i.is_featured,
+           i.image_url,
+           i.css_class,
+           i.sort_order,
+           exists (
+             select 1 from public.reward_inventory v
+             where v.user_id = p_actor_uid and v.item_id = i.id
+           ) as owned
+    from public.reward_store_items i
+    where i.is_active
+  ) t;
+$$;
+
+-- Buying is the site's own function, called with the member in the request
+-- claims for this transaction only. That way the app and the site cannot drift:
+-- one body decides what a purchase costs, what it writes, and what it refuses.
+create or replace function public.purchase_reward_item_for(p_actor_uid text, p_item_id text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_actor_uid is null or p_actor_uid = '' then
+    raise exception 'Authentication required';
+  end if;
+  if p_item_id is null or p_item_id = '' then
+    raise exception 'Invalid item';
+  end if;
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', p_actor_uid, 'role', 'authenticated')::text,
+                     true);
+  perform set_config('request.jwt.claim.sub', p_actor_uid, true);
+  return public.purchase_reward_item(p_item_id);
+end;
+$$;
+
 -- The _for functions are the session function's alone. They take the member as an
 -- argument, so no browser and no anon key may reach them.
 revoke all on function public.secret_word_progress_for(text) from public, anon, authenticated;
 revoke all on function public.secret_word_clear_stage_for(text, integer, integer, integer, integer) from public, anon, authenticated;
 revoke all on function public.secret_word_ack_ad_for(text, integer) from public, anon, authenticated;
+revoke all on function public.store_items_for(text) from public, anon, authenticated;
+revoke all on function public.purchase_reward_item_for(text, text) from public, anon, authenticated;
 grant execute on function public.secret_word_progress_for(text) to service_role;
 grant execute on function public.secret_word_clear_stage_for(text, integer, integer, integer, integer) to service_role;
 grant execute on function public.secret_word_ack_ad_for(text, integer) to service_role;
+grant execute on function public.store_items_for(text) to service_role;
+grant execute on function public.purchase_reward_item_for(text, text) to service_role;
 
 -- The site's wrappers keep exactly the grants they had.
 revoke all on function public.secret_word_progress() from public, anon;
